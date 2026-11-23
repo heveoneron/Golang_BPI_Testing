@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"log"
 	"math"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -144,7 +145,7 @@ func (s *SyncService) TransformStagingToCore(ctx context.Context) int {
 // transformByDocType memilih mapping engine Maximo/AX -> SAP OData sesuai tipe dokumen.
 func (s *SyncService) transformByDocType(ctx context.Context, docType string, raw json.RawMessage) ([]byte, error) {
 	switch strings.ToUpper(docType) {
-	case "PO", "AXMXPO":
+	case "PO", "AXMXPO", "PO_CHANGE":
 		return s.transformPO(ctx, raw)
 	case "AXVENDOR", "VENDOR", "COMPANIES", "BP":
 		return s.transformVendor(ctx, raw)
@@ -240,7 +241,6 @@ func (s *SyncService) transformPO(ctx context.Context, raw json.RawMessage) ([]b
 	if noteLang == "" {
 		noteLang = "EN"
 	}
-	defTaxRate, _ := strconv.ParseFloat(s.dv(ctx, "PO_DEFAULT_TAX_RATE"), 64)
 
 	orderDate := strings.TrimSpace(maxPO.OrderDate)
 	if orderDate == "" {
@@ -363,7 +363,6 @@ func (s *SyncService) transformPO(ctx context.Context, raw json.RawMessage) ([]b
 		if lineCostCenter == "" {
 			return nil, fmt.Errorf("baris PO %s: BPIBUDGETCODE / COSTCENTER kosong dan PO_DEFAULT_COST_CENTER tidak diisi", lineNumStr)
 		}
-
 		itemObj := model.SAPGrowPOItem{
 			PurchaseOrderItem:          lineNumStr,
 			Material:                   itemNum,
@@ -377,6 +376,7 @@ func (s *SyncService) transformPO(ctx context.Context, raw json.RawMessage) ([]b
 			OrderQuantity:              line.OrderQty,
 			NetPriceQuantity:           1,
 			InvoiceIsGoodsReceiptBased: true,
+			IsCompletelyDelivered:      strings.EqualFold(strings.TrimSpace(maxPO.Status), "CAN"),
 			PurOrdAccountAssignment: []model.SAPGrowPurOrdAccountAssignment{
 				{
 					PurchaseOrder:           sapPONum,
@@ -396,26 +396,28 @@ func (s *SyncService) transformPO(ctx context.Context, raw json.RawMessage) ([]b
 			},
 		}
 
-		// 7. Logika Pajak (_PurOrdPricingElement vs TaxCode V0)
+		// 7. Logika Pajak (_PurOrdPricingElement & TaxCode V0)
 		// Ketentuan:
-		// Jika TaxCode1 terisi maka ConditionType DRG1 dan ConditionRatioUnit % terisi,
-		// ConditionRateAmount diisi dari tax rate (DRG1), NetPriceAmount diisi dari UnitCost.
-		// Catatan: PMP0 di-take out dari _PurOrdPricingElement.
-		// Jika tidak ada Tax maka _PurOrdPricingElement tidak usah diisi (hanya TaxCode: "V0" dan NetPriceAmount: UnitCost).
-		tax1 := strings.TrimSpace(line.TaxCodePPN)
-		if tax1 != "" {
-			taxRate := parseTaxRateOr(tax1, defTaxRate)
-
-			itemObj.PurOrdPricingElement = []model.SAPGrowPurOrdPricingElement{
-				{
-					PurchaseOrderItem:      lineNumStr,
-					ConditionType:          taxCond,
-					ConditionRateAmount:    taxRate,
-					ConditionRateRatioUnit: "%",
-				},
-			}
-		} else {
+		// - /PurchaseOrder/{PurchaseOrder}/_PurchaseOrderItem.TaxCode SELALU Hardcode = "V0"
+		// - _PurOrdPricingElement berisi ConditionType DRG1 dan ConditionRateRatioUnit %
+		// - ConditionRateAmount diisi dari nilai angka TaxCode1 (misal 15PPN -> 15, 11PPN -> 11).
+		//   Jika TaxCode kosong / null dari database, maka ConditionRateAmount = 0.
+		// - Catatan: PMP0 di-take out dari _PurOrdPricingElement.
+		itemObj.TaxCode = "V0"
+		if noTaxCode != "" {
 			itemObj.TaxCode = noTaxCode
+		}
+
+		tax1 := strings.TrimSpace(line.TaxCodePPN)
+		taxRate := parseTaxRate(tax1) // Jika kosong / null -> 0.0; jika "15PPN" -> 15.0; jika "11PPN" -> 11.0
+
+		itemObj.PurOrdPricingElement = []model.SAPGrowPurOrdPricingElement{
+			{
+				PurchaseOrderItem:      lineNumStr,
+				ConditionType:          taxCond,
+				ConditionRateAmount:    taxRate,
+				ConditionRateRatioUnit: "%",
+			},
 		}
 
 		sapItems = append(sapItems, itemObj)
@@ -467,18 +469,33 @@ func (s *SyncService) transformPO(ctx context.Context, raw json.RawMessage) ([]b
 	return json.Marshal(sapPO)
 }
 
+var reTaxRate = regexp.MustCompile(`[0-9]+(\.[0-9]+)?`)
+
 func parseTaxRate(taxCode string) float64 {
-	return parseTaxRateOr(taxCode, 11.0)
+	trimmed := strings.TrimSpace(taxCode)
+	if trimmed == "" {
+		return 0.0
+	}
+	m := reTaxRate.FindString(trimmed)
+	if m != "" {
+		if val, err := strconv.ParseFloat(m, 64); err == nil {
+			return val
+		}
+	}
+	return 0.0
 }
 
-// parseTaxRateOr membaca tarif dari kode pajak Maximo (PPN11, V11, 11%); def bila tidak berisi angka.
+// parseTaxRateOr membaca tarif dari kode pajak Maximo (15PPN, 11PPN, PPN11, V11, 11%); def bila tidak berisi angka.
 func parseTaxRateOr(taxCode string, def float64) float64 {
-	clean := strings.ToUpper(strings.TrimSpace(taxCode))
-	clean = strings.TrimPrefix(clean, "PPN")
-	clean = strings.TrimPrefix(clean, "V")
-	clean = strings.TrimSuffix(clean, "%")
-	if val, err := strconv.ParseFloat(clean, 64); err == nil && val > 0 {
-		return val
+	trimmed := strings.TrimSpace(taxCode)
+	if trimmed == "" {
+		return def
+	}
+	m := reTaxRate.FindString(trimmed)
+	if m != "" {
+		if val, err := strconv.ParseFloat(m, 64); err == nil {
+			return val
+		}
 	}
 	return def
 }
@@ -1297,6 +1314,9 @@ func (s *SyncService) PushDocumentsToSAP(ctx context.Context) int {
 
 		// 2. Ambil konfigurasi endpoint & kredensial spesifik berdasarkan targetService dari `sap_endpoints`
 		ep, err := s.PGRepo.GetSAPEndpointByCode(ctx, targetService)
+		if (err != nil || ep == nil) && (strings.HasPrefix(strings.ToUpper(targetService), "PO_CHANGE") || strings.EqualFold(targetService, "PO_CHANGE")) {
+			ep, err = s.PGRepo.GetSAPEndpointByCode(ctx, "PO")
+		}
 		if err != nil || ep == nil {
 			log.Printf("[WARN] Tidak ditemukan endpoint SAP untuk target service '%s' (dokumen %s, tipe %s). Pastikan layanan terdaftar di SAP Integration Endpoints.", targetService, doc.DocumentNo, doc.DocType)
 			_ = s.PGRepo.UpdateSAPError(ctx, doc.ID, "error_data", fmt.Sprintf("SAP Endpoint untuk service '%s' tidak ditemukan di registry database", targetService), nil)
@@ -1378,7 +1398,44 @@ func (s *SyncService) PushDocumentsToSAP(ctx context.Context) int {
 			}
 		}
 
-		// Validasi perubahan PO (PO Change Validation) jika target service atau tipe dokumen adalah perubahan PO
+		// Cek apakah dokumen ini adalah PO Change / Cancellation (RevisionNum > 0 atau Status = CAN)
+		isPOChangeDoc := strings.EqualFold(doc.DocType, "PO_CHANGE") || strings.HasPrefix(strings.ToUpper(doc.DocType), "PO_CHANGE")
+		if !isPOChangeDoc && (strings.EqualFold(doc.DocType, "PO") || strings.EqualFold(targetService, "PO")) {
+			var rawMap map[string]interface{}
+			_ = json.Unmarshal(doc.RawPayload, &rawMap)
+			rev := 0
+			if r, ok := rawMap["REVISIONNUM"].(float64); ok {
+				rev = int(r)
+			}
+			st, _ := rawMap["STATUS"].(string)
+			if rev > 0 || strings.EqualFold(st, "CAN") {
+				isPOChangeDoc = true
+			}
+		}
+
+		if isPOChangeDoc {
+			statusCode, sapDocNo, respBody, sapErr := s.executePOChangePipeline(ctx, epToSend, doc)
+			targetURL := fmt.Sprintf("%s%s", strings.TrimRight(epToSend.BaseURL, "/"), epToSend.EndpointPath)
+			if sapErr != nil {
+				log.Printf("[WARN] Push to SAP Failed for %s (%s) [Target API: %s]: %v", doc.DocumentNo, doc.DocType, targetURL, sapErr)
+				statusType := "error_data"
+				if statusCode == 0 {
+					statusType = "error_conn"
+				}
+				_ = s.PGRepo.UpdateSAPError(ctx, doc.ID, statusType, sapErr.Error(), toJSONResponse(respBody))
+				_ = s.PGRepo.InsertIntegrationLog(ctx, doc.GroupID, "MIDDLEWARE", "SAP GROW", doc.DocType, doc.DocumentNo, "FAILED", sapErr.Error(), sapErr.Error())
+				continue
+			}
+
+			successMsg := fmt.Sprintf("PO Change (%s) berhasil diposting ke SAP (Doc: %s)", doc.DocumentNo, sapDocNo)
+			log.Printf("[SUCCESS] %s", successMsg)
+			_ = s.PGRepo.UpdateSAPSuccess(ctx, doc.ID, sapDocNo, toJSONResponse(respBody))
+			_ = s.PGRepo.InsertIntegrationLog(ctx, doc.GroupID, "MIDDLEWARE", "SAP GROW", doc.DocType, doc.DocumentNo, "SUCCESS", "", successMsg)
+			pushedCount++
+			continue
+		}
+
+		// Validasi perubahan PO legacy jika masih ada dokumen PATCH PO satuan
 		if strings.HasPrefix(strings.ToUpper(targetService), "PO_CHANGE") || strings.HasPrefix(strings.ToUpper(doc.DocType), "PO_CHANGE") {
 			canChange, reason, vErr := s.ValidatePOChange(ctx, doc.DocumentNo)
 			if vErr != nil {

@@ -20,10 +20,11 @@ import (
 type DashboardController struct {
 	dashService services.DashboardService
 	syncService services.SyncService
+	sapSvc      services.SAPEndpointService
 }
 
-func NewDashboardController(ds services.DashboardService, ss services.SyncService) *DashboardController {
-	return &DashboardController{dashService: ds, syncService: ss}
+func NewDashboardController(ds services.DashboardService, ss services.SyncService, se services.SAPEndpointService) *DashboardController {
+	return &DashboardController{dashService: ds, syncService: ss, sapSvc: se}
 }
 
 func (c *DashboardController) ShowDashboard(ctx *gin.Context) {
@@ -87,7 +88,19 @@ func (c *DashboardController) ShowDashboard(ctx *gin.Context) {
 	trendPending, _ := json.Marshal(trends["Pending"])
 
 	// 3. UBAH: Suntikkan variabel JSON ke HTML
+	globalBase := ""
+	if c.sapSvc != nil {
+		globalBase, _ = c.sapSvc.GetGlobalBaseURL()
+	}
+	if globalBase == "" {
+		globalBase = strings.TrimSpace(os.Getenv("SAP_BASE_URL"))
+	}
+	if globalBase == "" {
+		globalBase = "https://my446666-api.s4hana.cloud.sap"
+	}
+
 	ctx.HTML(http.StatusOK, "dashboard.html", gin.H{
+		"GlobalBaseURL":  globalBase,
 		"orders":         docs,
 		"search":         search,
 		"status":         status,
@@ -376,7 +389,8 @@ func (c *DashboardController) HandleTriggerPush(ctx *gin.Context) {
 	}
 	endpoint := fmt.Sprintf("%s/trigger/push", middlewareURL)
 
-	resp, err := http.Post(endpoint, "application/json", nil)
+	pushClient := &http.Client{Timeout: 10 * time.Minute}
+	resp, err := pushClient.Post(endpoint, "application/json", nil)
 	if err != nil {
 		ctx.JSON(http.StatusInternalServerError, gin.H{
 			"status":  "error",

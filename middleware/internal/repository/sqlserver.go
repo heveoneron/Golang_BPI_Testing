@@ -225,11 +225,11 @@ func (r *SQLServerRepository) extractPO(ctx context.Context, transID int64, acti
 	_ = r.DB.QueryRowContext(ctx, "SELECT CASE WHEN COL_LENGTH('axmxpo', 'pol_desc_ld') IS NOT NULL THEN 1 ELSE 0 END").Scan(&hasPolDesc)
 	_ = r.DB.QueryRowContext(ctx, "SELECT CASE WHEN COL_LENGTH('axmxpo', 'remark_ld') IS NOT NULL THEN 1 ELSE 0 END").Scan(&hasRemark)
 	if hasPolDesc == 1 && hasRemark == 1 {
-		colDesc = "ISNULL(NULLIF(pol_desc_ld, ''), ISNULL(remark_ld, ''))"
+		colDesc = "ISNULL(NULLIF(CONVERT(NVARCHAR(MAX), pol_desc_ld), ''), ISNULL(CONVERT(NVARCHAR(MAX), remark_ld), ''))"
 	} else if hasPolDesc == 1 {
-		colDesc = "ISNULL(pol_desc_ld, '')"
+		colDesc = "ISNULL(CONVERT(NVARCHAR(MAX), pol_desc_ld), '')"
 	} else if hasRemark == 1 {
-		colDesc = "ISNULL(remark_ld, '')"
+		colDesc = "ISNULL(CONVERT(NVARCHAR(MAX), remark_ld), '')"
 	}
 
 	query := fmt.Sprintf(`
@@ -311,6 +311,19 @@ func (r *SQLServerRepository) extractPO(ctx context.Context, transID int64, acti
 		return nil, nil
 	}
 
+	// Filter status Maximo: Hanya status APPR dan CAN yang diproses
+	stUpper := strings.ToUpper(strings.TrimSpace(status))
+	if stUpper != "APPR" && stUpper != "CAN" {
+		log.Printf("[SKIP] PO %s (transid=%d) dilewati: status '%s' di luar filter (hanya APPR dan CAN)", poNum, transID, status)
+		return nil, nil
+	}
+
+	// Aturan PO Change: jika revisionnum bukan 0, maka status harus APPR
+	if revisionNum > 0 && stUpper != "APPR" {
+		log.Printf("[SKIP] PO Change %s rev=%d (transid=%d) dilewati: status '%s' bukan APPR", poNum, revisionNum, transID, status)
+		return nil, nil
+	}
+
 	dateStr := time.Now().Format("2006-01-02")
 	if orderDate.Valid {
 		dateStr = orderDate.Time.Format("2006-01-02")
@@ -333,10 +346,15 @@ func (r *SQLServerRepository) extractPO(ctx context.Context, transID int64, acti
 		return nil, err
 	}
 
+	docType := "PO"
+	if revisionNum > 0 || stUpper == "CAN" {
+		docType = "PO_CHANGE"
+	}
+
 	return &ExtractedRecord{
 		TransID:       fmt.Sprintf("%d", transID),
 		IfaceTbName:   "axmxpo",
-		DocType:       "PO",
+		DocType:       docType,
 		DocumentNo:    poNum,
 		PayloadJSON:   payloadBytes,
 		LastUpdatedAt: time.Now(),

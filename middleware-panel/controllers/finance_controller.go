@@ -131,6 +131,7 @@ func (c *FinanceController) Proxy(ctx *gin.Context) {
 	}
 	if cd := resp.Header.Get("Content-Disposition"); cd != "" {
 		ctx.Header("Content-Disposition", cd)
+		ctx.Header("Access-Control-Expose-Headers", "Content-Disposition")
 	}
 	ctx.Data(resp.StatusCode, ct, respBody)
 }

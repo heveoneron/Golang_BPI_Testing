@@ -121,9 +121,11 @@ func RegisterFinanceRoutes(r *gin.Engine, fc *controller.FinanceController) {
 		// RICEF 6
 		fin.POST("/exchange-rates/queue", fc.QueueExchangeRates)
 		fin.GET("/exchange-rates/documents", fc.ListExchangeRateDocuments)
+		fin.GET("/exchange-rates/batch-preview", fc.PreviewExchangeRateBatch)
 		// RICEF 7
 		fin.POST("/supplier-invoices/upload", fc.UploadSupplierInvoices)
 		fin.GET("/supplier-invoices", fc.ListSupplierInvoices)
+		fin.DELETE("/supplier-invoices/batches/:id", fc.DeleteUploadBatch)
 		fin.GET("/reimbursement-mappings", fc.ListReimbursementMappings)
 		fin.POST("/reimbursement-mappings", fc.SaveReimbursementMapping)
 		fin.DELETE("/reimbursement-mappings/:id", fc.DeleteReimbursementMapping)
@@ -138,6 +140,7 @@ func RegisterFinanceRoutes(r *gin.Engine, fc *controller.FinanceController) {
 		// RICEF 8
 		fin.GET("/assets/acquisitions", fc.ListAssetAcquisitions)
 		fin.POST("/assets/acquisitions", fc.ParkAssetAcquisition)
+		fin.GET("/assets/offsetting-accounts", fc.ListMasterOffsettingAccounts)
 		fin.GET("/assets/acquisitions/:id", fc.GetAssetAcquisition)
 		fin.PUT("/assets/acquisitions/:id", fc.EditAssetAcquisition)
 		fin.POST("/assets/acquisitions/:id/print", fc.PrintAssetAcquisition)

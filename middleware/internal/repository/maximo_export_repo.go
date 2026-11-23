@@ -2,9 +2,12 @@ package repository
 
 import (
 	"context"
+	"errors"
 	"fmt"
 
 	"golang-bpi-testing/internal/model"
+
+	"github.com/jackc/pgx/v5"
 )
 
 // Jenis sumber ekspor ke dbo.mxinvoice (kolom maximo_invoice_exports.source_type).
@@ -13,10 +16,12 @@ const (
 	MaximoSourceJournal = "JOURNAL" // RICEF 3: dokumen SA dengan baris cost center
 )
 
-// ListGLDocumentsForExport mengelompokkan GL line item per dokumen akuntansi yang belum ditulis ke Maximo.
-// INVOICE hanya mengambil dokumen yang punya baris supplier; JOURNAL hanya yang punya baris cost center.
+// ListGLDocumentsForExport mengelompokkan GL line item per dokumen akuntansi yang belum ditulis ke Maximo
+// (atau dokumen tertentu jika docKeys diisi). Bila allowExported true, dokumen yang sudah berstatus EXPORTED
+// tetap ditarik (untuk skenario Kirim Ulang / Replace).
+// INVOICE hanya mengambil dokumen yang punya baris supplier; JOURNAL mengambil dokumen yang punya baris GL/cost center/profit center.
 // Hasil: urutan kunci dokumen dan map kunci -> baris line item (urut nomor item).
-func (r *PostgresRepository) ListGLDocumentsForExport(ctx context.Context, sourceType string, docTypes []string, limit int) ([]string, map[string][]model.GLLineItem, error) {
+func (r *PostgresRepository) ListGLDocumentsForExport(ctx context.Context, sourceType string, docTypes []string, limit int, allowExported bool, docKeys ...string) ([]string, map[string][]model.GLLineItem, error) {
 	if r.Pool == nil {
 		return nil, nil, fmt.Errorf("postgres pool not available")
 	}
@@ -26,16 +31,23 @@ func (r *PostgresRepository) ListGLDocumentsForExport(ctx context.Context, sourc
 	if docTypes == nil {
 		docTypes = []string{}
 	}
+	var filterKeys []string
+	for _, k := range docKeys {
+		if k != "" {
+			filterKeys = append(filterKeys, k)
+		}
+	}
 	rows, err := r.Pool.Query(ctx, `
 		WITH docs AS (
 			SELECT g.company_code, g.fiscal_year, g.accounting_document,
 			       g.company_code || '/' || g.fiscal_year || '/' || g.accounting_document AS k,
 			       MIN(g.posting_date) AS pd
 			FROM sap_gl_line_items g
-			WHERE COALESCE(cardinality($1::text[]), 0) = 0 OR g.accounting_document_type = ANY($1)
+			WHERE (COALESCE(cardinality($1::text[]), 0) = 0 OR g.accounting_document_type = ANY($1))
+			  AND (COALESCE(cardinality($4::text[]), 0) = 0 OR g.accounting_document = ANY($4) OR (g.company_code || '/' || g.fiscal_year || '/' || g.accounting_document) = ANY($4))
 			GROUP BY g.company_code, g.fiscal_year, g.accounting_document
 			HAVING CASE WHEN $3 = 'INVOICE' THEN bool_or(COALESCE(g.supplier, '') <> '')
-			            ELSE bool_or(COALESCE(g.cost_center, '') <> '') END
+			            ELSE bool_or(COALESCE(g.cost_center, '') <> '' OR COALESCE(g.profit_center, '') <> '' OR COALESCE(g.gl_account, '') <> '') END
 		)
 		SELECT d.k, g.gl_line_item_key, COALESCE(g.company_code, ''), COALESCE(g.fiscal_year, ''), COALESCE(g.accounting_document, ''),
 		       COALESCE(g.ledger_gl_line_item, ''), COALESCE(g.accounting_document_type, ''),
@@ -46,12 +58,12 @@ func (r *PostgresRepository) ListGLDocumentsForExport(ctx context.Context, sourc
 		FROM (
 			SELECT docs.* FROM docs
 			LEFT JOIN maximo_invoice_exports e ON e.source_type = $3 AND e.source_key = docs.k
-			WHERE e.status IS NULL OR e.status <> 'EXPORTED'
+			WHERE (e.status IS NULL OR e.status <> 'EXPORTED' OR $5 = true)
 			ORDER BY docs.pd NULLS LAST, docs.k
 			LIMIT $2
 		) d
 		JOIN sap_gl_line_items g ON g.company_code = d.company_code AND g.fiscal_year = d.fiscal_year AND g.accounting_document = d.accounting_document
-		ORDER BY d.pd NULLS LAST, d.k, g.ledger_gl_line_item`, docTypes, limit, sourceType)
+		ORDER BY d.pd NULLS LAST, d.k, g.ledger_gl_line_item`, docTypes, limit, sourceType, filterKeys, allowExported)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -73,6 +85,26 @@ func (r *PostgresRepository) ListGLDocumentsForExport(ctx context.Context, sourc
 		out[k] = append(out[k], it)
 	}
 	return order, out, rows.Err()
+}
+
+// GetMaximoExport mengambil catatan status ekspor dokumen tertentu ke Maximo.
+func (r *PostgresRepository) GetMaximoExport(ctx context.Context, sourceType, sourceKey string) (*model.MaximoExport, error) {
+	if r.Pool == nil {
+		return nil, fmt.Errorf("postgres pool not available")
+	}
+	var e model.MaximoExport
+	err := r.Pool.QueryRow(ctx, `
+		SELECT source_type, source_key, status, line_count, COALESCE(trans_ids, ''), COALESCE(error_message, ''), updated_at
+		FROM maximo_invoice_exports
+		WHERE source_type = $1 AND source_key = $2
+	`, sourceType, sourceKey).Scan(&e.SourceType, &e.SourceKey, &e.Status, &e.LineCount, &e.TransIDs, &e.Error, &e.UpdatedAt)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return &e, nil
 }
 
 // RecordMaximoExport mencatat hasil penulisan satu dokumen ke Maximo.

@@ -79,7 +79,8 @@ func (s *syncService) SendToSAPServiceLayer(docType string, documentNo string, t
 	}
 	endpoint := fmt.Sprintf("%s/trigger/push", strings.TrimRight(middlewareURL, "/"))
 
-	client := &http.Client{Timeout: 30 * time.Second}
+	// Timeout diperlebar hingga 10 menit untuk mendukung PO Change multi-line (bisa puluhan OData calls berurutan ke SAP)
+	client := &http.Client{Timeout: 10 * time.Minute}
 	resp, err := client.Post(endpoint, "application/json", nil)
 	if err != nil {
 		errMsg := fmt.Sprintf("Gagal menghubungi Middleware Engine di %s: %v", endpoint, err)

@@ -418,11 +418,78 @@ func TestBuildExchangeRatePayload(t *testing.T) {
 	if docNo != "EXR-2026-11-05-JPY" {
 		t.Errorf("unexpected doc no %s", docNo)
 	}
-	if p.SourceCurrency != "JPY" || p.TargetCurrency != "IDR" || p.ExchangeRate != 11000 || p.NumberOfSourceCurrencyUnits != 100 || p.ExchangeRateType != "M" {
+	if p.SourceCurrencyForEdit != "JPY" || p.TargetCurrencyForEdit != "IDR" || p.AbsoluteExchangeRate != 110 || p.ExchangeRateQuotation != "D" || p.ExchangeRateTypeForEdit != "M" {
 		t.Errorf("unexpected payload %+v", p)
 	}
 	if _, _, err := BuildExchangeRatePayload(model.ExchangeRateRecord{CurrencyCode: "USD", Rate: 0}); err == nil {
 		t.Error("zero rate must be rejected")
+	}
+}
+
+func TestBuildExchangeRatePayloads_AutoReverseUSD(t *testing.T) {
+	items, err := BuildExchangeRatePayloads(model.ExchangeRateRecord{
+		CurrencyCode: "usd",
+		RatePerUnit:  18499.25,
+		ValidFrom:    "2026-11-18",
+	})
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if len(items) != 2 {
+		t.Fatalf("expected 2 items (USD->IDR and reverse IDR->USD), got %d", len(items))
+	}
+	// Item 1: USD -> IDR
+	if items[0].DocNo != "EXR-2026-11-18-USD" {
+		t.Errorf("unexpected DocNo: %s", items[0].DocNo)
+	}
+	if items[0].Payload.SourceCurrencyForEdit != "USD" || items[0].Payload.TargetCurrencyForEdit != "IDR" {
+		t.Errorf("unexpected pair: %s -> %s", items[0].Payload.SourceCurrencyForEdit, items[0].Payload.TargetCurrencyForEdit)
+	}
+	if items[0].Payload.AbsoluteExchangeRate != 18500 { // Ceil(18499.25) = 18500
+		t.Errorf("expected AbsoluteExchangeRate 18500, got %f", items[0].Payload.AbsoluteExchangeRate)
+	}
+
+	// Item 2: IDR -> USD
+	if items[1].DocNo != "EXR-2026-11-18-IDR-USD" {
+		t.Errorf("unexpected DocNo for reverse: %s", items[1].DocNo)
+	}
+	if items[1].Payload.SourceCurrencyForEdit != "IDR" || items[1].Payload.TargetCurrencyForEdit != "USD" {
+		t.Errorf("unexpected reverse pair: %s -> %s", items[1].Payload.SourceCurrencyForEdit, items[1].Payload.TargetCurrencyForEdit)
+	}
+	if items[1].Payload.AbsoluteExchangeRate != 18500 {
+		t.Errorf("expected reverse AbsoluteExchangeRate 18500, got %f", items[1].Payload.AbsoluteExchangeRate)
+	}
+}
+
+func TestBuildExchangeRateBatchPayload_DependsOnSequential(t *testing.T) {
+	recs := []model.ExchangeRateRecord{
+		{CurrencyCode: "BND", RatePerUnit: 14166.46, ValidFrom: "2026-11-18"},
+		{CurrencyCode: "USD", RatePerUnit: 18499.25, ValidFrom: "2026-11-18"},
+		{CurrencyCode: "EUR", RatePerUnit: 20299.87, ValidFrom: "2026-11-18"},
+	}
+	batch, err := BuildExchangeRateBatchPayload(recs)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	// BND (1) + USD (2) + reverse IDR-USD (3) + EUR (4) = 4 requests
+	if len(batch.Requests) != 4 {
+		t.Fatalf("expected 4 requests in batch, got %d", len(batch.Requests))
+	}
+	// Request 1 has no dependsOn
+	if batch.Requests[0].ID != "1" || len(batch.Requests[0].DependsOn) != 0 {
+		t.Errorf("request 1 should not depend on anything: %+v", batch.Requests[0])
+	}
+	// Request 2 depends on 1
+	if batch.Requests[1].ID != "2" || len(batch.Requests[1].DependsOn) != 1 || batch.Requests[1].DependsOn[0] != "1" {
+		t.Errorf("request 2 should depend on 1: %+v", batch.Requests[1])
+	}
+	// Request 3 depends on 2
+	if batch.Requests[2].ID != "3" || len(batch.Requests[2].DependsOn) != 1 || batch.Requests[2].DependsOn[0] != "2" {
+		t.Errorf("request 3 should depend on 2: %+v", batch.Requests[2])
+	}
+	// Request 4 depends on 3
+	if batch.Requests[3].ID != "4" || len(batch.Requests[3].DependsOn) != 1 || batch.Requests[3].DependsOn[0] != "3" {
+		t.Errorf("request 4 should depend on 3: %+v", batch.Requests[3])
 	}
 }
 
@@ -640,10 +707,31 @@ func TestValidateAssetAcquisition(t *testing.T) {
 }
 
 func TestBuildAssetAcquisitionPayload(t *testing.T) {
-	p := BuildAssetAcquisitionPayload(model.AssetAcquisition{Reference: "AQ-2026-000000001", CompanyCode: "5110", MasterFixedAsset: "50000000", FixedAsset: "0",
-		DocumentDate: "2026-11-05", PostingDate: "2026-11-05", AssetValueDate: "2026-11-01", Amount: 1234.567, Currency: "IDR", OffsettingAccount: "199999"})
-	if p.AcqnAmtInTransactionCurrency != 1234.57 || p.DocumentReferenceID != "AQ-2026-00000000" || p.AssetValueDate != "2026-11-01" {
+	p := BuildAssetAcquisitionPayload(model.AssetAcquisition{
+		Reference:          "AQ-2026-000000001",
+		DocumentHeaderText: "Form Aset Motor Turbin",
+		CompanyCode:        "5110",
+		MasterFixedAsset:   "50000000",
+		FixedAsset:         "0",
+		DocumentDate:       "2026-11-05",
+		PostingDate:        "2026-11-05",
+		AssetValueDate:     "2026-11-01",
+		Amount:             1234.567,
+		Currency:           "IDR",
+		OffsettingAccount:  "121112",
+		ItemText:           "Biaya pengadaan pompa",
+	})
+	if p.AcqnAmtInTransactionCurrency != 1234.57 || p.AssignmentReference != "AQ-2026-000000001" || p.AssetValueDate != "2026-11-01" {
 		t.Errorf("unexpected payload %+v", p)
+	}
+	if p.BusinessTransactionType != "RA10" || p.DebitCreditCode != "S" || p.AccountingDocumentType != "AA" || p.ReferenceDocumentItem != "1" {
+		t.Errorf("unexpected hardcoded fields %+v", p)
+	}
+	if p.AccountingDocumentHeaderText != "Form Aset Motor Turbin" {
+		t.Errorf("unexpected header text %q", p.AccountingDocumentHeaderText)
+	}
+	if len(p.Ledger) != 2 || p.Ledger[0].Ledger != "0L" || len(p.Ledger[0].Valuation) != 2 || p.Ledger[1].Ledger != "2L" || len(p.Ledger[1].Valuation) != 1 {
+		t.Errorf("unexpected ledger structure: %+v", p.Ledger)
 	}
 }
 

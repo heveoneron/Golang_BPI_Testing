@@ -444,7 +444,7 @@ type fakeMaximoWriter struct {
 	next    int64
 }
 
-func (w *fakeMaximoWriter) WriteMxInvoiceMessage(_ context.Context, rows []model.MxInvoiceRow) ([]int64, error) {
+func (w *fakeMaximoWriter) WriteMxInvoiceMessage(_ context.Context, rows []model.MxInvoiceRow, _ bool) ([]int64, error) {
 	if w.failKey != "" && rows[0].InvoiceNum == w.failKey {
 		return nil, fmt.Errorf("simulasi: koneksi SQL Server putus")
 	}

@@ -681,33 +681,115 @@ func (f *FinanceService) ProcessGoodsIssueOrAdjustment(ctx context.Context, inpu
 
 // ===================== RICEF 6: Exchange Rate =====================
 
-// BuildExchangeRatePayload membentuk payload CurrencyExchangeRate untuk satu mata uang KMK.
-func BuildExchangeRatePayload(rec model.ExchangeRateRecord) (string, model.SAPExchangeRatePayload, error) {
+type ExchangeRateItemResult struct {
+	DocNo   string
+	Payload model.SAPExchangeRatePayload
+}
+
+// BuildExchangeRatePayloads membentuk payload CurrencyExchangeRate (termasuk pasangan balikan IDR -> USD jika USD).
+func BuildExchangeRatePayloads(rec model.ExchangeRateRecord) ([]ExchangeRateItemResult, error) {
 	ccy := strings.ToUpper(strings.TrimSpace(rec.CurrencyCode))
 	if ccy == "" {
-		return "", model.SAPExchangeRatePayload{}, fmt.Errorf("currency_code kosong")
+		return nil, fmt.Errorf("currency_code kosong")
 	}
 	validFrom := strings.TrimSpace(rec.ValidFrom)
 	if validFrom == "" {
 		validFrom = rec.CreatedAt.Format("2006-01-02")
 	}
-	unit := rec.Unit
-	if unit <= 0 {
-		unit = 1
+	rate := rec.RatePerUnit
+	if rate <= 0 {
+		unit := rec.Unit
+		if unit <= 0 {
+			unit = 1
+		}
+		rate = rec.Rate / float64(unit)
 	}
-	if rec.Rate <= 0 {
-		return "", model.SAPExchangeRatePayload{}, fmt.Errorf("kurs %s tidak valid: %.4f", ccy, rec.Rate)
+	if rate <= 0 {
+		return nil, fmt.Errorf("kurs %s tidak valid: %.4f", ccy, rate)
 	}
-	docNo := fmt.Sprintf("EXR-%s-%s", validFrom, ccy)
-	return docNo, model.SAPExchangeRatePayload{
-		ExchangeRateType:            envOr("FIN_EXRATE_TYPE", "M"),
-		SourceCurrency:              ccy,
-		TargetCurrency:              envOr("FIN_EXRATE_TARGET_CURRENCY", "IDR"),
-		ValidityStartDate:           validFrom,
-		ExchangeRate:                rec.Rate,
-		NumberOfSourceCurrencyUnits: unit,
-		NumberOfTargetCurrencyUnits: 1,
-	}, nil
+	// Rounding up (ceiling) ke atas sesuai arahan bisnis
+	finalRate := math.Ceil(rate)
+
+	targetCcy := envOr("FIN_EXRATE_TARGET_CURRENCY", "IDR")
+	exType := envOr("FIN_EXRATE_TYPE", "M")
+	quotation := envOr("FIN_EXRATE_QUOTATION", "D")
+
+	res := []ExchangeRateItemResult{
+		{
+			DocNo: fmt.Sprintf("EXR-%s-%s", validFrom, ccy),
+			Payload: model.SAPExchangeRatePayload{
+				ExchangeRateEffectiveDate:     validFrom,
+				ExchangeRateTypeForEdit:       exType,
+				SourceCurrencyForEdit:         ccy,
+				TargetCurrencyForEdit:         targetCcy,
+				ExchangeRateEffectiveDateFoEd: validFrom,
+				ExchangeRateQuotation:         quotation,
+				AbsoluteExchangeRate:          finalRate,
+			},
+		},
+	}
+
+	// Aturan khusus: jika ccy == USD dan target IDR, tambahkan 1 baris balikan IDR -> USD dengan rate yang sama
+	if ccy == "USD" && targetCcy == "IDR" {
+		res = append(res, ExchangeRateItemResult{
+			DocNo: fmt.Sprintf("EXR-%s-IDR-USD", validFrom),
+			Payload: model.SAPExchangeRatePayload{
+				ExchangeRateEffectiveDate:     validFrom,
+				ExchangeRateTypeForEdit:       exType,
+				SourceCurrencyForEdit:         "IDR",
+				TargetCurrencyForEdit:         "USD",
+				ExchangeRateEffectiveDateFoEd: validFrom,
+				ExchangeRateQuotation:         quotation,
+				AbsoluteExchangeRate:          finalRate,
+			},
+		})
+	}
+
+	return res, nil
+}
+
+// BuildExchangeRatePayload kompatibilitas single payload.
+func BuildExchangeRatePayload(rec model.ExchangeRateRecord) (string, model.SAPExchangeRatePayload, error) {
+	items, err := BuildExchangeRatePayloads(rec)
+	if err != nil {
+		return "", model.SAPExchangeRatePayload{}, err
+	}
+	return items[0].DocNo, items[0].Payload, nil
+}
+
+// BuildExchangeRateBatchPayload membentuk format OData v4 Batch JSON dengan dependsOn sekuensial.
+func BuildExchangeRateBatchPayload(recs []model.ExchangeRateRecord) (*model.SAPExchangeRateBatchRequest, error) {
+	var subReqs []model.SAPExchangeRateSubRequest
+	idx := 1
+	for _, rec := range recs {
+		items, err := BuildExchangeRatePayloads(rec)
+		if err != nil {
+			continue
+		}
+		for _, it := range items {
+			reqID := fmt.Sprintf("%d", idx)
+			var dependsOn []string
+			if idx > 1 {
+				dependsOn = []string{fmt.Sprintf("%d", idx-1)}
+			}
+			subReqs = append(subReqs, model.SAPExchangeRateSubRequest{
+				ID:        reqID,
+				DependsOn: dependsOn,
+				Method:    "POST",
+				URL:       "CurrencyExchangeRate",
+				Headers: map[string]string{
+					"content-type": "application/json",
+					"accept":       "application/json",
+				},
+				Body: it.Payload,
+			})
+			idx++
+		}
+	}
+	if len(subReqs) == 0 {
+		return nil, fmt.Errorf("tidak ada record kurs valid untuk dibentuk batch")
+	}
+	return &model.SAPExchangeRateBatchRequest{Requests: subReqs}, nil
 }
 
 // ExchangeRateQueueResult meringkas hasil antre kurs.
@@ -730,23 +812,25 @@ func (f *FinanceService) QueueExchangeRates(ctx context.Context, kmk string) (*E
 	}
 	res := &ExchangeRateQueueResult{KMKNumber: recs[0].KMKNumber}
 	for _, rec := range recs {
-		docNo, payload, err := BuildExchangeRatePayload(rec)
+		items, err := BuildExchangeRatePayloads(rec)
 		if err != nil {
 			res.Errors = append(res.Errors, err.Error())
 			continue
 		}
-		rawBytes, _ := json.Marshal(rec)
-		sapBytes, _ := json.Marshal(payload)
-		err = f.PGRepo.QueueDocument(ctx, model.Document{
-			DocType: model.DocTypeExchangeRate, DocumentNo: docNo, RawPayload: rawBytes, SAPPayload: sapBytes,
-		})
-		switch {
-		case errors.Is(err, repository.ErrAlreadyPosted):
-			res.Skipped = append(res.Skipped, docNo)
-		case err != nil:
-			res.Errors = append(res.Errors, fmt.Sprintf("%s: %v", docNo, err))
-		default:
-			res.Queued = append(res.Queued, docNo)
+		for _, it := range items {
+			rawBytes, _ := json.Marshal(rec)
+			sapBytes, _ := json.Marshal(it.Payload)
+			err = f.PGRepo.QueueDocument(ctx, model.Document{
+				DocType: model.DocTypeExchangeRate, DocumentNo: it.DocNo, RawPayload: rawBytes, SAPPayload: sapBytes,
+			})
+			switch {
+			case errors.Is(err, repository.ErrAlreadyPosted):
+				res.Skipped = append(res.Skipped, it.DocNo)
+			case err != nil:
+				res.Errors = append(res.Errors, fmt.Sprintf("%s: %v", it.DocNo, err))
+			default:
+				res.Queued = append(res.Queued, it.DocNo)
+			}
 		}
 	}
 	return res, nil
@@ -761,8 +845,18 @@ func ValidateAssetAcquisition(req *model.AssetAcquisitionRequest) error {
 	req.MasterFixedAsset = strings.TrimSpace(req.MasterFixedAsset)
 	req.FixedAsset = strings.TrimSpace(req.FixedAsset)
 	req.ParkedBy = strings.TrimSpace(req.ParkedBy)
-	if req.Reference == "" || len(req.Reference) > 50 {
-		errs = append(errs, "reference wajib diisi (maksimal 50 karakter)")
+	req.DocumentHeaderText = strings.TrimSpace(req.DocumentHeaderText)
+	req.ItemText = strings.TrimSpace(req.ItemText)
+	if req.Reference == "" {
+		errs = append(errs, "reference wajib diisi")
+	} else if len(req.Reference) > 18 {
+		errs = append(errs, "reference maksimal 18 karakter")
+	}
+	if len(req.ItemText) > 50 {
+		errs = append(errs, "item_text maksimal 50 karakter")
+	}
+	if len(req.DocumentHeaderText) > 100 {
+		errs = append(errs, "document_header_text maksimal 100 karakter")
 	}
 	if req.CompanyCode == "" {
 		req.CompanyCode = DefaultCompanyCode()
@@ -799,20 +893,54 @@ func ValidateAssetAcquisition(req *model.AssetAcquisitionRequest) error {
 	return nil
 }
 
-// BuildAssetAcquisitionPayload membentuk parameter action SAP__self.Post.
+// BuildAssetAcquisitionPayload membentuk parameter action FixedAssetAcquisition/SAP__self.Post (OData V4)
+// dengan struktur deep ledger 100% sesuai mapping dokumen Ricef 8 Mapping Post SAP.xlsx.
 func BuildAssetAcquisitionPayload(a model.AssetAcquisition) model.SAPAssetAcquisitionPayload {
+	hdrText := strings.TrimSpace(a.DocumentHeaderText)
+	if hdrText == "" {
+		hdrText = truncateRunes(a.ItemText, 25)
+	}
 	return model.SAPAssetAcquisitionPayload{
+		ReferenceDocumentItem:        "1",
+		BusinessTransactionType:      "RA10",
 		CompanyCode:                  a.CompanyCode,
 		MasterFixedAsset:             a.MasterFixedAsset,
 		FixedAsset:                   a.FixedAsset,
 		DocumentDate:                 a.DocumentDate,
 		PostingDate:                  a.PostingDate,
 		AssetValueDate:               a.AssetValueDate,
-		AcqnAmtInTransactionCurrency: round2(a.Amount),
+		DebitCreditCode:              "S",
+		FixedAssetYearOfAcqnCode:     "2",
+		DocumentReferenceID:          "",
+		AccountingDocumentHeaderText: hdrText,
 		TransactionCurrency:          a.Currency,
-		OffsettingAccount:            a.OffsettingAccount,
-		DocumentReferenceID:          truncateRunes(a.Reference, 16),
+		AcqnAmtInTransactionCurrency: round2(a.Amount),
+		QuantityInBaseUnit:           1,
+		BaseUnitSAPCode:              "ST",
+		BaseUnitISOCode:              "PCE",
+		AccountingDocumentType:       "AA",
+		TradingPartner:               "",
+		AssignmentReference:          truncateRunes(a.Reference, 18),
 		DocumentItemText:             truncateRunes(a.ItemText, 50),
+		OffsettingAccount:            a.OffsettingAccount,
+		PartnerCompanyCode:           "",
+		PartnerMasterFixedAsset:      "",
+		PartnerFixedAsset:            "",
+		Ledger: []model.SAPAssetAcqLedger{
+			{
+				Ledger: "0L",
+				Valuation: []model.SAPAssetAcqValuation{
+					{AssetDepreciationArea: "01"},
+					{AssetDepreciationArea: "15"},
+				},
+			},
+			{
+				Ledger: "2L",
+				Valuation: []model.SAPAssetAcqValuation{
+					{AssetDepreciationArea: "32"},
+				},
+			},
+		},
 	}
 }
 
@@ -902,10 +1030,10 @@ func (f *FinanceService) EditAssetAcquisition(ctx context.Context, id uuid.UUID,
 		func(ctx context.Context, tx pgx.Tx, a *model.AssetAcquisition) error {
 			if _, err := tx.Exec(ctx, `
 				UPDATE asset_acquisitions SET company_code = $2, master_fixed_asset = $3, fixed_asset = $4, document_date = $5,
-					posting_date = $6, asset_value_date = $7, amount = $8, currency = $9, offsetting_account = $10, item_text = $11,
-					status = 'PARKED', parked_by = $12, error_message = NULL, rejected_by = NULL, reject_reason = NULL, updated_at = NOW()
+					posting_date = $6, asset_value_date = $7, amount = $8, currency = $9, offsetting_account = $10, item_text = $11, document_header_text = $12,
+					status = 'PARKED', parked_by = $13, error_message = NULL, rejected_by = NULL, reject_reason = NULL, updated_at = NOW()
 				WHERE id = $1`, a.ID, req.CompanyCode, req.MasterFixedAsset, req.FixedAsset, req.DocumentDate, req.PostingDate,
-				req.AssetValueDate, req.Amount, req.Currency, req.OffsettingAccount, req.ItemText, by); err != nil {
+				req.AssetValueDate, req.Amount, req.Currency, req.OffsettingAccount, req.ItemText, req.DocumentHeaderText, by); err != nil {
 				return err
 			}
 			_, err := tx.Exec(ctx, `DELETE FROM asset_acquisition_prints WHERE acquisition_id = $1`, a.ID)

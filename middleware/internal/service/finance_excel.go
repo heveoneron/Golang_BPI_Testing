@@ -793,7 +793,34 @@ type SupplierInvoiceView struct {
 	UpdatedAt            string  `json:"updated_at"`
 }
 
-func (f *FinanceService) ListSupplierInvoices(ctx context.Context, limit int) ([]SupplierInvoiceView, error) {
+func (f *FinanceService) ListSupplierInvoices(ctx context.Context, batchID int64, limit int) ([]SupplierInvoiceView, error) {
+	reqs, err := f.PGRepo.ListReimbursementRequestsByBatch(ctx, batchID, limit)
+	if err == nil && len(reqs) > 0 {
+		out := make([]SupplierInvoiceView, 0, len(reqs))
+		for _, r := range reqs {
+			out = append(out, SupplierInvoiceView{
+				InvoiceRef:           r.TransactionID,
+				DocCategory:          r.DocType,
+				EmployeeID:           r.EmployeeID,
+				EmployeeName:         r.EmployeeName,
+				PolicyOrTripType:     r.PolicyOrTripType,
+				BenefitOrDestination: r.BenefitOrDestination,
+				ItemText:             r.DescriptionOrNotes,
+				GLAccount:            r.GLAccount,
+				CostCenter:           r.CostCenter,
+				InvoicingParty:       r.EmployeeID,
+				DocumentDate:         r.EffectiveDate,
+				GrossAmount:          fmt.Sprintf("%.2f", r.GrossAmount),
+				Currency:             r.Currency,
+				Status:               r.Status,
+				SAPDocumentNo:        r.SAPDocumentNo,
+				ErrorMessage:         r.ErrorMessage,
+				UpdatedAt:            r.UpdatedAt.Format(time.RFC3339),
+			})
+		}
+		return out, nil
+	}
+
 	docs, err := f.PGRepo.ListDocumentsByType(ctx, model.DocTypeSupplierInvoice, limit)
 	if err != nil {
 		return nil, err

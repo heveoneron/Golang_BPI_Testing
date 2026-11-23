@@ -60,7 +60,11 @@ CREATE TABLE IF NOT EXISTS sap_payment_proposals (
     amount NUMERIC(23, 2),
     currency VARCHAR(5),
     raw JSONB NOT NULL,
-    synced_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+    synced_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
+    is_generated_btmu BOOLEAN NOT NULL DEFAULT FALSE,
+    generated_btmu_at TIMESTAMP WITH TIME ZONE,
+    is_generated_bri BOOLEAN NOT NULL DEFAULT FALSE,
+    generated_bri_at TIMESTAMP WITH TIME ZONE
 );
 CREATE INDEX IF NOT EXISTS idx_payment_run ON sap_payment_proposals(payment_run_date, payment_run_id);
 

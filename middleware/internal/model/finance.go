@@ -221,16 +221,21 @@ type GLDocumentLineItemDetail struct {
 }
 
 type PaymentProposal struct {
-	RecordKey       string          `json:"record_key"`
-	PaymentRunID    string          `json:"payment_run_id"`
-	PaymentRunDate  *string         `json:"payment_run_date"`
-	CompanyCode     string          `json:"company_code"`
-	Supplier        string          `json:"supplier"`
-	PaymentDocument string          `json:"payment_document"`
-	Amount          float64         `json:"amount"`
-	Currency        string          `json:"currency"`
-	Raw             json.RawMessage `json:"raw,omitempty" swaggertype:"object"`
-	SyncedAt        time.Time       `json:"synced_at"`
+	RecordKey          string          `json:"record_key"`
+	PaymentRunID       string          `json:"payment_run_id"`
+	PaymentRunDate     *string         `json:"payment_run_date"`
+	CompanyCode        string          `json:"company_code"`
+	Supplier           string          `json:"supplier"`
+	PaymentDocument    string          `json:"payment_document"`
+	AccountingDocument string          `json:"accounting_document"`
+	Amount             float64         `json:"amount"`
+	Currency           string          `json:"currency"`
+	IsGeneratedBTMU    bool            `json:"is_generated_btmu"`
+	GeneratedBTMUAt    *time.Time      `json:"generated_btmu_at,omitempty"`
+	IsGeneratedBRI     bool            `json:"is_generated_bri"`
+	GeneratedBRIAt     *time.Time      `json:"generated_bri_at,omitempty"`
+	Raw                json.RawMessage `json:"raw,omitempty" swaggertype:"object"`
+	SyncedAt           time.Time       `json:"synced_at"`
 }
 
 type FixedAsset struct {
@@ -257,13 +262,26 @@ type SyncResult struct {
 // ===================== RICEF 6: Exchange Rate =====================
 
 type SAPExchangeRatePayload struct {
-	ExchangeRateType            string  `json:"ExchangeRateType"`
-	SourceCurrency              string  `json:"SourceCurrency"`
-	TargetCurrency              string  `json:"TargetCurrency"`
-	ValidityStartDate           string  `json:"ValidityStartDate"`
-	ExchangeRate                float64 `json:"ExchangeRate"`
-	NumberOfSourceCurrencyUnits int     `json:"NumberOfSourceCurrencyUnits"`
-	NumberOfTargetCurrencyUnits int     `json:"NumberOfTargetCurrencyUnits"`
+	ExchangeRateEffectiveDate     string  `json:"ExchangeRateEffectiveDate"`
+	ExchangeRateTypeForEdit       string  `json:"ExchangeRateTypeForEdit"`
+	SourceCurrencyForEdit         string  `json:"SourceCurrencyForEdit"`
+	TargetCurrencyForEdit         string  `json:"TargetCurrencyForEdit"`
+	ExchangeRateEffectiveDateFoEd string  `json:"ExchangeRateEffectiveDateFoEd"`
+	ExchangeRateQuotation         string  `json:"ExchangeRateQuotation"`
+	AbsoluteExchangeRate          float64 `json:"AbsoluteExchangeRate"`
+}
+
+type SAPExchangeRateBatchRequest struct {
+	Requests []SAPExchangeRateSubRequest `json:"requests"`
+}
+
+type SAPExchangeRateSubRequest struct {
+	ID        string                 `json:"id"`
+	DependsOn []string               `json:"dependsOn,omitempty"`
+	Method    string                 `json:"method"`
+	URL       string                 `json:"url"`
+	Headers   map[string]string      `json:"headers"`
+	Body      SAPExchangeRatePayload `json:"body"`
 }
 
 // ===================== RICEF 7: Supplier Invoice (Excel) =====================
@@ -510,60 +528,92 @@ type MaximoExport struct {
 // ===================== RICEF 8: Asset Acquisition =====================
 
 type AssetAcquisitionRequest struct {
-	Reference         string  `json:"reference" example:"AQ-2026-0001"`
-	CompanyCode       string  `json:"company_code" example:"5110"`
-	MasterFixedAsset  string  `json:"master_fixed_asset" example:"50000000"`
-	FixedAsset        string  `json:"fixed_asset" example:"0"`
-	DocumentDate      string  `json:"document_date" example:"2026-11-05"`
-	PostingDate       string  `json:"posting_date" example:"2026-11-05"`
-	AssetValueDate    string  `json:"asset_value_date" example:"2026-11-05"`
-	Amount            float64 `json:"amount" example:"250000000"`
-	Currency          string  `json:"currency" example:"IDR"`
-	OffsettingAccount string  `json:"offsetting_account" example:"199999"`
-	ItemText          string  `json:"item_text" example:"Pengakuan aset pompa"`
-	ParkedBy          string  `json:"parked_by" example:"finance01"`
+	Reference          string  `json:"reference" example:"AQ-2026-0001"`
+	CompanyCode        string  `json:"company_code" example:"5110"`
+	MasterFixedAsset   string  `json:"master_fixed_asset" example:"50000000"`
+	FixedAsset         string  `json:"fixed_asset" example:"0"`
+	DocumentDate       string  `json:"document_date" example:"2026-11-05"`
+	PostingDate        string  `json:"posting_date" example:"2026-11-05"`
+	AssetValueDate     string  `json:"asset_value_date" example:"2026-11-05"`
+	Amount             float64 `json:"amount" example:"250000000"`
+	Currency           string  `json:"currency" example:"IDR"`
+	OffsettingAccount  string  `json:"offsetting_account" example:"121112"`
+	ItemText           string  `json:"item_text" example:"Pengakuan aset pompa"`
+	DocumentHeaderText string  `json:"document_header_text" example:"Pengakuan aset proyek"`
+	ParkedBy           string  `json:"parked_by" example:"finance01"`
 }
 
 type AssetAcquisition struct {
-	ID                uuid.UUID  `json:"id"`
-	Reference         string     `json:"reference"`
-	CompanyCode       string     `json:"company_code"`
-	MasterFixedAsset  string     `json:"master_fixed_asset"`
-	FixedAsset        string     `json:"fixed_asset"`
-	DocumentDate      string     `json:"document_date"`
-	PostingDate       string     `json:"posting_date"`
-	AssetValueDate    string     `json:"asset_value_date"`
-	Amount            float64    `json:"amount"`
-	Currency          string     `json:"currency"`
-	OffsettingAccount string     `json:"offsetting_account"`
-	ItemText          string     `json:"item_text"`
-	Status            string     `json:"status"` // PARKED, APPROVED, POSTED, FAILED, REJECTED
-	ParkedBy          string     `json:"parked_by"`
-	ApprovedBy        string     `json:"approved_by,omitempty"`
-	ApprovedAt        *time.Time `json:"approved_at,omitempty"`
-	RejectedBy        string     `json:"rejected_by,omitempty"`
-	RejectReason      string     `json:"reject_reason,omitempty"`
-	SAPDocumentNo     string     `json:"sap_document_no,omitempty"`
-	ErrorMessage      string     `json:"error_message,omitempty"`
-	CreatedAt         time.Time  `json:"created_at"`
-	UpdatedAt         time.Time  `json:"updated_at"`
-	PrintedAt         *time.Time `json:"printed_at,omitempty"` // terakhir Print Form dicetak; syarat Approve/Reject
+	ID                 uuid.UUID  `json:"id"`
+	Reference          string     `json:"reference"`
+	CompanyCode        string     `json:"company_code"`
+	MasterFixedAsset   string     `json:"master_fixed_asset"`
+	FixedAsset         string     `json:"fixed_asset"`
+	DocumentDate       string     `json:"document_date"`
+	PostingDate        string     `json:"posting_date"`
+	AssetValueDate     string     `json:"asset_value_date"`
+	Amount             float64    `json:"amount"`
+	Currency           string     `json:"currency"`
+	OffsettingAccount  string     `json:"offsetting_account"`
+	ItemText           string     `json:"item_text"`
+	DocumentHeaderText string     `json:"document_header_text"`
+	Status             string     `json:"status"` // PARKED, APPROVED, POSTED, FAILED, REJECTED
+	ParkedBy           string     `json:"parked_by"`
+	ApprovedBy         string     `json:"approved_by,omitempty"`
+	ApprovedAt         *time.Time `json:"approved_at,omitempty"`
+	RejectedBy         string     `json:"rejected_by,omitempty"`
+	RejectReason       string     `json:"reject_reason,omitempty"`
+	SAPDocumentNo      string     `json:"sap_document_no,omitempty"`
+	ErrorMessage       string     `json:"error_message,omitempty"`
+	CreatedAt          time.Time  `json:"created_at"`
+	UpdatedAt          time.Time  `json:"updated_at"`
+	PrintedAt          *time.Time `json:"printed_at,omitempty"` // terakhir Print Form dicetak; syarat Approve/Reject
 }
 
-// SAPAssetAcquisitionPayload adalah parameter action FixedAssetAcquisition/SAP__self.Post (OData V4).
-// Nama field perlu diverifikasi terhadap $metadata tenant.
+// SAPAssetAcquisitionPayload mengikuti spesifikasi mapping dokumen Ricef 8 Mapping Post SAP.xlsx (OData v2/v4 deep insert).
 type SAPAssetAcquisitionPayload struct {
-	CompanyCode                  string  `json:"CompanyCode"`
-	MasterFixedAsset             string  `json:"MasterFixedAsset"`
-	FixedAsset                   string  `json:"FixedAsset"`
-	DocumentDate                 string  `json:"DocumentDate"`
-	PostingDate                  string  `json:"PostingDate"`
-	AssetValueDate               string  `json:"AssetValueDate"`
-	AcqnAmtInTransactionCurrency float64 `json:"AcqnAmtInTransactionCurrency"`
-	TransactionCurrency          string  `json:"TransactionCurrency"`
-	OffsettingAccount            string  `json:"OffsettingAccount"`
-	DocumentReferenceID          string  `json:"DocumentReferenceID"`
-	DocumentItemText             string  `json:"DocumentItemText,omitempty"`
+	ReferenceDocumentItem        string              `json:"ReferenceDocumentItem"`
+	BusinessTransactionType      string              `json:"BusinessTransactionType"`
+	CompanyCode                  string              `json:"CompanyCode"`
+	MasterFixedAsset             string              `json:"MasterFixedAsset"`
+	FixedAsset                   string              `json:"FixedAsset"`
+	DocumentDate                 string              `json:"DocumentDate"`
+	PostingDate                  string              `json:"PostingDate"`
+	AssetValueDate               string              `json:"AssetValueDate"`
+	DebitCreditCode              string              `json:"DebitCreditCode"`
+	FixedAssetYearOfAcqnCode     string              `json:"FixedAssetYearOfAcqnCode"`
+	DocumentReferenceID          string              `json:"DocumentReferenceID"`
+	AccountingDocumentHeaderText string              `json:"AccountingDocumentHeaderText"`
+	TransactionCurrency          string              `json:"TransactionCurrency"`
+	AcqnAmtInTransactionCurrency float64             `json:"AcqnAmtInTransactionCurrency"`
+	QuantityInBaseUnit           int                 `json:"QuantityInBaseUnit"`
+	BaseUnitSAPCode              string              `json:"BaseUnitSAPCode"`
+	BaseUnitISOCode              string              `json:"BaseUnitISOCode"`
+	AccountingDocumentType       string              `json:"AccountingDocumentType"`
+	TradingPartner               string              `json:"TradingPartner"`
+	AssignmentReference          string              `json:"AssignmentReference"`
+	DocumentItemText             string              `json:"DocumentItemText"`
+	OffsettingAccount            string              `json:"OffsettingAccount"`
+	PartnerCompanyCode           string              `json:"PartnerCompanyCode"`
+	PartnerMasterFixedAsset      string              `json:"PartnerMasterFixedAsset"`
+	PartnerFixedAsset            string              `json:"PartnerFixedAsset"`
+	Ledger                       []SAPAssetAcqLedger `json:"_Ledger"`
+}
+
+type SAPAssetAcqLedger struct {
+	Ledger    string                 `json:"Ledger"`
+	Valuation []SAPAssetAcqValuation `json:"_Valuation"`
+}
+
+type SAPAssetAcqValuation struct {
+	AssetDepreciationArea string `json:"AssetDepreciationArea"`
+}
+
+type MasterOffsettingAccount struct {
+	AccountNo   string    `json:"account_no"`
+	Description string    `json:"description"`
+	IsActive    bool      `json:"is_active"`
+	CreatedAt   time.Time `json:"created_at"`
 }
 
 // ApprovalRequest dipakai untuk approve / reject parking aset.

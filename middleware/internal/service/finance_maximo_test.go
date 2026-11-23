@@ -1,11 +1,15 @@
 package service
 
 import (
+	"context"
+	"os"
 	"strings"
 	"testing"
 
 	"golang-bpi-testing/internal/model"
 	"golang-bpi-testing/internal/repository"
+
+	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 func glItem(doc, line, docType, gl, cc, pc, supplier, dc string, amount float64, raw string, text string) model.GLLineItem {
@@ -55,22 +59,26 @@ func TestBuildMxInvoiceFromGL_InvoiceSheet(t *testing.T) {
 
 func TestBuildMxInvoiceFromGL_JournalSheet(t *testing.T) {
 	items := []model.GLLineItem{
-		glItem("10000012", "000002", "SA", "141000", "", "", "", "H", -1500, `{"AmountInGlobalCurrency":"-150"}`, ""),
-		glItem("10000012", "000001", "SA", "513043", "10081", "P2000", "", "S", 1000, `{"AmountInGlobalCurrency":"100","GlobalCurrency":"USD"}`, "Bearing"),
-		glItem("10000012", "000003", "SA", "513044", "10081", "", "", "S", 500, `{"AmountInGlobalCurrency":"50"}`, ""),
+		glItem("10000012", "000001", "SA", "513043", "10081", "P2000", "", "S", 1000, `{"AccountingDocumentItem":"1","AmountInGlobalCurrency":"100","GlobalCurrency":"USD"}`, "Bearing"),
+		glItem("10000012", "000002", "SA", "141000", "", "", "", "H", -1500, `{"AccountingDocumentItem":"2","AmountInGlobalCurrency":"-150"}`, ""), // Cost center kosong -> dilewati
+		glItem("10000012", "000003", "SA", "513044", "10081", "", "", "S", 500, `{"AccountingDocumentItem":"3","AmountInGlobalCurrency":"50"}`, ""),
 	}
 	msg, err := BuildMxInvoiceFromGL(repository.MaximoSourceJournal, items)
 	if err != nil {
 		t.Fatal(err)
 	}
-	r := msg.Rows[0]
-	if r.InvoiceType != "JOURNAL" || r.LineCost != 150 || r.UnitCost != 150 || r.InvoiceQty != 1 || r.InvoiceLineNum != 1 ||
-		r.ItemNum != "1" || r.GLDebitAcct != "513043" || r.BudgetCode != "10081" || r.BudgetNum != "100812026" ||
-		r.SiteID != "P2000" || r.Vendor != "" || r.InvoiceDesc != "Bearing" || r.CostLineNum != "10000012" || r.TransSeq != 0 || r.CurrencyCode != "USD" {
-		t.Errorf("unexpected journal row %+v", r)
+	if len(msg.Rows) != 2 {
+		t.Fatalf("expected 2 journal rows (only lines with non-blank Cost Center), got %d", len(msg.Rows))
 	}
-	if len(msg.Warnings) != 0 {
-		t.Errorf("no warnings expected: %v", msg.Warnings)
+	r1 := msg.Rows[0]
+	if r1.InvoiceType != "JOURNAL" || r1.LineCost != 100 || r1.UnitCost != 100 || r1.InvoiceQty != 1 || r1.InvoiceLineNum != 1 ||
+		r1.ItemNum != "1" || r1.GLDebitAcct != "513043" || r1.BudgetCode != "10081" || r1.BudgetNum != "100812026" ||
+		r1.SiteID != "P2000" || r1.Vendor != "" || r1.InvoiceDesc != "Bearing" || r1.CostLineNum != "10000012" || r1.TransSeq != 0 || r1.CurrencyCode != "USD" {
+		t.Errorf("unexpected journal row 1: %+v", r1)
+	}
+	r2 := msg.Rows[1]
+	if r2.InvoiceType != "JOURNAL" || r2.LineCost != 50 || r2.InvoiceLineNum != 2 || r2.ItemNum != "3" || r2.GLDebitAcct != "513044" {
+		t.Errorf("unexpected journal row 2: %+v", r2)
 	}
 }
 
@@ -78,10 +86,6 @@ func TestBuildMxInvoiceFromGL_Errors(t *testing.T) {
 	noAP := []model.GLLineItem{glItem("1", "1", "KR", "516044", "60001", "P1", "", "S", 1, `{}`, "")}
 	if _, err := BuildMxInvoiceFromGL(repository.MaximoSourceInvoice, noAP); err == nil {
 		t.Error("invoice without supplier line must fail")
-	}
-	noCC := []model.GLLineItem{glItem("2", "1", "SA", "516044", "", "P1", "", "S", 1, `{}`, "")}
-	if _, err := BuildMxInvoiceFromGL(repository.MaximoSourceJournal, noCC); err == nil {
-		t.Error("journal without cost center line must fail")
 	}
 	msg, err := BuildMxInvoiceFromGL(repository.MaximoSourceInvoice, []model.GLLineItem{glItem("3", "1", "KR", "211001", "", "", "V1", "H", -10, `{}`, "")})
 	if err != nil || msg.Rows[0].SiteID != "BTNG" || msg.Rows[0].LineCost != 10 || len(msg.Warnings) != 2 {
@@ -100,3 +104,69 @@ func TestMxInvoiceInsertSQL_MatchesMaximoColumns(t *testing.T) {
 		t.Errorf("expected exactly 33 parameters: %s", sql)
 	}
 }
+
+func TestInspectDoc100000001(t *testing.T) {
+	ctx := context.Background()
+	connStr := os.Getenv("PG_CONN_STRING")
+	if connStr == "" {
+		connStr = "postgres://postgres:postgres123@localhost:5432/bpi_middleware_db?sslmode=disable"
+	}
+	pool, err := pgxpool.New(ctx, connStr)
+	if err != nil {
+		t.Skipf("cannot connect to db: %v", err)
+	}
+	repo := repository.NewPostgresRepository(pool)
+	order, docs, err := repo.ListGLDocumentsForExport(ctx, repository.MaximoSourceJournal, []string{"SA"}, 10, true, "100000001")
+	if err != nil {
+		t.Fatalf("query error: %v", err)
+	}
+	if len(order) == 0 {
+		t.Skip("doc 100000001 not found")
+	}
+	msg, err := BuildMxInvoiceFromGL(repository.MaximoSourceJournal, docs[order[0]])
+	if err != nil {
+		t.Fatalf("build error: %v", err)
+	}
+	t.Logf("Doc %s generated %d rows (only lines with non-blank Cost Center):", order[0], len(msg.Rows))
+	for i, r := range msg.Rows {
+		t.Logf("Row [%d]: InvNum: %s, LineNum: %d, ItemNum: %s, GLDebit: %s, Cost: %.2f, Desc: %q, Site: %s, BudgetCode: %s, BudgetNum: %s",
+			i+1, r.InvoiceNum, r.InvoiceLineNum, r.ItemNum, r.GLDebitAcct, r.LineCost, r.InvoiceDesc, r.SiteID, r.BudgetCode, r.BudgetNum)
+	}
+	if len(msg.Rows) != 1 {
+		t.Errorf("expected 1 row with non-blank Cost Center for 100000001, got %d", len(msg.Rows))
+	}
+}
+
+func TestInspectDoc100000003(t *testing.T) {
+	ctx := context.Background()
+	connStr := os.Getenv("PG_CONN_STRING")
+	if connStr == "" {
+		connStr = "postgres://postgres:postgres123@localhost:5432/bpi_middleware_db?sslmode=disable"
+	}
+	pool, err := pgxpool.New(ctx, connStr)
+	if err != nil {
+		t.Skipf("cannot connect to db: %v", err)
+	}
+	repo := repository.NewPostgresRepository(pool)
+	order, docs, err := repo.ListGLDocumentsForExport(ctx, repository.MaximoSourceJournal, []string{"SA"}, 10, true, "100000003")
+	if err != nil {
+		t.Fatalf("query error: %v", err)
+	}
+	if len(order) == 0 {
+		t.Skip("doc 100000003 not found")
+	}
+	msg, err := BuildMxInvoiceFromGL(repository.MaximoSourceJournal, docs[order[0]])
+	if err != nil {
+		t.Fatalf("build error: %v", err)
+	}
+	t.Logf("Doc %s generated %d rows:", order[0], len(msg.Rows))
+	for i, r := range msg.Rows {
+		t.Logf("Row [%d]: InvNum: %s, LineNum: %d, ItemNum: %s, GLDebit: %s, Cost: %.2f, Desc: %q, Site: %s, BudgetCode: %s, BudgetNum: %s",
+			i+1, r.InvoiceNum, r.InvoiceLineNum, r.ItemNum, r.GLDebitAcct, r.LineCost, r.InvoiceDesc, r.SiteID, r.BudgetCode, r.BudgetNum)
+	}
+	if len(msg.Rows) != 2 {
+		t.Errorf("expected 2 rows for 100000003 (both have Cost Center 10201), got %d", len(msg.Rows))
+	}
+}
+
+

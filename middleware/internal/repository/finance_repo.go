@@ -661,31 +661,32 @@ func (r *PostgresRepository) ListGLDocumentHeaders(ctx context.Context, f GLLine
 	}
 	rows, err := r.Pool.Query(ctx, `
 		SELECT 
-			COALESCE(company_code, ''),
-			COALESCE(fiscal_year, ''),
-			COALESCE(accounting_document, ''),
-			COALESCE(MAX(transaction_currency), 'IDR'),
-			COALESCE(MAX(raw->>'FiscalPeriod'), ''),
-			COALESCE(TO_CHAR(MAX(posting_date), 'DD/MM/YYYY'), ''),
-			COALESCE(TO_CHAR(MAX(document_date), 'DD/MM/YYYY'), ''),
-			COALESCE(MAX(accounting_document_type), ''),
-			COALESCE(MAX(COALESCE(raw->>'AccountingDocumentHeaderText', '')), ''),
-			COALESCE(MAX(COALESCE(raw->>'Reference', raw->>'DocumentReferenceID', '')), ''),
-			COALESCE(MAX(COALESCE(raw->>'AccountingDocCreatedByUser', raw->>'CreatedByUser', '')), ''),
-			COALESCE(MAX(COALESCE(raw->>'CreationDateTime', '')), ''),
-			MAX(synced_at) AS synced_at,
-			COALESCE(MAX(COALESCE(raw->>'FlaggingSendToMaximo', 'X')), 'X') AS flagging_send_to_maximo,
-			COALESCE(MAX(COALESCE(raw->>'TimeStampSendToMaximo', '')), '') AS time_stamp_send_to_maximo,
+			COALESCE(g.company_code, ''),
+			COALESCE(g.fiscal_year, ''),
+			COALESCE(g.accounting_document, ''),
+			COALESCE(MAX(g.transaction_currency), 'IDR'),
+			COALESCE(MAX(g.raw->>'FiscalPeriod'), ''),
+			COALESCE(TO_CHAR(MAX(g.posting_date), 'DD/MM/YYYY'), ''),
+			COALESCE(TO_CHAR(MAX(g.document_date), 'DD/MM/YYYY'), ''),
+			COALESCE(MAX(g.accounting_document_type), ''),
+			COALESCE(MAX(COALESCE(g.raw->>'AccountingDocumentHeaderText', '')), ''),
+			COALESCE(MAX(COALESCE(g.raw->>'Reference', g.raw->>'DocumentReferenceID', '')), ''),
+			COALESCE(MAX(COALESCE(g.raw->>'AccountingDocCreatedByUser', g.raw->>'CreatedByUser', '')), ''),
+			COALESCE(MAX(COALESCE(g.raw->>'CreationDateTime', '')), ''),
+			MAX(g.synced_at) AS synced_at,
+			COALESCE(MAX(CASE WHEN mex.status = 'EXPORTED' THEN 'Y' ELSE COALESCE(g.raw->>'FlaggingSendToMaximo', 'X') END), 'X') AS flagging_send_to_maximo,
+			COALESCE(MAX(CASE WHEN mex.status = 'EXPORTED' THEN TO_CHAR(mex.updated_at, 'YYYY-MM-DD HH24:MI:SS') ELSE COALESCE(g.raw->>'TimeStampSendToMaximo', '') END), '') AS time_stamp_send_to_maximo,
 			COUNT(*)::int AS item_count,
-			COALESCE(SUM(amount_in_company_code_currency), 0)::float8 AS total_amount
-		FROM sap_gl_line_items
-		WHERE ($1 = '' OR company_code = $1)
-		  AND ($2 = '' OR posting_date >= NULLIF($2, '')::date)
-		  AND ($3 = '' OR posting_date <= NULLIF($3, '')::date)
-		  AND (COALESCE(cardinality($4::text[]), 0) = 0 OR accounting_document_type = ANY($4))
-		  AND ($5 = '' OR accounting_document ILIKE '%' || $5 || '%' OR gl_account ILIKE '%' || $5 || '%' OR document_item_text ILIKE '%' || $5 || '%')
-		GROUP BY company_code, fiscal_year, accounting_document
-		ORDER BY MAX(posting_date) DESC NULLS LAST, accounting_document DESC
+			COALESCE(SUM(g.amount_in_company_code_currency), 0)::float8 AS total_amount
+		FROM sap_gl_line_items g
+		LEFT JOIN maximo_invoice_exports mex ON mex.source_key = (g.company_code || '/' || g.fiscal_year || '/' || g.accounting_document) AND mex.status = 'EXPORTED'
+		WHERE ($1 = '' OR g.company_code = $1)
+		  AND ($2 = '' OR g.posting_date >= NULLIF($2, '')::date)
+		  AND ($3 = '' OR g.posting_date <= NULLIF($3, '')::date)
+		  AND (COALESCE(cardinality($4::text[]), 0) = 0 OR g.accounting_document_type = ANY($4))
+		  AND ($5 = '' OR g.accounting_document ILIKE '%' || $5 || '%' OR g.gl_account ILIKE '%' || $5 || '%' OR g.document_item_text ILIKE '%' || $5 || '%')
+		GROUP BY g.company_code, g.fiscal_year, g.accounting_document
+		ORDER BY MAX(g.posting_date) DESC NULLS LAST, g.accounting_document DESC
 		LIMIT $6
 	`, f.CompanyCode, f.FromDate, f.ToDate, f.DocTypes, f.Search, f.Limit)
 	if err != nil {
@@ -789,16 +790,24 @@ func (r *PostgresRepository) UpsertPaymentProposals(ctx context.Context, items [
 			runDate = nullIfEmpty(*p.PaymentRunDate)
 		}
 		batch.Queue(`
-			INSERT INTO sap_payment_proposals (record_key, payment_run_id, payment_run_date, company_code, supplier, payment_document, amount, currency, raw, synced_at)
-			VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,NOW())
+			INSERT INTO sap_payment_proposals (record_key, payment_run_id, payment_run_date, company_code, supplier, payment_document, accounting_document, amount, currency, raw, synced_at)
+			VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,NOW())
 			ON CONFLICT (record_key) DO UPDATE SET
 				payment_run_id = EXCLUDED.payment_run_id, payment_run_date = EXCLUDED.payment_run_date,
 				company_code = EXCLUDED.company_code, supplier = EXCLUDED.supplier,
-				payment_document = EXCLUDED.payment_document, amount = EXCLUDED.amount,
-				currency = EXCLUDED.currency, raw = EXCLUDED.raw, synced_at = NOW()
-		`, p.RecordKey, p.PaymentRunID, runDate, p.CompanyCode, p.Supplier, p.PaymentDocument, p.Amount, p.Currency, p.Raw)
+				payment_document = EXCLUDED.payment_document, accounting_document = EXCLUDED.accounting_document,
+				amount = EXCLUDED.amount, currency = EXCLUDED.currency, raw = EXCLUDED.raw, synced_at = NOW()
+		`, p.RecordKey, p.PaymentRunID, runDate, p.CompanyCode, p.Supplier, p.PaymentDocument, p.AccountingDocument, p.Amount, p.Currency, p.Raw)
 	}
 	return execBatch(ctx, r, batch, len(items))
+}
+
+func (r *PostgresRepository) TruncatePaymentProposals(ctx context.Context) error {
+	if r.Pool == nil {
+		return fmt.Errorf("postgres pool not available")
+	}
+	_, err := r.Pool.Exec(ctx, `TRUNCATE sap_payment_proposals`)
+	return err
 }
 
 func (r *PostgresRepository) ListPaymentProposals(ctx context.Context, search string, limit int) ([]model.PaymentProposal, error) {
@@ -810,9 +819,11 @@ func (r *PostgresRepository) ListPaymentProposals(ctx context.Context, search st
 	}
 	rows, err := r.Pool.Query(ctx, `
 		SELECT record_key, COALESCE(payment_run_id, ''), TO_CHAR(payment_run_date, 'YYYY-MM-DD'), COALESCE(company_code, ''),
-		       COALESCE(supplier, ''), COALESCE(payment_document, ''), COALESCE(amount, 0)::float8, COALESCE(currency, ''), raw, synced_at
+		       COALESCE(supplier, ''), COALESCE(payment_document, ''), COALESCE(accounting_document, ''), COALESCE(amount, 0)::float8, COALESCE(currency, ''),
+		       COALESCE(is_generated_btmu, FALSE), generated_btmu_at, COALESCE(is_generated_bri, FALSE), generated_bri_at,
+		       raw, synced_at
 		FROM sap_payment_proposals
-		WHERE ($1 = '' OR payment_run_id ILIKE '%' || $1 || '%' OR supplier ILIKE '%' || $1 || '%' OR payment_document ILIKE '%' || $1 || '%')
+		WHERE ($1 = '' OR payment_run_id ILIKE '%' || $1 || '%' OR supplier ILIKE '%' || $1 || '%' OR payment_document ILIKE '%' || $1 || '%' OR accounting_document ILIKE '%' || $1 || '%' OR company_code ILIKE '%' || $1 || '%')
 		ORDER BY payment_run_date DESC NULLS LAST, payment_run_id DESC
 		LIMIT $2
 	`, search, limit)
@@ -823,13 +834,62 @@ func (r *PostgresRepository) ListPaymentProposals(ctx context.Context, search st
 	var out []model.PaymentProposal
 	for rows.Next() {
 		var p model.PaymentProposal
-		if err := rows.Scan(&p.RecordKey, &p.PaymentRunID, &p.PaymentRunDate, &p.CompanyCode, &p.Supplier, &p.PaymentDocument,
-			&p.Amount, &p.Currency, &p.Raw, &p.SyncedAt); err != nil {
+		if err := rows.Scan(&p.RecordKey, &p.PaymentRunID, &p.PaymentRunDate, &p.CompanyCode, &p.Supplier, &p.PaymentDocument, &p.AccountingDocument,
+			&p.Amount, &p.Currency, &p.IsGeneratedBTMU, &p.GeneratedBTMUAt, &p.IsGeneratedBRI, &p.GeneratedBRIAt, &p.Raw, &p.SyncedAt); err != nil {
 			return nil, err
 		}
 		out = append(out, p)
 	}
 	return out, rows.Err()
+}
+
+func (r *PostgresRepository) ListPaymentProposalsByKeys(ctx context.Context, keys []string) ([]model.PaymentProposal, error) {
+	if r.Pool == nil {
+		return nil, fmt.Errorf("postgres pool not available")
+	}
+	if len(keys) == 0 {
+		return nil, nil
+	}
+	rows, err := r.Pool.Query(ctx, `
+		SELECT record_key, COALESCE(payment_run_id, ''), TO_CHAR(payment_run_date, 'YYYY-MM-DD'), COALESCE(company_code, ''),
+		       COALESCE(supplier, ''), COALESCE(payment_document, ''), COALESCE(accounting_document, ''), COALESCE(amount, 0)::float8, COALESCE(currency, ''),
+		       COALESCE(is_generated_btmu, FALSE), generated_btmu_at, COALESCE(is_generated_bri, FALSE), generated_bri_at,
+		       raw, synced_at
+		FROM sap_payment_proposals
+		WHERE record_key = ANY($1)
+		ORDER BY payment_run_date DESC NULLS LAST, payment_run_id DESC
+	`, keys)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []model.PaymentProposal
+	for rows.Next() {
+		var p model.PaymentProposal
+		if err := rows.Scan(&p.RecordKey, &p.PaymentRunID, &p.PaymentRunDate, &p.CompanyCode, &p.Supplier, &p.PaymentDocument, &p.AccountingDocument,
+			&p.Amount, &p.Currency, &p.IsGeneratedBTMU, &p.GeneratedBTMUAt, &p.IsGeneratedBRI, &p.GeneratedBRIAt, &p.Raw, &p.SyncedAt); err != nil {
+			return nil, err
+		}
+		out = append(out, p)
+	}
+	return out, rows.Err()
+}
+
+func (r *PostgresRepository) MarkPaymentProposalsGenerated(ctx context.Context, keys []string, bank string) error {
+	if r.Pool == nil || len(keys) == 0 {
+		return nil
+	}
+	bank = strings.ToUpper(strings.TrimSpace(bank))
+	var query string
+	if bank == "BTMU" || bank == "MUFG" {
+		query = `UPDATE sap_payment_proposals SET is_generated_btmu = TRUE, generated_btmu_at = NOW() WHERE record_key = ANY($1)`
+	} else if bank == "BRI" {
+		query = `UPDATE sap_payment_proposals SET is_generated_bri = TRUE, generated_bri_at = NOW() WHERE record_key = ANY($1)`
+	} else {
+		return fmt.Errorf("bank %q tidak dikenal", bank)
+	}
+	_, err := r.Pool.Exec(ctx, query, keys)
+	return err
 }
 
 // ===================== RICEF 9: Fixed Asset =====================
@@ -902,7 +962,7 @@ func (r *PostgresRepository) FixedAssetExists(ctx context.Context, companyCode, 
 const assetAcqColumns = `
 	id, reference_no, company_code, master_fixed_asset, fixed_asset,
 	TO_CHAR(document_date, 'YYYY-MM-DD'), TO_CHAR(posting_date, 'YYYY-MM-DD'), TO_CHAR(asset_value_date, 'YYYY-MM-DD'),
-	amount::float8, currency, offsetting_account, COALESCE(item_text, ''), status, parked_by,
+	amount::float8, currency, offsetting_account, COALESCE(item_text, ''), COALESCE(document_header_text, ''), status, parked_by,
 	COALESCE(approved_by, ''), approved_at, COALESCE(rejected_by, ''), COALESCE(reject_reason, ''),
 	COALESCE(sap_document_no, ''), COALESCE(error_message, ''), created_at, updated_at,
 	(SELECT MAX(p.printed_at) FROM asset_acquisition_prints p WHERE p.acquisition_id = asset_acquisitions.id)`
@@ -911,7 +971,7 @@ func scanAssetAcq(row pgx.Row) (*model.AssetAcquisition, error) {
 	var a model.AssetAcquisition
 	err := row.Scan(&a.ID, &a.Reference, &a.CompanyCode, &a.MasterFixedAsset, &a.FixedAsset,
 		&a.DocumentDate, &a.PostingDate, &a.AssetValueDate, &a.Amount, &a.Currency, &a.OffsettingAccount, &a.ItemText,
-		&a.Status, &a.ParkedBy, &a.ApprovedBy, &a.ApprovedAt, &a.RejectedBy, &a.RejectReason, &a.SAPDocumentNo,
+		&a.DocumentHeaderText, &a.Status, &a.ParkedBy, &a.ApprovedBy, &a.ApprovedAt, &a.RejectedBy, &a.RejectReason, &a.SAPDocumentNo,
 		&a.ErrorMessage, &a.CreatedAt, &a.UpdatedAt, &a.PrintedAt)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, ErrNotFound
@@ -945,12 +1005,38 @@ func (r *PostgresRepository) CreateAssetAcquisition(ctx context.Context, req mod
 	}
 	row := r.Pool.QueryRow(ctx, `
 		INSERT INTO asset_acquisitions (reference_no, company_code, master_fixed_asset, fixed_asset, document_date, posting_date,
-			asset_value_date, amount, currency, offsetting_account, item_text, status, parked_by, created_at, updated_at)
-		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,'PARKED',$12,NOW(),NOW())
+			asset_value_date, amount, currency, offsetting_account, item_text, document_header_text, status, parked_by, created_at, updated_at)
+		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,'PARKED',$13,NOW(),NOW())
 		RETURNING `+assetAcqColumns,
 		req.Reference, req.CompanyCode, req.MasterFixedAsset, req.FixedAsset, req.DocumentDate, req.PostingDate,
-		req.AssetValueDate, req.Amount, req.Currency, req.OffsettingAccount, req.ItemText, req.ParkedBy)
+		req.AssetValueDate, req.Amount, req.Currency, req.OffsettingAccount, req.ItemText, req.DocumentHeaderText, req.ParkedBy)
 	return scanAssetAcq(row)
+}
+
+// ListMasterOffsettingAccounts mengambil daftar akun offsetting untuk dropdown / lookup UI.
+func (r *PostgresRepository) ListMasterOffsettingAccounts(ctx context.Context) ([]model.MasterOffsettingAccount, error) {
+	if r.Pool == nil {
+		return nil, fmt.Errorf("postgres pool not available")
+	}
+	rows, err := r.Pool.Query(ctx, `
+		SELECT account_no, description, is_active, created_at
+		FROM master_offsetting_accounts
+		WHERE is_active = TRUE
+		ORDER BY account_no ASC
+	`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []model.MasterOffsettingAccount
+	for rows.Next() {
+		var a model.MasterOffsettingAccount
+		if err := rows.Scan(&a.AccountNo, &a.Description, &a.IsActive, &a.CreatedAt); err != nil {
+			return nil, err
+		}
+		out = append(out, a)
+	}
+	return out, rows.Err()
 }
 
 func (r *PostgresRepository) GetAssetAcquisition(ctx context.Context, id uuid.UUID) (*model.AssetAcquisition, error) {
@@ -1241,5 +1327,84 @@ func (r *PostgresRepository) ListReimbursementRequests(ctx context.Context, limi
 		out = append(out, req)
 	}
 	return out, rows.Err()
+}
+
+// ListReimbursementRequestsByBatch mengambil daftar invoice dari batch tertentu (batch_id = 0 untuk semua).
+func (r *PostgresRepository) ListReimbursementRequestsByBatch(ctx context.Context, batchID int64, limit int) ([]model.ReimbursementRequest, error) {
+	if r.Pool == nil {
+		return nil, fmt.Errorf("postgres pool not available")
+	}
+	if limit <= 0 || limit > 1000 {
+		limit = 200
+	}
+	query := `
+		SELECT id, batch_id, doc_type, transaction_id, employee_id, employee_name,
+		       policy_or_trip_type, benefit_or_destination, description_or_notes,
+		       COALESCE(to_char(effective_date, 'YYYY-MM-DD'), ''),
+		       COALESCE(to_char(posting_date, 'YYYY-MM-DD'), ''),
+		       currency, gross_amount::float8, paid_amount::float8,
+		       COALESCE(cip_flag, ''), COALESCE(gl_account, ''), COALESCE(cost_center, ''),
+		       status, sap_document_no, error_message,
+		       created_at, updated_at
+		FROM reimbursement_requests
+		WHERE ($1 = 0 OR batch_id = $1)
+		ORDER BY id DESC
+		LIMIT $2
+	`
+	rows, err := r.Pool.Query(ctx, query, batchID, limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []model.ReimbursementRequest
+	for rows.Next() {
+		var req model.ReimbursementRequest
+		if err := rows.Scan(
+			&req.ID, &req.BatchID, &req.DocType, &req.TransactionID, &req.EmployeeID, &req.EmployeeName,
+			&req.PolicyOrTripType, &req.BenefitOrDestination, &req.DescriptionOrNotes,
+			&req.EffectiveDate, &req.PostingDate, &req.Currency, &req.GrossAmount, &req.PaidAmount,
+			&req.CIPFlag, &req.GLAccount, &req.CostCenter, &req.Status, &req.SAPDocumentNo, &req.ErrorMessage,
+			&req.CreatedAt, &req.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		out = append(out, req)
+	}
+	return out, rows.Err()
+}
+
+// DeleteUploadBatch menghapus riwayat upload batch, seluruh baris reimbursement_requests, dan antrean documents terkait.
+func (r *PostgresRepository) DeleteUploadBatch(ctx context.Context, batchID int64) error {
+	if r.Pool == nil {
+		return fmt.Errorf("postgres pool not available")
+	}
+	// 1. Dapatkan daftar nomor transaksi di batch ini
+	rows, err := r.Pool.Query(ctx, `SELECT DISTINCT transaction_id FROM reimbursement_requests WHERE batch_id = $1`, batchID)
+	if err != nil {
+		return err
+	}
+	var docNos []string
+	for rows.Next() {
+		var docNo string
+		if err := rows.Scan(&docNo); err == nil && docNo != "" {
+			docNos = append(docNos, docNo)
+		}
+	}
+	rows.Close()
+
+	// 2. Hapus dokumen di antrean documents
+	if len(docNos) > 0 {
+		_, _ = r.Pool.Exec(ctx, `DELETE FROM documents WHERE doc_type = $1 AND document_no = ANY($2)`, model.DocTypeSupplierInvoice, docNos)
+	}
+
+	// 3. Hapus data baris transaksi
+	_, err = r.Pool.Exec(ctx, `DELETE FROM reimbursement_requests WHERE batch_id = $1`, batchID)
+	if err != nil {
+		return err
+	}
+
+	// 4. Hapus batch record
+	_, err = r.Pool.Exec(ctx, `DELETE FROM excel_upload_batches WHERE id = $1`, batchID)
+	return err
 }
 

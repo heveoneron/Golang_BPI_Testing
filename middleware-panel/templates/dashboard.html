@@ -1801,14 +1801,16 @@
                                     </div>
                                 </div>
                                 <style>
-                                    .stg-grid-wrap { overflow: auto; max-height: 360px; border: 1px solid #E2E8F0; border-radius: 10px; }
-                                    .stg-grid { font-size: 12px; white-space: nowrap; margin: 0; }
-                                    .stg-grid thead th { position: sticky; top: 0; z-index: 2; background: #F8FAFC; color: #64748B; font-size: 11px; font-weight: 700; text-transform: uppercase; border-bottom: 1px solid #E2E8F0; }
-                                    .stg-grid td { padding: 3px 4px; vertical-align: middle; }
-                                    .stg-grid td:first-child, .stg-grid th:first-child { position: sticky; left: 0; background: #fff; z-index: 1; }
-                                    .stg-grid thead th:first-child { z-index: 3; background: #F8FAFC; }
-                                    .stg-grid .stg-input { min-width: 110px; font-size: 12px; padding: 2px 6px; }
-                                    .stg-input.is-edited { border-color: #F59E0B; background: #FFFBEB; }
+                                    .stg-grid-wrap { overflow-x: auto !important; overflow-y: auto !important; max-height: 400px; border: 1px solid #CBD5E1; border-radius: 8px; background: #FFFFFF; position: relative; box-shadow: 0 1px 3px rgba(0,0,0,0.05); }
+                                    .stg-grid { font-size: 12px; white-space: nowrap; margin: 0; width: max-content !important; min-width: 100% !important; table-layout: auto !important; border-collapse: separate !important; border-spacing: 0; }
+                                    .stg-grid thead th { position: sticky; top: 0; z-index: 2; background: #F1F5F9 !important; color: #475569; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; border-bottom: 2px solid #CBD5E1; border-right: 1px solid #E2E8F0; padding: 8px 10px; vertical-align: middle; }
+                                    .stg-grid thead th:first-child { position: sticky; left: 0; z-index: 4; background: #E2E8F0 !important; min-width: 48px; width: 48px; text-align: center; border-right: 2px solid #CBD5E1; }
+                                    .stg-grid tbody td { padding: 5px 8px; vertical-align: middle; border-bottom: 1px solid #F1F5F9; border-right: 1px solid #F1F5F9; background: #FFFFFF; }
+                                    .stg-grid tbody tr:hover td { background: #F8FAFC; }
+                                    .stg-grid tbody td:first-child { position: sticky; left: 0; z-index: 3; background: #F8FAFC !important; min-width: 48px; width: 48px; text-align: center; border-right: 2px solid #CBD5E1; font-weight: 600; }
+                                    .stg-grid .stg-input { width: 100%; font-size: 12px; padding: 4px 8px; border: 1px solid #CBD5E1; border-radius: 4px; background: #FFFFFF; box-sizing: border-box; }
+                                    .stg-grid .stg-input:focus { border-color: #3B82F6; outline: none; box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.15); }
+                                    .stg-input.is-edited { border-color: #F59E0B !important; background: #FFFBEB !important; }
                                 </style>
                                 <div class="card-body p-4 bg-white">
                                     <div id="fiori-view-container" class="fiori-container"></div>
@@ -1856,12 +1858,34 @@
                                             <span id="sap-endpoint-service" class="badge bg-light text-secondary border font-monospace" style="font-size: 11px;">GRN</span>
                                             <div class="d-flex flex-column overflow-hidden flex-grow-1">
                                                 <span class="text-muted" style="font-size: 10.5px;"><i class="bi bi-send-check text-primary me-1"></i> Target SAP S/4HANA Grow OData Endpoint:</span>
-                                                <code id="sap-endpoint-url" class="text-dark fw-bold text-truncate font-monospace" style="font-size: 12px;" title="Target Endpoint URL">https://my445160-api.s4hana.cloud.sap/sap/opu/odata/sap/API_MATERIAL_DOCUMENT_SRV/A_MaterialDocumentHeader</code>
+                                                <code id="sap-endpoint-url" class="text-dark fw-bold text-truncate font-monospace" style="font-size: 12px;" title="Target Endpoint URL">https://my446666-api.s4hana.cloud.sap/sap/opu/odata/sap/API_MATERIAL_DOCUMENT_SRV/A_MaterialDocumentHeader</code>
                                             </div>
                                         </div>
                                         <button type="button" class="btn btn-sm btn-outline-secondary py-1 px-2" style="font-size: 11px;" onclick="copyEndpointUrl(this)" title="Salin Target Endpoint URL">
                                             <i class="bi bi-link-45deg me-1"></i> Salin URL
                                         </button>
+                                    </div>
+
+                                    <!-- PO SEQUENCE PIPELINE VIEWER (Khusus PO / PO_CHANGE) -->
+                                    <div id="po-sequence-pipeline-wrapper" style="display: none;" class="mb-4">
+                                        <div class="card border rounded-3 overflow-hidden shadow-sm" style="border-color: #E2E8F0 !important;">
+                                            <div class="card-header bg-white py-2 px-3 border-bottom d-flex align-items-center justify-content-between flex-wrap gap-2">
+                                                <div class="d-flex align-items-center gap-2">
+                                                    <span class="badge bg-primary font-monospace" style="font-size: 11px;"><i class="bi bi-diagram-3 me-1"></i> Sequence Pipeline</span>
+                                                    <span class="fw-bold text-dark" style="font-size: 12.5px;">PO Change Step-by-Step Execution Tracker (Seq 1 &ndash; Seq 6)</span>
+                                                </div>
+                                                <div class="d-flex align-items-center gap-2" id="po-pipeline-header-actions">
+                                                    <span id="po-pipeline-status-badge"></span>
+                                                    <button type="button" class="btn btn-xs btn-outline-secondary py-0 px-2" style="font-size: 11px;" onclick="toggleAllPOSequences(this)">
+                                                        <i class="bi bi-arrows-expand me-1"></i> Expand/Collapse All
+                                                    </button>
+                                                </div>
+                                            </div>
+                                            <div class="card-body p-3 bg-light" id="po-sequence-items-container">
+                                                <!-- Dynamic Sequence Cards rendered here -->
+                                            </div>
+                                        </div>
+                                        <div class="text-muted small fw-semibold mt-3 mb-1"><i class="bi bi-code-square me-1"></i> Full OData Payload (JSON):</div>
                                     </div>
 
                                     <div class="position-relative">
@@ -2094,6 +2118,64 @@
     <script type="text/javascript" src="/static/js/daterangepicker.min.js"></script>
 
     <script>
+        const APP_GLOBAL_BASE_URL = '{{ .GlobalBaseURL }}' || 'https://my446666-api.s4hana.cloud.sap';
+
+        function copyTextUniversal(text, btn) {
+            if (!text || text.trim() === '') return;
+
+            const onSuccess = () => {
+                if (!btn) return;
+                const orig = btn.innerHTML;
+                btn.innerHTML = '<i class="bi bi-check2 text-success me-1"></i> Tersalin!';
+                btn.classList.add('btn-success', 'text-white');
+                btn.classList.remove('btn-outline-secondary', 'btn-outline-primary');
+                setTimeout(() => {
+                    btn.innerHTML = orig;
+                    btn.classList.remove('btn-success', 'text-white');
+                    btn.classList.add('btn-outline-secondary');
+                }, 2000);
+            };
+
+            const fallbackExec = () => {
+                try {
+                    const ta = document.createElement('textarea');
+                    ta.value = text;
+                    ta.style.position = 'fixed';
+                    ta.style.left = '-9999px';
+                    ta.style.top = '-9999px';
+                    ta.style.opacity = '0';
+                    document.body.appendChild(ta);
+                    ta.focus();
+                    ta.select();
+                    const ok = document.execCommand('copy');
+                    document.body.removeChild(ta);
+                    if (ok) {
+                        onSuccess();
+                        return;
+                    }
+                } catch (e) {
+                    console.warn('execCommand copy failed:', e);
+                }
+                window.prompt('Salin URL ini secara manual (Tekan Ctrl+C lalu Enter):', text);
+            };
+
+            if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+                navigator.clipboard.writeText(text).then(onSuccess).catch(fallbackExec);
+            } else {
+                fallbackExec();
+            }
+        }
+
+        function copyFromDataAttr(btn, attrName = 'data-copy-url') {
+            if (!btn) return;
+            const text = btn.getAttribute(attrName) || '';
+            copyTextUniversal(text, btn);
+        }
+
+        function copyEndpointText(text, btn) {
+            copyTextUniversal(text, btn);
+        }
+
         function refreshTableData() {
             const btn = document.getElementById('btnRefreshData');
             btn.querySelector('i').classList.add('icon-spin');
@@ -2669,10 +2751,17 @@
             const sapContainer = document.getElementById('sap-json-container');
             const btnEdit = document.getElementById('btnEditSapJson');
 
+            let sapObj = null;
+            if (sapJson && sapJson !== 'null' && sapJson !== '{}' && sapJson.trim() !== '') {
+                try {
+                    sapObj = JSON.parse(sapJson);
+                } catch (e) {}
+            }
+
             // Hitung Target SAP Endpoint URL & Method
             let epMethod = 'POST';
             let epService = docType || 'SAP';
-            let epUrl = 'https://my445160-api.s4hana.cloud.sap';
+            let epUrl = APP_GLOBAL_BASE_URL.replace(/\/+$/, '');
 
             if (docType === 'GRN') {
                 let isCancel = false;
@@ -2693,15 +2782,10 @@
                 }
 
                 // Cek SAP payload
-                if (sapJson && sapJson !== 'null' && sapJson.trim() !== '') {
-                    try {
-                        const sapObj = JSON.parse(sapJson);
-                        if (sapObj.MaterialDocument !== undefined) {
-                            isCancel = true;
-                            if (sapObj.MaterialDocumentYear) cancelYear = sapObj.MaterialDocumentYear;
-                            if (sapObj.MaterialDocument) cancelMatDoc = sapObj.MaterialDocument;
-                        }
-                    } catch (e) {}
+                if (sapObj && sapObj.MaterialDocument !== undefined) {
+                    isCancel = true;
+                    if (sapObj.MaterialDocumentYear) cancelYear = sapObj.MaterialDocumentYear;
+                    if (sapObj.MaterialDocument) cancelMatDoc = sapObj.MaterialDocument;
                 }
 
                 if (isCancel) {
@@ -2714,20 +2798,30 @@
             } else if (docType === 'PO') {
                 epService = 'PO';
                 epUrl += '/sap/opu/odata4/sap/api_purchaseorder_2/srvd_a2x/sap/purchaseorder/0001/PurchaseOrder';
-            } else if (docType === 'BP') {
+            } else if (docType === 'PO_CHANGE' || docType === 'PO_CHANGE_HEADER') {
+                epMethod = 'PATCH';
+                epService = 'PO_CHANGE';
+                let sapPONum = docNo;
+                if (sapObj && sapObj.PurchaseOrder) sapPONum = sapObj.PurchaseOrder;
+                epUrl += `/sap/opu/odata4/sap/api_purchaseorder_2/srvd_a2x/sap/purchaseorder/0001/PurchaseOrder('${sapPONum}')`;
+            } else if (docType === 'PO_CHANGE_ITEM') {
+                epMethod = 'PATCH';
+                epService = 'PO_CHANGE_ITEM';
+                let sapPONum = docNo;
+                let itemNum = '1';
+                if (sapObj) {
+                    if (sapObj.PurchaseOrder) sapPONum = sapObj.PurchaseOrder;
+                    if (Array.isArray(sapObj._PurchaseOrderItem) && sapObj._PurchaseOrderItem.length > 0 && sapObj._PurchaseOrderItem[0].PurchaseOrderItem) {
+                        itemNum = sapObj._PurchaseOrderItem[0].PurchaseOrderItem;
+                    }
+                }
+                epUrl += `/sap/opu/odata4/sap/api_purchaseorder_2/srvd_a2x/sap/purchaseorder/0001/PurchaseOrderItem(PurchaseOrder='${sapPONum}',PurchaseOrderItem='${itemNum}')`;
+            } else if (docType === 'BP' || docType === 'AXVENDOR') {
                 epService = 'BP';
                 epUrl += '/sap/opu/odata/sap/API_BUSINESS_PARTNER/A_BusinessPartner';
             } else if (docType === 'PRODUCT' || docType === 'ITEM' || docType === 'AXITEM') {
                 epService = 'PRODUCT';
                 epUrl += '/sap/opu/odata/sap/API_PRODUCT_SRV/A_Product';
-            } else if (docType === 'PO_CHANGE_HEADER') {
-                epMethod = 'PATCH';
-                epService = 'PO_CHANGE_HEADER';
-                epUrl += '/sap/opu/odata4/sap/api_purchaseorder_2/srvd_a2x/sap/purchaseorder/0001/PurchaseOrder';
-            } else if (docType === 'PO_CHANGE_ITEM') {
-                epMethod = 'PATCH';
-                epService = 'PO_CHANGE_ITEM';
-                epUrl += '/sap/opu/odata4/sap/api_purchaseorder_2/srvd_a2x/sap/purchaseorder/0001/PurchaseOrderItem';
             } else {
                 epUrl += '/sap/opu/odata/...';
             }
@@ -2742,10 +2836,23 @@
                 uEl.title = epUrl;
             }
 
+            // Render PO Sequence Pipeline HANYA jika dokumen bertipe PO_CHANGE atau terdapat report PO_CHANGE_SEQUENTIAL
+            const pipelineWrapper = document.getElementById('po-sequence-pipeline-wrapper');
+            const isPOChangeDoc = (docType === 'PO_CHANGE') || (respJson && respJson.includes('PO_CHANGE_SEQUENTIAL'));
+            if (isPOChangeDoc) {
+                if (pipelineWrapper) {
+                    pipelineWrapper.style.display = 'block';
+                    renderPOSequencePipeline(docType, docNo, sapObj, respJson);
+                }
+            } else {
+                if (pipelineWrapper) {
+                    pipelineWrapper.style.display = 'none';
+                }
+            }
+
             if (sapJson && sapJson !== 'null' && sapJson !== '{}' && sapJson.trim() !== '') {
                 try {
-                    const sapObj = JSON.parse(sapJson);
-                    const orderedSap = organizeJsonHeaderFirst(sapObj);
+                    const orderedSap = organizeJsonHeaderFirst(sapObj || JSON.parse(sapJson));
                     const formattedJson = JSON.stringify(orderedSap, null, 4);
                     sapContainer.innerHTML = syntaxHighlight(formattedJson);
                     if (document.getElementById('sap-json-editor')) {
@@ -2769,7 +2876,27 @@
             if (respJson && respJson !== 'null' && respJson.trim() !== '') {
                 try {
                     const respObj = JSON.parse(respJson);
-                    respContainer.innerHTML = syntaxHighlight(JSON.stringify(respObj, null, 4));
+                    if (respObj && respObj.type === 'PO_CHANGE_SEQUENTIAL') {
+                        const isSuccess = respObj.status === 'SUCCESS';
+                        const summaryHtml = `
+                        <div class="p-3 mb-3 rounded-3 border d-flex align-items-center justify-content-between flex-wrap gap-2 ${isSuccess ? 'bg-success-subtle border-success-subtle' : 'bg-danger-subtle border-danger-subtle'}">
+                            <div>
+                                <div class="fw-bold ${isSuccess ? 'text-success' : 'text-danger'}" style="font-size: 13.5px;">
+                                    <i class="bi ${isSuccess ? 'bi-check-circle-fill' : 'bi-exclamation-triangle-fill'} me-1"></i>
+                                    PO Change Sequential Report: ${isSuccess ? 'SUKSES' : 'GAGAL'}
+                                </div>
+                                <div class="text-muted small mt-1">
+                                    PO: <strong>${escapeHtml(respObj.purchase_order || docNo)}</strong> &bull; Host: <strong>${escapeHtml(respObj.base_url || APP_GLOBAL_BASE_URL)}</strong> &bull; Info: ${escapeHtml(respObj.message || '-')}
+                                </div>
+                            </div>
+                            <span class="badge ${isSuccess ? 'bg-success text-white' : 'bg-danger text-white'} font-monospace px-2 py-1">
+                                ${isSuccess ? 'Semua Sequence Sukses' : 'Gagal di Seq ' + (respObj.failed_sequence || '')}
+                            </span>
+                        </div>`;
+                        respContainer.innerHTML = summaryHtml + syntaxHighlight(JSON.stringify(respObj, null, 4));
+                    } else {
+                        respContainer.innerHTML = syntaxHighlight(JSON.stringify(respObj, null, 4));
+                    }
                 } catch (e) {
                     respContainer.innerHTML = syntaxHighlight(respJson);
                 }
@@ -2784,6 +2911,265 @@
             }
 
             bootstrap.Modal.getOrCreateInstance(document.getElementById('globalPayloadModal')).show();
+        }
+
+        function renderPOSequencePipeline(docType, docNo, sapObj, respJson) {
+            const container = document.getElementById('po-sequence-items-container');
+            const badgeEl = document.getElementById('po-pipeline-status-badge');
+            if (!container) return;
+
+            let reportObj = null;
+            if (respJson && respJson.trim() !== '') {
+                try {
+                    const parsed = JSON.parse(respJson);
+                    if (parsed && parsed.type === 'PO_CHANGE_SEQUENTIAL') {
+                        reportObj = parsed;
+                    }
+                } catch (e) {}
+            }
+
+            const baseURL = (reportObj && reportObj.base_url) ? reportObj.base_url.replace(/\/+$/, '') : APP_GLOBAL_BASE_URL.replace(/\/+$/, '');
+            const root = '/sap/opu/odata4/sap/api_purchaseorder_2/srvd_a2x/sap/purchaseorder/0001';
+            const sapPONum = (reportObj && reportObj.purchase_order) || (sapObj && sapObj.PurchaseOrder) || docNo;
+
+            let sequences = [];
+
+            if (reportObj && Array.isArray(reportObj.sequences) && reportObj.sequences.length > 0) {
+                // Gunakan riwayat eksekusi nyata dari SAP
+                sequences = reportObj.sequences;
+            } else {
+                // Buat dynamic preview Sequence dari sapObj per Line Item
+                const items = (sapObj && Array.isArray(sapObj._PurchaseOrderItem) && sapObj._PurchaseOrderItem.length > 0) 
+                    ? sapObj._PurchaseOrderItem 
+                    : [{ PurchaseOrderItem: '1', NetPriceAmount: 0, DocumentCurrency: 'IDR' }];
+
+                // Seq 1: Header (Hanya 1x per PO)
+                const seq1Payload = { "DocumentCurrency": sapObj ? (sapObj.DocumentCurrency || "IDR") : "IDR" };
+                if (sapObj && sapObj.SupplierRespSalesPersonName) seq1Payload["SupplierRespSalesPersonName"] = sapObj.SupplierRespSalesPersonName;
+                sequences.push({
+                    sequence: 1,
+                    line_item: "-",
+                    name: "Change PO Header",
+                    method: "PATCH",
+                    url: `${baseURL}${root}/PurchaseOrder('${sapPONum}')`,
+                    payload: seq1Payload,
+                    status: "PENDING"
+                });
+
+                // Loop SETIAP line item untuk Sequence 2 s/d 6 (per line number)
+                items.forEach((item, itemIdx) => {
+                    const itemNum = String(item.PurchaseOrderItem || (itemIdx + 1));
+                    const itemNum5Digit = itemNum.padStart(5, '0');
+
+                    // Seq 2: Item
+                    const seq2Payload = {
+                        "Material": item.Material || "",
+                        "Plant": item.Plant || "2000",
+                        "DocumentCurrency": item.DocumentCurrency || "IDR",
+                        "PurchaseOrderItemText": item.PurchaseOrderItemText || "",
+                        "PurchaseOrderQuantityUnit": item.PurchaseOrderQuantityUnit || "LS",
+                        "OrderPriceUnit": item.OrderPriceUnit || "LS",
+                        "OrderQuantity": item.OrderQuantity || 1,
+                        "NetPriceAmount": item.NetPriceAmount || 0,
+                        "NetPriceQuantity": item.NetPriceQuantity || 1,
+                        "IsCompletelyDelivered": item.IsCompletelyDelivered || false
+                    };
+                    sequences.push({
+                        sequence: 2,
+                        line_item: itemNum,
+                        name: `Change PO Item (Line ${itemNum})`,
+                        method: "PATCH",
+                        url: `${baseURL}${root}/PurchaseOrderItem(PurchaseOrder='${sapPONum}',PurchaseOrderItem='${itemNum}')`,
+                        payload: seq2Payload,
+                        status: "PENDING"
+                    });
+
+                    // Seq 3: Harga
+                    const docItem6Digit = itemNum.padStart(6, '0');
+                    sequences.push({
+                        sequence: 3,
+                        line_item: itemNum,
+                        name: `Change PO Harga (Line ${itemNum})`,
+                        method: "PATCH",
+                        url: `${baseURL}${root}/PurOrderItemPricingElement(PurchaseOrder='${sapPONum}',PurchaseOrderItem='${itemNum5Digit}',PricingDocument='<PricingDocument>',PricingDocumentItem='${docItem6Digit}',PricingProcedureStep='60',PricingProcedureCounter='001')`,
+                        payload: {
+                            "ConditionRateAmount": item.NetPriceAmount || 0,
+                            "ConditionCurrency": item.DocumentCurrency || "IDR"
+                        },
+                        status: "PENDING"
+                    });
+
+                    // Seq 4: Tax
+                    let taxRate = 0;
+                    if (item._PurOrdPricingElement && item._PurOrdPricingElement.length > 0) {
+                        taxRate = item._PurOrdPricingElement[0].ConditionRateAmount || 0;
+                    }
+                    sequences.push({
+                        sequence: 4,
+                        line_item: itemNum,
+                        name: `Change PO Tax (Line ${itemNum})`,
+                        method: "PATCH",
+                        url: `${baseURL}${root}/PurOrderItemPricingElement(PurchaseOrder='${sapPONum}',PurchaseOrderItem='${itemNum5Digit}',PricingDocument='<PricingDocument>',PricingDocumentItem='${docItem6Digit}',PricingProcedureStep='200',PricingProcedureCounter='001')`,
+                        payload: {
+                            "ConditionRateAmount": taxRate
+                        },
+                        status: "PENDING"
+                    });
+
+                    // Seq 5: Note
+                    let plainText = "";
+                    if (item._PurchaseOrderItemNote && item._PurchaseOrderItemNote.length > 0) {
+                        plainText = item._PurchaseOrderItemNote[0].PlainLongText || "";
+                    }
+                    sequences.push({
+                        sequence: 5,
+                        line_item: itemNum,
+                        name: `Change PO Item Note (Line ${itemNum})`,
+                        method: "PATCH",
+                        url: `${baseURL}${root}/PurchaseOrderItemNote(PurchaseOrder='${sapPONum}',PurchaseOrderItem='${itemNum5Digit}',TextObjectType='F01',Language='EN')`,
+                        payload: {
+                            "PlainLongText": plainText || item.PurchaseOrderItemText || ""
+                        },
+                        status: "PENDING"
+                    });
+
+                    // Seq 6: Cost Center
+                    let costCenter = "10061";
+                    if (item._PurOrdAccountAssignment && item._PurOrdAccountAssignment.length > 0) {
+                        costCenter = item._PurOrdAccountAssignment[0].CostCenter || "10061";
+                    }
+                    sequences.push({
+                        sequence: 6,
+                        line_item: itemNum,
+                        name: `Change PO Cost Center (Line ${itemNum})`,
+                        method: "PATCH",
+                        url: `${baseURL}${root}/PurOrdAccountAssignment(PurchaseOrder='${sapPONum}',PurchaseOrderItem='${itemNum5Digit}',AccountAssignmentNumber='1')`,
+                        payload: {
+                            "CostCenter": costCenter
+                        },
+                        status: "PENDING"
+                    });
+                });
+            }
+
+            // Update badge overall
+            if (badgeEl) {
+                if (reportObj) {
+                    if (reportObj.status === 'SUCCESS') {
+                        badgeEl.innerHTML = `<span class="badge bg-success text-white font-monospace"><i class="bi bi-check-circle-fill me-1"></i> Semua Line Item Sukses</span>`;
+                    } else {
+                        const lineFailInfo = reportObj.failed_line_item ? ` (Line ${reportObj.failed_line_item})` : '';
+                        badgeEl.innerHTML = `<span class="badge bg-danger text-white font-monospace"><i class="bi bi-exclamation-triangle-fill me-1"></i> Gagal di Seq ${reportObj.failed_sequence || ''}${lineFailInfo}</span>`;
+                    }
+                } else {
+                    const totalItems = (sapObj && Array.isArray(sapObj._PurchaseOrderItem)) ? sapObj._PurchaseOrderItem.length : 1;
+                    badgeEl.innerHTML = `<span class="badge bg-secondary text-white font-monospace"><i class="bi bi-clock-history me-1"></i> ${totalItems} Line Item (${sequences.length} Calls)</span>`;
+                }
+            }
+
+            // Render cards
+            let html = '<div class="d-flex flex-column gap-2">';
+            sequences.forEach((seq, idx) => {
+                let statusBadge = '';
+                let borderClass = 'border';
+                let headerBg = '#FFFFFF';
+                let badgeSeqColor = 'bg-primary text-white';
+
+                if (seq.status === 'SUCCESS') {
+                    statusBadge = `<span class="badge bg-success-subtle text-success border border-success-subtle font-monospace px-2 py-1"><i class="bi bi-check-circle-fill me-1"></i> SUCCESS (${seq.status_code || 200})</span>`;
+                    headerBg = '#F0FDF4';
+                } else if (seq.status === 'FAILED') {
+                    statusBadge = `<span class="badge bg-danger text-white font-monospace px-2 py-1"><i class="bi bi-x-circle-fill me-1"></i> FAILED (${seq.status_code || 400})</span>`;
+                    borderClass = 'border-danger';
+                    headerBg = '#FEF2F2';
+                    badgeSeqColor = 'bg-danger text-white';
+                } else {
+                    statusBadge = `<span class="badge bg-light text-secondary border font-monospace px-2 py-1"><i class="bi bi-hourglass me-1"></i> PENDING / READY</span>`;
+                    headerBg = '#F8FAFC';
+                }
+
+                const lineItemDisplay = seq.line_item && seq.line_item !== '-' 
+                    ? `<span class="badge bg-secondary-subtle text-secondary border border-secondary-subtle font-monospace" style="font-size: 10.5px;"><i class="bi bi-box me-1"></i>Line ${escapeHtml(seq.line_item)}</span>` 
+                    : `<span class="badge bg-light text-muted border font-monospace" style="font-size: 10.5px;">Header</span>`;
+
+                html += `
+                <div class="card ${borderClass} rounded-3 overflow-hidden shadow-none mb-1">
+                    <div class="card-header py-2 px-3 d-flex align-items-center justify-content-between flex-wrap gap-2" style="background: ${headerBg}; cursor: pointer;" onclick="toggleSeqAccordion(${idx})">
+                        <div class="d-flex align-items-center gap-2">
+                            <span class="badge ${badgeSeqColor} font-monospace" style="font-size: 11px;">Seq ${seq.sequence}</span>
+                            ${lineItemDisplay}
+                            <span class="fw-bold text-dark" style="font-size: 12.5px;">${escapeHtml(seq.name)}</span>
+                            <span class="badge bg-primary px-2 py-0 font-monospace" style="font-size: 10px;">${escapeHtml(seq.method || 'PATCH')}</span>
+                        </div>
+                        <div class="d-flex align-items-center gap-2">
+                            ${statusBadge}
+                            <i class="bi bi-chevron-down text-muted" id="seq-chevron-${idx}"></i>
+                        </div>
+                    </div>
+                    <div class="card-body p-3 bg-white" id="seq-content-${idx}">
+                        <!-- URL box -->
+                        <div class="p-2 mb-2 rounded bg-light border d-flex align-items-center justify-content-between gap-2">
+                            <div class="d-flex align-items-center gap-2 overflow-hidden flex-grow-1">
+                                <span class="text-muted small fw-semibold"><i class="bi bi-link-45deg"></i> Target URL:</span>
+                                <code class="text-dark font-monospace text-truncate small" title="${escapeHtml(seq.url)}">${escapeHtml(seq.url)}</code>
+                            </div>
+                            <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2" style="font-size: 11px; white-space: nowrap;" data-copy-url="${escapeHtml(seq.url)}" onclick="copyFromDataAttr(this)" title="Salin Target URL Sequence">
+                                <i class="bi bi-clipboard me-1"></i> Salin URL
+                            </button>
+                        </div>
+                        <!-- Payload JSON -->
+                        <div class="mt-2">
+                            <div class="d-flex align-items-center justify-content-between mb-1">
+                                <span class="text-muted small fw-semibold"><i class="bi bi-file-earmark-code text-primary me-1"></i> Payload JSON:</span>
+                                <button type="button" class="btn btn-xs btn-outline-primary py-0 px-2" style="font-size: 11px;" onclick="copyCustomJSON('seq-json-view-${idx}', this)">
+                                    <i class="bi bi-clipboard me-1"></i> Salin JSON
+                                </button>
+                            </div>
+                            <pre id="seq-json-view-${idx}" class="json-viewer m-0 p-2 font-monospace small" style="max-height: 200px; overflow-y: auto; background: #0F172A; border-radius: 8px;">${syntaxHighlight(JSON.stringify(seq.payload || {}, null, 4))}</pre>
+                        </div>
+                        ${seq.error ? `
+                        <div class="mt-2 p-2 rounded bg-danger-subtle text-danger border border-danger-subtle small">
+                            <strong><i class="bi bi-exclamation-octagon-fill me-1"></i> Error dari SAP:</strong> ${escapeHtml(seq.error)}
+                        </div>` : ''}
+                        ${seq.response ? `
+                        <div class="mt-2">
+                            <div class="text-muted small fw-semibold mb-1"><i class="bi bi-reply text-success me-1"></i> Respon Server SAP:</div>
+                            <pre class="json-viewer m-0 p-2 font-monospace small" style="max-height: 140px; overflow-y: auto; background: #1E293B; border-radius: 8px;">${syntaxHighlight(seq.response)}</pre>
+                        </div>` : ''}
+                    </div>
+                </div>`;
+            });
+            html += '</div>';
+
+            container.innerHTML = html;
+        }
+
+        function toggleSeqAccordion(idx) {
+            const body = document.getElementById(`seq-content-${idx}`);
+            const chevron = document.getElementById(`seq-chevron-${idx}`);
+            if (!body) return;
+            if (body.style.display === 'none') {
+                body.style.display = 'block';
+                if (chevron) { chevron.classList.remove('bi-chevron-right'); chevron.classList.add('bi-chevron-down'); }
+            } else {
+                body.style.display = 'none';
+                if (chevron) { chevron.classList.remove('bi-chevron-down'); chevron.classList.add('bi-chevron-right'); }
+            }
+        }
+
+        function toggleAllPOSequences(btn) {
+            const bodies = document.querySelectorAll('[id^="seq-content-"]');
+            const chevrons = document.querySelectorAll('[id^="seq-chevron-"]');
+            if (!bodies.length) return;
+            const isAnyHidden = Array.from(bodies).some(b => b.style.display === 'none');
+            bodies.forEach(b => b.style.display = isAnyHidden ? 'block' : 'none');
+            chevrons.forEach(c => {
+                if (isAnyHidden) {
+                    c.classList.remove('bi-chevron-right'); c.classList.add('bi-chevron-down');
+                } else {
+                    c.classList.remove('bi-chevron-down'); c.classList.add('bi-chevron-right');
+                }
+            });
         }
 
         function switchMaximoView(viewType) {
@@ -2810,38 +3196,14 @@
             const el = document.getElementById('sap-endpoint-url');
             if (!el) return;
             const text = el.innerText || el.textContent;
-            if (!text || text.trim() === '') return;
-
-            navigator.clipboard.writeText(text).then(() => {
-                const originalHtml = btn.innerHTML;
-                btn.innerHTML = '<i class="bi bi-check2 text-success me-1"></i> Tersalin!';
-                btn.classList.add('btn-success', 'text-white');
-                setTimeout(() => {
-                    btn.innerHTML = originalHtml;
-                    btn.classList.remove('btn-success', 'text-white');
-                }, 2000);
-            }).catch(err => {
-                console.error('Failed to copy: ', err);
-            });
+            copyTextUniversal(text, btn);
         }
 
         function copyCustomJSON(elementId, btn) {
             const el = document.getElementById(elementId);
             if (!el) return;
             const text = el.innerText || el.textContent;
-            if (!text || text.trim() === '') return;
-
-            navigator.clipboard.writeText(text).then(() => {
-                const originalHtml = btn.innerHTML;
-                btn.innerHTML = '<i class="bi bi-check2 me-1"></i> Tersalin!';
-                btn.classList.add('btn-success');
-                setTimeout(() => {
-                    btn.innerHTML = originalHtml;
-                    btn.classList.remove('btn-success');
-                }, 2000);
-            }).catch(err => {
-                console.error('Failed to copy: ', err);
-            });
+            copyTextUniversal(text, btn);
         }
 
         // ===== PRD Fitur 1: Inline Editing Payload Staging (Tab 1) + auto-regenerate SAP OData (Tab 2) =====
@@ -2910,6 +3272,16 @@
             html += `</div>`;
             if (others.length) html += `<div class="small text-muted mb-2">Field bertingkat tidak bisa diedit di sini: ${others.map(escapeHtml).join(', ')} (tetap dikirim apa adanya).</div>`;
 
+            function getStgColWidth(col) {
+                const c = (col || '').toUpperCase();
+                if (c === '#') return 48;
+                if (['QTY', 'ORDERQTY', 'POLINENUM', 'PRLINENUM', 'TAXCODE', 'TAXCODE1', 'ORDERUNIT', 'LINETYPE'].includes(c)) return 110;
+                if (['UNITCOST', 'NETPRICEAMOUNT', 'TOTALCOST', 'CURRENCYCODE'].includes(c)) return 140;
+                if (['PRNUM', 'PONUM', 'ITEMNUM', 'BUDGETCODE', 'BPIBUDGETCODE', 'DEPARTMENT', 'BPIDEPARTMENT', 'BPICOA', 'SITEID', 'STORELOC', 'VENDOR'].includes(c)) return 170;
+                if (c.includes('DESC') || c.includes('REMARK') || c.includes('TEXT') || c.includes('NOTE') || c.includes('PURPOSE')) return 320;
+                return 130;
+            }
+
             arrays.forEach(ak => {
                 const items = obj[ak];
                 html += `<div class="fiori-section-title mt-3 text-uppercase">ITEMS: ${escapeHtml(ak)}</div>`;
@@ -2924,12 +3296,18 @@
                         if (v !== null && v !== undefined && !colType[c]) colType[c] = typeof v;
                     }
                 });
-                html += `<div class="stg-grid-wrap mb-2"><table class="table table-sm stg-grid"><thead><tr><th>#</th>${cols.map(c => `<th>${escapeHtml(c)}</th>`).join('')}</tr></thead><tbody>`;
+                html += `<div class="stg-grid-wrap mb-2"><table class="table table-sm stg-grid"><thead><tr><th style="width: 48px; min-width: 48px; text-align: center;">#</th>` +
+                    cols.map(c => {
+                        const w = getStgColWidth(c);
+                        return `<th style="width: ${w}px; min-width: ${w}px;">${escapeHtml(c)}</th>`;
+                    }).join('') +
+                    `</tr></thead><tbody>`;
                 items.forEach((it, i) => {
                     html += `<tr><td class="text-muted fw-bold">${i + 1}</td>` + cols.map(c => {
                         const has = it && Object.prototype.hasOwnProperty.call(it, c);
                         const v = has ? it[c] : '';
-                        return `<td><input class="form-control form-control-sm stg-input" data-scope="array" data-array="${escapeHtml(ak)}"
+                        const w = getStgColWidth(c);
+                        return `<td style="width: ${w}px; min-width: ${w}px;"><input class="form-control form-control-sm stg-input" style="min-width: ${w - 16}px;" data-scope="array" data-array="${escapeHtml(ak)}"
                             data-index="${i}" data-key="${escapeHtml(c)}" data-type="${colType[c] || 'string'}" data-missing="${has ? '0' : '1'}"
                             data-orignull="${v === null ? '1' : '0'}" value="${escapeHtml(stgBlank(v))}" placeholder="-"
                             aria-label="${escapeHtml(ak)} baris ${i + 1} ${escapeHtml(c)}" ${dis}></td>`;
@@ -3117,6 +3495,41 @@
 
             const cleanText = (txt) => { if (!txt) return ""; return txt.replace(/\s{2,}/g, ' ').replace(/^[.'"\s]+|[.'"\s]+$/g, '').trim(); };
 
+            // Ekstrak info Sequence dan Target URL dari rawError (jika ada)
+            let sequenceBannerHtml = '';
+            const mSeq = rawError.match(/(Seq\s*\d+[^:\[\n]*)/i);
+            const mUrl = rawError.match(/\[([A-Z]+)\s+(https?:\/\/[^\]]+)\]/);
+            if (mSeq || mUrl) {
+                const seqText = mSeq ? mSeq[1].replace(/gagal/i, '').trim() : '';
+                const httpMethod = mUrl ? mUrl[1] : '';
+                const targetUrl = mUrl ? mUrl[2] : '';
+                sequenceBannerHtml = `
+                <div class="p-3 mb-3 rounded-3 border" style="background: #FFF1F2; border-color: #FECDD3;">
+                    <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-2">
+                        <div class="d-flex align-items-center gap-2">
+                            <span class="badge bg-danger text-white font-monospace px-2 py-1" style="font-size: 11px;">
+                                <i class="bi bi-exclamation-octagon-fill me-1"></i> Gagal di Tahap: ${escapeHtml(seqText || 'Sequence SAP')}
+                            </span>
+                        </div>
+                        <span class="badge bg-light text-danger border border-danger-subtle font-monospace" style="font-size: 10.5px;">PO Change Pipeline</span>
+                    </div>
+                    ${targetUrl ? `
+                    <div class="p-2 rounded bg-white border d-flex align-items-center justify-content-between gap-2 mt-2">
+                        <div class="d-flex align-items-center gap-2 overflow-hidden flex-grow-1">
+                            <span class="badge bg-primary font-monospace" style="font-size: 11px;">${escapeHtml(httpMethod || 'PATCH')}</span>
+                            <div class="d-flex flex-column overflow-hidden flex-grow-1">
+                                <span class="text-muted" style="font-size: 10px;"><i class="bi bi-send-check text-primary me-1"></i> Target SAP Endpoint URL:</span>
+                                <code class="text-dark fw-bold text-truncate font-monospace" style="font-size: 12px;" title="${escapeHtml(targetUrl)}">${escapeHtml(targetUrl)}</code>
+                            </div>
+                        </div>
+                        <button type="button" class="btn btn-sm btn-outline-secondary py-1 px-2" style="font-size: 11px; white-space: nowrap;" data-copy-url="${escapeHtml(targetUrl)}" onclick="copyFromDataAttr(this)" title="Salin Target Endpoint URL">
+                            <i class="bi bi-link-45deg me-1"></i> Salin URL
+                        </button>
+                    </div>
+                    ` : ''}
+                </div>`;
+            }
+
             let renderedContent = '';
             let handled = false;
 
@@ -3134,8 +3547,13 @@
 
                     if (jsonObj) {
                         if (typeof jsonObj["raw response"] === 'string') { try { jsonObj["raw response"] = JSON.parse(jsonObj["raw response"]); } catch (err) { } }
-                        let html = "";
-                        if (prefix) html += `<div class="mb-3 pb-2 border-bottom fw-bold" style="color: #64748B; word-break: break-word;">${prefix}</div>`;
+                        let html = sequenceBannerHtml;
+                        if (prefix) {
+                            let cleanPrefix = prefix.replace(/\[[A-Z]+\s+https?:\/\/[^\]]+\]\s*:?/g, '').replace(/Seq\s*\d+[^:]*:\s*/gi, '').trim();
+                            if (cleanPrefix) {
+                                html += `<div class="mb-3 pb-2 border-bottom fw-bold" style="color: #475569; word-break: break-word;">${cleanPrefix}</div>`;
+                            }
+                        }
                         html += syntaxHighlight(JSON.stringify(jsonObj, null, 4));
                         if (suffix) html += `<div class="mt-3 pt-2 border-top fw-bold" style="color: #64748B; word-break: break-word;">${suffix}</div>`;
                         renderedContent = html;
@@ -3168,6 +3586,10 @@
                     }
                     renderedContent = syntaxHighlight(formattedText);
                 }
+            }
+
+            if (sequenceBannerHtml && !handled) {
+                renderedContent = sequenceBannerHtml + renderedContent;
             }
 
             document.getElementById('errorModalContent').innerHTML = renderedContent;
@@ -3236,12 +3658,29 @@
                 if (blockedReason && blockedReason.trim() !== '') { cell.innerHTML = `<div style="font-size: 12px; color: var(--text-muted); line-height: 1.4;">${escapeHtml(blockedReason)}</div>`; return; }
                 if (!rawError || rawError === '-' || rawError.trim() === '') { cell.innerHTML = `<div class="text-muted">-</div>`; return; }
 
-                let shortMsg = htmlErrorToText(rawError); let category = 'System Issue', badgeColor = '#F59E0B', badgeIcon = 'bi-exclamation-circle';
+                let shortMsg = htmlErrorToText(rawError);
+                let category = 'System Issue', badgeColor = '#F59E0B', badgeIcon = 'bi-exclamation-circle';
+                let seqBadgeHtml = '';
+
                 try {
                     const jsonStart = looksLikeHtml(rawError) ? -1 : rawError.indexOf('{');
+                    let prefixText = '';
                     if (jsonStart !== -1) {
+                        prefixText = rawError.substring(0, jsonStart).trim();
                         const jsonObj = JSON.parse(rawError.substring(jsonStart));
-                        if (jsonObj.error && jsonObj.error.message) { shortMsg = typeof jsonObj.error.message === 'string' ? jsonObj.error.message : jsonObj.error.message.value; }
+                        if (jsonObj.error && jsonObj.error.message) {
+                            shortMsg = typeof jsonObj.error.message === 'string' ? jsonObj.error.message : jsonObj.error.message.value;
+                        }
+                    }
+
+                    // Deteksi jika terdapat keterangan Sequence kegagalan (mis: "Seq 3 Change PO Harga Item 12 gagal")
+                    const seqMatch = rawError.match(/(Seq\s*\d+[^:\n]*)/i);
+                    if (seqMatch) {
+                        const seqLabel = seqMatch[1].replace(/gagal/i, '').trim();
+                        seqBadgeHtml = `<span class="badge bg-danger text-white font-monospace" style="font-size: 10.5px; padding: 2px 7px; border-radius: 4px;"><i class="bi bi-diagram-3 me-1"></i>${escapeHtml(seqLabel)}</span>`;
+                        shortMsg = `${seqMatch[1].trim()}: ${shortMsg}`;
+                    } else if (prefixText && prefixText.length > 0 && !prefixText.toLowerCase().includes('sap error status')) {
+                        shortMsg = `${prefixText} - ${shortMsg}`;
                     }
                 } catch (e) { }
 
@@ -3252,7 +3691,15 @@
                 else if (status === 'error_conn') { category = 'Network/System Error'; badgeColor = '#3B82F6'; badgeIcon = 'bi-wifi-off'; }
                 const safeErrorData = encodeURIComponent(rawError).replace(/'/g, "%27");
                 shortMsg = escapeHtml(shortMsg);
-                cell.innerHTML = `<div class="d-flex flex-column align-items-start" style="gap: 4px;"><span class="error-category" style="color: ${badgeColor};"><i class="bi ${badgeIcon}"></i> ${category}</span><span class="error-text-clamped" style="color: #334155; font-weight: 500;" title="${shortMsg}">${shortMsg}</span><button type="button" class="btn-view-detail text-danger" onclick="showErrorDetail('${safeErrorData}', true, 'Error Technical Detail')">View Detail <i class="bi bi-chevron-right"></i></button></div>`;
+                cell.innerHTML = `
+                    <div class="d-flex flex-column align-items-start" style="gap: 4px;">
+                        <div class="d-flex align-items-center gap-1 flex-wrap">
+                            <span class="error-category" style="color: ${badgeColor};"><i class="bi ${badgeIcon}"></i> ${category}</span>
+                            ${seqBadgeHtml}
+                        </div>
+                        <span class="error-text-clamped" style="color: #334155; font-weight: 500;" title="${shortMsg}">${shortMsg}</span>
+                        <button type="button" class="btn-view-detail text-danger" onclick="showErrorDetail('${safeErrorData}', true, 'Error Technical Detail')">View Detail <i class="bi bi-chevron-right"></i></button>
+                    </div>`;
             });
         }
 

@@ -147,8 +147,12 @@
                         <div class="col-md-2"><label class="form-label">Kategori</label><select class="form-select form-select-sm" name="category"><option value="">Semua</option><option value="journal">Jurnal (RICEF 3)</option><option value="invoice">Invoice non-PO (RICEF 4)</option></select></div>
                         <div class="col-md-2"><label class="form-label">Dari</label><input class="form-control form-control-sm" type="date" name="from"></div>
                         <div class="col-md-2"><label class="form-label">Sampai</label><input class="form-control form-control-sm" type="date" name="to"></div>
-                        <div class="col-md-3"><label class="form-label">Cari</label><input class="form-control form-control-sm" name="q" placeholder="No. dokumen / GL / teks"></div>
-                        <div class="col-md-3 d-flex gap-2"><button class="btn btn-outline-primary btn-sm">Tampilkan</button><button type="button" class="btn btn-primary btn-sm" data-sync="gl"><i class="bi bi-cloud-download"></i> Tarik dari SAP</button></div>
+                        <div class="col-md-2"><label class="form-label">Cari</label><input class="form-control form-control-sm" name="q" placeholder="No. dokumen / GL / teks"></div>
+                        <div class="col-md-4 d-flex gap-2 justify-content-end">
+                            <button class="btn btn-outline-primary btn-sm">Tampilkan</button>
+                            <button type="button" class="btn btn-primary btn-sm" data-sync="gl"><i class="bi bi-cloud-download"></i> Tarik dari SAP</button>
+                            <button type="button" class="btn btn-success btn-sm shadow-sm" id="btnExportGL"><i class="bi bi-send-fill me-1"></i> Kirim ke Maximo (<span id="countSelectedGL">0</span>)</button>
+                        </div>
                     </form>
                     <div class="table-wrap"><table class="table table-custom mb-0" id="tblGL"></table></div>
                 </div>
@@ -157,13 +161,17 @@
             <!-- RICEF 5 -->
             <div class="tab-pane fade" id="tab-payment">
                 <div class="main-card">
-                    <form id="formPayment" class="d-flex gap-2 mb-3">
-                        <input class="form-control form-control-sm" name="q" placeholder="Cari payment run / supplier / dokumen" style="max-width:320px">
+                    <form id="formPayment" class="d-flex flex-wrap gap-2 mb-3 align-items-center">
+                        <input class="form-control form-control-sm" name="q" placeholder="Cari run ID / supplier / dokumen / acct doc" style="max-width:280px">
                         <button class="btn btn-outline-primary btn-sm">Tampilkan</button>
-                        <button type="button" class="btn btn-primary btn-sm" data-sync="payment"><i class="bi bi-cloud-download"></i> Tarik dari SAP</button>
-                        <input type="date" class="form-control form-control-sm" id="bankValueDate" title="Value date (kosong = tanggal payment run)" style="max-width:160px">
-                        <button type="button" class="btn btn-outline-success btn-sm" onclick="finBankFile('BTMU')"><i class="bi bi-filetype-csv"></i> File BTMU</button>
-                        <button type="button" class="btn btn-outline-success btn-sm" onclick="finBankFile('BRI')"><i class="bi bi-filetype-csv"></i> File BRI</button>
+                        <div class="input-group input-group-sm" style="max-width: 260px;">
+                            <input type="text" class="form-control form-control-sm" id="syncPaymentRunID" placeholder="Run ID (opsional)">
+                            <button type="button" class="btn btn-primary btn-sm" data-sync="payment"><i class="bi bi-cloud-download"></i> Tarik SAP</button>
+                        </div>
+                        <input type="date" class="form-control form-control-sm" id="bankValueDate" title="Value date (kosong = tanggal payment run)" style="max-width:140px">
+                        <button type="button" class="btn btn-success btn-sm" id="btnFileBTMU" onclick="finBankFile('BTMU')"><i class="bi bi-filetype-csv"></i> File BTMU <span id="countSelectedBTMU" class="badge bg-white text-success ms-1">0</span></button>
+                        <button type="button" class="btn btn-primary btn-sm" id="btnFileBRI" onclick="finBankFile('BRI')"><i class="bi bi-filetype-csv"></i> File BRI <span id="countSelectedBRI" class="badge bg-white text-primary ms-1">0</span></button>
+                        <span class="small text-muted ms-1" id="paymentSelectionNote">0 dipilih (klik tombol untuk generate terpilih atau semua)</span>
                     </form>
                     <div class="table-wrap"><table class="table table-custom mb-0" id="tblPayment"></table></div>
                 </div>
@@ -194,7 +202,11 @@
                     </form>
                     <div id="uploadErrors"></div>
                 </div>
-                <div class="main-card"><div class="section-title mb-2">Daftar Pengajuan Supplier Invoice (Reimbursement &amp; Business Trip)</div><div class="table-wrap"><table class="table table-custom mb-0" id="tblInvoice"></table></div></div>
+                <div class="main-card">
+                    <div class="section-title mb-2">Daftar Pengajuan Supplier Invoice (Reimbursement &amp; Business Trip)</div>
+                    <div id="batchFilterNotice"></div>
+                    <div class="table-wrap"><table class="table table-custom mb-0" id="tblInvoice"></table></div>
+                </div>
                 <div class="main-card"><div class="section-title mb-2">Riwayat upload</div><div class="table-wrap"><table class="table table-custom mb-0" id="tblBatches"></table></div></div>
                 <div class="row g-3">
                     <div class="col-12"><div class="main-card">
@@ -223,7 +235,7 @@
                     <div class="section-title">Parking jurnal pengakuan aset (RICEF 8)</div>
                     <div class="section-hint">Aset wajib sudah tersinkron dari SAP (RICEF 9). Cetak Print Form dulu, baru tombol Approve muncul. Approve harus oleh user berbeda dari pembuat/pengubah parking; setelah approve, dokumen diposting ke SAP. Edit mengubah data parking dan mewajibkan cetak ulang.</div>
                     <form id="formAsset" class="row g-2">
-                        <div class="col-md-2"><label class="form-label">Reference</label><input class="form-control form-control-sm" name="reference" maxlength="50" required></div>
+                        <div class="col-md-2"><label class="form-label">Reference</label><input class="form-control form-control-sm" name="reference" maxlength="18" placeholder="Max 18 digit" required></div>
                         <div class="col-md-1"><label class="form-label">Company</label><input class="form-control form-control-sm" name="company_code" placeholder="default"></div>
                         <div class="col-md-2"><label class="form-label">Master fixed asset</label><input class="form-control form-control-sm" name="master_fixed_asset" required list="assetList"></div>
                         <div class="col-md-1"><label class="form-label">Sub</label><input class="form-control form-control-sm" name="fixed_asset" value="0"></div>
@@ -232,11 +244,13 @@
                         <div class="col-md-2"><label class="form-label">Asset value date</label><input class="form-control form-control-sm" type="date" name="asset_value_date" data-default-today required></div>
                         <div class="col-md-2"><label class="form-label">Jumlah</label><input class="form-control form-control-sm" type="number" step="0.01" min="0.01" name="amount" required></div>
                         <div class="col-md-1"><label class="form-label">Currency</label><input class="form-control form-control-sm" name="currency" value="IDR"></div>
-                        <div class="col-md-2"><label class="form-label">Offsetting account</label><input class="form-control form-control-sm" name="offsetting_account" required></div>
-                        <div class="col-md-5"><label class="form-label">Item text</label><input class="form-control form-control-sm" name="item_text" maxlength="50"></div>
+                        <div class="col-md-3"><label class="form-label">Offsetting account</label><input class="form-control form-control-sm" name="offsetting_account" required list="listOffsetting" placeholder="Pilih akun offsetting..."></div>
+                        <div class="col-md-3"><label class="form-label">Header text</label><input class="form-control form-control-sm" name="document_header_text" maxlength="100" placeholder="Header text dokumen SAP"></div>
+                        <div class="col-md-3"><label class="form-label">Item text</label><input class="form-control form-control-sm" name="item_text" maxlength="50" placeholder="Keterangan baris"></div>
                         <div class="col-md-2 d-flex align-items-end gap-1"><button class="btn btn-primary btn-sm w-100" id="btnAssetSave">Simpan parking</button><button type="button" class="btn btn-outline-secondary btn-sm d-none" id="btnAssetCancel">Batal</button></div>
                     </form>
                     <datalist id="assetList"></datalist>
+                    <datalist id="listOffsetting"></datalist>
                 </div>
                 <div class="main-card"><div class="section-title mb-2">Parking aset</div><div class="table-wrap"><table class="table table-custom mb-0" id="tblAcq"></table></div></div>
                 <div class="main-card">
@@ -372,7 +386,7 @@
 
         function table(id, cols, rows, empty) {
             const el = document.getElementById(id);
-            const head = '<thead><tr>' + cols.map(c => `<th>${esc(c[0])}</th>`).join('') + '</tr></thead>';
+            const head = '<thead><tr>' + cols.map(c => `<th>${c[0].startsWith('<') ? c[0] : esc(c[0])}</th>`).join('') + '</tr></thead>';
             const body = (rows && rows.length)
                 ? rows.map(r => '<tr>' + cols.map(c => `<td>${c[1](r)}</td>`).join('') + '</tr>').join('')
                 : `<tr><td colspan="${cols.length}" class="text-center text-muted py-4">${esc(empty || 'Belum ada data')}</td></tr>`;
@@ -560,12 +574,56 @@
             }
         }
 
+        function updateSelectedGLCount() {
+            const checked = document.querySelectorAll('.gl-check:not(:disabled):checked');
+            const cnt = checked.length;
+            const badge = document.getElementById('countSelectedGL');
+            if (badge) badge.textContent = cnt;
+        }
+
+        async function sendGLDocsToMaximo(docNumbers, replace) {
+            if (!docNumbers || docNumbers.length === 0) {
+                alert('Silakan pilih minimal satu dokumen dengan mencentang kotak di tabel.');
+                return;
+            }
+            const actionText = replace ? 'Replace & Kirim Ulang' : 'Kirim';
+            const btn = document.getElementById('btnExportGL');
+            if (btn) btn.disabled = true;
+            try {
+                toast(`${actionText} ${docNumbers.length} dokumen ke Maximo...`, true);
+                const res = await api('POST', '/maximo/export', {
+                    dry_run: false,
+                    doc_numbers: docNumbers,
+                    replace: !!replace
+                });
+                if (res.exported > 0) {
+                    toast(`Sukses! ${res.exported} dokumen berhasil ${replace ? 'di-replace & dikirim ulang' : 'ditulis'} ke Maximo.`, true);
+                } else if (res.errors && res.errors.length > 0) {
+                    toast(`Perhatian: ${res.errors.join('; ')}`, false);
+                } else {
+                    toast(`Selesai, tidak ada baris baru yang diproses.`, true);
+                }
+                await loadGL();
+            } catch (err) {
+                toast(`Gagal kirim ke Maximo: ${err.message}`, false);
+            } finally {
+                if (btn) btn.disabled = false;
+            }
+        }
+
         async function loadGL(ev) {
             if (ev) ev.preventDefault();
             const p = new URLSearchParams(new FormData(document.getElementById('formGL')));
             try {
                 const d = await api('GET', '/gl-line-items?' + p.toString());
                 table('tblGL', [
+                    ['<div class="form-check m-0 d-flex justify-content-center"><input type="checkbox" id="checkAllGL" class="form-check-input" title="Pilih Semua"></div>',
+                        r => {
+                            const isSent = (r.flagging_send_to_maximo === 'Y');
+                            return `<div class="form-check m-0 d-flex justify-content-center">
+                                <input type="checkbox" class="form-check-input gl-check" data-doc="${esc(r.accounting_document)}" data-comp="${esc(r.company_code)}" data-year="${esc(r.fiscal_year)}" data-sent="${isSent ? '1' : '0'}" title="${isSent ? 'Dokumen sudah terkirim (pilih untuk Kirim Ulang / Replace)' : 'Pilih dokumen'}">
+                            </div>`;
+                        }],
                     ['Company Code', r => esc(r.company_code || '')],
                     ['Fiscal Year', r => esc(r.fiscal_year || '')],
                     ['Document Number', r => `<span class="font-monospace fw-bold text-primary">${esc(r.accounting_document || '')}</span>`],
@@ -579,23 +637,131 @@
                     ['Created By', r => esc(r.accounting_doc_created_by_user || '-')],
                     ['Time Stamp SAP', r => esc(r.creation_date_time || '-')],
                     ['Time Stamp Get in SAP', r => esc(r.synced_at ? r.synced_at.substring(0, 19).replace('T', ' ') : '-')],
-                    ['Flagging Send to Maximo', r => `<span class="badge bg-success-subtle text-success border border-success-subtle fw-bold">${esc(r.flagging_send_to_maximo || 'X')}</span>`],
-                    ['Time Stamp Send to Maximo', r => esc(r.time_stamp_send_to_maximo || '-')],
-                    ['', r => `<button class="btn btn-primary btn-sm py-0 px-2 fw-semibold d-inline-flex align-items-center gap-1 shadow-sm btn-gl-detail" data-doc="${esc(r.accounting_document)}" data-comp="${esc(r.company_code)}" data-year="${esc(r.fiscal_year)}"><i class="bi bi-table"></i> Detail SAP</button>`]
+                    ['Flagging Send to Maximo', r => {
+                        const isSent = (r.flagging_send_to_maximo === 'Y');
+                        return isSent
+                            ? `<span class="badge bg-success-subtle text-success border border-success-subtle fw-bold"><i class="bi bi-check-circle-fill me-1"></i>Terkirim (Y)</span>`
+                            : `<span class="badge bg-secondary-subtle text-muted border border-secondary-subtle"><i class="bi bi-clock me-1"></i>Belum Kirim (X)</span>`;
+                    }],
+                    ['Time Stamp Send to Maximo', r => r.time_stamp_send_to_maximo ? `<span class="small font-monospace text-dark fw-semibold">${esc(r.time_stamp_send_to_maximo)}</span>` : '<span class="text-muted">-</span>'],
+                    ['Action', r => {
+                        const isSent = (r.flagging_send_to_maximo === 'Y');
+                        const sendBtn = isSent
+                            ? `<button type="button" class="btn btn-outline-warning btn-sm py-0 px-2 fw-semibold d-inline-flex align-items-center gap-1 btn-gl-resend-single shadow-sm" data-doc="${esc(r.accounting_document)}" data-comp="${esc(r.company_code)}" data-year="${esc(r.fiscal_year)}" title="Kirim ulang dokumen ini ke Maximo (Replace data di Maximo)"><i class="bi bi-arrow-repeat"></i> Kirim Ulang</button>`
+                            : `<button type="button" class="btn btn-outline-success btn-sm py-0 px-2 fw-semibold d-inline-flex align-items-center gap-1 btn-gl-send-single shadow-sm" data-doc="${esc(r.accounting_document)}" data-comp="${esc(r.company_code)}" data-year="${esc(r.fiscal_year)}" title="Kirim dokumen ini ke Maximo"><i class="bi bi-send"></i> Kirim</button>`;
+                        return `<div class="d-flex gap-1 justify-content-center">
+                            ${sendBtn}
+                            <button type="button" class="btn btn-primary btn-sm py-0 px-2 fw-semibold d-inline-flex align-items-center gap-1 shadow-sm btn-gl-detail" data-doc="${esc(r.accounting_document)}" data-comp="${esc(r.company_code)}" data-year="${esc(r.fiscal_year)}" title="Lihat detail baris GL">
+                                <i class="bi bi-table"></i> Detail SAP
+                            </button>
+                        </div>`;
+                    }]
                 ], d.data, 'Belum ada data dokumen. Klik "Tarik dari SAP".');
+                updateSelectedGLCount();
             } catch (e) { toast(e.message, false); }
         }
         document.getElementById('formGL').addEventListener('submit', loadGL);
         document.getElementById('tblGL').addEventListener('click', async ev => {
-            const btn = ev.target.closest('.btn-gl-detail');
-            if (!btn) return;
-            const doc = btn.getAttribute('data-doc');
-            const comp = btn.getAttribute('data-comp');
-            const year = btn.getAttribute('data-year');
-            openGLDetailModal(doc, comp, year);
+            const btnDetail = ev.target.closest('.btn-gl-detail');
+            if (btnDetail) {
+                const doc = btnDetail.getAttribute('data-doc');
+                const comp = btnDetail.getAttribute('data-comp');
+                const year = btnDetail.getAttribute('data-year');
+                openGLDetailModal(doc, comp, year);
+                return;
+            }
+            const btnResend = ev.target.closest('.btn-gl-resend-single');
+            if (btnResend) {
+                const doc = btnResend.getAttribute('data-doc');
+                if (doc) {
+                    const ok = confirm(`PERINGATAN / ALERT:\n\nDokumen [${doc}] sudah pernah dikirim ke Maximo!\n\nKirim ulang akan me-REPLACE data yang ada di Maximo dan menambahkan data atau baris detail terbarunya.\n\nApakah Anda yakin ingin melanjutkan kirim ulang?`);
+                    if (ok) {
+                        await sendGLDocsToMaximo([doc], true);
+                    }
+                }
+                return;
+            }
+            const btnSend = ev.target.closest('.btn-gl-send-single');
+            if (btnSend) {
+                const doc = btnSend.getAttribute('data-doc');
+                if (doc) {
+                    if (confirm(`Kirim dokumen [${doc}] ke Maximo (dbo.mxinvoice)?`)) {
+                        await sendGLDocsToMaximo([doc], false);
+                    }
+                }
+                return;
+            }
         });
 
+        document.getElementById('tblGL').addEventListener('change', ev => {
+            if (ev.target && ev.target.id === 'checkAllGL') {
+                const checked = ev.target.checked;
+                document.querySelectorAll('.gl-check').forEach(cb => { cb.checked = checked; });
+                updateSelectedGLCount();
+            } else if (ev.target && ev.target.classList.contains('gl-check')) {
+                updateSelectedGLCount();
+                const all = document.querySelectorAll('.gl-check');
+                const allChecked = all.length > 0 && Array.from(all).every(cb => cb.checked);
+                const ca = document.getElementById('checkAllGL');
+                if (ca) ca.checked = allChecked;
+            }
+        });
+
+        const btnExpGL = document.getElementById('btnExportGL');
+        if (btnExpGL) {
+            btnExpGL.addEventListener('click', async () => {
+                const checkedBoxes = Array.from(document.querySelectorAll('.gl-check:checked'));
+                if (checkedBoxes.length === 0) {
+                    alert('Silakan pilih minimal satu dokumen di tabel dengan mencentang kotaknya.');
+                    return;
+                }
+                const checkedDocs = checkedBoxes.map(cb => cb.getAttribute('data-doc')).filter(Boolean);
+                const hasSent = checkedBoxes.some(cb => cb.getAttribute('data-sent') === '1');
+                if (hasSent) {
+                    const ok = confirm(`PERINGATAN / ALERT:\n\nBeberapa dokumen yang Anda pilih sudah pernah dikirim ke Maximo!\n\nKirim ulang akan me-REPLACE data yang ada di Maximo dan menambahkan data atau baris detail terbarunya.\n\nApakah Anda yakin ingin melanjutkan kirim ulang?`);
+                    if (!ok) return;
+                    await sendGLDocsToMaximo(checkedDocs, true);
+                } else {
+                    if (!confirm(`Kirim ${checkedDocs.length} dokumen (${checkedDocs.join(', ')}) ke Maximo (dbo.mxinvoice)?`)) return;
+                    await sendGLDocsToMaximo(checkedDocs, false);
+                }
+            });
+        }
+
         // ---------- RICEF 5 ----------
+        function updateSelectedPayCount() {
+            const checked = document.querySelectorAll('.pay-check:checked');
+            const cnt = checked.length;
+            const bBTMU = document.getElementById('countSelectedBTMU');
+            const bBRI = document.getElementById('countSelectedBRI');
+            const note = document.getElementById('paymentSelectionNote');
+            if (bBTMU) bBTMU.textContent = cnt;
+            if (bBRI) bBRI.textContent = cnt;
+            if (note) {
+                if (cnt > 0) {
+                    note.textContent = cnt + ' proposal dipilih (akan di-generate)';
+                    note.className = 'small fw-bold text-success ms-1';
+                } else {
+                    note.textContent = 'Semua proposal di list akan di-generate jika tidak ada yang dicentang';
+                    note.className = 'small text-muted ms-1';
+                }
+            }
+        }
+
+        document.addEventListener('change', ev => {
+            if (ev.target && ev.target.id === 'checkAllPayment') {
+                const checked = ev.target.checked;
+                document.querySelectorAll('.pay-check').forEach(cb => { cb.checked = checked; });
+                updateSelectedPayCount();
+            } else if (ev.target && ev.target.classList.contains('pay-check')) {
+                updateSelectedPayCount();
+                const all = document.querySelectorAll('.pay-check');
+                const allChecked = Array.from(all).every(cb => cb.checked);
+                const ca = document.getElementById('checkAllPayment');
+                if (ca) ca.checked = all.length > 0 && allChecked;
+            }
+        });
+
         async function loadPayment(ev) {
             if (ev) ev.preventDefault();
             const q = new FormData(document.getElementById('formPayment')).get('q') || '';
@@ -603,32 +769,82 @@
                 const d = await api('GET', '/payment-proposals?q=' + encodeURIComponent(q));
                 store.payment = d.data || [];
                 table('tblPayment', [
-                    ['Run date', r => esc(r.payment_run_date || '')], ['Run ID', r => esc(r.payment_run_id)], ['Company', r => esc(r.company_code)],
-                    ['Supplier', r => esc(r.supplier)], ['Dokumen', r => esc(r.payment_document)], ['Jumlah', r => num(r.amount)], ['Cur', r => esc(r.currency)],
+                    ['<input type="checkbox" class="form-check-input" id="checkAllPayment" title="Pilih Semua">', r => `<input type="checkbox" class="form-check-input pay-check" data-key="${esc(r.record_key)}" data-doc="${esc(r.payment_document)}" title="Pilih proposal ini">`],
+                    ['Run date', r => esc(r.payment_run_date || '')],
+                    ['Run ID', r => esc(r.payment_run_id)],
+                    ['Company', r => esc(r.company_code)],
+                    ['Supplier', r => esc(r.supplier)],
+                    ['Dokumen Bayar', r => esc(r.payment_document)],
+                    ['Accounting Doc', r => `<span class="fw-bold text-primary">${esc(r.accounting_document || '-')}</span>`],
+                    ['Jumlah', r => num(r.amount)],
+                    ['Cur', r => esc(r.currency)],
+                    ['Status Bank', r => {
+                        let badges = '';
+                        if (r.is_generated_btmu) badges += '<span class="badge bg-success me-1" title="BTMU di-generate: ' + esc(dt(r.generated_btmu_at)) + '">BTMU</span>';
+                        if (r.is_generated_bri) badges += '<span class="badge bg-primary me-1" title="BRI di-generate: ' + esc(dt(r.generated_bri_at)) + '">BRI</span>';
+                        if (!badges) badges = '<span class="badge bg-light text-muted border">Belum</span>';
+                        return badges;
+                    }],
                     ['', r => `<button class="btn btn-link btn-sm p-0" onclick="finShow('payment', ${store.payment.indexOf(r)})">Raw</button>`]
-                ], store.payment, 'Belum ada data. Klik "Tarik dari SAP".');
+                ], store.payment, 'Belum ada data. Klik "Tarik SAP".');
+                updateSelectedPayCount();
             } catch (e) { toast(e.message, false); }
         }
         document.getElementById('formPayment').addEventListener('submit', loadPayment);
-        async function finBankFile(bank) {
+
+        window.finBankFile = async function(bank) {
+            const checked = Array.from(document.querySelectorAll('.pay-check:checked')).map(cb => cb.getAttribute('data-key')).filter(Boolean);
             const q = new FormData(document.getElementById('formPayment')).get('q') || '';
             const vd = document.getElementById('bankValueDate').value;
-            const url = '/api/finance/payment-proposals/bank-file?bank=' + bank + '&q=' + encodeURIComponent(q) + (vd ? '&value_date=' + vd : '');
-            const res = await fetch(url, { credentials: 'same-origin' });
-            if (!res.ok) {
-                let msg = 'Gagal membuat file ' + bank;
-                try { msg = (await res.json()).message || msg; } catch (e) {}
-                alert(msg);
-                return;
+            let url = '/api/finance/payment-proposals/bank-file?bank=' + encodeURIComponent(bank);
+            if (checked.length > 0) {
+                url += '&keys=' + encodeURIComponent(checked.join(','));
+            } else {
+                url += '&q=' + encodeURIComponent(q);
             }
-            const cd = res.headers.get('Content-Disposition') || '';
-            const m = cd.match(/filename="([^"]+)"/);
-            const a = document.createElement('a');
-            a.href = URL.createObjectURL(await res.blob());
-            a.download = m ? m[1] : bank + '.csv';
-            a.click();
-            URL.revokeObjectURL(a.href);
-        }
+            if (vd) {
+                url += '&value_date=' + encodeURIComponent(vd);
+            }
+
+            try {
+                const res = await fetch(url, { credentials: 'same-origin' });
+                if (!res.ok) {
+                    let msg = 'Gagal membuat file ' + bank;
+                    try {
+                        const errData = await res.json();
+                        if (errData.details && errData.details.length) {
+                            msg = errData.details.join('\n');
+                        } else if (errData.error || errData.message) {
+                            msg = errData.error || errData.message;
+                        }
+                    } catch (e) {}
+                    alert(msg);
+                    return;
+                }
+                const cd = res.headers.get('Content-Disposition') || '';
+                const m = cd.match(/filename="([^"]+)"/);
+                const filename = m ? m[1] : (bank + '-Generate_Text_File-' + new Date().toISOString().slice(0, 10) + '.csv');
+
+                const blob = await res.blob();
+                const blobUrl = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.style.display = 'none';
+                a.href = blobUrl;
+                a.download = filename;
+                document.body.appendChild(a);
+                a.click();
+
+                setTimeout(() => {
+                    document.body.removeChild(a);
+                    URL.revokeObjectURL(blobUrl);
+                }, 1000);
+
+                toast('File ' + bank + ' (' + filename + ') berhasil di-generate ' + (checked.length > 0 ? '(' + checked.length + ' dipilih)' : ''), true);
+                setTimeout(loadPayment, 600);
+            } catch (err) {
+                alert('Terjadi kesalahan saat mengunduh file ' + bank + ': ' + (err.message || err));
+            }
+        };
 
         // ---------- RICEF 6 ----------
         async function loadKurs() {
@@ -645,9 +861,27 @@
         });
 
         // ---------- RICEF 7 ----------
-        async function loadInvoice() {
+        let currentBatchFilter = '';
+        async function loadInvoice(batchID) {
+            if (typeof batchID === 'string') {
+                currentBatchFilter = batchID;
+            }
+            const noticeEl = document.getElementById('batchFilterNotice');
+            if (noticeEl) {
+                if (currentBatchFilter) {
+                    noticeEl.innerHTML = `<div class="alert alert-info py-2 px-3 d-flex justify-content-between align-items-center mb-3">
+                        <span><i class="bi bi-funnel-fill me-2"></i>Menampilkan invoice untuk riwayat batch: <strong class="font-monospace">${esc(currentBatchFilter)}</strong></span>
+                        <button type="button" class="btn btn-sm btn-outline-primary" onclick="loadInvoice('')"><i class="bi bi-x-circle me-1"></i>Tampilkan Semua</button>
+                    </div>`;
+                    noticeEl.classList.remove('d-none');
+                } else {
+                    noticeEl.innerHTML = '';
+                    noticeEl.classList.add('d-none');
+                }
+            }
             try {
-                const d = await api('GET', '/supplier-invoices');
+                const url = currentBatchFilter ? `/supplier-invoices?batch_id=${encodeURIComponent(currentBatchFilter)}` : '/supplier-invoices';
+                const d = await api('GET', url);
                 table('tblInvoice', [
                     ['Tipe', r => r.doc_category === 'BUSINESS_TRIP' ? '<span class="badge bg-info text-dark">Business Trip</span>' : '<span class="badge bg-primary">Reimbursement</span>'],
                     ['Ref / Trans ID', r => `<span class="fw-bold">${esc(r.invoice_ref)}</span>`],
@@ -662,8 +896,13 @@
                     ['Pesan / Info', r => `<span class="small text-danger">${esc(r.error_message || '')}</span>`]
                 ], d.data, 'Belum ada data supplier invoice yang diunggah');
                 table('tblBatches', [
-                    ['Waktu', r => dt(r.created_at)], ['File', r => esc(r.file_name)], ['Oleh', r => esc(r.uploaded_by)],
-                    ['Baris', r => esc(r.total_rows)], ['Invoice', r => esc(r.total_invoices)], ['Status', r => badge(r.status)]
+                    ['Waktu', r => dt(r.created_at)],
+                    ['File', r => `<a href="javascript:void(0)" class="fw-bold text-decoration-none text-primary" onclick="loadInvoice('${esc(r.id)}')" title="Klik untuk memfilter invoice file ini">${esc(r.file_name)}</a>`],
+                    ['Oleh', r => esc(r.uploaded_by)],
+                    ['Baris', r => esc(r.total_rows)],
+                    ['Invoice', r => esc(r.total_invoices)],
+                    ['Status', r => badge(r.status)],
+                    ['Aksi', r => `<button type="button" class="btn btn-outline-danger btn-sm py-0 px-2 fw-semibold" onclick="finDeleteBatch('${esc(r.id)}', '${esc(r.file_name)}')" title="Hapus riwayat upload batch ini beserta rinciannya"><i class="bi bi-trash"></i> Hapus</button>`]
                 ], d.batches);
                 const m = await api('GET', '/reimbursement-mappings');
                 table('tblReimbMap', [
@@ -673,6 +912,17 @@
                 ], m.data, 'Belum ada mapping');
             } catch (e) { toast(e.message, false); }
         }
+        window.finDeleteBatch = async function(batchID, fileName) {
+            if (!confirm(`Hapus riwayat upload "${fileName || batchID}" beserta semua data invoicenya?`)) return;
+            try {
+                await api('DELETE', `/supplier-invoices/batches/${encodeURIComponent(batchID)}`);
+                toast(`Batch ${fileName || batchID} berhasil dihapus.`, true);
+                if (currentBatchFilter === batchID) currentBatchFilter = '';
+                loadInvoice();
+            } catch (err) {
+                toast(`Gagal menghapus batch: ${err.message}`, false);
+            }
+        };
         bindPost('formReimbMap', '/reimbursement-mappings', [], () => { toast('Mapping disimpan', true); loadInvoice(); });
         document.getElementById('tblReimbMap').addEventListener('click', async ev => {
             const id = ev.target.getAttribute('data-del-map'); if (!id || !confirm('Hapus mapping ini?')) return;
@@ -703,12 +953,26 @@
         });
 
         // ---------- RICEF 8/9 ----------
+        async function loadOffsettingAccounts() {
+            try {
+                const res = await api('GET', '/assets/offsetting-accounts');
+                const list = document.getElementById('listOffsetting');
+                if (list && res.data) {
+                    list.innerHTML = res.data.map(a => `<option value="${esc(a.account_no)}">${esc(a.account_no)} - ${esc(a.description)}</option>`).join('');
+                }
+            } catch (e) {
+                console.warn('Gagal memuat offsetting accounts:', e);
+            }
+        }
+
         async function loadAsset() {
             try {
+                await loadOffsettingAccounts();
                 const d = await api('GET', '/assets/acquisitions');
                 store.acq = d.data || [];
                 table('tblAcq', [
-                    ['Reference', r => esc(r.reference)], ['Aset', r => esc(r.company_code + '/' + r.master_fixed_asset + '-' + r.fixed_asset)],
+                    ['Reference', r => esc(r.reference) + (r.document_header_text ? `<br><span class="small text-muted">${esc(r.document_header_text)}</span>` : '')],
+                    ['Aset', r => esc(r.company_code + '/' + r.master_fixed_asset + '-' + r.fixed_asset)],
                     ['Posting', r => esc(r.posting_date)], ['Jumlah', r => num(r.amount)], ['Status', r => badge(r.status)],
                     ['Parked / Approved', r => esc(r.parked_by + (r.approved_by ? ' / ' + r.approved_by : ''))],
                     ['No. SAP / Pesan', r => esc(r.sap_document_no || '') + (r.error_message || r.reject_reason ? `<div class="small text-danger">${esc(r.error_message || r.reject_reason)}</div>` : '')],
@@ -759,7 +1023,7 @@
                 if (ed) {
                     const r = (store.acq || []).find(x => x.id === ed); if (!r) return;
                     const f = document.getElementById('formAsset');
-                    for (const k of ['reference', 'company_code', 'master_fixed_asset', 'fixed_asset', 'document_date', 'posting_date', 'asset_value_date', 'amount', 'currency', 'offsetting_account', 'item_text']) {
+                    for (const k of ['reference', 'company_code', 'master_fixed_asset', 'fixed_asset', 'document_header_text', 'document_date', 'posting_date', 'asset_value_date', 'amount', 'currency', 'offsetting_account', 'item_text']) {
                         if (f[k]) f[k].value = r[k] ?? '';
                     }
                     f.reference.readOnly = true;
@@ -778,7 +1042,7 @@
                         th,td{border:1px solid #999;padding:6px 8px;text-align:left;font-size:13px}th{width:35%;background:#f3f3f3}
                         .sig{display:flex;gap:24px;margin-top:48px}.sig div{flex:1;border-top:1px solid #333;padding-top:6px;text-align:center;font-size:13px}</style></head><body>
                         <h2>Parking General Journal Form Asset</h2><div>PT Bhimasena Power Indonesia</div>
-                        <table>${row('Document No.', r.reference)}${row('Company Code', r.company_code)}${row('Asset', r.master_fixed_asset + '-' + r.fixed_asset)}
+                        <table>${row('Document No.', r.reference)}${row('Header Text', r.document_header_text || '-')}${row('Company Code', r.company_code)}${row('Asset', r.master_fixed_asset + '-' + r.fixed_asset)}
                         ${row('Document Date', r.document_date)}${row('Posting Date', r.posting_date)}${row('Asset Value Date', r.asset_value_date)}
                         ${row('Amount', num(r.amount) + ' ' + r.currency)}${row('Offsetting Account', r.offsetting_account)}${row('Item Text', r.item_text)}
                         ${row('Status', r.status)}${row('Parked By', r.parked_by)}</table>
@@ -799,6 +1063,13 @@
             const t = btn.dataset.sync; btn.disabled = true;
             let qs = '';
             if (t === 'gl') { const f = new FormData(document.getElementById('formGL')); qs = '?' + new URLSearchParams({ from: f.get('from') || '', to: f.get('to') || '' }).toString(); }
+            if (t === 'payment') {
+                const runEl = document.getElementById('syncPaymentRunID');
+                const runId = runEl ? runEl.value.trim() : '';
+                if (runId) {
+                    qs = '?' + new URLSearchParams({ run_id: runId }).toString();
+                }
+            }
             try {
                 const r = await api('POST', '/sync/' + t + qs);
                 const x = r.results[0]; toast(`Tarik ${x.target}: ${x.upserted} record disimpan`, true);

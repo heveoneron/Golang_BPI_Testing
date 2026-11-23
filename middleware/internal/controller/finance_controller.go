@@ -517,7 +517,23 @@ func (c *FinanceController) DownloadBankFile(ctx *gin.Context) {
 	if run != "" {
 		search = run
 	}
-	items, err := c.Svc.PGRepo.ListPaymentProposals(ctx.Request.Context(), search, maxBankRows)
+
+	var items []model.PaymentProposal
+	var err error
+	keysParam := strings.TrimSpace(ctx.Query("keys"))
+	if keysParam != "" {
+		var cleanKeys []string
+		for _, k := range strings.Split(keysParam, ",") {
+			if trimmed := strings.TrimSpace(k); trimmed != "" {
+				cleanKeys = append(cleanKeys, trimmed)
+			}
+		}
+		if len(cleanKeys) > 0 {
+			items, err = c.Svc.PGRepo.ListPaymentProposalsByKeys(ctx.Request.Context(), cleanKeys)
+		}
+	} else {
+		items, err = c.Svc.PGRepo.ListPaymentProposals(ctx.Request.Context(), search, maxBankRows)
+	}
 	if err != nil {
 		respondFinanceError(ctx, err)
 		return
@@ -526,7 +542,7 @@ func (c *FinanceController) DownloadBankFile(ctx *gin.Context) {
 		ctx.JSON(http.StatusUnprocessableEntity, gin.H{"status": "error", "message": "hasil lebih dari 2000 baris; persempit dengan run_id atau q agar file tidak terpotong"})
 		return
 	}
-	if run != "" {
+	if run != "" && keysParam == "" {
 		filtered := items[:0]
 		for _, p := range items {
 			if strings.EqualFold(p.PaymentRunID, run) {
@@ -536,7 +552,7 @@ func (c *FinanceController) DownloadBankFile(ctx *gin.Context) {
 		items = filtered
 	}
 	if len(items) == 0 {
-		ctx.JSON(http.StatusNotFound, gin.H{"status": "error", "message": "tidak ada payment proposal untuk filter ini"})
+		ctx.JSON(http.StatusNotFound, gin.H{"status": "error", "message": "tidak ada payment proposal untuk filter / pilihan ini"})
 		return
 	}
 	vendorList, err := c.Svc.PGRepo.ListEmployeeVendors(ctx.Request.Context(), "", 5000)
@@ -559,7 +575,20 @@ func (c *FinanceController) DownloadBankFile(ctx *gin.Context) {
 		respondFinanceError(ctx, err)
 		return
 	}
+
+	// Tandai record yang berhasil di-generate ke database
+	var genKeys []string
+	for _, it := range items {
+		if it.RecordKey != "" {
+			genKeys = append(genKeys, it.RecordKey)
+		}
+	}
+	if len(genKeys) > 0 {
+		_ = c.Svc.PGRepo.MarkPaymentProposalsGenerated(ctx.Request.Context(), genKeys, bank)
+	}
+
 	name := fmt.Sprintf("%s-Generate_Text_File-%s.csv", bank, time.Now().Format("2006-01-02"))
+	ctx.Header("Access-Control-Expose-Headers", "Content-Disposition")
 	ctx.Header("Content-Disposition", `attachment; filename="`+name+`"`)
 	ctx.Data(http.StatusOK, "text/csv; charset=utf-8", data)
 }
@@ -656,7 +685,16 @@ func (c *FinanceController) TriggerSync(ctx *gin.Context) {
 			DocTypes: service.DocTypesFor(ctx.Query("category")),
 		}))
 	case "payment":
-		results = append(results, c.Svc.SyncPaymentProposals(reqCtx, ctx.Query("filter")))
+		filter := ctx.Query("filter")
+		if runID := strings.TrimSpace(ctx.Query("run_id")); runID != "" {
+			runFilter := fmt.Sprintf("PaymentRunID eq '%s'", runID)
+			if filter == "" {
+				filter = runFilter
+			} else {
+				filter = fmt.Sprintf("(%s) and (%s)", filter, runFilter)
+			}
+		}
+		results = append(results, c.Svc.SyncPaymentProposals(reqCtx, filter))
 	case "invoice":
 		from, to := ctx.Query("from"), ctx.Query("to")
 		for _, d := range []string{from, to} {
@@ -789,6 +827,31 @@ func (c *FinanceController) UploadSupplierInvoices(ctx *gin.Context) {
 	ctx.JSON(http.StatusAccepted, res)
 }
 
+// PreviewExchangeRateBatch godoc
+// @Summary      [RICEF 6] Preview format OData v4 Batch JSON Kurs KMK
+// @Tags         Finance - Exchange Rate
+// @Produce      json
+// @Param        kmk_number  query     string  false  "Nomor KMK (kosong = terbaru)"
+// @Success      200         {object}  map[string]interface{}
+// @Router       /finance/exchange-rates/batch-preview [get]
+func (c *FinanceController) PreviewExchangeRateBatch(ctx *gin.Context) {
+	if !c.ready(ctx) {
+		return
+	}
+	kmk := ctx.Query("kmk_number")
+	recs, err := c.Svc.PGRepo.GetExchangeRatesForKMK(ctx.Request.Context(), kmk)
+	if err != nil {
+		respondFinanceError(ctx, err)
+		return
+	}
+	batch, err := service.BuildExchangeRateBatchPayload(recs)
+	if err != nil {
+		respondFinanceError(ctx, err)
+		return
+	}
+	ctx.JSON(http.StatusOK, gin.H{"status": "success", "kmk_number": recs[0].KMKNumber, "batch": batch})
+}
+
 // ListSupplierInvoices godoc
 // @Summary      [RICEF 7] Monitoring supplier invoice hasil upload
 // @Tags         Finance - Supplier Invoice
@@ -799,13 +862,55 @@ func (c *FinanceController) ListSupplierInvoices(ctx *gin.Context) {
 	if !c.ready(ctx) {
 		return
 	}
-	items, err := c.Svc.ListSupplierInvoices(ctx.Request.Context(), queryInt(ctx, "limit", 200))
+	batchID := int64(queryInt(ctx, "batch_id", 0))
+	items, err := c.Svc.ListSupplierInvoices(ctx.Request.Context(), batchID, queryInt(ctx, "limit", 200))
 	if err != nil {
 		respondFinanceError(ctx, err)
 		return
 	}
 	batches, _ := c.Svc.PGRepo.ListUploadBatches(ctx.Request.Context(), 20)
 	ctx.JSON(http.StatusOK, gin.H{"status": "success", "data": items, "batches": batches})
+}
+
+// DeleteUploadBatch godoc
+// @Summary      [RICEF 7] Hapus riwayat upload batch berserta data transaksi terkait
+// @Tags         Finance - Supplier Invoice
+// @Produce      json
+// @Param        id   path      int  true  "Batch ID"
+// @Success      200  {object}  map[string]interface{}
+// @Router       /finance/supplier-invoices/batches/{id} [delete]
+func (c *FinanceController) DeleteUploadBatch(ctx *gin.Context) {
+	if !c.ready(ctx) {
+		return
+	}
+	id, err := strconv.ParseInt(ctx.Param("id"), 10, 64)
+	if err != nil || id <= 0 {
+		ctx.JSON(http.StatusBadRequest, gin.H{"error": "id batch tidak valid"})
+		return
+	}
+	if err := c.Svc.PGRepo.DeleteUploadBatch(ctx.Request.Context(), id); err != nil {
+		respondFinanceError(ctx, err)
+		return
+	}
+	ctx.JSON(http.StatusOK, gin.H{"status": "success", "message": "Batch dan data terkait berhasil dihapus"})
+}
+
+// ListMasterOffsettingAccounts godoc
+// @Summary      [RICEF 8] Master data offsetting account untuk lookup
+// @Tags         Finance - Asset
+// @Produce      json
+// @Success      200  {object}  map[string]interface{}
+// @Router       /finance/assets/offsetting-accounts [get]
+func (c *FinanceController) ListMasterOffsettingAccounts(ctx *gin.Context) {
+	if !c.ready(ctx) {
+		return
+	}
+	items, err := c.Svc.PGRepo.ListMasterOffsettingAccounts(ctx.Request.Context())
+	if err != nil {
+		respondFinanceError(ctx, err)
+		return
+	}
+	ctx.JSON(http.StatusOK, gin.H{"status": "success", "data": items})
 }
 
 // ListReimbursementMappings godoc
@@ -1058,14 +1163,17 @@ func (c *FinanceController) SyncVendorMaster(ctx *gin.Context) {
 // ===================== SAP -> Maximo (dbo.mxinvoice) =====================
 
 type maximoExportRequest struct {
-	DryRun bool     `json:"dry_run" example:"true"`
-	Limit  int      `json:"limit" example:"50"`
-	Types  []string `json:"types" example:"INVOICE,JOURNAL"`
+	DryRun     bool     `json:"dry_run" example:"true"`
+	Limit      int      `json:"limit" example:"50"`
+	Types      []string `json:"types" example:"INVOICE,JOURNAL"`
+	DocKeys    []string `json:"doc_keys,omitempty"`
+	DocNumbers []string `json:"doc_numbers,omitempty"`
+	Replace    bool     `json:"replace,omitempty"`
 }
 
 // ExportToMaximo godoc
 // @Summary      Tulis invoice & jurnal SAP ke Maximo (dbo.mxinvoice)
-// @Description  dry_run=true hanya menampilkan baris yang akan ditulis. Tanpa dry_run, setiap baris ditulis ke dbo.mxinvoice + dbo.mxin_inter_trans.
+// @Description  dry_run=true hanya menampilkan baris yang akan ditulis. Tanpa dry_run, setiap baris ditulis ke dbo.mxinvoice. Bila replace=true, data lama dokumen tersebut di Maximo di-replace.
 // @Tags         Finance - SAP to Maximo
 // @Accept       json
 // @Produce      json
@@ -1081,7 +1189,14 @@ func (c *FinanceController) ExportToMaximo(ctx *gin.Context) {
 		ctx.JSON(http.StatusBadRequest, ErrorResponse{Error: err.Error()})
 		return
 	}
-	res, err := c.Svc.ExportToMaximo(ctx.Request.Context(), service.MaximoExportOptions{DryRun: req.DryRun, Limit: req.Limit, Types: req.Types})
+	res, err := c.Svc.ExportToMaximo(ctx.Request.Context(), service.MaximoExportOptions{
+		DryRun:     req.DryRun,
+		Limit:      req.Limit,
+		Types:      req.Types,
+		DocKeys:    req.DocKeys,
+		DocNumbers: req.DocNumbers,
+		Replace:    req.Replace,
+	})
 	if err != nil {
 		respondFinanceError(ctx, err)
 		return

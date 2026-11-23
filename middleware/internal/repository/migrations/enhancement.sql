@@ -61,3 +61,27 @@ CREATE TABLE IF NOT EXISTS stg_po_outstanding_legacy (
 );
 CREATE INDEX IF NOT EXISTS idx_po_outstanding_status ON stg_po_outstanding_legacy (sync_status);
 CREATE INDEX IF NOT EXISTS idx_po_outstanding_ponum ON stg_po_outstanding_legacy (ponum);
+
+-- ===================== Fitur 5: Payment Proposals Bank File Generation Flags & Accounting Document =====================
+ALTER TABLE sap_payment_proposals ADD COLUMN IF NOT EXISTS is_generated_btmu BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE sap_payment_proposals ADD COLUMN IF NOT EXISTS generated_btmu_at TIMESTAMP WITH TIME ZONE;
+ALTER TABLE sap_payment_proposals ADD COLUMN IF NOT EXISTS is_generated_bri BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE sap_payment_proposals ADD COLUMN IF NOT EXISTS generated_bri_at TIMESTAMP WITH TIME ZONE;
+ALTER TABLE sap_payment_proposals ADD COLUMN IF NOT EXISTS accounting_document VARCHAR(50);
+CREATE INDEX IF NOT EXISTS idx_payment_acct_doc ON sap_payment_proposals(accounting_document);
+
+-- ===================== RICEF 8: Asset Acquisition Header Text & Offsetting Account Master =====================
+ALTER TABLE asset_acquisitions ADD COLUMN IF NOT EXISTS document_header_text VARCHAR(100);
+
+CREATE TABLE IF NOT EXISTS master_offsetting_accounts (
+    account_no VARCHAR(50) PRIMARY KEY,
+    description VARCHAR(255) NOT NULL,
+    is_active BOOLEAN NOT NULL DEFAULT TRUE,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+);
+
+INSERT INTO master_offsetting_accounts (account_no, description, is_active)
+VALUES ('121112', 'Construction in Progress (CIP)', TRUE)
+ON CONFLICT (account_no) DO NOTHING;
+
+

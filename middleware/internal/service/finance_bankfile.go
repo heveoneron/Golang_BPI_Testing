@@ -99,60 +99,84 @@ func intDefault(key string, def int) int {
 	return def
 }
 
-// BuildBTMUFile menghasilkan file MUFG/BTMU 30 kolom (pemisah FIN_BTMU_SEPARATOR, kolom 1 tanpa kutip,
-// kolom 2–30 berkutip ganda) sesuai "BPI - Mapping file bank MUFG". Template ini HANYA untuk transfer
-// domestik (cabang 3665, mata uang FIN_BTMU_CURRENCY); baris mata uang lain ditolak. Nilai tetap dari Default Value:
-//   - 1  cabang + mata uang + tipe + rekening debit BPI (contoh 3665IDRCUA5100015546)
-//   - 2  PaymentRunDate (YYMMDD)       - 3  OrganizationBPName1 (FIN_BTMU_NAME_MAX_LEN, 0 = tanpa batas)
-//   - 4  FIN_BTMU_TRANSFER_TYPE (Domestic)
-//   - 5  PaymentCurrency  - 6 PaymentAmountInPaytCurrency
-//   - 11 nama bank vendor: Vendor Master (account_holder) bila supplier ada, selain itu field payload
-//   - 13 PayeeBankAccount - 14 nama vendor/kota - 16 kliring - 17 instruksi - 18 charge bearer
+// BuildBTMUFile menghasilkan file MUFG/BTMU sesuai file "BPI - Mapping file bank MUFG.csv":
+// Pemisah titik koma ";" diawali dengan ";" (leading semicolon) tanpa tanda kutip:
+//   ;3665IDRCUA5100015546;261001;PT. CAHAYA DEWA;Domestic;IDR;40090980.00;;;;;PT. BANK CENTRAL ASIA, TBK.;;2886866868;PT. CAHAYA DEWATA NUSANTARA/JAKARTA;;3;RRCR0142+;OUR
 func BuildBTMUFile(items []model.PaymentProposal, valueDate time.Time, vendors VendorBankLookup) ([]byte, error) {
 	sep := defaultValue("FIN_BTMU_SEPARATOR")
 	if sep == "" {
 		sep = ";"
 	}
 	nameMax, _ := strconv.Atoi(defaultValue("FIN_BTMU_NAME_MAX_LEN")) // 0/kosong = tanpa batas
-	domestic := strings.ToUpper(defaultValue("FIN_BTMU_CURRENCY"))
-	branch, account := defaultValue("FIN_BTMU_BRANCH"), defaultValue("FIN_BTMU_ACCOUNT")
-	if branch == "" || account == "" {
-		return nil, &ValidationError{Messages: []string{"FIN_BTMU_BRANCH / FIN_BTMU_ACCOUNT belum diatur di Default Value"}}
-	}
+	branchDefault := defaultValue("FIN_BTMU_BRANCH")
+	account := firstNonEmpty(defaultValue("FIN_BTMU_ACCOUNT"), "5100015546")
+	accountType := firstNonEmpty(defaultValue("FIN_BTMU_ACCOUNT_TYPE"), "CUA")
+	clearing := firstNonEmpty(defaultValue("FIN_BTMU_CLEARING_CODE"), "3")
+	instruction := firstNonEmpty(defaultValue("FIN_BTMU_INSTRUCTION"), "RRCR0142+")
+	charge := firstNonEmpty(defaultValue("FIN_BTMU_CHARGE_BEARER"), "OUR")
+
 	var msgs []string
 	var b strings.Builder
 	for i, p := range items {
-		cur := strings.ToUpper(firstNonEmpty(p.Currency, domestic))
-		if domestic != "" && cur != domestic {
-			msgs = append(msgs, fmt.Sprintf("baris %d (%s): template MUFG hanya untuk transfer domestik %s, mata uang %s tidak didukung", i+1, firstNonEmpty(p.PaymentDocument, p.Supplier), domestic, cur))
+		cur := strings.ToUpper(firstNonEmpty(p.Currency, "IDR"))
+		if cur != "IDR" && cur != "USD" {
+			msgs = append(msgs, fmt.Sprintf("baris %d: MUFG tidak mendukung mata uang %s", i+1, cur))
 			continue
 		}
+		branch := branchDefault
+		if branch == "" {
+			if cur == "USD" {
+				branch = "3655"
+			} else {
+				branch = "3665"
+			}
+		}
+
 		v := vendors.get(p.Supplier)
 		name := firstNonEmpty(paymentField(p, "PAYEE_NAME"), paymentField(p, "SHORT_NAME"), p.Supplier)
-		bankName := firstNonEmpty(v.AccountHolder, paymentField(p, "BANK_NAME"))
-		transfer := defaultValue("FIN_BTMU_TRANSFER_TYPE")
+		bankName := firstNonEmpty(v.AccountHolder, paymentField(p, "BANK_NAME"), paymentField(p, "PAYEE_BANK_KEY"))
 
-		cols := make([]string, 30)
-		cols[0] = branch + cur + defaultValue("FIN_BTMU_ACCOUNT_TYPE") + account
-		cols[1] = bankValueDate(p, valueDate).Format("060102")
-		cols[2] = strings.TrimSpace(name)
+		// Transfer type determination
+		transfer := defaultValue("FIN_BTMU_TRANSFER_TYPE")
+		vendorBank := strings.ToUpper(firstNonEmpty(bankName, paymentField(p, "BANK"), paymentField(p, "SWIFT_CODE")))
+		if strings.Contains(vendorBank, "MUFG") || strings.Contains(vendorBank, "BTMU") || strings.Contains(vendorBank, "BOTK") {
+			transfer = "Book Transfer"
+		} else if cur == "USD" {
+			transfer = "Foreign Remittance"
+		} else if transfer == "" {
+			transfer = "Domestic"
+		}
+
+		city := paymentField(p, "CITY")
+		if city == "" {
+			city = "JAKARTA"
+		}
+
+		vendorName := strings.TrimSpace(name)
 		if nameMax > 0 {
-			cols[2] = truncate(name, nameMax)
+			vendorName = truncate(vendorName, nameMax)
 		}
-		cols[3] = transfer
-		cols[4] = cur
-		cols[5] = bankAmount(p.Amount)
-		cols[10] = bankName
-		cols[12] = firstNonEmpty(paymentField(p, "ACCOUNT"), v.BankAccount)
-		cols[13] = strings.Trim(name+"/"+paymentField(p, "CITY"), "/")
-		cols[15] = defaultValue("FIN_BTMU_CLEARING_CODE")
-		cols[16] = defaultValue("FIN_BTMU_INSTRUCTION")
-		cols[17] = defaultValue("FIN_BTMU_CHARGE_BEARER")
-		b.WriteString(cols[0])
-		for _, c := range cols[1:] {
-			b.WriteString(sep + quoteCSV(c))
+
+		cols := []string{
+			"", // leading semicolon
+			branch + cur + accountType + account,
+			bankValueDate(p, valueDate).Format("060102"),
+			vendorName,
+			transfer,
+			cur,
+			bankAmount(p.Amount),
+			"", "", "", "",
+			bankName,
+			"",
+			firstNonEmpty(paymentField(p, "ACCOUNT"), v.BankAccount),
+			strings.Trim(vendorName+"/"+city, "/"),
+			"",
+			clearing,
+			instruction,
+			charge,
 		}
-		b.WriteString("\r\n")
+
+		b.WriteString(strings.Join(cols, sep) + "\r\n")
 	}
 	if len(msgs) > 0 {
 		return nil, &ValidationError{Messages: msgs}
@@ -160,13 +184,29 @@ func BuildBTMUFile(items []model.PaymentProposal, valueDate time.Time, vendors V
 	return []byte(b.String()), nil
 }
 
-// BuildBRIFile menghasilkan file BRI 21 kolom (pemisah FIN_BRI_SEPARATOR) sesuai "BPI - Mapping file bank BRI":
-//   - 1  nomor urut  - 2 FIN_BRI_REF_PREFIX + nomor urut kolom 1 berisi nol FIN_BRI_REF_DIGITS digit (BRI0000000001)
-//   - 3  IFT bila PayeeSwiftCode = FIN_BRI_SAME_BANK_SWIFT (atau kode FIN_BRI_SAME_BANK_CODE), selain itu LLG
-//   - 4  PaymentRunDate + jam (yyyyMMddHHmm)  - 5 BankAccount (rekening BPI)  - 6 nama pemilik rekening BPI
-//   - 7  SWIFT bank vendor  - 8 PayeeBankAccount  - 9 OrganizationBPName1  - 10 kota
-//   - 11 PaymentAmountInPaytCurrency  - 12 PaymentCurrency  - 13 nama vendor  - 14 email Vendor Master
-//   - 15–21 nilai tetap menu Default Value
+// BuildBRIFile menghasilkan file BRI 36 kolom (pemisah FIN_BRI_SEPARATOR, default |) sesuai "BPI - Mapping file bank BRI" dan AX-BRI-Generate_Text_File:
+//   - 1  nomor urut (1, 2, 3...)
+//   - 2  FIN_BRI_REF_PREFIX + nomor referensi dokumen (contoh "BRI5637331931")
+//   - 3  IFT bila sesama BRI (PayeeSwiftCode = BRINIDJA, bank BBRI, kode 002), selain itu LLG
+//   - 4  PaymentRunDate + jam (yyyyMMddHHmm, contoh "202611050800")
+//   - 5  BankAccount BPI (contoh "015601000478303")
+//   - 6  Nama pemilik rekening BPI (PT BHIMASENA POWER INDONESIA)
+//   - 7  SWIFT bank vendor (contoh "BNINIDJA", "BRINIDJA", "BMRIIDJA", "CENAIDJA")
+//   - 8  Nomor rekening vendor (PayeeBankAccount)
+//   - 9  Nama vendor (OrganizationBPName1)
+//   - 10 Kota (BATANG)
+//   - 11 Nilai invoice (PaymentAmountInPaytCurrency, contoh "1200000.00")
+//   - 12 Currency (IDR)
+//   - 13 Deskripsi (Nama vendor, atau Nama vendor - Reference)
+//   - 14 Email vendor (dari employee_vendor_mappings bila ada, atau email payload)
+//   - 15 Charge bearer (OUR)
+//   - 16 Status residen (ID)
+//   - 17 Kosong ("")
+//   - 18 Alamat BPI (UJUNGNEGORO BATANG INDONESIA)
+//   - 19 Telepon BPI (081234567890)
+//   - 20 Negara (ID)
+//   - 21 Warga negara (ID)
+//   - 22-36 Kosong (15 kolom trailing kosong untuk total 36 kolom)
 func BuildBRIFile(items []model.PaymentProposal, valueDate time.Time, vendors VendorBankLookup) ([]byte, error) {
 	sep := defaultValue("FIN_BRI_SEPARATOR")
 	if sep == "" {
@@ -177,8 +217,13 @@ func BuildBRIFile(items []model.PaymentProposal, valueDate time.Time, vendors Ve
 	}
 	sameSwift := strings.ToUpper(defaultValue("FIN_BRI_SAME_BANK_SWIFT"))
 	sameCode := defaultValue("FIN_BRI_SAME_BANK_CODE")
-	clock := bankNow()
 	refDigits := intDefault("FIN_BRI_REF_DIGITS", 10)
+	prefix := firstNonEmpty(defaultValue("FIN_BRI_REF_PREFIX"), "BRI")
+	phone := firstNonEmpty(defaultValue("FIN_BRI_REMITTER_PHONE"), "081234567890")
+	if !strings.HasPrefix(phone, "0") {
+		phone = "0" + phone
+	}
+
 	var msgs []string
 	var b strings.Builder
 	for i, p := range items {
@@ -189,36 +234,74 @@ func BuildBRIFile(items []model.PaymentProposal, valueDate time.Time, vendors Ve
 		}
 		v := vendors.get(p.Supplier)
 		swift := strings.ToUpper(paymentField(p, "SWIFT_CODE"))
+		bank := strings.ToUpper(paymentField(p, "BANK"))
+		bankCode := paymentField(p, "BANK_CODE")
+
 		transfer := defaultValue("FIN_BRI_TRANSFER_OTHER")
-		if (sameSwift != "" && strings.HasPrefix(swift, sameSwift)) || (sameCode != "" && paymentField(p, "BANK_CODE") == sameCode) {
-			transfer = defaultValue("FIN_BRI_TRANSFER_SAME")
+		if transfer == "" {
+			transfer = "LLG"
 		}
+		if (sameSwift != "" && strings.HasPrefix(swift, sameSwift)) ||
+			(sameCode != "" && bankCode == sameCode) ||
+			bankCode == "002" || bankCode == "BBRI" ||
+			strings.Contains(bank, "BRI") || strings.Contains(swift, "BRINIDJA") {
+			sameTransfer := defaultValue("FIN_BRI_TRANSFER_SAME")
+			if sameTransfer == "" {
+				sameTransfer = "IFT"
+			}
+			transfer = sameTransfer
+		}
+
 		d := bankValueDate(p, valueDate)
-		stamp := time.Date(d.Year(), d.Month(), d.Day(), clock.Hour(), clock.Minute(), 0, 0, time.Local)
+		hour, min := d.Hour(), d.Minute()
+		if hour == 0 && min == 0 {
+			hour = 8
+		}
+		stamp := fmt.Sprintf("%04d%02d%02d%02d%02d", d.Year(), int(d.Month()), d.Day(), hour, min)
+
+		refCol := p.PaymentDocument
+		if refCol != "" {
+			if !strings.HasPrefix(refCol, prefix) {
+				refCol = prefix + refCol
+			}
+		} else {
+			refCol = prefix + fmt.Sprintf("%0*d", refDigits, i+1)
+		}
+
 		name := firstNonEmpty(paymentField(p, "PAYEE_NAME"), p.Supplier)
+		refDoc := firstNonEmpty(paymentField(p, "REFERENCE"), p.PaymentDocument)
+		desc := name
+		if refDoc != "" && refDoc != p.PaymentDocument {
+			desc = name + " - " + refDoc
+		}
+
 		cols := []string{
 			strconv.Itoa(i + 1),
-			defaultValue("FIN_BRI_REF_PREFIX") + fmt.Sprintf("%0*d", refDigits, i+1),
+			refCol,
 			transfer,
-			stamp.Format("200601021504"),
+			stamp,
 			debit,
-			defaultValue("FIN_BRI_REMITTER_NAME"),
+			firstNonEmpty(defaultValue("FIN_BRI_REMITTER_NAME"), "PT BHIMASENA POWER INDONESIA"),
 			swift,
 			firstNonEmpty(paymentField(p, "ACCOUNT"), v.BankAccount),
 			name,
-			defaultValue("FIN_BRI_CITY"),
+			firstNonEmpty(defaultValue("FIN_BRI_CITY"), "BATANG"),
 			bankAmount(p.Amount),
 			strings.ToUpper(firstNonEmpty(p.Currency, "IDR")),
-			name,
+			desc,
 			firstNonEmpty(v.Email, paymentField(p, "EMAIL")),
-			defaultValue("FIN_BRI_CHARGE_BEARER"),
-			defaultValue("FIN_BRI_COL16"),
+			firstNonEmpty(defaultValue("FIN_BRI_CHARGE_BEARER"), "OUR"),
+			firstNonEmpty(defaultValue("FIN_BRI_COL16"), "ID"),
 			defaultValue("FIN_BRI_COL17"),
-			defaultValue("FIN_BRI_REMITTER_ADDRESS"),
-			defaultValue("FIN_BRI_REMITTER_PHONE"),
-			defaultValue("FIN_BRI_COL20"),
-			defaultValue("FIN_BRI_COL21"),
+			firstNonEmpty(defaultValue("FIN_BRI_REMITTER_ADDRESS"), "UJUNGNEGORO BATANG INDONESIA"),
+			phone,
+			firstNonEmpty(defaultValue("FIN_BRI_COL20"), "ID"),
+			firstNonEmpty(defaultValue("FIN_BRI_COL21"), "ID"),
 		}
+		for k := 0; k < 15; k++ {
+			cols = append(cols, "")
+		}
+
 		for j := range cols {
 			cols[j] = clean(cols[j])
 		}

@@ -152,6 +152,10 @@ func (l *MaximoPOLine) UnmarshalJSON(data []byte) error {
 				if strings.TrimSpace(l.SiteID) == "" {
 					l.SiteID = s
 				}
+			case "taxcode1", "taxcode", "tax_code", "tax_code1", "taxco":
+				if strings.TrimSpace(l.TaxCodePPN) == "" {
+					l.TaxCodePPN = s
+				}
 			}
 		}
 	}
@@ -213,6 +217,7 @@ type SAPGrowPOItem struct {
 	NetPriceQuantity           int                              `json:"NetPriceQuantity,omitempty"`
 	TaxCode                    string                           `json:"TaxCode,omitempty"`
 	InvoiceIsGoodsReceiptBased bool                             `json:"InvoiceIsGoodsReceiptBased"`
+	IsCompletelyDelivered      bool                             `json:"IsCompletelyDelivered"`
 	StorageLocation            string                           `json:"StorageLocation,omitempty"`
 	PurOrdAccountAssignment    []SAPGrowPurOrdAccountAssignment `json:"_PurOrdAccountAssignment,omitempty"`
 	PurchaseOrderItemNote      []SAPGrowPurchaseOrderItemNote   `json:"_PurchaseOrderItemNote,omitempty"`

@@ -204,14 +204,25 @@ func ParseGLLineItems(body []byte) ([]model.GLLineItem, error) {
 	return out, nil
 }
 
-// ParsePaymentProposals memetakan CDS custom YY1_PaymentProposal. Nama field belum final, sehingga
-// kolom terstruktur diisi dari kandidat nama umum; record utuh tetap disimpan di raw.
-func ParsePaymentProposals(body []byte) ([]model.PaymentProposal, error) {
-	recs, err := odataRecords(body)
-	if err != nil {
-		return nil, err
+func isProposalBool(v interface{}) bool {
+	switch b := v.(type) {
+	case bool:
+		return b
+	case string:
+		s := strings.TrimSpace(strings.ToLower(b))
+		return s == "true" || s == "x" || s == "1"
 	}
-	out := make([]model.PaymentProposal, 0, len(recs))
+	return false
+}
+
+// filterAndMapPaymentProposals memetakan dan memfilter record CDS custom YY1_PaymentProposal
+// sesuai aturan penarikan dokumen proposal pembayaran (GetDataPaymentPeriod):
+// 1. Dokumen wajib memiliki AccountingDocument dan FiscalYear valid (bukan 0000 / kosong).
+// 2. Jika dokumen akuntansi (AccountingDocument + FiscalYear) memiliki baris PaymentRunIsProposal = false
+//    (sudah pernah dieksekusi menjadi payment run), maka dokumen tersebut TIDAK di-Get.
+// 3. Dokumen hanya di-Get jika PaymentRunIsProposal = true, terdaftar hanya pada 1 PaymentRunID,
+//    dan tidak ada record PaymentRunIsProposal = false untuk dokumen tersebut.
+func filterAndMapPaymentProposals(recs []map[string]interface{}) []model.PaymentProposal {
 	entitySet := paymentEntitySet()
 	fields := map[string][]string{}
 	f := func(name string) []string {
@@ -220,7 +231,77 @@ func ParsePaymentProposals(body []byte) ([]model.PaymentProposal, error) {
 		}
 		return fields[name]
 	}
+
+	// Deteksi apakah dataset memuat field IS_PROPOSAL (format CDS riil)
+	hasProposalFlag := false
 	for _, m := range recs {
+		if firstPresent(m, f("IS_PROPOSAL")...) != nil {
+			hasProposalFlag = true
+			break
+		}
+	}
+
+	type docInfo struct {
+		hasFalse bool
+		runs     map[string]bool
+	}
+	docs := make(map[string]*docInfo)
+
+	if hasProposalFlag {
+		for _, m := range recs {
+			accDoc := strings.TrimSpace(str(m, f("ACCOUNTING_DOCUMENT")...))
+			fiscalYear := strings.TrimSpace(str(m, f("FISCAL_YEAR")...))
+			runID := strings.TrimSpace(str(m, f("RUN_ID")...))
+
+			if accDoc == "" || fiscalYear == "" || fiscalYear == "0000" {
+				continue
+			}
+
+			docKey := accDoc + "/" + fiscalYear
+			info, ok := docs[docKey]
+			if !ok {
+				info = &docInfo{runs: make(map[string]bool)}
+				docs[docKey] = info
+			}
+			if runID != "" {
+				info.runs[runID] = true
+			}
+
+			isProposal := isProposalBool(firstPresent(m, f("IS_PROPOSAL")...))
+			if !isProposal {
+				info.hasFalse = true
+			}
+		}
+	}
+
+	out := make([]model.PaymentProposal, 0, len(recs))
+	for _, m := range recs {
+		accDoc := strings.TrimSpace(str(m, f("ACCOUNTING_DOCUMENT")...))
+		fiscalYear := strings.TrimSpace(str(m, f("FISCAL_YEAR")...))
+		runID := strings.TrimSpace(str(m, f("RUN_ID")...))
+
+		if hasProposalFlag {
+			if accDoc == "" || fiscalYear == "" || fiscalYear == "0000" {
+				continue
+			}
+
+			isProposal := isProposalBool(firstPresent(m, f("IS_PROPOSAL")...))
+			if !isProposal {
+				continue
+			}
+
+			docKey := accDoc + "/" + fiscalYear
+			info := docs[docKey]
+			if info != nil {
+				if info.hasFalse {
+					continue
+				}
+				if len(info.runs) > 1 {
+					continue
+				}
+			}
+		}
+
 		raw := rawRecord(m)
 		key := metadataURI(m)
 		if key == "" {
@@ -233,20 +314,30 @@ func ParsePaymentProposals(body []byte) ([]model.PaymentProposal, error) {
 			sum := sha1.Sum([]byte(key))
 			key = hex.EncodeToString(sum[:])
 		}
-		// Kandidat field: FIN_PAYMENT_FIELD_<NAMA> (finance_fieldmap.go).
+
 		out = append(out, model.PaymentProposal{
-			RecordKey:       key,
-			PaymentRunID:    str(m, f("RUN_ID")...),
-			PaymentRunDate:  parseODataDate(firstPresent(m, f("RUN_DATE")...)),
-			CompanyCode:     str(m, f("COMPANY_CODE")...),
-			Supplier:        str(m, f("SUPPLIER")...),
-			PaymentDocument: str(m, f("PAYMENT_DOCUMENT")...),
-			Amount:          parseODataNumber(firstPresent(m, f("AMOUNT")...)),
-			Currency:        str(m, f("CURRENCY")...),
-			Raw:             raw,
+			RecordKey:          key,
+			PaymentRunID:       runID,
+			PaymentRunDate:     parseODataDate(firstPresent(m, f("RUN_DATE")...)),
+			CompanyCode:        str(m, f("COMPANY_CODE")...),
+			Supplier:           str(m, f("SUPPLIER")...),
+			PaymentDocument:    str(m, f("PAYMENT_DOCUMENT")...),
+			AccountingDocument: accDoc,
+			Amount:             parseODataNumber(firstPresent(m, f("AMOUNT")...)),
+			Currency:           str(m, f("CURRENCY")...),
+			Raw:                raw,
 		})
 	}
-	return out, nil
+	return out
+}
+
+// ParsePaymentProposals memetakan CDS custom YY1_PaymentProposal.
+func ParsePaymentProposals(body []byte) ([]model.PaymentProposal, error) {
+	recs, err := odataRecords(body)
+	if err != nil {
+		return nil, err
+	}
+	return filterAndMapPaymentProposals(recs), nil
 }
 
 // ParseFixedAssets memetakan response V4 api_fixedasset.
@@ -399,14 +490,25 @@ func (f *FinanceService) SyncGLLineItems(ctx context.Context, o GLSyncOptions) m
 
 // SyncPaymentProposals menarik proposal pembayaran (RICEF 5). filter = $filter OData opsional.
 func (f *FinanceService) SyncPaymentProposals(ctx context.Context, filter string) model.SyncResult {
+	var allRecs []map[string]interface{}
 	res := f.pullPages(ctx, model.ServicePaymentProposal, filter, func(body []byte) (int, int, error) {
-		items, err := ParsePaymentProposals(body)
+		recs, err := odataRecords(body)
 		if err != nil {
 			return 0, 0, err
 		}
-		n, err := f.PGRepo.UpsertPaymentProposals(ctx, items)
-		return len(items), n, err
+		allRecs = append(allRecs, recs...)
+		return len(recs), len(recs), nil
 	})
+	if res.Error != "" {
+		return res
+	}
+	items := filterAndMapPaymentProposals(allRecs)
+	n, err := f.PGRepo.UpsertPaymentProposals(ctx, items)
+	res.Fetched = len(allRecs)
+	res.Upserted = n
+	if err != nil {
+		res.Error = err.Error()
+	}
 	res.Target = "payment"
 	if res.Error == "" {
 		_ = f.PGRepo.UpdateLastSync(ctx, syncIDPayment, time.Now())

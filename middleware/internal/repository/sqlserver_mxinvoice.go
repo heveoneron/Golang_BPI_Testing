@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"fmt"
 	"os"
+	"strconv"
 	"strings"
 	"time"
 
@@ -33,13 +34,24 @@ func nullInt(v *int) interface{} {
 	return int64(*v)
 }
 
+func costLineNumArg(s string, fallback int) int {
+	v, err := strconv.Atoi(strings.TrimSpace(s))
+	if err != nil || v <= 0 || v > 2147483647 {
+		if fallback <= 0 {
+			return 1
+		}
+		return fallback
+	}
+	return v
+}
+
 // mxInvoiceArgs mengembalikan nilai kolom sesuai urutan mxInvoiceColumns.
 func mxInvoiceArgs(r model.MxInvoiceRow) []interface{} {
 	return []interface{}{
 		r.CurrencyCode, r.InvoiceDesc, r.InvoiceType, nullTime(r.DueDate), nullTime(r.GLPostDate), nullTime(r.InvoiceDate),
 		r.InvoiceNum, r.Paid, nullTime(r.PaidDate), r.SiteID, r.Status, r.Vendor, r.BudgetCode, r.BudgetNum, r.BPIChargeCode,
 		r.BPIChargeValue, r.ItemDesc, r.BPIGRNNumber, r.InvoiceLineNum, r.InvoiceQty, r.ItemNum, r.LineCost, r.LineType,
-		nullInt(r.POLineNum), r.PONum, r.POSiteID, r.TaxCode1, r.TaxCode2, r.UnitCost, r.CostLineNum, r.GLDebitAcct,
+		nullInt(r.POLineNum), r.PONum, r.POSiteID, r.TaxCode1, r.TaxCode2, r.UnitCost, costLineNumArg(r.CostLineNum, r.InvoiceLineNum), r.GLDebitAcct,
 		r.TransID, r.TransSeq,
 	}
 }
@@ -60,19 +72,18 @@ func envDefault(key, def string) string {
 	return def
 }
 
-// WriteMxInvoiceMessage menulis seluruh baris satu dokumen ke dbo.mxinvoice beserta baris kontrol
-// dbo.mxin_inter_trans dalam satu transaksi. Mengikuti pola data yang sudah ada di Maximo: setiap baris
-// invoice mendapat transid sendiri dengan transseq 1. transid diambil dari IDENTITY mxin_inter_trans bila
-// kolomnya IDENTITY, atau MAX(transid)+1 (dengan UPDLOCK) bila tidak.
-func (r *SQLServerRepository) WriteMxInvoiceMessage(ctx context.Context, rows []model.MxInvoiceRow) ([]int64, error) {
+// WriteMxInvoiceMessage menulis seluruh baris satu dokumen langsung ke dbo.mxinvoice
+// dalam satu transaksi (tanpa perlu mengisi tabel mxin_inter_trans). transid diambil dari
+// MAX(transid)+1 (dengan UPDLOCK & HOLDLOCK) pada dbo.mxinvoice.
+// Bila replace = true, data lama untuk invoicenum tersebut di dbo.mxinvoice dihapus terlebih dahulu
+// sehingga data ter-replace bersih dan baris detail terbaru ditambahkan.
+func (r *SQLServerRepository) WriteMxInvoiceMessage(ctx context.Context, rows []model.MxInvoiceRow, replace bool) ([]int64, error) {
 	if r == nil || r.DB == nil {
 		return nil, fmt.Errorf("SQL Server Maximo tidak dikonfigurasi (SQL_CONN_STRING kosong)")
 	}
 	if len(rows) == 0 {
 		return nil, fmt.Errorf("tidak ada baris untuk ditulis")
 	}
-	iface := envDefault("FIN_MAXIMO_INVOICE_IFACE", "MXINVOICE")
-	extSys := envDefault("FIN_MAXIMO_EXTSYSNAME", "SAP_GROW")
 
 	tx, err := r.DB.BeginTx(ctx, nil)
 	if err != nil {
@@ -80,44 +91,41 @@ func (r *SQLServerRepository) WriteMxInvoiceMessage(ctx context.Context, rows []
 	}
 	defer tx.Rollback()
 
-	var identity sql.NullInt64
-	if err := tx.QueryRowContext(ctx, `SELECT COLUMNPROPERTY(OBJECT_ID('dbo.mxin_inter_trans'), 'transid', 'IsIdentity')`).Scan(&identity); err != nil {
-		return nil, fmt.Errorf("cek struktur mxin_inter_trans: %w", err)
+	// Double check: periksa apakah nomor dokumen sudah ada di dbo.mxinvoice Maximo
+	invoiceNum := strings.TrimSpace(rows[0].InvoiceNum)
+	if invoiceNum != "" {
+		var existingCount int
+		if err := tx.QueryRowContext(ctx, `SELECT COUNT(1) FROM dbo.mxinvoice WITH (UPDLOCK, HOLDLOCK) WHERE invoicenum = @p1`, invoiceNum).Scan(&existingCount); err != nil {
+			return nil, fmt.Errorf("cek duplikasi dbo.mxinvoice: %w", err)
+		}
+		if existingCount > 0 {
+			if !replace {
+				return nil, fmt.Errorf("dokumen %s sudah ada di Maximo (dbo.mxinvoice ditemukan %d baris), pengiriman dibatalkan agar tidak duplikat (gunakan Kirim Ulang untuk me-replace)", invoiceNum, existingCount)
+			}
+			// Mode replace: Hapus baris lama di dbo.mxinvoice murni via query DELETE tanpa mengubah kondisi/skema DB Maximo
+			if _, err := tx.ExecContext(ctx, `DELETE FROM dbo.mxinvoice WHERE invoicenum = @p1`, invoiceNum); err != nil {
+				return nil, fmt.Errorf("replace baris lama dbo.mxinvoice: %w", err)
+			}
+		}
+	}
+
+	var baseTransID int64
+	if err := tx.QueryRowContext(ctx, `SELECT ISNULL(MAX(transid), 0) FROM dbo.mxinvoice WITH (UPDLOCK, HOLDLOCK)`).Scan(&baseTransID); err != nil {
+		return nil, fmt.Errorf("ambil transid baru dbo.mxinvoice: %w", err)
 	}
 
 	insertSQL := MxInvoiceInsertSQL()
 	transIDs := make([]int64, 0, len(rows))
 	for _, row := range rows {
-		var transID int64
-		if identity.Valid && identity.Int64 == 1 {
-			err = tx.QueryRowContext(ctx, `
-				INSERT INTO dbo.mxin_inter_trans (ifacename, [action], extsysname, translanguage)
-				OUTPUT INSERTED.transid VALUES (@p1, 'Add', @p2, 'EN')`, iface, extSys).Scan(&transID)
-			if err != nil {
-				return nil, fmt.Errorf("insert mxin_inter_trans: %w", err)
-			}
-		} else {
-			err = tx.QueryRowContext(ctx, `
-				SELECT CASE WHEN a.m > b.m THEN a.m ELSE b.m END + 1
-				FROM (SELECT ISNULL(MAX(transid), 0) AS m FROM dbo.mxin_inter_trans WITH (UPDLOCK, HOLDLOCK)) a,
-				     (SELECT ISNULL(MAX(transid), 0) AS m FROM dbo.mxinvoice WITH (UPDLOCK, HOLDLOCK)) b`).Scan(&transID)
-			if err != nil {
-				return nil, fmt.Errorf("ambil transid baru: %w", err)
-			}
-			if _, err := tx.ExecContext(ctx, `
-				INSERT INTO dbo.mxin_inter_trans (ifacename, transid, [action], extsysname, translanguage)
-				VALUES (@p1, @p2, 'Add', @p3, 'EN')`, iface, transID, extSys); err != nil {
-				return nil, fmt.Errorf("insert mxin_inter_trans: %w", err)
-			}
-		}
-		row.TransID = transID
+		baseTransID++
+		row.TransID = baseTransID
 		if row.TransSeq == 0 {
 			row.TransSeq = 1
 		}
 		if _, err := tx.ExecContext(ctx, insertSQL, mxInvoiceArgs(row)...); err != nil {
 			return nil, fmt.Errorf("insert mxinvoice line %d: %w", row.InvoiceLineNum, err)
 		}
-		transIDs = append(transIDs, transID)
+		transIDs = append(transIDs, baseTransID)
 	}
 	if err := tx.Commit(); err != nil {
 		return nil, err

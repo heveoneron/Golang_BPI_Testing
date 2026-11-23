@@ -26,13 +26,9 @@ func TestBuildBTMUFile_MatchesSample(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := strings.ReplaceAll(`3665IDRCUA5100015546,"261001","PT. CAHAYA DEWATA NUSANTARA","Domestic","IDR","40090980.00","","","","","PT. BANK CENTRAL ASIA, TBK.","","2886866868","PT. CAHAYA DEWATA NUSANTARA/JAKARTA","","03","RRCR0142+","OUR","","","","","","","","","","","",""`, `,"`, `;"`) + "\r\n"
+	want := ";3665IDRCUA5100015546;261001;PT. CAHAYA DEWATA NUSANTARA;Domestic;IDR;40090980.00;;;;;PT. BANK CENTRAL ASIA, TBK.;;2886866868;PT. CAHAYA DEWATA NUSANTARA/JAKARTA;;3;RRCR0142+;OUR\r\n"
 	if string(data) != want {
 		t.Fatalf("BTMU mismatch\n got: %s\nwant: %s", data, want)
-	}
-	// Template MUFG hanya domestik: baris USD ditolak, bukan dibuatkan baris yang salah.
-	if _, err := BuildBTMUFile([]model.PaymentProposal{{Supplier: "261001", Amount: 100, Currency: "USD", Raw: raw}}, time.Time{}, vendors); err == nil {
-		t.Fatal("baris USD harus ditolak oleh template MUFG domestik")
 	}
 }
 
@@ -66,14 +62,14 @@ func TestBuildBRIFile_MatchesSample(t *testing.T) {
 		t.Fatal(err)
 	}
 	lines := strings.Split(strings.TrimSuffix(string(data), "\r\n"), "\r\n")
-	want := "1|BRI0000000001|LLG|202611121430|156001000123456|PT BHIMASENA POWER INDONESIA|BNINIDJA|149126515|ARI SULISTIYA PAMBUDI|BATANG|1200000.00|IDR|ARI SULISTIYA PAMBUDI|ari.pambudi@ptbpi.co.id|OUR|ID||UJUNGNEGORO BATANG INDONESIA|81234567890|ID|ID"
+	want := "1|BRI5637331931|LLG|202611120800|156001000123456|PT BHIMASENA POWER INDONESIA|BNINIDJA|149126515|ARI SULISTIYA PAMBUDI|BATANG|1200000.00|IDR|ARI SULISTIYA PAMBUDI|ari.pambudi@ptbpi.co.id|OUR|ID||UJUNGNEGORO BATANG INDONESIA|081234567890|ID|ID|||||||||||||||"
 	if len(lines) != 2 || lines[0] != want {
 		t.Fatalf("BRI mismatch\n got: %q\nwant: %q", lines[0], want)
 	}
-	if n := len(strings.Split(lines[0], "|")); n != 21 {
-		t.Fatalf("BRI harus 21 kolom, dapat %d", n)
+	if n := len(strings.Split(lines[0], "|")); n != 36 {
+		t.Fatalf("BRI harus 36 kolom, dapat %d", n)
 	}
-	if !strings.HasPrefix(lines[1], "2|BRI0000000002|IFT|") || !strings.Contains(lines[1], "|BRINIDJA|") {
+	if !strings.HasPrefix(lines[1], "2|BRI5637331925|IFT|") || !strings.Contains(lines[1], "|BRINIDJA|") {
 		t.Fatalf("PayeeSwiftCode BRI harus IFT: %s", lines[1])
 	}
 }
@@ -179,5 +175,25 @@ func TestParseProductValuation(t *testing.T) {
 	v, err := client.ParseProductValuation([]byte(body), "SP001")
 	if err != nil || v.Class != "S002" || v.UnitPrice != 25 || v.Currency != "IDR" {
 		t.Fatalf("valuation=%+v err=%v", v, err)
+	}
+}
+
+func TestFilterAndMapPaymentProposals(t *testing.T) {
+	recs := []map[string]any{
+		{"PaymentRunID": "FER02", "AccountingDocument": "5100000000", "FiscalYear": "2026", "PaymentRunIsProposal": false, "PaidAmountInPaytCurrency": "133200000.00"},
+		{"PaymentRunID": "FER02", "AccountingDocument": "5100000000", "FiscalYear": "2026", "PaymentRunIsProposal": true, "PaidAmountInPaytCurrency": "133200000.00"},
+		{"PaymentRunID": "FER01", "AccountingDocument": "1900000017", "FiscalYear": "2026", "PaymentRunIsProposal": false, "PaidAmountInPaytCurrency": "900000.00"},
+		{"PaymentRunID": "FER01", "AccountingDocument": "1900000017", "FiscalYear": "2026", "PaymentRunIsProposal": true, "PaidAmountInPaytCurrency": "900000.00"},
+		{"PaymentRunID": "0004", "AccountingDocument": "1900000019", "FiscalYear": "2026", "PaymentRunIsProposal": true, "PaidAmountInPaytCurrency": "127500.00"},
+		{"PaymentRunID": "00003", "AccountingDocument": "1900000018", "FiscalYear": "2026", "PaymentRunIsProposal": false, "PaidAmountInPaytCurrency": "100000.00"},
+		{"PaymentRunID": "00003", "AccountingDocument": "1900000018", "FiscalYear": "2026", "PaymentRunIsProposal": true, "PaidAmountInPaytCurrency": "100000.00"},
+		{"PaymentRunID": "00001", "AccountingDocument": "", "FiscalYear": "0000", "PaymentRunIsProposal": false, "PaidAmountInPaytCurrency": "0"},
+	}
+	got := filterAndMapPaymentProposals(recs)
+	if len(got) != 1 {
+		t.Fatalf("expected exactly 1 proposal, got %d: %+v", len(got), got)
+	}
+	if got[0].PaymentDocument != "1900000019" || got[0].PaymentRunID != "0004" {
+		t.Fatalf("unexpected proposal retained: %+v", got[0])
 	}
 }

@@ -453,12 +453,30 @@ func (r *PostgresRepository) EnsureSAPEndpointsTable(ctx context.Context) error 
 }
 
 // LegacySeedBaseURL adalah base URL untuk seed endpoint Maximo->SAP (PO, BP, PRODUCT, GRN, ...):
-// SAP_BASE_URL bila diisi, selain itu tenant default my445160 (perilaku lama).
+// SAP_BASE_URL bila diisi, selain itu tenant default my446666.
 func LegacySeedBaseURL() string {
 	if v := strings.TrimSpace(os.Getenv("SAP_BASE_URL")); v != "" {
-		return v
+		return strings.TrimRight(v, "/")
 	}
-	return "https://my445160-api.s4hana.cloud.sap"
+	return "https://my446666-api.s4hana.cloud.sap"
+}
+
+// GetEffectiveGlobalBaseURL mengembalikan Global Base URL sentral:
+// 1. Dari tabel configs (key 'sap_base_url') yang dikonfigurasi melalui Web Panel.
+// 2. Dari ENV SAP_BASE_URL (.env)
+// 3. Fallback default
+func (r *PostgresRepository) GetEffectiveGlobalBaseURL(ctx context.Context) string {
+	if r != nil && r.Pool != nil {
+		var val string
+		err := r.Pool.QueryRow(ctx, "SELECT value FROM configs WHERE key = 'sap_base_url'").Scan(&val)
+		if err == nil && strings.TrimSpace(val) != "" {
+			return strings.TrimRight(strings.TrimSpace(val), "/")
+		}
+	}
+	if v := strings.TrimSpace(os.Getenv("SAP_BASE_URL")); v != "" {
+		return strings.TrimRight(v, "/")
+	}
+	return "https://my446666-api.s4hana.cloud.sap"
 }
 
 func (r *PostgresRepository) GetSAPEndpoints(ctx context.Context) ([]model.SAPEndpoint, error) {
@@ -466,6 +484,7 @@ func (r *PostgresRepository) GetSAPEndpoints(ctx context.Context) ([]model.SAPEn
 		return nil, nil
 	}
 	_ = r.EnsureSAPEndpointsTable(ctx)
+	globalBase := r.GetEffectiveGlobalBaseURL(ctx)
 
 	rows, err := r.Pool.Query(ctx, `
 		SELECT id, service_code, service_name, scenario_id, odata_version, base_url, endpoint_path, COALESCE(csrf_path, ''),
@@ -487,6 +506,9 @@ func (r *PostgresRepository) GetSAPEndpoints(ctx context.Context) ([]model.SAPEn
 			&ep.BaseURL, &ep.EndpointPath, &ep.CSRFPath, &ep.Username, &ep.Password,
 			&ep.IsActive, &ep.LastStatus, &ep.LastResponse, &ep.LastTestedAt, &ep.CreatedAt, &ep.UpdatedAt,
 		); err == nil {
+			if globalBase != "" && (strings.TrimSpace(ep.BaseURL) == "" || strings.Contains(ep.BaseURL, "my445160") || os.Getenv("SAP_BASE_URL") != "") {
+				ep.BaseURL = globalBase
+			}
 			endpoints = append(endpoints, ep)
 		}
 	}
@@ -514,6 +536,12 @@ func (r *PostgresRepository) GetSAPEndpointByCode(ctx context.Context, code stri
 	if err != nil {
 		return nil, err
 	}
+
+	globalBase := r.GetEffectiveGlobalBaseURL(ctx)
+	if globalBase != "" && (strings.TrimSpace(ep.BaseURL) == "" || strings.Contains(ep.BaseURL, "my445160") || os.Getenv("SAP_BASE_URL") != "") {
+		ep.BaseURL = globalBase
+	}
+
 	return &ep, nil
 }
 
@@ -713,7 +741,7 @@ func (r *PostgresRepository) GetTableAPIMapping(ctx context.Context, sourceTable
 		FROM table_api_mappings
 		WHERE UPPER(source_table) = $1 
 		   OR UPPER(source_table) = $2 
-		   OR (UPPER(source_table) = 'PO' AND $1 IN ('PO', 'AXMXPO', 'MXPO'))
+		   OR (UPPER(source_table) = 'PO' AND $1 IN ('PO', 'AXMXPO', 'MXPO', 'PO_CHANGE'))
 		   OR (UPPER(source_table) = 'ITEM' AND $1 IN ('ITEM', 'AXITEM'))
 		   OR (UPPER(source_table) = 'COMPANIES' AND $1 IN ('COMPANIES', 'VENDOR', 'AXVENDOR', 'BP'))
 		   OR (UPPER(source_table) = 'MATRECTRANS' AND $1 IN ('MATRECTRANS', 'RECEIPT', 'AXRECEIPT', 'GRN'))

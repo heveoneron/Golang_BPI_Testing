@@ -1,4 +1,4 @@
-﻿package routes
+package routes
 
 import (
 	"middleware-panel/controllers"
@@ -153,16 +153,16 @@ func SetupRouter(db *gorm.DB) *gin.Engine {
 	authService := services.NewAuthService(authRepo)
 	authController := controllers.NewAuthController(authService)
 
-	// 2. Dashboard & Sync Domain
-	dashRepo := repository.NewDashboardRepository(db)
-	dashService := services.NewDashboardService(dashRepo)
-	syncService := services.NewSyncService(dashRepo)
-	dashController := controllers.NewDashboardController(dashService, syncService)
-
 	// 7. SAP Integration Endpoints & Sandbox Domain
 	sapEndpointRepo := repository.NewSAPEndpointRepository(db)
 	sapEndpointService := services.NewSAPEndpointService(sapEndpointRepo)
 	sapEndpointController := controllers.NewSAPEndpointController(sapEndpointService)
+
+	// 2. Dashboard & Sync Domain
+	dashRepo := repository.NewDashboardRepository(db)
+	dashService := services.NewDashboardService(dashRepo)
+	syncService := services.NewSyncService(dashRepo)
+	dashController := controllers.NewDashboardController(dashService, syncService, sapEndpointService)
 
 	// 3. App Config Domain (.env / runtime configs)
 	appConfigRepo := repository.NewAppConfigRepository(db)

@@ -70,8 +70,11 @@ func TestSyncService_TransformPO_Structure(t *testing.T) {
 	if item.TaxCode != "V0" {
 		t.Errorf("expected TaxCode 'V0' for normal PO without tax, got %q", item.TaxCode)
 	}
-	if len(item.PurOrdPricingElement) != 0 {
-		t.Errorf("expected no PricingElement for normal PO, got %d", len(item.PurOrdPricingElement))
+	if len(item.PurOrdPricingElement) != 1 {
+		t.Fatalf("expected 1 PricingElement (DRG1 with rate 0) for normal PO without tax, got %d", len(item.PurOrdPricingElement))
+	}
+	if item.PurOrdPricingElement[0].ConditionType != "DRG1" || item.PurOrdPricingElement[0].ConditionRateAmount != 0 {
+		t.Errorf("expected DRG1 with ConditionRateAmount 0 when taxcode is empty, got %+v", item.PurOrdPricingElement[0])
 	}
 }
 
@@ -119,8 +122,8 @@ func TestSyncService_TransformPO_Type1_Normal(t *testing.T) {
 	if item.TaxCode != "V0" {
 		t.Errorf("expected TaxCode V0, got %s", item.TaxCode)
 	}
-	if len(item.PurOrdPricingElement) != 0 {
-		t.Errorf("expected 0 PurOrdPricingElement, got %d", len(item.PurOrdPricingElement))
+	if len(item.PurOrdPricingElement) != 1 || item.PurOrdPricingElement[0].ConditionRateAmount != 0 {
+		t.Errorf("expected 1 PurOrdPricingElement with rate 0, got %+v", item.PurOrdPricingElement)
 	}
 	if item.NetPriceAmount != 100000 {
 		t.Errorf("expected NetPriceAmount 100000, got %f", item.NetPriceAmount)
@@ -160,8 +163,8 @@ func TestSyncService_TransformPO_Type2_WithTax(t *testing.T) {
 	}
 
 	item := po.PurchaseOrderItem[0]
-	if item.TaxCode != "" {
-		t.Errorf("expected empty TaxCode when tax element is used, got %s", item.TaxCode)
+	if item.TaxCode != "V0" {
+		t.Errorf("expected hardcoded TaxCode V0, got %s", item.TaxCode)
 	}
 	if len(item.PurOrdPricingElement) != 1 {
 		t.Fatalf("expected 1 PurOrdPricingElement (only DRG1, PMP0 removed), got %d", len(item.PurOrdPricingElement))
@@ -219,8 +222,8 @@ func TestSyncService_TransformPO_Type3_WithDP(t *testing.T) {
 	if item.TaxCode != "V0" {
 		t.Errorf("expected TaxCode V0, got %s", item.TaxCode)
 	}
-	if len(item.PurOrdPricingElement) != 0 {
-		t.Errorf("expected 0 PurOrdPricingElement, got %d", len(item.PurOrdPricingElement))
+	if len(item.PurOrdPricingElement) != 1 || item.PurOrdPricingElement[0].ConditionRateAmount != 0 {
+		t.Errorf("expected 1 PurOrdPricingElement with rate 0, got %+v", item.PurOrdPricingElement)
 	}
 }
 
@@ -270,8 +273,8 @@ func TestSyncService_TransformPO_Type4_Tax_And_DP(t *testing.T) {
 	if item.NetPriceAmount != 1235678 {
 		t.Errorf("expected NetPriceAmount 1235678 from UnitCost, got %f", item.NetPriceAmount)
 	}
-	if item.TaxCode != "" {
-		t.Errorf("expected empty TaxCode when tax element is used, got %s", item.TaxCode)
+	if item.TaxCode != "V0" {
+		t.Errorf("expected hardcoded TaxCode V0, got %s", item.TaxCode)
 	}
 
 	// Verifikasi Item Tax Pricing Elements (PMP0 di take out)
@@ -404,6 +407,84 @@ func TestSyncService_TransformPO_CatatanPO_Requirements(t *testing.T) {
 	}
 	if len(item2.PurOrdAccountAssignment) == 0 || item2.PurOrdAccountAssignment[0].CostCenter != "20002202" {
 		t.Errorf("Req 8 fallback: expected CostCenter '20002202' from BUDGETCODE, got %+v", item2.PurOrdAccountAssignment)
+	}
+}
+
+func TestSyncService_TransformPO_TaxCode15PPN_And_Empty(t *testing.T) {
+	svc := &SyncService{}
+	raw := []byte(`{
+		"PONUM": "4500015355",
+		"VENDOR": "VND-2785",
+		"ORDERDATE": "2026-02-25",
+		"CURRENCYCODE": "IDR",
+		"LINES": [
+			{
+				"POLINENUM": 1,
+				"ITEMNUM": "92-00307",
+				"ORDERUNIT": "LS",
+				"QTY": 1.0,
+				"UNITCOST": 16000000,
+				"TAXCODE1": "",
+				"DESCRIPTION": "Line 1 Without Tax"
+			},
+			{
+				"POLINENUM": 2,
+				"ITEMNUM": "92-00307",
+				"ORDERUNIT": "LS",
+				"QTY": 1.0,
+				"UNITCOST": 16000000,
+				"TAXCODE1": "15PPN",
+				"DESCRIPTION": "Line 2 With 15PPN"
+			},
+			{
+				"POLINENUM": 3,
+				"ITEMNUM": "92-00307",
+				"ORDERUNIT": "LS",
+				"QTY": 1.0,
+				"UNITCOST": 16000000,
+				"TAXCODE1": "11PPN",
+				"DESCRIPTION": "Line 3 With 11PPN"
+			}
+		]
+	}`)
+
+	bytes, err := svc.TransformPO(context.Background(), raw)
+	if err != nil {
+		t.Fatalf("TransformPO failed: %v", err)
+	}
+
+	var po model.SAPGrowPOPayload
+	_ = json.Unmarshal(bytes, &po)
+
+	if len(po.PurchaseOrderItem) != 3 {
+		t.Fatalf("expected 3 items, got %d", len(po.PurchaseOrderItem))
+	}
+
+	// Line 1: TaxCode1 kosong -> ConditionRateAmount = 0, TaxCode = "V0"
+	item1 := po.PurchaseOrderItem[0]
+	if item1.TaxCode != "V0" {
+		t.Errorf("expected TaxCode 'V0' for item 1, got %q", item1.TaxCode)
+	}
+	if len(item1.PurOrdPricingElement) != 1 || item1.PurOrdPricingElement[0].ConditionRateAmount != 0 {
+		t.Errorf("expected item 1 ConditionRateAmount 0, got %+v", item1.PurOrdPricingElement)
+	}
+
+	// Line 2: TaxCode1 = "15PPN" -> ConditionRateAmount = 15, TaxCode = "V0"
+	item2 := po.PurchaseOrderItem[1]
+	if item2.TaxCode != "V0" {
+		t.Errorf("expected TaxCode 'V0' for item 2, got %q", item2.TaxCode)
+	}
+	if len(item2.PurOrdPricingElement) != 1 || item2.PurOrdPricingElement[0].ConditionRateAmount != 15 {
+		t.Errorf("expected item 2 ConditionRateAmount 15, got %+v", item2.PurOrdPricingElement)
+	}
+
+	// Line 3: TaxCode1 = "11PPN" -> ConditionRateAmount = 11, TaxCode = "V0"
+	item3 := po.PurchaseOrderItem[2]
+	if item3.TaxCode != "V0" {
+		t.Errorf("expected TaxCode 'V0' for item 3, got %q", item3.TaxCode)
+	}
+	if len(item3.PurOrdPricingElement) != 1 || item3.PurOrdPricingElement[0].ConditionRateAmount != 11 {
+		t.Errorf("expected item 3 ConditionRateAmount 11, got %+v", item3.PurOrdPricingElement)
 	}
 }
 
@@ -874,8 +955,6 @@ func TestSyncService_ValidatePOChange_Calculation(t *testing.T) {
 		t.Errorf("Case 4 expected canChange=false, hasil=6, got canChange=%v, hasil=%f", canChange, hasil)
 	}
 }
-
-
 
 func TestSyncService_ConvertMaximoPOToSAP(t *testing.T) {
 	testCases := []struct {

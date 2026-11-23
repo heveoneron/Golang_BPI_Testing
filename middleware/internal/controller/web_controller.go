@@ -1,4 +1,4 @@
-﻿package controller
+package controller
 
 import (
 	"context"
@@ -326,7 +326,10 @@ func (c *WebController) TriggerPush(ctx *gin.Context) {
 		return
 	}
 
-	count := c.SyncSvc.PushDocumentsToSAP(ctx.Request.Context())
+	pushCtx, cancel := context.WithTimeout(context.Background(), 15*time.Minute)
+	defer cancel()
+
+	count := c.SyncSvc.PushDocumentsToSAP(pushCtx)
 	ctx.JSON(http.StatusOK, TriggerPushResponse{
 		Message:     "Push trigger executed",
 		PushedCount: count,

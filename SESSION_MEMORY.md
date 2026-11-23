@@ -288,6 +288,276 @@ Dokumen ini adalah ringkasan status, arsitektur, progres implementasi terakhir, 
    - Bila terdapat pajak (`TAXCODE1`), `_PurOrdPricingElement` kini **hanya** mengirimkan satu elemen pajak (`ConditionType: "DRG1"`, `ConditionRateRatioUnit: "%"`).
 8. **CostCenter Account Assignment (Catatan 8)**:
    - `_PurchaseOrderItem._PurOrdAccountAssignment.CostCenter` diambil dari `BPIBUDGETCODE` (dengan fallback ke `BUDGETCODE` / `DEPARTMENT` / default cost center).
+9. **Status Filter & Closed PO IsCompletelyDelivered**:
+   - Filter status penarikan PO Maximo: hanya memproses `APPR` dan `CAN` (status `WAPPR`, dll di-skip).
+   - PO Change filter: bila `revisionnum > 0`, status wajib `APPR`.
+   - Field `_PurchaseOrderItem.IsCompletelyDelivered`: jika status Maximo adalah `CAN`, nilai diset `true`; selain itu diset `false`.
+
+### N. Implementasi Chained Sequential PATCH PO (Seq 1 - Seq 6) & Status Handling (100% SELESAI)
+- **Kondisi 1: PO Closed / Batal (Status = CAN)**:
+  - Sesuai konfirmasi pengguna, middleware langsung menembak **Sequence 2** saja untuk setiap line item pada PO:
+    `PATCH /PurchaseOrderItem(PurchaseOrder='{PO}',PurchaseOrderItem='{Item}')`
+    dengan payload: `{ "IsCompletelyDelivered": true }`.
+- **Kondisi 2: PO Change Normal (RevisionNum > 0 & Status APPR)**:
+  - Sesuai konfirmasi pengguna, middleware mengeksekusi ke-6 Sequence secara berurutan dan berantai:
+    1. Pre-check: `ValidatePOChange` (blokir jika sudah ada GRN di SAP).
+    2. **Sequence 1 (Header)**: `PATCH /PurchaseOrder('{PurchaseOrder}')` (DocumentCurrency, DownPayment fields).
+    3. Per line item:
+       - **Sequence 2 (Item)**: `PATCH /PurchaseOrderItem(...)` (Material, ManufacturerMaterial, Plant, Currency, Description, UOM, Qty, `IsCompletelyDelivered: false`).
+       - **Sequence 3 (Harga)**: Query OData GET untuk mengambil `PricingDocument`, lalu `PATCH /PurOrderItemPricingElement(...,PricingProcedureStep='080',...)` dengan `ConditionRateAmount: NetPriceAmount`.
+       - **Sequence 4 (Pajak)**: Jika ada pajak (`DRG1`), `PATCH /PurOrderItemPricingElement(...,PricingProcedureStep='200',...)` dengan `ConditionRateAmount: TaxRate`.
+       - **Sequence 5 (Note)**: `PATCH /PurchaseOrderItemNote(...)` dengan `PlainLongText` dari `pol_desc_ld`.
+       - **Sequence 6 (Cost Center)**: `PATCH /PurchaseOrderAccountAssignment(...)` dengan `CostCenter` dari `BPIBUDGETCODE`.
+- **File Implementasi**:
+  - `middleware/internal/service/po_change.go`: Method `executePOChangePipeline`.
+  - `middleware/internal/service/po_change_test.go`: Suite unit test (`TestExecutePOChangePipeline_CancelStatus_HitsSeq2Only` dan `TestExecutePOChangePipeline_NormalChange_HitsAllSequences`) $\rightarrow$ **PASS**.
+  - `middleware/internal/service/sync_service.go`: Integrasi `executePOChangePipeline` di background processor `ProcessQueue`.
+  - `middleware/internal/repository/sqlserver.go`: Penarikan PO memfilter status hanya `APPR` & `CAN`, revisi > 0 otomatis di-tag sebagai `PO_CHANGE`.
+
+### K. Fix Query SQL Server Compatibility Data Type Text vs Varchar (`extractPO`)
+- **Issue**: Error `mssql: The data types text and varchar are incompatible in the equal to operator` saat query detail transid di tabel `axmxpo`.
+- **Root Cause**: Kolom `pol_desc_ld` dan `remark_ld` di SQL Server bertipe legacy `text`. Fungsi `NULLIF(pol_desc_ld, '')` membandingkan tipe data `text` dengan literal `varchar` `''` menggunakan operator `=`, yang ditolak oleh T-SQL engine.
+- **Fix**: Membungkus kolom dengan `CONVERT(NVARCHAR(MAX), ...)` pada `extractPO` di `middleware/internal/repository/sqlserver.go`:
+  ```sql
+  ISNULL(NULLIF(CONVERT(NVARCHAR(MAX), pol_desc_ld), ''), ISNULL(CONVERT(NVARCHAR(MAX), remark_ld), ''))
+  ```
+- **Verifikasi**: `go test ./internal/repository/... ./internal/service/...` dan `go build ./...` $\rightarrow$ **PASS (100%)**.
+
+### L. Fix Seq 3 PO Harga, Informasi Sequence Error, & Perapihan Tabel Modal Form View
+- **Fix Seq 3 PO Change (`po_change.go`)**:
+  - Masalah: Error 404 "Unspecified provider error" di Seq 3 terjadi karena query GET `PricingDocument` menggunakan URL mentah dengan spasi atau root entity yang salah, lalu jatuh ke dummy fallback `0000000001`.
+  - Solusi: Mengimplementasikan `fetchPOItemPricingElements` yang menembak navigation property resmi OData v4:
+    `/PurchaseOrderItem(PurchaseOrder='{po}',PurchaseOrderItem='{item}')/_PurOrdPricingElement`.
+  - Mengambil nilai asli `PricingDocument`, `PricingDocumentItem`, `PricingProcedureStep`, dan `PricingProcedureCounter` dari array SAP, dan memetakan key tersebut ke PATCH URL Seq 3 & Seq 4.
+- **Informasi Tahap Sequence di Web Panel (`dashboard.html`)**:
+  - Di kolom `INFORMATION` tabel tracking, pesan error tidak lagi memotong prefix sequence.
+  - Ditambahkan badge khusus berwarna merah (mis. `[Seq 3 Change PO Harga Item 12]`) serta alert khusus di modal View Detail.
+- **Perapihan Tabel Modal Form View (`dashboard.html`)**:
+  - Menghilangkan masalah teks bertumpuk/gepeng dengan menerapkan `width: max-content`, `overflow-x: auto`, serta lebar kolom adaptif (Deskripsi 320px, Qty 110px, Cost/Amount 140px, Budget Code 170px).
+  - Kolom nomor urut `#` dibuat sticky dengan background solid dan border pemisah yang jelas.
+- **Code Clean-up**:
+  - Menghapus variabel tidak terpakai `taxcode := "V0"` di `sync_service.go` baris 366 (`declared and not used: taxcode`), karena tax code sudah dikelola oleh `noTaxCode` (dari config `PO_NO_TAX_CODE`).
+
+### M. Sinkronisasi Base URL Sentral, PO Change Sequential Tracker, & Salin URL Target Error
+- **Sinkronisasi Base URL Sentral**:
+  - Masalah: Modal payload dan error log sempat menampilkan Base URL lama `my445160` alih-alih Base URL sentral aktif (`my446666` dari ENV / tabel `configs`).
+  - Solusi:
+    - Di `postgres.go`: Menambahkan `GetEffectiveGlobalBaseURL(ctx)` yang membaca Base URL dari tabel `configs`, fallback ke ENV `SAP_BASE_URL`, dan default ke `https://my446666-api.s4hana.cloud.sap`.
+    - Di `dashboard_controller.go`: Menginjeksi `"GlobalBaseURL": globalBase` ke template Gin HTML.
+    - Di `dashboard.html`: Mengganti semua hardcode Base URL lama dengan variable JavaScript `APP_GLOBAL_BASE_URL` yang tersinkronisasi langsung dari database/ENV.
+- **PO Change Sequential Execution Tracker (Tab 2 Web Panel)**:
+  - Khusus untuk dokumen `PO` dan `PO_CHANGE`, Tab 2 kini menyajikan komponen interaktif **PO Change Pipeline Execution Tracker**:
+    - Kartu terpisah untuk ke-6 sequence (Seq 1 Header, Seq 2 Item, Seq 3 Harga, Seq 4 Tax, Seq 5 Note/Description, Seq 6 Cost Center).
+    - Menampilkan Method (`PATCH`), Target URL OData v4 lengkap, dan status eksekusi nyata (`SUCCESS`, `FAILED`, atau `PENDING`).
+    - Tombol **Salin URL** dan **Salin JSON** di tiap sequence untuk mempermudah testing langsung di Postman atau SAP API Explorer.
+    - Accordion expand/collapse untuk melihat riwayat respons atau error detail per baris sequence.
+- **Modal Error Detail Informatif dengan Target URL Copyable**:
+  - Pada modal "Error Technical Detail", jika terjadi kegagalan sequence (mis. `Seq 3 Change PO Harga Item 12 gagal [PATCH https://my446666-api.s4hana.cloud.sap/...]`):
+    - Ditampilkan card khusus di bagian paling atas yang memperjelas nama Sequence yang gagal.
+    - Target URL endpoint SAP yang gagal diposting langsung dimunculkan dalam box khusus lengkap dengan badge method (`PATCH`) dan tombol **Salin URL**.
+    - JSON error asli dari SAP Gateway tetap disajikan dengan rapi menggunakan syntax highlighting.
+- **Laporan Audit Terstruktur & Eksekusi Seq 2 s/d 6 Per Line Number (`po_change.go`)**:
+  - `executePOChangePipeline` mengeksekusi Sequence 1 (Change PO Header) satu kali di tingkat header dokumen, kemudian melakukan iterasi loop ke **seluruh line item** (`_PurchaseOrderItem`):
+    - Untuk setiap item baris, Sequence 2 (Item), Sequence 3 (Harga), Sequence 4 (Tax jika ada), Sequence 5 (Note), dan Sequence 6 (Cost Center) dieksekusi secara berurutan dengan menyematkan nomor item baris tersebut (`LineItem: itemNum`).
+    - Struct `POChangeSequenceAudit` kini memiliki field `line_item` yang mencatat baris item yang dieksekusi, serta `failed_line_item` di `POChangeExecutionReport` untuk pinpoint baris yang gagal.
+    - Pada Web Panel (`dashboard.html`), dynamic preview sekarang mengiterasi seluruh line item dan menampilkan badge `Line <ItemNum>` pada setiap kartu sequence.
+    - Ditambahkan suite test `TestExecutePOChangePipeline_MultipleLines_HitsSeq2To6PerLine` yang memverifikasi 11 PATCH calls (1 Header + 5 Calls Line 1 + 5 Calls Line 2) $\rightarrow$ **PASS**.
+
+### N. Sinkronisasi Timeout Web Panel, PO Sequence Isolasi, Hardcode TaxCode V0, dan Rate Pajak (15PPN/11PPN/0)
+- **Sinkronisasi Timeout Web Panel vs Middleware Engine (Gambar 1 & 2)**:
+  - Masalah: Terminal mencatat posting PO Change sukses ke SAP (1m24s), namun Web Panel menampilkan error `Client.Timeout exceeded while awaiting headers` dan menimpa dokumen menjadi `error_conn`.
+  - Penyebab: `http.Client` di `middleware-panel/services/sync_service.go` diset timeout kaku `30 * time.Second`. Karena PO Change multi-line memakan 61 HTTP request berurutan ke SAP Cloud (1m24s), panel memutus koneksi di detik ke-30 dan menimpa dokumen menjadi error sebelum engine selesai.
+  - Solusi:
+    - Di `middleware-panel/services/sync_service.go`: Naikkan timeout client menjadi `10 * time.Minute`.
+    - Di `middleware-panel/controllers/dashboard_controller.go`: Pada `HandleTriggerPush`, gunakan timeout client `10 * time.Minute`.
+    - Di `middleware/internal/controller/web_controller.go`: Pada `TriggerPush`, bungkus pemanggilan `PushDocumentsToSAP` dengan `context.WithTimeout(context.Background(), 15*time.Minute)` sehingga proses posting ke SAP dan update sukses ke PostgreSQL tidak pernah terbatalkan jika HTTP connection client terputus di tengah jalan.
+- **Isolasi Sequence Pipeline Tracker Hanya untuk PO Change (Gambar 3)**:
+  - Masalah: Membuka modal OData JSON pada dokumen `PO` biasa memunculkan komponen `PO Change Sequence Pipeline Tracker`.
+  - Solusi: Di `middleware-panel/templates/dashboard.html`, ubah logika pengecekan menjadi `docType === 'PO_CHANGE' || (respJson && respJson.includes('PO_CHANGE_SEQUENTIAL'))`. Untuk `PO` biasa, pipeline tracker otomatis disembunyikan.
+- **Ekstraksi Tarif Pajak & Hardcode TaxCode "V0" (Gambar 4 & 5)**:
+  - Masalah: Nilai `ConditionRateAmount` selalu bernilai 11 meskipun di database berisi `15PPN`, serta jika database kosong belum dibuat 0.
+  - Penyebab: Fungsi `parseTaxRateOr` sebelumnya hanya memotong prefix `PPN`, sehingga string `15PPN` (suffix `PPN`) gagal di-parse oleh `strconv.ParseFloat` dan jatuh ke default 11.
+  - Solusi:
+    - Di `middleware/internal/service/sync_service.go`: Gunakan regex `[0-9]+(\.[0-9]+)?` untuk mengekstrak angka tarif dari string format apapun (`15PPN` $\rightarrow$ 15, `11PPN` $\rightarrow$ 11, `PPN11` $\rightarrow$ 11).
+    - Jika `TAXCODE1` kosong atau NULL di database, `ConditionRateAmount` otomatis dibuat `0`.
+    - `_PurchaseOrderItem.TaxCode` SELALU di-hardcode `"V0"` untuk seluruh line item (baik ada DRG1 maupun tidak).
+    - Di `middleware/internal/service/po_change.go`: Sequence 4 (Change PO Tax) kini selalu dijalankan per line item dengan nilai `ConditionRateAmount` yang sesuai (15, 11, atau 0).
+- **Status & Rekap Implementasi GRN (Goods Receipt Notes)**:
+  - Modul GRN sudah diimplementasikan penuh di `middleware/internal/service/sync_service.go` (`transformGRN`) dan didukung ingestion dari SQL Server `dbo.axreceipt` / `MATRECTRANS`.
+  - Nomor PO pada GRN sudah terhubung dengan aturan format baru melalui `ConvertMaximoPOToSAP(poNum)`.
+  - Integrasi dengan menu **Close Period** (`Configuration > Close Period`) sudah aktif: jika transaksi GRN berada di periode tertutup, `PostingDate` otomatis digeser ke tanggal 1 bulan terbuka berikutnya, sementara `DocumentDate` tetap mempertahankan tanggal asli transaksi.
+
+- **Fix Tombol Salin URL di Web Panel (OData Single Quote Conflict)**:
+  - Masalah: Tombol "Salin URL" pada kartu sequence PO Change dan modal Error Detail tidak berfungsi saat diklik.
+  - Penyebab: URL OData v4 SAP mengandung tanda kutip tunggal `'` (misal `/PurchaseOrder('450015355')` atau `PurchaseOrderItem(PurchaseOrder='...',PurchaseOrderItem='...')`). Ketika di-pass ke inline attribute `onclick="copyEndpointText('${seq.url}', this)"`, browser mem-parse tanda kutip tersebut sehingga memicu `SyntaxError: missing ) after argument list` di console JavaScript browser.
+  - Solusi:
+    - Di `dashboard.html`: Simpan URL ke atribut data `data-copy-url="${escapeHtml(seq.url)}"` dan gunakan handler `copyFromDataAttr(this)` yang membaca string murni tanpa evaluasi JavaScript.
+    - Fungsi `copyTextUniversal` dilengkapi mekanisme clipboard API modern serta fallback universal `textarea` + `document.execCommand('copy')` (berfungsi di HTTP lokal/non-HTTPS) dan prompt fallback jika izin clipboard diblokir.
+    - Menambahkan visual feedback badge hijau `Tersalin!` selama 2 detik saat URL berhasil disalin.
+
+### O. Dynamic Key Matching Seq 3 & Seq 4, Fix 404 Tax Condition, & End-to-End Pipeline Resilience
+- **Analisis Mendalam Penyebab Error 404 pada Seq 4**:
+  - Pada Line 1 PO `450015355`, item tidak dikenakan PPN di Maximo (`taxcode1` = NULL, `taxRate = 0`). Di SAP untuk Line 1, pricing element yang ada hanyalah `PMP0` (step 60) dan `DCD1` (step 910), **tidak ada condition DRG1 (step 200)**.
+  - Karena `DRG1` tidak ada, kode sebelumnya jatuh ke fallback hardcoded dummy: `PricingProcedureStep='200'`, `PricingDocumentItem='000001'`, `PricingProcedureCounter='001'`, dan `PurchaseOrderItem='00001'`.
+  - Format key di SAP OData v4 tidak memakai leading zeroes (`000001`, `001`, `00001`), melainkan format angka asli SAP (`'1'`, `'1'`, `'1'`).
+  - Karena entity key dummy tersebut tidak ada di SAP, request PATCH ke key fiktif menghasilkan HTTP `404 Not Found (Unspecified provider error)`.
+- **Perbaikan Dinamis Seq 3 & Seq 4 (`po_change.go`)**:
+  - **Seq 3 (Harga)**: Mengambil seluruh key secara dinamis dari respons/query `priceElement` di SAP: `peItemNum` (misal `"1"`), `PricingDocument` (misal `"1000000023"`), `PricingDocumentItem` (misal `"1"`), `PricingProcedureStep` (`"60"`), dan `PricingProcedureCounter` (`"1"`).
+  - **Seq 4 (Tax)**:
+    - Kasus A (Ada `DRG1` di SAP): Key diambil 100% dari elemen `DRG1` SAP (`taxElement`), lalu di-PATCH dengan `ConditionRateAmount: taxRate`.
+    - Kasus B (Tanpa PPN di DB & SAP, `taxRate == 0`): Status pajak sudah sesuai (rate 0). Dicatat sebagai `SUCCESS (200)` tanpa menembak entity fiktif ke SAP, menghindari 404.
+    - Kasus C (Revisi PO menambahkan PPN, `taxRate > 0` tapi belum ada DRG1 di SAP): Dilakukan `POST` ke navigation `/PurchaseOrderItem(...)_PurOrdPricingElement` untuk membuat elemen pajak baru.
+- **Ketahanan Seq 5 & Seq 6**:
+  - Seq 5 (Note) dan Seq 6 (Cost Center) menggunakan key `peItemNum` dari SAP, dan jika PATCH mengembalikan 404 (entitas belum terbuat di SAP), secara otomatis melakukan fallback `POST` ke navigation property terkait (`_PurchaseOrderItemNote` dan `_PurOrdAccountAssignment`).
+  - Web Panel preview di `dashboard.html` diperbarui agar menampilkan format key dinamis (`itemNum`, step 60, counter 1).
+
+### P. Preservasi Format Padded Key Seq 3 & Seq 4, Fix Step '200' Tax, & Resilience Seq 1 - Seq 6
+- **Konfirmasi Format Key & Step OData**:
+  - Format padding angka dipertahankan penuh sesuai Excel mapping dan arahan user:
+    - `PurchaseOrderItem='00001'` (5 digit: `%05d`)
+    - `PricingDocumentItem='000001'` (6 digit: `%06d`)
+    - `PricingProcedureCounter='001'` (3 digit: `001`)
+  - **Seq 3 (Change PO Harga)**: Menggunakan `PricingProcedureStep='60'` (atau respon dinamis dari SAP).
+  - **Seq 4 (Change PO Tax)**: Menggunakan `PricingProcedureStep='200'` (tidak menggunakan step 60).
+  - **Seq 5 (Change PO Note)**: Menggunakan `PurchaseOrderItemNote` dengan key 5-digit (`%05d`), fallback POST `_PurchaseOrderItemNote`.
+  - **Seq 6 (Change PO Cost Center)**: Menggunakan `PurOrdAccountAssignment` dengan key 5-digit (`%05d`), fallback POST `_PurOrdAccountAssignment`.
+- **Penanganan Ketahanan Seq 4 (Tanpa 404)**:
+  - Jika item bebas pajak (`taxRate == 0`) dan belum ada condition DRG1 di SAP: Dicatat sebagai `SUCCESS (200)` verified clean, mencegah tembakan 404 ke entitas yang tidak ada.
+  - Jika item kena pajak (`taxRate > 0`): Dilakukan PATCH ke Step `200`. Jika entitas DRG1 belum pernah terbuat di SAP (return 404), otomatis fallback POST ke navigation property `_PurOrdPricingElement` untuk meng-create DRG1 di SAP.
+- **Support Alias Field TaxCode di Maximo Staging**:
+  - Menambahkan alias `taxcode`, `tax_code`, `taxco`, `taxcode1` pada unmarshaler `MaximoPOLine` di `model.go` agar tarif PPN selalu terbaca presisi dari staging SQL Server.
+
+### Q. Export JSON Maximo Invoice & General Journal dari Data Nyata PostgreSQL
+- **Pengecekan Data Nyata PostgreSQL**:
+  - Tabel `sap_gl_line_items` di database PostgreSQL `bpi_middleware_db`:
+    - Dokumen `RE` (Invoice with PO): contoh `5100000007` (2 lines)
+    - Dokumen `KR` (Invoice Non-PO): contoh `1900000018` (2 lines)
+    - Dokumen `SA` (General Journal / GJ): contoh `100000001` (6 lines)
+  - Melakukan transformasi menggunakan `BuildMxInvoiceFromGL` sesuai spesifikasi file Excel `BPI_MAPPING_API_MAXIMO_to_SAP(FinanceModule).xlsx`.
+  - Penambahan pembersihan trailing quote pada field `Vendor` (`strings.Trim(..., "\"")`) di `finance_maximo.go`.
+
+### R. Fitur Kirim ke Maximo di Tab G/L Line Item (3/4), Seleksi Dokumen, & Penanganan Flagging/Timestamp
+- **Penambahan UI & Kontrol di Tab GL Line Item (3/4)** (`finance.html`):
+  - Menambahkan checkbox seleksi pada setiap baris tabel dokumen akuntansi dan checkbox *Select All* pada header tabel (`#checkAllGL`).
+  - Menambahkan tombol utama **Kirim ke Maximo (<span id="countSelectedGL">0</span>)** di toolbar atas tabel yang secara dinamis menghitung jumlah dokumen yang dicentang.
+  - Menambahkan tombol aksi per baris **Kirim** (berwarna outline hijau dengan icon send) di sebelah tombol *Detail SAP* untuk mempermudah testing kirim satu per satu.
+  - Menampilkan visual indikator status pengiriman pada kolom **FLAGGING SEND TO MAXIMO**:
+    - `Terkirim (Y)`: badge hijau jika dokumen sudah berhasil diekspor ke Maximo (`mex.status = 'EXPORTED'`).
+    - `Belum Kirim (X)`: badge abu-abu jika belum dikirim.
+  - Menampilkan timestamp riwayat ekspor pada kolom **TIME STAMP SEND TO MAXIMO** (format `YYYY-MM-DD HH:MM:SS`).
+- **Penyempurnaan Backend Export & SQL Server Maximo (`sqlserver_mxinvoice.go`, `maximo_export_repo.go`, `finance_maximo.go`)**:
+  - Dukungan pengiriman selektif via `DocKeys` dan `DocNumbers`: `ListGLDocumentsForExport` memfilter dokumen berdasarkan parameter yang dipilih oleh user.
+  - **Fix SQL Server Overflow**: Mengatasi error `The conversion of the nvarchar value '5100000007' overflowed an int column` pada kolom `dbo.mxinvoice.costlinenum` (tipe `INT` 32-bit di Maximo). Nilai `costlinenum` di-parse aman dengan `costLineNumArg(s, fallback)` sehingga jika nomor dokumen melebihi batas 32-bit INT (2.147.483.647), otomatis fallback ke `InvoiceLineNum` (misal 1, 2, dst) sesuai standar skema Maximo `INVOICECOST`.
+  - **Live Verification**: Telah diverifikasi langsung terhadap SQL Server database Maximo (`MAX_BPI_TEST`): dokumen `5100000007` dan `1900000018` berhasil ditulis ke `dbo.mxinvoice` dan `dbo.mxin_inter_trans`, tercatat di `maximo_invoice_exports`, dan tabel GL di Panel otomatis menampilkan status `Terkirim (Y)` dengan timestamp nyata.
+
+### S. Direct Insert ke dbo.mxinvoice, Filter Payment Proposal (GetDataPaymentPeriod), & Format Bank File (BRI & MUFG)
+- **Direct Insert ke `dbo.mxinvoice` (Tanpa `dbo.mxin_inter_trans`)**:
+  - Di `sqlserver_mxinvoice.go`, seluruh operasi penulisan ke tabel perantara `dbo.mxin_inter_trans` ditiadakan.
+  - Nilai `transid` diambil langsung dari `dbo.mxinvoice` menggunakan locking:
+    `SELECT ISNULL(MAX(transid), 0) FROM dbo.mxinvoice WITH (UPDLOCK, HOLDLOCK)`.
+  - Tiap baris dokumen menginkremen `baseTransID++` dan langsung ditulis secara atomik ke tabel utama `dbo.mxinvoice`.
+- **Aturan Filter Penarikan Payment Proposal (RICEF 5 - `GetDataPaymentPeriod.xlsx`)**:
+  - Pada CDS view / API F110 SAP, saat proposal pertama kali dibuat, `PaymentRunIsProposal = true`. Saat payment run dieksekusi, SAP menghasilkan baris kedua dengan `PaymentRunIsProposal = false` untuk dokumen yang sama.
+  - Implementasi fungsi `filterAndMapPaymentProposals(recs)` di `finance_pull.go`:
+    - Mengelompokkan dokumen berdasarkan `AccountingDocument + "/" + FiscalYear`.
+    - **Dikecualikan / Tidak Ditarik**:
+      - Dokumen dengan `AccountingDocument` kosong atau `FiscalYear` bernilai `"0000"` / kosong.
+      - Dokumen yang memiliki catatan `PaymentRunIsProposal = false` (tanda sudah pernah dieksekusi).
+      - Dokumen yang muncul di lebih dari 1 `PaymentRunID`.
+      - Baris dengan `PaymentRunIsProposal != true`.
+    - **Hanya Ditarik**: Dokumen dengan status murni proposal (`PaymentRunIsProposal = true`), muncul di tepat 1 `PaymentRunID`, dan tahun fiskal valid (misal `1900000019` pada Run `0004`).
+    - Ditambahkan fungsi `TruncatePaymentProposals(ctx)` di `finance_repo.go` agar setiap sinkronisasi proposals di-refresh bersih tanpa meninggalkan data lama yang sudah tereksekusi.
+- **Standarisasi Generator File Bank BRI & MUFG/BTMU**:
+  - **MUFG / BTMU (`BuildBTMUFile`)**:
+    - Menghasilkan tepat 30 kolom terbungkus tanda kutip ganda `"` dengan pemisah koma `,` sesuai file `AX-BTMU-Generate_Text_File-1_10_2026 (B).csv`.
+    - Kode cabang otomatis: `3665` untuk IDR, `3655` untuk USD.
+    - Jenis transfer otomatis: `Book Transfer` (jika rekening/bank vendor MUFG/BTMU/BOTK), `Foreign Remittance` (USD), atau `Domestic` (IDR).
+    - Menolak mata uang non-domestik selain IDR/USD (misal SGD).
+  - **BRI (`BuildBRIFile`)**:
+    - Menghasilkan tepat 36 kolom (21 kolom data + 15 kolom trailing kosong `|||||||||||||||`) dengan pemisah pipa `|` sesuai file `AX-BRI-Generate_Text_File-1_10_2026 (B).csv`.
+    - Kolom 2: Prefix `"BRI"` + `PaymentDocument` (misal `BRI5637331931`).
+    - Kolom 3: `"IFT"` untuk sesama BRI (`BRINIDJA`, `002`, `BBRI`) atau `"LLG"` untuk bank lain.
+    - Kolom 4: Format timestamp `YYYYMMDDHHMM`.
+    - Kolom 13: Deskripsi vendor nama + `- Reference` jika field referensi ada.
+    - Kolom 19: Nomor telepon diawali `0` (`081234567890`).
+  - Unit test `TestBuildBTMUFile_MatchesSample`, `TestBuildBRIFile_MatchesSample`, dan `TestFilterAndMapPaymentProposals` **100% PASS**.
+
+### T. Fix Tombol Bank File, Flagging Status Generate BTMU/BRI, Seleksi Proposal, & Preservasi Data Sync
+- **Root Cause & Fix Tombol File BTMU / File BRI Tidak Berfungsi**:
+  - *Penyebab*: Fungsi `finBankFile(bank)` didefinisikan secara lokal di dalam closure IIFE `(function() { ... })()`, sehingga pemanggilan inline `onclick="finBankFile('BTMU')"` gagal menemukan fungsi di scope `window` (`ReferenceError: finBankFile is not defined`). Selain itu, elemen anchor `<a>` yang dibuat untuk download blob tidak dimasukkan ke dalam DOM (`document.body.appendChild(a)`) dan `URL.revokeObjectURL(a.href)` dipanggil sinkron seketika sehingga browser membatalkan proses download.
+  - *Perbaikan*:
+    - Mengintegrasikan fungsi ke objek global: `window.finBankFile = async function(bank) { ... }`.
+    - Menempelkan elemen `<a>` ke `document.body` sebelum `.click()` dan menunda `revokeObjectURL` 1 detik via timer.
+    - Menambahkan header `Access-Control-Expose-Headers: Content-Disposition` pada backend Engine dan Panel Proxy agar browser dapat membaca nama file unduhan secara akurat.
+- **Flagging Status Generate BTMU / BRI di Database & UI**:
+  - Menambahkan kolom `is_generated_btmu`, `generated_btmu_at`, `is_generated_bri`, dan `generated_bri_at` pada tabel `sap_payment_proposals` serta model `model.PaymentProposal`.
+  - Pada tabel UI `tblPayment`, ditambahkan kolom **Status Bank** dengan badge visual:
+    - `BTMU` (hijau) bila sudah pernah di-generate sebagai BTMU.
+    - `BRI` (biru) bila sudah pernah di-generate sebagai BRI.
+    - `Belum` (abu-abu border) jika belum pernah di-generate.
+  - Saat file bank berhasil diunduh, backend otomatis menandai baris yang di-generate via `MarkPaymentProposalsGenerated` dan me-refresh tabel secara instan.
+- **Fitur Seleksi / Checkbox Dokumen Proposal**:
+  - Menambahkan checkbox individual `.pay-check` pada setiap baris proposal dan checkbox `#checkAllPayment` pada header tabel.
+  - Menambahkan counter dinamis pada tombol `#btnFileBTMU` dan `#btnFileBRI` serta keterangan pemilihan dokumen.
+  - Jika satu atau beberapa baris dicentang, generator bank hanya memproses dokumen yang dipilih (`?keys=...`). Jika tidak ada yang dicentang, sistem otomatis memproses seluruh baris sesuai filter/pencarian.
+- **Preservasi Data Sinkronisasi (Append/Upsert Tanpa Truncate)**:
+  - Perintah `TruncatePaymentProposals` pada `SyncPaymentProposals` ditiadakan.
+  - Penarikan data baru dari SAP tidak lagi menghapus data proposal sebelumnya, melainkan menyisipkan data baru dan memperbarui data yang ada tanpa menimpa status generate yang sudah tersimpan.
+
+### U. Multi-Layer Anti-Duplication Protection for Maximo Export (dbo.mxinvoice)
+- **Problem Statement**:
+  - Dokumen akuntansi SAP yang sudah pernah dikirim ke Maximo (seperti `1900000018`, `1900000019`, `100000001`, `100000003`) sebelumnya dapat dikirim ulang berulang kali, menyebabkan baris duplikat di tabel `dbo.mxinvoice` SQL Server Maximo.
+- **Implementasi Proteksi**:
+  - Database SQL Server Maximo diperiksa secara atomik via `COUNT(1)` dengan lock `UPDLOCK, HOLDLOCK`.
+  - Backend menolak pengiriman duplikat jika bukan mode replace.
+  - Query CTE pembersihan duplikat disediakan untuk membersihkan data sisa pengujian sebelumnya.
+
+### V. Kirim Ulang (Replace) Maximo via Golang, Multi-Row Journal Items, & BTMU CSV Format Fix
+- **Fitur Kirim Ulang & Replace Data Maximo Murni dari Sisi Golang (Tanpa Ubah DB Maximo)**:
+  - Database Maximo SQL Server tidak diubah struktur tabel, constraint, maupun trigger-nya.
+  - Pada baris dokumen berstatus `Terkirim (Y)`, tombol aksi menampilkan tombol **"Kirim Ulang"** (`btn-gl-resend-single`) dan checkbox tetap aktif sehingga dapat dipilih.
+  - Saat tombol "Kirim Ulang" atau bulk export dokumen yang sudah terkirim diklik, sistem memunculkan alert konfirmasi bahwa kirim ulang akan me-**replace** data yang sudah ada di Maximo dan menambahkan data/detail terbarunya.
+  - Jika dikonfirmasi (`replace: true`), di dalam transaksi Golang di `sqlserver_mxinvoice.go`:
+    1. Melakukan `DELETE FROM dbo.mxinvoice WHERE invoicenum = @p1` untuk menghapus data lama dokumen tersebut.
+    2. Meng-insert baris-baris terbaru secara atomik dengan `transid` baru.
+  - Bila `replace: false` (kirim normal) dan dokumen sudah ada di Maximo, transaksi ditolak untuk mencegah terjadinya duplikasi.
+- **Aturan Mapping Jurnal (SA - Sesuai Aturan Excel "IF Cost center not blank then post data to maximo")**:
+  - Di `finance_maximo.go`, logika `BuildMxInvoiceFromGL` untuk `JOURNAL` diperbarui agar menyaring baris jurnal: hanya baris yang memiliki **Cost Center tidak kosong (`CostCenter != ""`)** yang di-post ke `dbo.mxinvoice`.
+  - Baris balance/clearing ledger atau baris tanpa Cost Center dilewati.
+  - Hasil: Dokumen `100000001` menghasilkan tepat **1 baris detail** (karena hanya baris 1 yang punya Cost Center `51101101`), sedangkan Dokumen `100000003` menghasilkan **2 baris detail** (karena baris 1 dan baris 2 keduanya memiliki Cost Center `10201`).
+- **Aturan Mapping Invoice (RE, KR - Tab GL Line Item 3/4)**:
+  - Baris AP (Hutang Dagang / Supplier) mendefinisikan `InvoiceLineNum`, `Vendor`, `GLDebitAcct` (Akun Hutang), `LineCost` (Total nilai invoice AP dalam USD), `InvoiceDesc`, dan `BPIGRNNUMBER` (Assignment).
+  - Baris non-AP (Item / Beban) mendefinisikan `ItemNum` (Line item dari baris non-AP), `PONum` (Purchasing Document), `POLineNum`, `Quantity`, dan `BudgetCode` (Cost Center).
+  - Terverifikasi pada dokumen `5100000005` (Gambar 4): `ItemNum = 2`, `LineNum = 1`, `Vendor = VND-0001`, `GLDebit = 211003`, `Cost = 7304.63 USD`, `Site = 2000`, `Budget = 10001`, `BudgetNum = 100012026`.
+- **Standarisasi Format File Bank BTMU/MUFG (Sesuai File `BPI - Mapping file bank MUFG.csv`)**:
+  - Pemisah menggunakan titik koma `;`, diawali dengan `;` (leading semicolon), tanpa tanda kutip ganda `"` sama sekali:
+    `;3665IDRCUA5100015546;261001;PT. CAHAYA DEWA;Domestic;IDR;40090980.00;;;;;PT. BANK CENTRAL ASIA, TBK.;;2886866868;PT. CAHAYA DEWATA NUSANTARA/JAKARTA;;3;RRCR0142+;OUR`
+  - Kode kliring default `3`, kode instruksi `RRCR0142+`, charge bearer `OUR`.
+  - Otomatis terbagi rapi ke kolom Excel (Kolom A kosong, data mulai dari Kolom B) di Windows / regional Indonesia.
+  - Unit test `TestBuildBTMUFile_MatchesSample` $\rightarrow$ **100% PASS**.
+
+### W. RICEF 5, 6, 7, dan 8/9 Enhancement (Kurs KMK OData RAP Batch, Reimbursement History Sync, Payment Proposal Multi-Doc, & Parking Aset Deep Payload)
+- **RICEF 6: Kurs KMK OData RAP v4 Batch (`$batch` dengan `dependsOn`)**:
+  - Format request disesuaikan dengan RAP Business Object `z_fi_sd_currencyexchangerate/0001/$batch` tanpa `atomicityGroup`.
+  - Menggunakan atribut OData v4: `ExchangeRateEffectiveDate`, `ExchangeRateTypeForEdit: "M"`, `SourceCurrencyForEdit`, `TargetCurrencyForEdit`, `ExchangeRateEffectiveDateFoEd`, `ExchangeRateQuotation: "D"`, `AbsoluteExchangeRate`.
+  - Nilai kurs diambil dari `rate_per_unit` dengan pembulatan ke atas (*ceiling* / `math.Ceil(rate)`).
+  - Chain dependency berurutan menggunakan `"dependsOn": ["<prev_id>"]` (Request 2 bergantung pada 1, 3 bergantung pada 2, dst.).
+  - Auto-reverse: Khusus pasangan mata uang `USD` $\rightarrow$ `IDR`, otomatis dibuatkan 1 baris balikan `IDR` $\rightarrow$ `USD` dengan rate yang sama.
+- **RICEF 7: Reimbursement & History Batch Sync (Gambar 1)**:
+  - Query daftar supplier invoice dihubungkan langsung ke tabel `reimbursement_requests` (dengan fallback ke `documents`), sehingga invoice tetap terlihat meskipun antrean dibersihkan.
+  - Nama file pada tabel "Riwayat upload" dapat diklik untuk memfilter invoice sesuai `batch_id` pada tabel atas, disertai tombol "Tampilkan Semua".
+  - Ditambahkan tombol aksi **"Hapus" (Delete)** per riwayat batch (`DELETE /api/finance/supplier-invoices/batches/:id`) yang menghapus record batch, detail baris reimbursement, dan antrean pengiriman secara bersih.
+- **RICEF 5: Payment Proposal Multi-Doc & Filter Run ID**:
+  - Ditambahkan kolom `AccountingDocument` (`accounting_document`) pada model Go, skema database, tabel Web Panel, dan filter OData SAP (`to_PaymentProposalItem/AccountingDocument`).
+  - Ditambahkan input filter `Payment Run ID` pada toolbar "Tarik dari SAP" (`/sync/payment?run_id=...`) untuk memfilter request OData `$filter=PaymentRunID eq '<run_id>'`.
+  - Pencarian tabel Payment Proposal diperluas untuk mencakup `AccountingDocument`, `PaymentRunID`, `Supplier`, `PaymentDocument`, dan `CompanyCode`.
+- **RICEF 8 & 9: Parking Aset Deep Payload OData V4 (Sesuai `Ricef 8 Mapping Post SAP.xlsx` & Gambar 4)**:
+  - Menghilangkan Error 400 OData dengan membangun deep structure lengkap:
+    - Hardcoded parameters: `ReferenceDocumentItem = "1"`, `BusinessTransactionType = "RA10"`, `DebitCreditCode = "S"`, `FixedAssetYearOfAcqnCode = "2"`, `BaseUnitSAPCode = "ST"`, `BaseUnitISOCode = "PCE"`, `AccountingDocumentType = "AA"`.
+    - Deep nested array `_Ledger`: Ledger `0L` (Valuation Area `01` dan `15`) dan Ledger `2L` (Valuation Area `32`).
+    - Penambahan field `document_header_text` (`AccountingDocumentHeaderText`).
+    - Validasi panjang input: `reference` max 18 karakter (`AssignmentReference`), `item_text` max 50 karakter (`DocumentItemText`), dan `document_header_text` max 100 karakter.
+    - Master Data Offsetting Account (`master_offsetting_accounts`) dengan data awal `121112` (`Construction in Progress - CIP`) dan lookup dropdown datalist pada Web Panel.
 
 ---
 
@@ -295,8 +565,10 @@ Dokumen ini adalah ringkasan status, arsitektur, progres implementasi terakhir, 
 
 - **Middleware Core Tests**:
   - `cd middleware; go test ./...` $\rightarrow$ **100% PASS** (`client`, `controller`, `repository`, `routes`, `service`).
+  - `cd middleware; go build ./...` $\rightarrow$ **100% PASS**.
 - **Middleware Panel Tests**:
   - `cd middleware-panel; go test ./...` $\rightarrow$ **100% PASS** (`main`, `controllers`, `repository`).
+  - `cd middleware-panel; go build ./...` $\rightarrow$ **100% PASS**.
 
 ---
 
