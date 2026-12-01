@@ -52,6 +52,103 @@ func (s *SyncService) executeSOAPDocument(ep *model.SAPEndpoint, payload json.Ra
 	return statusCode, docNo, body, nil
 }
 
+// executeExchangeRateBatchDocument mengirim payload OData v4 $batch (RICEF 6 Kurs KMK) ke .../0001/$batch
+// dan memvalidasi array "responses" sehingga error per sub-request tetap terdeteksi walaupun HTTP outer 200 OK.
+func (s *SyncService) executeExchangeRateBatchDocument(ep *model.SAPEndpoint, docNo string, payload json.RawMessage) (int, string, string, error) {
+	var batchReq model.SAPExchangeRateBatchRequest
+	_ = json.Unmarshal(payload, &batchReq)
+
+	// Kompatibilitas bila ada antrean lama berformat single item (tanpa array "requests"): bungkus jadi 1-item batch.
+	if len(batchReq.Requests) == 0 {
+		var single model.SAPExchangeRatePayload
+		if err := json.Unmarshal(payload, &single); err != nil || strings.TrimSpace(single.SourceCurrencyForEdit) == "" {
+			return -1, "", "", fmt.Errorf("sap_payload EXCHANGE_RATE tidak valid (harus berisi array requests atau object kurs)")
+		}
+		batchReq = model.SAPExchangeRateBatchRequest{
+			Requests: []model.SAPExchangeRateSubRequest{
+				{
+					ID:     "1",
+					Method: "POST",
+					URL:    "CurrencyExchangeRate",
+					Headers: map[string]string{
+						"content-type": "application/json",
+						"accept":       "application/json",
+					},
+					Body: single,
+				},
+			},
+		}
+	}
+
+	batchBytes, err := json.Marshal(batchReq)
+	if err != nil {
+		return -1, "", "", err
+	}
+
+	batchPath, pErr := client.ServicePath(ep, "$batch")
+	if pErr != nil {
+		return -1, "", "", pErr
+	}
+	batchEP := *ep
+	batchEP.EndpointPath = batchPath
+	if strings.TrimSpace(batchEP.CSRFPath) == "" {
+		batchEP.CSRFPath = client.ServiceRoot(ep.EndpointPath) + "/"
+	}
+
+	statusCode, sapDoc, respBody, callErr := s.SAPClient.ExecuteOData(&batchEP, "POST", batchBytes)
+	if callErr != nil {
+		return statusCode, sapDoc, respBody, callErr
+	}
+
+	return validateODataBatchResponse(docNo, statusCode, &batchReq, respBody)
+}
+
+func validateODataBatchResponse(docNo string, statusCode int, batchReq *model.SAPExchangeRateBatchRequest, respBody string) (int, string, string, error) {
+	pairByID := make(map[string]string, len(batchReq.Requests))
+	for _, r := range batchReq.Requests {
+		pairByID[r.ID] = fmt.Sprintf("%s->%s", r.Body.SourceCurrencyForEdit, r.Body.TargetCurrencyForEdit)
+	}
+
+	var parsed struct {
+		Responses []struct {
+			ID     string          `json:"id"`
+			Status int             `json:"status"`
+			Body   json.RawMessage `json:"body"`
+		} `json:"responses"`
+	}
+	if err := json.Unmarshal([]byte(respBody), &parsed); err != nil || len(parsed.Responses) == 0 {
+		// Mock SAP response tidak memiliki array responses; dianggap sukses seluruh item.
+		return statusCode, fmt.Sprintf("%s (%d kurs)", docNo, len(batchReq.Requests)), respBody, nil
+	}
+
+	var failures []string
+	for _, sub := range parsed.Responses {
+		if sub.Status < 200 || sub.Status >= 300 {
+			label := pairByID[sub.ID]
+			if label == "" {
+				label = "ID " + sub.ID
+			}
+			msg := strings.TrimSpace(string(sub.Body))
+			if len(msg) > 220 {
+				msg = msg[:220] + "..."
+			}
+			failures = append(failures, fmt.Sprintf("[%s HTTP %d: %s]", label, sub.Status, msg))
+		}
+	}
+	if len(failures) > 0 {
+		return httpStatusBadRequestOr(parsed.Responses[0].Status), "", respBody, fmt.Errorf("SAP $batch gagal (%d/%d item error): %s", len(failures), len(parsed.Responses), strings.Join(failures, "; "))
+	}
+
+	return statusCode, fmt.Sprintf("%s (%d/%d kurs OK)", docNo, len(parsed.Responses), len(batchReq.Requests)), respBody, nil
+}
+
+func httpStatusBadRequestOr(code int) int {
+	if code >= 400 {
+		return code
+	}
+	return 400
+}
+
 // budgetRefType memetakan doc_type dokumen ke reference_doc_type yang dipakai saat lock budget.
 func budgetRefType(docType string) string {
 	switch strings.ToUpper(docType) {

@@ -21,16 +21,17 @@ func TestIntegration_AssetEditRequiresReprint(t *testing.T) {
 	base := model.AssetAcquisitionRequest{Reference: "AQ-EDIT-1", CompanyCode: "1000", MasterFixedAsset: "50000001", FixedAsset: "0",
 		DocumentDate: "2026-11-05", PostingDate: "2026-11-05", Amount: 1000, OffsettingAccount: "199999", ParkedBy: "maker"}
 	a, err := fin.ParkAssetAcquisition(ctx, base)
-	if err != nil {
-		t.Fatal(err)
+	if err != nil || a.DocumentNumber == "" {
+		t.Fatalf("expected parked asset with auto document_number, got %+v %v", a, err)
 	}
+	origDocNo := a.DocumentNumber
 	if _, err := fin.PrintAssetAcquisition(ctx, a.ID, "maker"); err != nil {
 		t.Fatal(err)
 	}
 	edit := base
-	edit.Reference, edit.Amount = "IGNORED", 2500
+	edit.DocumentNumber, edit.Reference, edit.Amount = "IGNORED-DOC", "AQ-EDIT-2", 2500
 	a, err = fin.EditAssetAcquisition(ctx, a.ID, edit, "editor")
-	if err != nil || a.Reference != "AQ-EDIT-1" || a.Amount != 2500 || a.ParkedBy != "editor" || a.Status != "PARKED" || a.PrintedAt != nil {
+	if err != nil || a.DocumentNumber != origDocNo || a.Reference != "AQ-EDIT-2" || a.Amount != 2500 || a.ParkedBy != "editor" || a.Status != "PARKED" || a.PrintedAt != nil {
 		t.Fatalf("edit result wrong: %+v %v", a, err)
 	}
 	if _, err := fin.ApproveAssetAcquisition(ctx, a.ID, "checker"); err == nil {

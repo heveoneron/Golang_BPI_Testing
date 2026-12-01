@@ -1249,3 +1249,12 @@ func TestSyncService_GRN_DatesAndSiteID(t *testing.T) {
 		t.Errorf("expected PurchaseOrder '450005678', got %q", item.PurchaseOrder)
 	}
 }
+
+func TestResolveSAPPONumberFromPayload_AvoidsLongMaximoNo(t *testing.T) {
+	if got := resolveSAPPONumberFromPayload(json.RawMessage(`{"PurchaseOrder":"470030002"}`), "4700000030-2"); got != "470030002" {
+		t.Fatalf("expected 470030002 from SAPPayload, got %q", got)
+	}
+	if got := resolveSAPPONumberFromPayload(json.RawMessage(`{}`), "4700000030-2"); got != "470030002" {
+		t.Fatalf("expected ConvertMaximoPOToSAP fallback 470030002, got %q", got)
+	}
+}

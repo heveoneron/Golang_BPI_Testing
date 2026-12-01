@@ -7,6 +7,9 @@ import (
 	"encoding/json"
 	"encoding/xml"
 	"errors"
+	"io"
+	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
@@ -490,6 +493,121 @@ func TestBuildExchangeRateBatchPayload_DependsOnSequential(t *testing.T) {
 	// Request 4 depends on 3
 	if batch.Requests[3].ID != "4" || len(batch.Requests[3].DependsOn) != 1 || batch.Requests[3].DependsOn[0] != "3" {
 		t.Errorf("request 4 should depend on 3: %+v", batch.Requests[3])
+	}
+}
+
+func TestBuildKMKBulkDocNo_FitsLimit(t *testing.T) {
+	if got := buildKMKBulkDocNo("56/MK/EF.2/2026", "2026-11-25"); got != "KMK-56/MK/EF.2/2026" {
+		t.Errorf("unexpected docNo: %q", got)
+	}
+	longKMK := strings.Repeat("K", 70)
+	got := buildKMKBulkDocNo(longKMK, "2026-11-25")
+	if len(got) > 50 {
+		t.Fatalf("bulk docNo must fit VARCHAR(50), got len=%d (%q)", len(got), got)
+	}
+}
+
+func TestExecuteExchangeRateBatchDocument_PostsToBatchAndValidatesSubResponses(t *testing.T) {
+	var hitPaths []string
+	var sentBody model.SAPExchangeRateBatchRequest
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		hitPaths = append(hitPaths, r.Method+" "+r.URL.Path)
+		if r.Method == http.MethodGet {
+			w.Header().Set("x-csrf-token", "tok123")
+			w.WriteHeader(http.StatusOK)
+			return
+		}
+		raw, _ := io.ReadAll(r.Body)
+		_ = json.Unmarshal(raw, &sentBody)
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusOK)
+		_, _ = w.Write([]byte(`{"responses":[{"id":"1","status":201},{"id":"2","status":201},{"id":"3","status":201}]}`))
+	}))
+	defer srv.Close()
+
+	svc := &SyncService{SAPClient: client.NewSAPClient(srv.URL, "user", "pass")}
+	ep := &model.SAPEndpoint{
+		ServiceCode:  model.DocTypeExchangeRate,
+		ODataVersion: "v4",
+		BaseURL:      srv.URL,
+		EndpointPath: "/sap/opu/odata4/sap/z_fi_sb_currencyexchangerate/srvd_a2x/sap/z_fi_sd_currencyexchangerate/0001/CurrencyExchangeRate",
+		CSRFPath:     "/sap/opu/odata4/sap/z_fi_sb_currencyexchangerate/srvd_a2x/sap/z_fi_sd_currencyexchangerate/0001/",
+	}
+	batch, err := BuildExchangeRateBatchPayload([]model.ExchangeRateRecord{
+		{CurrencyCode: "USD", RatePerUnit: 16263, ValidFrom: "2026-11-25"},
+		{CurrencyCode: "SGD", RatePerUnit: 14168.79, ValidFrom: "2026-11-25"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	payload, _ := json.Marshal(batch)
+
+	code, sapDocNo, _, err := svc.executeExchangeRateBatchDocument(ep, "KMK-56/MK/EF.2/2026", payload)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if code != http.StatusOK || !strings.Contains(sapDocNo, "3/3 kurs OK") {
+		t.Fatalf("unexpected result: code=%d sapDocNo=%q", code, sapDocNo)
+	}
+	if len(hitPaths) < 2 || !strings.HasSuffix(hitPaths[1], "/0001/$batch") {
+		t.Fatalf("expected POST to .../0001/$batch, got %+v", hitPaths)
+	}
+	if len(sentBody.Requests) != 3 {
+		t.Fatalf("expected 3 requests in $batch body, got %d", len(sentBody.Requests))
+	}
+
+	// Sub-response failure inside HTTP 200 $batch response must be treated as error.
+	_, _, _, err = validateODataBatchResponse("KMK-1", 200, batch, `{"responses":[{"id":"1","status":201},{"id":"2","status":400,"body":{"error":{"message":"bad currency"}}}]}`)
+	if err == nil || !strings.Contains(err.Error(), "IDR->USD") {
+		t.Fatalf("expected failure citing failing sub-request IDR->USD, got %v", err)
+	}
+}
+
+func TestBuildExchangeRateBatchPayloadWithRules_ScalesAndNormalizesEUR(t *testing.T) {
+	if got := model.NormalizeExchangeRateCurrencyCode("euro"); got != "EUR" {
+		t.Fatalf("expected euro -> EUR, got %q", got)
+	}
+	rules := map[string]model.AllowedExchangeRateCurrency{
+		"AUD": {CurrencyCode: "AUD", Quotation: "D", ScaleDivisor: 1000, IsActive: true},
+		"EUR": {CurrencyCode: "EUR", Quotation: "D", ScaleDivisor: 1000, IsActive: true},
+		"JPY": {CurrencyCode: "JPY", Quotation: "D", ScaleDivisor: 1, IsActive: true},
+	}
+	recs := []model.ExchangeRateRecord{
+		{CurrencyCode: "AUD", RatePerUnit: 10861.40, ValidFrom: "2026-11-25"},
+		{CurrencyCode: "EURO", RatePerUnit: 17849.20, ValidFrom: "2026-11-25"},
+		{CurrencyCode: "JPY", Rate: 10650, Unit: 100, ValidFrom: "2026-11-25"},
+	}
+	batch, err := BuildExchangeRateBatchPayloadWithRules(recs, rules, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(batch.Requests) != 3 {
+		t.Fatalf("expected 3 batch sub-requests, got %d", len(batch.Requests))
+	}
+	if batch.Requests[0].Body.AbsoluteExchangeRate != 10.862 {
+		t.Errorf("expected AUD scaled to 10.862 (DEC(9,5) safe), got %v", batch.Requests[0].Body.AbsoluteExchangeRate)
+	}
+	if batch.Requests[1].Body.SourceCurrencyForEdit != "EUR" || batch.Requests[1].Body.AbsoluteExchangeRate != 17.85 {
+		t.Errorf("expected EUR scaled to 17.85, got %+v", batch.Requests[1].Body)
+	}
+	if batch.Requests[2].Body.AbsoluteExchangeRate != 107 {
+		t.Errorf("expected JPY 107, got %v", batch.Requests[2].Body.AbsoluteExchangeRate)
+	}
+}
+
+func TestBuildMinimalXLSX_GeneratesValidWorkbook(t *testing.T) {
+	data, err := buildMinimalXLSX("Parking Aset", []string{"Document Number", "Reference", "Amount"}, [][]interface{}{
+		{"PA-202612-000001", "REF-001", 1500000.5},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	zr, err := zip.NewReader(bytes.NewReader(data), int64(len(data)))
+	if err != nil {
+		t.Fatalf("invalid xlsx zip: %v", err)
+	}
+	if len(zr.File) != 5 {
+		t.Fatalf("expected 5 zip entries, got %d", len(zr.File))
 	}
 }
 

@@ -309,6 +309,27 @@
             transition: background-color 0.2s ease;
         }
 
+        .error-text-clamped {
+            display: -webkit-box;
+            -webkit-line-clamp: 2;
+            -webkit-box-orient: vertical;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            max-width: 100%;
+            font-size: 12px;
+            line-height: 1.4;
+            word-break: break-word;
+        }
+
+        .btn-view-detail {
+            background: none;
+            border: none;
+            padding: 0;
+            font-size: 11.5px;
+            font-weight: 700;
+            cursor: pointer;
+        }
+
         .table-hover tbody tr:hover td {
             background-color: #F8FAFC;
         }
@@ -3689,6 +3710,9 @@
                 else if (searchTarget.includes('pricing') || searchTarget.includes('condition') || status === 'error_data') { category = 'Data Validation'; badgeColor = '#EF4444'; badgeIcon = 'bi-file-earmark-x'; }
                 else if (searchTarget.includes('auth') || searchTarget.includes('unauthorized') || searchTarget.includes('forbidden')) { category = 'Auth Error'; badgeColor = '#8B5CF6'; badgeIcon = 'bi-shield-lock-fill'; }
                 else if (status === 'error_conn') { category = 'Network/System Error'; badgeColor = '#3B82F6'; badgeIcon = 'bi-wifi-off'; }
+                if (shortMsg.length > 160) {
+                    shortMsg = shortMsg.slice(0, 160).trim() + '...';
+                }
                 const safeErrorData = encodeURIComponent(rawError).replace(/'/g, "%27");
                 shortMsg = escapeHtml(shortMsg);
                 cell.innerHTML = `

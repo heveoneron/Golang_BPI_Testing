@@ -226,15 +226,15 @@ func TestIntegration_ExchangeRateQueue(t *testing.T) {
 		t.Fatal(err)
 	}
 	res, err := fin.QueueExchangeRates(ctx, "")
-	if err != nil || len(res.Queued) != 2 || res.KMKNumber != "KMK-TEST" {
-		t.Fatalf("unexpected queue result %+v %v", res, err)
+	if err != nil || len(res.Queued) != 1 || res.KMKNumber != "KMK-TEST" || res.TotalItems != 3 {
+		t.Fatalf("unexpected bulk queue result %+v %v", res, err)
 	}
-	if n := sync.PushDocumentsToSAP(ctx); n != 2 {
-		t.Fatalf("expected 2 pushed, got %d", n)
+	if n := sync.PushDocumentsToSAP(ctx); n != 1 {
+		t.Fatalf("expected 1 bulk KMK document pushed, got %d", n)
 	}
 	res, _ = fin.QueueExchangeRates(ctx, "KMK-TEST")
-	if len(res.Queued) != 0 || len(res.Skipped) != 2 {
-		t.Errorf("already posted rates must be skipped: %+v", res)
+	if len(res.Queued) != 0 || len(res.Skipped) != 1 {
+		t.Errorf("already posted bulk KMK must be skipped: %+v", res)
 	}
 }
 

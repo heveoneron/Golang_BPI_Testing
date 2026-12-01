@@ -628,6 +628,16 @@ func (s *SyncService) ValidatePOChange(ctx context.Context, poNum string) (bool,
 	return true, fmt.Sprintf("PO dapat diubah: hasil kalkulasi material document net qty adalah %.2f", hasil), nil
 }
 
+func resolveSAPPONumberFromPayload(payload []byte, fallbackDocNo string) string {
+	var m struct {
+		PurchaseOrder string `json:"PurchaseOrder"`
+	}
+	if err := json.Unmarshal(payload, &m); err == nil && strings.TrimSpace(m.PurchaseOrder) != "" {
+		return strings.TrimSpace(m.PurchaseOrder)
+	}
+	return ConvertMaximoPOToSAP(fallbackDocNo)
+}
+
 // TransformVendor mengekspor transformasi vendor Maximo ke SAP Business Partner untuk testing / controller
 func (s *SyncService) TransformVendor(ctx context.Context, raw json.RawMessage) ([]byte, error) {
 	return s.transformVendor(ctx, raw)
@@ -1455,10 +1465,15 @@ func (s *SyncService) PushDocumentsToSAP(ctx context.Context) int {
 
 		// Validasi perubahan PO legacy jika masih ada dokumen PATCH PO satuan
 		if strings.HasPrefix(strings.ToUpper(targetService), "PO_CHANGE") || strings.HasPrefix(strings.ToUpper(doc.DocType), "PO_CHANGE") {
-			canChange, reason, vErr := s.ValidatePOChange(ctx, doc.DocumentNo)
+			sapPONum := resolveSAPPONumberFromPayload(payloadToSend, doc.DocumentNo)
+			canChange, reason, vErr := s.ValidatePOChange(ctx, sapPONum)
 			if vErr != nil {
-				log.Printf("[WARN] Validasi PO Change gagal untuk %s: %v", doc.DocumentNo, vErr)
-				_ = s.PGRepo.UpdateSAPError(ctx, doc.ID, "error_conn", fmt.Sprintf("Gagal validasi status Material Document di SAP: %v", vErr), nil)
+				statusType := "error_conn"
+				if strings.Contains(vErr.Error(), "HTTP 4") {
+					statusType = "error_data"
+				}
+				log.Printf("[WARN] Validasi PO Change gagal untuk %s (SAP PO %s): %v", doc.DocumentNo, sapPONum, vErr)
+				_ = s.PGRepo.UpdateSAPError(ctx, doc.ID, statusType, fmt.Sprintf("Gagal validasi status Material Document di SAP: %v", vErr), nil)
 				continue
 			}
 			if !canChange {
@@ -1495,6 +1510,13 @@ func (s *SyncService) PushDocumentsToSAP(ctx context.Context) int {
 		var sapErr error
 		if strings.EqualFold(epToSend.ODataVersion, "soap") {
 			statusCode, sapDocNo, respBody, sapErr = s.executeSOAPDocument(epToSend, payloadToSend)
+		} else if strings.EqualFold(doc.DocType, model.DocTypeExchangeRate) || strings.EqualFold(targetService, model.DocTypeExchangeRate) {
+			statusCode, sapDocNo, respBody, sapErr = s.executeExchangeRateBatchDocument(epToSend, doc.DocumentNo, payloadToSend)
+			if batchPath, bErr := client.ServicePath(epToSend, "$batch"); bErr == nil {
+				epCopy := *epToSend
+				epCopy.EndpointPath = batchPath
+				epToSend = &epCopy
+			}
 		} else {
 			statusCode, sapDocNo, respBody, sapErr = s.SAPClient.ExecuteOData(epToSend, httpMethod, payloadToSend)
 		}

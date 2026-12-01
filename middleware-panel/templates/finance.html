@@ -180,13 +180,95 @@
             <!-- RICEF 6 -->
             <div class="tab-pane fade" id="tab-kurs">
                 <div class="main-card">
-                    <div class="section-title">Kirim kurs KMK ke SAP</div>
-                    <div class="section-hint">Satu dokumen per mata uang. Kurs yang sudah sukses tidak dikirim ulang. Data kurs dikelola di menu Exchange Rate.</div>
-                    <form id="formKurs" class="d-flex gap-2 mb-3">
-                        <input class="form-control form-control-sm" name="kmk_number" placeholder="Nomor KMK (kosong = terbaru)" style="max-width:320px">
-                        <button class="btn btn-primary btn-sm">Antre kirim</button>
+                    <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-3">
+                        <div>
+                            <div class="section-title mb-1"><i class="bi bi-layers-fill text-primary me-1"></i>Kirim Kurs KMK ke SAP (Bulk OData v4 <code>$batch</code>)</div>
+                            <div class="section-hint mb-0">Seluruh mata uang pada 1 Nomor KMK digabung ke dalam <strong>1 dokumen batch (<code>$batch</code>)</strong> dan dikirim ke <code>.../0001/$batch</code>. KMK yang sudah sukses tidak dikirim ulang.</div>
+                        </div>
+                        <a href="/exchange-rates" class="btn btn-outline-secondary btn-sm"><i class="bi bi-table me-1"></i>Master Data Exchange Rate</a>
+                    </div>
+                    <form id="formKurs" class="row g-2 align-items-end">
+                        <div class="col-12 col-md-5 col-lg-4">
+                            <label class="form-label">Pilih Nomor KMK</label>
+                            <select class="form-select form-select-sm" name="kmk_number" id="selectKursKMK">
+                                <option value="">Otomatis KMK Terbaru</option>
+                            </select>
+                        </div>
+                        <div class="col-12 col-md-auto d-flex flex-wrap gap-2">
+                            <button type="submit" class="btn btn-primary btn-sm px-3"><i class="bi bi-send-fill me-1"></i> Antre Kirim Bulk KMK</button>
+                            <button type="button" class="btn btn-outline-secondary btn-sm" id="btnKursPreviewBatch"><i class="bi bi-code-square me-1"></i> Preview $batch JSON</button>
+                            <button type="button" class="btn btn-outline-dark btn-sm" id="btnKursRefresh"><i class="bi bi-arrow-clockwise me-1"></i> Refresh</button>
+                        </div>
                     </form>
-                    <div class="table-wrap"><table class="table table-custom mb-0" id="tblKurs"></table></div>
+                </div>
+
+                <div class="main-card">
+                    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+                        <div class="section-title mb-0">Antrean &amp; Status Pengiriman Kurs KMK</div>
+                        <div class="d-flex flex-wrap gap-2 align-items-center">
+                            <input type="text" id="kursSearchInput" class="form-control form-control-sm" placeholder="Cari KMK / No. Dokumen..." style="width: 210px;">
+                            <select id="kursStatusFilter" class="form-select form-select-sm" style="width: 140px;">
+                                <option value="">Semua Status</option>
+                                <option value="pending">pending</option>
+                                <option value="processing">processing</option>
+                                <option value="success">success</option>
+                                <option value="error_data">error_data</option>
+                                <option value="error_conn">error_conn</option>
+                            </select>
+                            <select id="kursPageSize" class="form-select form-select-sm" style="width: 120px;">
+                                <option value="10" selected>10 / hal</option>
+                                <option value="25">25 / hal</option>
+                                <option value="50">50 / hal</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="table-responsive">
+                        <table class="table table-custom mb-0 align-middle" id="tblKurs"></table>
+                    </div>
+                    <div id="kursPagination" class="d-flex justify-content-between align-items-center flex-wrap gap-2 pt-3 mt-2 border-top small text-muted"></div>
+                </div>
+
+                <div class="main-card">
+                    <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-3">
+                        <div>
+                            <div class="section-title mb-1"><i class="bi bi-funnel-fill text-success me-1"></i>Master Filter Mata Uang &amp; Skala Rate ke SAP</div>
+                            <div class="section-hint mb-0">Hanya mata uang yang berstatus <strong>Aktif</strong> di tabel ini yang akan diantrekan/dikirim ke SAP. Atur <strong>Scale Divisor</strong> (mis. <code>1000</code> agar rate &ge; 10.000 tidak overflow batas SAP <code>DEC(9,5)</code>, atau <code>1</code> untuk 1:1) serta <strong>Quotation</strong> (<code>D</code> Direct / <code>I</code> Indirect).</div>
+                        </div>
+                    </div>
+                    <form id="formKursAllowed" class="row g-2 align-items-end mb-3">
+                        <div class="col-6 col-md-2">
+                            <label class="form-label">Kode Mata Uang <span class="text-danger">*</span></label>
+                            <input class="form-control form-control-sm text-uppercase" name="currency_code" maxlength="10" placeholder="USD / EUR" required>
+                        </div>
+                        <div class="col-6 col-md-3">
+                            <label class="form-label">Nama Mata Uang</label>
+                            <input class="form-control form-control-sm" name="currency_name" maxlength="100" placeholder="Dolar Amerika Serikat">
+                        </div>
+                        <div class="col-6 col-md-2">
+                            <label class="form-label">Quotation</label>
+                            <select class="form-select form-select-sm" name="quotation">
+                                <option value="D">D (Direct)</option>
+                                <option value="I">I (Indirect)</option>
+                            </select>
+                        </div>
+                        <div class="col-6 col-md-2">
+                            <label class="form-label">Scale Divisor</label>
+                            <input class="form-control form-control-sm" name="scale_divisor" type="number" step="any" min="0.0001" value="1000" required>
+                        </div>
+                        <div class="col-6 col-md-1">
+                            <div class="form-check mb-1">
+                                <input class="form-check-input" type="checkbox" name="is_active" id="kursAllowedActive" checked>
+                                <label class="form-check-label small" for="kursAllowedActive">Aktif</label>
+                            </div>
+                        </div>
+                        <div class="col-12 col-md-2 d-flex gap-1">
+                            <button type="submit" class="btn btn-success btn-sm w-100" id="btnKursAllowedSave"><i class="bi bi-plus-circle me-1"></i> Simpan</button>
+                            <button type="button" class="btn btn-outline-secondary btn-sm d-none" id="btnKursAllowedCancel">Batal</button>
+                        </div>
+                    </form>
+                    <div class="table-responsive">
+                        <table class="table table-custom mb-0 align-middle" id="tblKursAllowed"></table>
+                    </div>
                 </div>
             </div>
 
@@ -242,7 +324,11 @@
                     </div>
 
                     <form id="formAsset" class="row g-3">
-                        <div class="col-12 col-md-6 col-lg-3">
+                        <div class="col-12 col-md-6 col-lg-2">
+                            <label class="form-label fw-semibold">Document Number</label>
+                            <input class="form-control form-control-sm bg-light font-monospace" name="document_number" readonly placeholder="Otomatis oleh sistem">
+                        </div>
+                        <div class="col-12 col-md-6 col-lg-2">
                             <label class="form-label fw-semibold">Reference <span class="text-danger">*</span></label>
                             <input class="form-control form-control-sm" name="reference" maxlength="18" placeholder="Contoh: 1800000001" required>
                         </div>
@@ -250,7 +336,7 @@
                             <label class="form-label fw-semibold">Company Code</label>
                             <input class="form-control form-control-sm" name="company_code" placeholder="default (5100)">
                         </div>
-                        <div class="col-12 col-md-8 col-lg-5">
+                        <div class="col-12 col-md-8 col-lg-4">
                             <label class="form-label fw-semibold">Master Fixed Asset <span class="text-danger">*</span></label>
                             <input class="form-control form-control-sm" name="master_fixed_asset" required list="assetList" placeholder="Ketik nomor atau nama aset...">
                         </div>
@@ -303,7 +389,13 @@
                     <datalist id="listOffsetting"></datalist>
                 </div>
 
-                <div class="main-card"><div class="section-title mb-2">Parking aset</div><div class="table-wrap"><table class="table table-custom mb-0" id="tblAcq"></table></div></div>
+                <div class="main-card">
+                    <div class="d-flex justify-content-between align-items-center mb-2 flex-wrap gap-2">
+                        <div class="section-title mb-0">Parking aset</div>
+                        <a href="/api/finance/assets/acquisitions/export" class="btn btn-outline-success btn-sm"><i class="bi bi-file-earmark-excel me-1"></i> Export Excel (.xlsx)</a>
+                    </div>
+                    <div class="table-wrap"><table class="table table-custom mb-0" id="tblAcq"></table></div>
+                </div>
 
                 <div class="main-card">
                     <div class="d-flex justify-content-between align-items-center mb-2 flex-wrap gap-2">
@@ -930,15 +1022,240 @@
         };
 
         // ---------- RICEF 6 ----------
-        async function loadKurs() {
-            try { const d = await api('GET', '/exchange-rates/documents'); store.kurs = d.data || []; table('tblKurs', docCols('kurs'), store.kurs); }
-            catch (e) { toast(e.message, false); }
+        let kursPage = 1;
+        function parseJSONSafe(v) {
+            if (!v) return null;
+            if (typeof v === 'object') return v;
+            try { return JSON.parse(v); } catch (e) { return null; }
         }
+        function extractReadableError(msg) {
+            if (!msg) return '';
+            const idx = msg.indexOf('{');
+            if (idx >= 0) {
+                const parsed = parseJSONSafe(msg.slice(idx));
+                if (parsed && parsed.error) {
+                    const detail = (parsed.error.details && parsed.error.details[0] && parsed.error.details[0].message) || '';
+                    const base = parsed.error.message || parsed.error.code || '';
+                    const combined = (base && detail && detail !== base) ? (base + ' — ' + detail) : (base || detail);
+                    if (combined) return msg.slice(0, idx).trim() + ' ' + combined;
+                }
+            }
+            return msg;
+        }
+        async function loadKursKMKOptions() {
+            const sel = document.getElementById('selectKursKMK');
+            if (!sel) return;
+            const prev = sel.value;
+            try {
+                const d = await api('GET', '/exchange-rates/kmk-list');
+                const items = d.data || [];
+                sel.innerHTML = '<option value="">Otomatis KMK Terbaru</option>' +
+                    items.map(k => `<option value="${esc(k.kmk_number)}">${esc(k.kmk_number)} (${k.currency_count} kurs · ${esc(k.valid_from || '-')} s/d ${esc(k.valid_to || '-')})</option>`).join('');
+                if (prev && items.some(k => k.kmk_number === prev)) sel.value = prev;
+            } catch (e) { /* ignore optional dropdown error */ }
+        }
+        function renderKursTable() {
+            const q = (document.getElementById('kursSearchInput')?.value || '').trim().toLowerCase();
+            const st = document.getElementById('kursStatusFilter')?.value || '';
+            const pageSize = Number(document.getElementById('kursPageSize')?.value || 10);
+            const all = store.kurs || [];
+            const filtered = all.filter(r => {
+                if (st && r.status !== st) return false;
+                if (q) {
+                    const rawObj = parseJSONSafe(r.raw_payload) || {};
+                    const hay = `${r.document_no || ''} ${rawObj.kmk_number || ''} ${r.sap_document_no || ''}`.toLowerCase();
+                    if (!hay.includes(q)) return false;
+                }
+                return true;
+            });
+
+            const total = filtered.length;
+            const totalPages = Math.max(1, Math.ceil(total / pageSize));
+            if (kursPage > totalPages) kursPage = totalPages;
+            const startIdx = (kursPage - 1) * pageSize;
+            const pageRows = filtered.slice(startIdx, startIdx + pageSize);
+
+            table('tblKurs', [
+                ['Dokumen Batch', r => {
+                    const sapObj = parseJSONSafe(r.sap_payload);
+                    const rawObj = parseJSONSafe(r.raw_payload) || {};
+                    const reqCount = (sapObj && Array.isArray(sapObj.requests)) ? sapObj.requests.length : (rawObj.total_requests || 1);
+                    return `<span class="fw-bold font-monospace text-nowrap">${esc(r.document_no)}</span>` +
+                        ` <span class="badge bg-primary-subtle text-primary border border-primary-subtle ms-1">${reqCount} item</span>`;
+                }],
+                ['Nomor KMK & Periode', r => {
+                    const rawObj = parseJSONSafe(r.raw_payload) || {};
+                    const kmk = rawObj.kmk_number || rawObj.period?.kmk_number || '-';
+                    const vf = rawObj.valid_from || rawObj.period?.valid_from || '';
+                    const vt = rawObj.valid_to || rawObj.period?.valid_to || '';
+                    return `<div class="fw-semibold text-nowrap">${esc(kmk)}</div>` +
+                        (vf ? `<div class="small text-muted text-nowrap">${esc(vf)} s/d ${esc(vt || '~')}</div>` : '');
+                }],
+                ['Status', r => badge(r.status)],
+                ['Hasil SAP', r => `<span class="font-monospace small text-nowrap">${esc(r.sap_document_no || '-')}</span>`],
+                ['Ringkasan Pesan', r => {
+                    if (!r.error_message) return '<span class="text-muted small">-</span>';
+                    const clean = extractReadableError(r.error_message);
+                    const short = clean.length > 110 ? clean.slice(0, 110) + '...' : clean;
+                    return `<div class="small text-danger" style="max-width:340px;" title="${esc(clean)}">${esc(short)}</div>`;
+                }],
+                ['Update', r => `<span class="text-nowrap small text-muted">${dt(r.updated_at)}</span>`],
+                ['Aksi', r => {
+                    const idx = all.indexOf(r);
+                    const retryBtn = r.status !== 'success'
+                        ? `<button type="button" class="btn btn-outline-warning btn-sm py-0 px-2" onclick="kursRetry('${esc(r.id)}')" title="Kirim ulang ke SAP"><i class="bi bi-arrow-repeat"></i> Retry</button> `
+                        : '';
+                    return `<div class="d-flex gap-1 text-nowrap">` +
+                        `<button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2" onclick="finShow('kurs', ${idx})"><i class="bi bi-code-slash"></i> Detail</button>` +
+                        retryBtn +
+                        `<button type="button" class="btn btn-outline-danger btn-sm py-0 px-2" onclick="kursDelete('${esc(r.id)}', '${esc(r.document_no)}')" title="Hapus dari antrean"><i class="bi bi-trash"></i></button>` +
+                        `</div>`;
+                }]
+            ], pageRows, 'Belum ada dokumen kurs KMK di antrean. Pilih KMK di atas lalu klik "Antre Kirim Bulk KMK".');
+
+            const pagEl = document.getElementById('kursPagination');
+            if (!pagEl) return;
+            if (total === 0) {
+                pagEl.innerHTML = '<span>Menampilkan 0 dokumen</span>';
+                return;
+            }
+            const showFrom = startIdx + 1;
+            const showTo = Math.min(startIdx + pageRows.length, total);
+            let btns = `<li class="page-item ${kursPage <= 1 ? 'disabled' : ''}"><button class="page-link" type="button" onclick="window.kursGoPage(${kursPage - 1})">Prev</button></li>`;
+            const startP = Math.max(1, kursPage - 2);
+            const endP = Math.min(totalPages, startP + 4);
+            for (let p = startP; p <= endP; p++) {
+                btns += `<li class="page-item ${p === kursPage ? 'active' : ''}"><button class="page-link" type="button" onclick="window.kursGoPage(${p})">${p}</button></li>`;
+            }
+            btns += `<li class="page-item ${kursPage >= totalPages ? 'disabled' : ''}"><button class="page-link" type="button" onclick="window.kursGoPage(${kursPage + 1})">Next</button></li>`;
+            pagEl.innerHTML = `<div>Menampilkan <strong>${showFrom}–${showTo}</strong> dari <strong>${total}</strong> dokumen · Hal ${kursPage}/${totalPages}</div>` +
+                `<ul class="pagination pagination-sm mb-0">${btns}</ul>`;
+        }
+        window.kursGoPage = p => { kursPage = Math.max(1, p); renderKursTable(); };
+        window.kursRetry = async id => {
+            try {
+                const r = await api('POST', '/exchange-rates/documents/' + encodeURIComponent(id) + '/retry');
+                toast(r.message || 'Diantre ulang', true);
+                loadKurs();
+            } catch (e) { toast(e.message, false); }
+        };
+        window.kursDelete = async (id, docNo) => {
+            if (!confirm('Hapus dokumen ' + docNo + ' dari antrean pengiriman?')) return;
+            try {
+                const r = await api('DELETE', '/exchange-rates/documents/' + encodeURIComponent(id));
+                toast(r.message || 'Dihapus', true);
+                loadKurs();
+            } catch (e) { toast(e.message, false); }
+        };
+        async function loadKurs() {
+            loadKursKMKOptions();
+            loadKursAllowed();
+            try {
+                const d = await api('GET', '/exchange-rates/documents?limit=200');
+                store.kurs = d.data || [];
+                renderKursTable();
+            } catch (e) { toast(e.message, false); }
+        }
+        function resetKursAllowedForm() {
+            const f = document.getElementById('formKursAllowed');
+            if (!f) return;
+            f.reset();
+            f.currency_code.readOnly = false;
+            f.scale_divisor.value = '1000';
+            f.is_active.checked = true;
+            document.getElementById('btnKursAllowedSave').innerHTML = '<i class="bi bi-plus-circle me-1"></i> Simpan';
+            document.getElementById('btnKursAllowedCancel').classList.add('d-none');
+        }
+        document.getElementById('btnKursAllowedCancel')?.addEventListener('click', resetKursAllowedForm);
+        async function loadKursAllowed() {
+            try {
+                const d = await api('GET', '/exchange-rates/allowed-currencies');
+                const rows = d.data || [];
+                store.kursAllowed = rows;
+                table('tblKursAllowed', [
+                    ['Kode', r => `<span class="badge bg-primary-subtle text-primary border border-primary-subtle font-monospace fw-bold">${esc(r.currency_code)}</span>`],
+                    ['Nama Mata Uang', r => esc(r.currency_name || '-')],
+                    ['Quotation', r => `<span class="font-monospace">${r.quotation === 'I' ? 'I (Indirect)' : 'D (Direct)'}</span>`],
+                    ['Scale Divisor', r => `<span class="font-monospace fw-semibold">${esc(r.scale_divisor)}</span>`],
+                    ['Status', r => r.is_active ? '<span class="badge bg-success">Aktif ke SAP</span>' : '<span class="badge bg-secondary">Non-Aktif</span>'],
+                    ['Aksi', r => `<div class="d-flex gap-1 text-nowrap">
+                        <button type="button" class="btn btn-outline-primary btn-sm py-0 px-2" onclick="kursAllowedEdit('${esc(r.currency_code)}')"><i class="bi bi-pencil"></i> Edit</button>
+                        <button type="button" class="btn btn-outline-${r.is_active ? 'warning' : 'success'} btn-sm py-0 px-2" onclick="kursAllowedToggle('${esc(r.currency_code)}')">${r.is_active ? 'Nonaktifkan' : 'Aktifkan'}</button>
+                        <button type="button" class="btn btn-outline-danger btn-sm py-0 px-2" onclick="kursAllowedDelete('${esc(r.currency_code)}')"><i class="bi bi-trash"></i></button>
+                    </div>`]
+                ], rows, 'Belum ada whitelist mata uang. Semua mata uang di KMK akan dikirim.');
+            } catch (e) { console.warn('Gagal load whitelist mata uang:', e); }
+        }
+        window.kursAllowedEdit = code => {
+            const r = (store.kursAllowed || []).find(x => x.currency_code === code);
+            const f = document.getElementById('formKursAllowed');
+            if (!r || !f) return;
+            f.currency_code.value = r.currency_code || '';
+            f.currency_code.readOnly = true;
+            f.currency_name.value = r.currency_name || '';
+            f.quotation.value = r.quotation || 'D';
+            f.scale_divisor.value = r.scale_divisor ?? 1;
+            f.is_active.checked = !!r.is_active;
+            document.getElementById('btnKursAllowedSave').innerHTML = '<i class="bi bi-save me-1"></i> Update';
+            document.getElementById('btnKursAllowedCancel').classList.remove('d-none');
+            f.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        };
+        window.kursAllowedToggle = async code => {
+            const r = (store.kursAllowed || []).find(x => x.currency_code === code);
+            if (!r) return;
+            try {
+                await api('POST', '/exchange-rates/allowed-currencies', {
+                    currency_code: r.currency_code,
+                    currency_name: r.currency_name,
+                    quotation: r.quotation,
+                    scale_divisor: r.scale_divisor,
+                    is_active: !r.is_active
+                });
+                toast(`${r.currency_code} sekarang ${!r.is_active ? 'Aktif' : 'Non-Aktif'}`, true);
+                loadKursAllowed();
+            } catch (e) { toast(e.message, false); }
+        };
+        window.kursAllowedDelete = async code => {
+            if (!confirm(`Hapus ${code} dari daftar whitelist mata uang ke SAP?`)) return;
+            try {
+                await api('DELETE', '/exchange-rates/allowed-currencies/' + encodeURIComponent(code));
+                toast(`${code} dihapus dari whitelist`, true);
+                loadKursAllowed();
+            } catch (e) { toast(e.message, false); }
+        };
+        document.getElementById('formKursAllowed')?.addEventListener('submit', async ev => {
+            ev.preventDefault();
+            const f = ev.target;
+            try {
+                await api('POST', '/exchange-rates/allowed-currencies', {
+                    currency_code: f.currency_code.value.trim().toUpperCase(),
+                    currency_name: f.currency_name.value.trim(),
+                    quotation: f.quotation.value,
+                    scale_divisor: Number(f.scale_divisor.value || 1),
+                    is_active: f.is_active.checked
+                });
+                toast('Aturan mata uang KMK disimpan', true);
+                resetKursAllowedForm();
+                loadKursAllowed();
+            } catch (e) { toast(e.message, false); }
+        });
+        document.getElementById('kursSearchInput')?.addEventListener('input', () => { kursPage = 1; renderKursTable(); });
+        document.getElementById('kursStatusFilter')?.addEventListener('change', () => { kursPage = 1; renderKursTable(); });
+        document.getElementById('kursPageSize')?.addEventListener('change', () => { kursPage = 1; renderKursTable(); });
+        document.getElementById('btnKursRefresh')?.addEventListener('click', loadKurs);
+        document.getElementById('btnKursPreviewBatch')?.addEventListener('click', async () => {
+            const kmk = document.getElementById('selectKursKMK')?.value || '';
+            try {
+                const d = await api('GET', '/exchange-rates/batch-preview?kmk_number=' + encodeURIComponent(kmk));
+                showJSON(`Preview OData v4 $batch (${d.kmk_number || 'Terbaru'} · ${d.total_requests || 0} requests)`, d);
+            } catch (e) { toast(e.message, false); }
+        });
         document.getElementById('formKurs').addEventListener('submit', async ev => {
             ev.preventDefault();
             try {
                 const r = await api('POST', '/exchange-rates/queue', formJSON(ev.target));
-                toast(`KMK ${r.kmk_number}: ${(r.queued || []).length} diantre, ${(r.skipped || []).length} sudah terkirim` + ((r.errors || []).length ? `, ${r.errors.length} error` : ''), !(r.errors || []).length);
+                const batchInfo = r.batch_doc_no ? `${r.batch_doc_no} (${r.total_items || 0} item)` : (r.kmk_number || '');
+                toast(`Bulk KMK ${batchInfo}: ${(r.queued || []).length} diantre, ${(r.skipped || []).length} sudah terkirim` + ((r.errors || []).length ? `, ${r.errors.length} error` : ''), !(r.errors || []).length);
                 loadKurs();
             } catch (e) { toast(e.message, false); }
         });
@@ -1271,6 +1588,7 @@
                 const d = await api('GET', '/assets/acquisitions');
                 store.acq = d.data || [];
                 table('tblAcq', [
+                    ['Document Number', r => `<span class="badge bg-light text-dark border font-monospace fw-bold">${esc(r.document_number || '-')}</span>`],
                     ['Reference', r => esc(r.reference) + (r.document_header_text ? `<br><span class="small text-muted">${esc(r.document_header_text)}</span>` : '')],
                     ['Aset', r => esc(r.company_code + '/' + r.master_fixed_asset + '-' + r.fixed_asset)],
                     ['Posting', r => esc(r.posting_date)], ['Jumlah', r => num(r.amount)], ['Status', r => badge(r.status)],
@@ -1304,11 +1622,15 @@
             if (assetEditId || assetViewMode) f.reset();
             assetEditId = '';
             assetViewMode = false;
-            f.reference.readOnly = false;
             Array.from(f.elements).forEach(el => {
                 el.disabled = false;
                 el.style.backgroundColor = '';
             });
+            if (f.document_number) {
+                f.document_number.readOnly = true;
+                f.document_number.style.backgroundColor = '#f8fafc';
+            }
+            f.reference.readOnly = false;
             document.getElementById('btnAssetSave').classList.remove('d-none');
             document.getElementById('btnAssetSave').textContent = 'Simpan Parking';
             document.getElementById('btnAssetCancel').classList.add('d-none');
@@ -1343,7 +1665,7 @@
                 if (vw) {
                     const r = (store.acq || []).find(x => x.id === vw); if (!r) return;
                     const f = document.getElementById('formAsset');
-                    for (const k of ['reference', 'company_code', 'master_fixed_asset', 'fixed_asset', 'document_header_text', 'document_date', 'posting_date', 'asset_value_date', 'amount', 'currency', 'offsetting_account', 'item_text']) {
+                    for (const k of ['document_number', 'reference', 'company_code', 'master_fixed_asset', 'fixed_asset', 'document_header_text', 'document_date', 'posting_date', 'asset_value_date', 'amount', 'currency', 'offsetting_account', 'item_text']) {
                         if (f[k]) f[k].value = r[k] ?? '';
                     }
                     assetViewMode = true;
@@ -1367,10 +1689,14 @@
                     resetAssetForm();
                     const r = (store.acq || []).find(x => x.id === ed); if (!r) return;
                     const f = document.getElementById('formAsset');
-                    for (const k of ['reference', 'company_code', 'master_fixed_asset', 'fixed_asset', 'document_header_text', 'document_date', 'posting_date', 'asset_value_date', 'amount', 'currency', 'offsetting_account', 'item_text']) {
+                    for (const k of ['document_number', 'reference', 'company_code', 'master_fixed_asset', 'fixed_asset', 'document_header_text', 'document_date', 'posting_date', 'asset_value_date', 'amount', 'currency', 'offsetting_account', 'item_text']) {
                         if (f[k]) f[k].value = r[k] ?? '';
                     }
-                    f.reference.readOnly = true;
+                    if (f.document_number) {
+                        f.document_number.readOnly = true;
+                        f.document_number.style.backgroundColor = '#e9ecef';
+                    }
+                    f.reference.readOnly = false;
                     assetEditId = ed;
                     assetViewMode = false;
                     document.getElementById('btnAssetSave').textContent = 'Simpan perubahan';
@@ -1388,9 +1714,9 @@
                         th,td{border:1px solid #999;padding:6px 8px;text-align:left;font-size:13px}th{width:35%;background:#f3f3f3}
                         .sig{display:flex;gap:24px;margin-top:48px}.sig div{flex:1;border-top:1px solid #333;padding-top:6px;text-align:center;font-size:13px}</style></head><body>
                         <h2>Parking General Journal Form Asset</h2><div>PT Bhimasena Power Indonesia</div>
-                        <table>${row('Document No.', r.reference)}${row('Header Text', r.document_header_text || '-')}${row('Company Code', r.company_code)}${row('Asset', r.master_fixed_asset + '-' + r.fixed_asset)}
+                        <table>${row('Document Number', r.document_number || '-')}${row('Reference', r.reference)}${row('Header Text', r.document_header_text || '-')}${row('Company Code', r.company_code)}${row('Asset', r.master_fixed_asset + '-' + r.fixed_asset)}
                         ${row('Document Date', r.document_date)}${row('Posting Date', r.posting_date)}${row('Asset Value Date', r.asset_value_date)}
-                        ${row('Amount', num(r.amount) + ' ' + r.currency)}${row('Offsetting Account', r.offsetting_account)}${row('Item Text', r.item_text)}
+                        ${row('Amount', fmt.format(Number(r.amount || 0)) + ' ' + r.currency)}${row('Offsetting Account', r.offsetting_account)}${row('Item Text', r.item_text)}
                         ${row('Status', r.status)}${row('Parked By', r.parked_by)}</table>
                         <div class="sig"><div>Prepared by<br>${esc(r.parked_by)}</div><div>Checked by</div><div>Approved by</div></div>
                         <script>window.onload=function(){window.print()}<\/script></body></html>`);
@@ -1483,7 +1809,17 @@
 
         const loaders = { budget: loadBudget, journal: loadJournal, gl: loadGL, payment: loadPayment, kurs: loadKurs, invoice: loadInvoice, asset: loadAsset, maximo: loadMaximo };
         document.querySelectorAll('[data-load]').forEach(b => b.addEventListener('shown.bs.tab', () => loaders[b.dataset.load]()));
-        loadBudget();
+        const initialTab = new URLSearchParams(window.location.search).get('tab');
+        if (initialTab && loaders[initialTab]) {
+            const tabBtn = document.querySelector(`[data-load="${initialTab}"]`);
+            if (tabBtn) {
+                bootstrap.Tab.getOrCreateInstance(tabBtn).show();
+            } else {
+                loadBudget();
+            }
+        } else {
+            loadBudget();
+        }
     })();
     </script>
 </body>

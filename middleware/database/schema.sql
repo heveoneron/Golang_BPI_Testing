@@ -930,3 +930,20 @@ CREATE TABLE IF NOT EXISTS stg_po_outstanding_legacy (
 );
 CREATE INDEX IF NOT EXISTS idx_po_outstanding_status ON stg_po_outstanding_legacy (sync_status);
 CREATE INDEX IF NOT EXISTS idx_po_outstanding_ponum ON stg_po_outstanding_legacy (ponum);
+
+-- ===================== RICEF 6: Whitelist mata uang KMK ke SAP =====================
+CREATE TABLE IF NOT EXISTS exchange_rate_allowed_currencies (
+    id            BIGSERIAL PRIMARY KEY,
+    currency_code VARCHAR(10) NOT NULL UNIQUE,
+    currency_name VARCHAR(100) NOT NULL DEFAULT '',
+    quotation     VARCHAR(1) NOT NULL DEFAULT 'D',
+    scale_divisor NUMERIC(18, 6) NOT NULL DEFAULT 1,
+    is_active     BOOLEAN NOT NULL DEFAULT TRUE,
+    created_at    TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
+    updated_at    TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+);
+
+-- ===================== RICEF 8: Document Number Parking Aset (immutable) =====================
+CREATE SEQUENCE IF NOT EXISTS asset_acq_doc_seq START WITH 1;
+ALTER TABLE asset_acquisitions ADD COLUMN IF NOT EXISTS document_number VARCHAR(50);
+CREATE UNIQUE INDEX IF NOT EXISTS uq_asset_acq_doc_number ON asset_acquisitions(document_number);

@@ -331,7 +331,8 @@ func (c *FinanceController) listDocuments(ctx *gin.Context, docType string) {
 	for _, d := range docs {
 		out = append(out, gin.H{
 			"id": d.ID, "document_no": d.DocumentNo, "status": d.Status, "retry_count": d.RetryCount,
-			"sap_document_no": d.SAPDocumentNo, "error_message": d.ErrorMessage, "raw_payload": d.RawPayload,
+			"sap_document_no": d.SAPDocumentNo, "error_message": d.ErrorMessage,
+			"raw_payload": d.RawPayload, "sap_payload": d.SAPPayload, "sap_response": d.SAPResponse,
 			"created_at": d.CreatedAt, "updated_at": d.UpdatedAt,
 		})
 	}
@@ -772,6 +773,53 @@ func (c *FinanceController) ListExchangeRateDocuments(ctx *gin.Context) {
 	c.listDocuments(ctx, model.DocTypeExchangeRate)
 }
 
+// ListExchangeRateKMKs mengembalikan daftar nomor KMK yang tersedia untuk selector RICEF 6.
+func (c *FinanceController) ListExchangeRateKMKs(ctx *gin.Context) {
+	if !c.ready(ctx) {
+		return
+	}
+	list, err := c.Svc.PGRepo.ListKMKSummaries(ctx.Request.Context(), queryInt(ctx, "limit", 50))
+	if err != nil {
+		respondFinanceError(ctx, err)
+		return
+	}
+	ctx.JSON(http.StatusOK, gin.H{"status": "success", "data": list})
+}
+
+// RetryExchangeRateDocument mereset status dokumen kurs KMK agar dikirim ulang worker.
+func (c *FinanceController) RetryExchangeRateDocument(ctx *gin.Context) {
+	if !c.ready(ctx) {
+		return
+	}
+	id, err := uuid.Parse(ctx.Param("id"))
+	if err != nil {
+		ctx.JSON(http.StatusBadRequest, ErrorResponse{Error: "id dokumen tidak valid"})
+		return
+	}
+	if err := c.Svc.PGRepo.RetryExchangeRateDocument(ctx.Request.Context(), id); err != nil {
+		respondFinanceError(ctx, err)
+		return
+	}
+	ctx.JSON(http.StatusOK, gin.H{"status": "success", "message": "Dokumen KMK diantre ulang untuk dikirim ke SAP"})
+}
+
+// DeleteExchangeRateDocument menghapus satu dokumen antrean kurs KMK.
+func (c *FinanceController) DeleteExchangeRateDocument(ctx *gin.Context) {
+	if !c.ready(ctx) {
+		return
+	}
+	id, err := uuid.Parse(ctx.Param("id"))
+	if err != nil {
+		ctx.JSON(http.StatusBadRequest, ErrorResponse{Error: "id dokumen tidak valid"})
+		return
+	}
+	if err := c.Svc.PGRepo.DeleteExchangeRateDocument(ctx.Request.Context(), id); err != nil {
+		respondFinanceError(ctx, err)
+		return
+	}
+	ctx.JSON(http.StatusOK, gin.H{"status": "success", "message": "Dokumen KMK berhasil dihapus dari antrean"})
+}
+
 // ===================== RICEF 7 =====================
 
 // UploadSupplierInvoices godoc
@@ -839,17 +887,88 @@ func (c *FinanceController) PreviewExchangeRateBatch(ctx *gin.Context) {
 		return
 	}
 	kmk := ctx.Query("kmk_number")
-	recs, err := c.Svc.PGRepo.GetExchangeRatesForKMK(ctx.Request.Context(), kmk)
+	kmkNo, batch, codes, err := c.Svc.PreviewExchangeRateBatch(ctx.Request.Context(), kmk)
 	if err != nil {
 		respondFinanceError(ctx, err)
 		return
 	}
-	batch, err := service.BuildExchangeRateBatchPayload(recs)
+	ctx.JSON(http.StatusOK, gin.H{
+		"status":              "success",
+		"kmk_number":          kmkNo,
+		"total_requests":      len(batch.Requests),
+		"filtered_currencies": codes,
+		"batch":               batch,
+	})
+}
+
+// ListAllowedCurrencies menampilkan daftar mata uang whitelist KMK ke SAP beserta quotation & scale divisor.
+func (c *FinanceController) ListAllowedCurrencies(ctx *gin.Context) {
+	if !c.ready(ctx) {
+		return
+	}
+	items, err := c.Svc.PGRepo.ListAllowedCurrencies(ctx.Request.Context())
 	if err != nil {
 		respondFinanceError(ctx, err)
 		return
 	}
-	ctx.JSON(http.StatusOK, gin.H{"status": "success", "kmk_number": recs[0].KMKNumber, "batch": batch})
+	ctx.JSON(http.StatusOK, gin.H{"status": "success", "data": items})
+}
+
+type saveAllowedCurrencyRequest struct {
+	CurrencyCode string  `json:"currency_code"`
+	CurrencyName string  `json:"currency_name"`
+	Quotation    string  `json:"quotation"`
+	ScaleDivisor float64 `json:"scale_divisor"`
+	IsActive     *bool   `json:"is_active"`
+}
+
+// SaveAllowedCurrency menambah atau memperbarui aturan mata uang KMK yang boleh dikirim ke SAP.
+func (c *FinanceController) SaveAllowedCurrency(ctx *gin.Context) {
+	if !c.ready(ctx) {
+		return
+	}
+	var req saveAllowedCurrencyRequest
+	if err := ctx.ShouldBindJSON(&req); err != nil {
+		ctx.JSON(http.StatusBadRequest, ErrorResponse{Error: err.Error()})
+		return
+	}
+	code := model.NormalizeExchangeRateCurrencyCode(req.CurrencyCode)
+	if code == "" {
+		ctx.JSON(http.StatusBadRequest, ErrorResponse{Error: "currency_code wajib diisi"})
+		return
+	}
+	active := true
+	if req.IsActive != nil {
+		active = *req.IsActive
+	}
+	if req.ScaleDivisor <= 0 {
+		req.ScaleDivisor = 1
+	}
+	saved, err := c.Svc.PGRepo.UpsertAllowedCurrency(ctx.Request.Context(), model.AllowedExchangeRateCurrency{
+		CurrencyCode: code,
+		CurrencyName: req.CurrencyName,
+		Quotation:    req.Quotation,
+		ScaleDivisor: req.ScaleDivisor,
+		IsActive:     active,
+	})
+	if err != nil {
+		respondFinanceError(ctx, err)
+		return
+	}
+	ctx.JSON(http.StatusOK, gin.H{"status": "success", "data": saved})
+}
+
+// DeleteAllowedCurrency menghapus mata uang dari whitelist KMK ke SAP.
+func (c *FinanceController) DeleteAllowedCurrency(ctx *gin.Context) {
+	if !c.ready(ctx) {
+		return
+	}
+	code := ctx.Param("code")
+	if err := c.Svc.PGRepo.DeleteAllowedCurrency(ctx.Request.Context(), code); err != nil {
+		respondFinanceError(ctx, err)
+		return
+	}
+	ctx.JSON(http.StatusOK, gin.H{"status": "success", "message": "Mata uang dihapus dari whitelist"})
 }
 
 // ListSupplierInvoices godoc
@@ -1425,6 +1544,20 @@ func (c *FinanceController) ListAssetAcquisitions(ctx *gin.Context) {
 		return
 	}
 	ctx.JSON(http.StatusOK, gin.H{"status": "success", "data": items})
+}
+
+// ExportAssetAcquisitions mengekspor tabel parking aset beserta Document Number & Reference ke file Excel (.xlsx).
+func (c *FinanceController) ExportAssetAcquisitions(ctx *gin.Context) {
+	if !c.ready(ctx) {
+		return
+	}
+	data, filename, err := c.Svc.ExportAssetAcquisitionsExcel(ctx.Request.Context())
+	if err != nil {
+		respondFinanceError(ctx, err)
+		return
+	}
+	ctx.Header("Content-Disposition", fmt.Sprintf(`attachment; filename="%s"`, filename))
+	ctx.Data(http.StatusOK, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", data)
 }
 
 // GetAssetAcquisition godoc

@@ -1,7 +1,11 @@
 package service
 
 import (
+	"archive/zip"
+	"bytes"
 	"context"
+	"crypto/sha1"
+	"encoding/hex"
 	"encoding/json"
 	"encoding/xml"
 	"errors"
@@ -687,9 +691,10 @@ type ExchangeRateItemResult struct {
 	Payload model.SAPExchangeRatePayload
 }
 
-// BuildExchangeRatePayloads membentuk payload CurrencyExchangeRate (termasuk pasangan balikan IDR -> USD jika USD).
-func BuildExchangeRatePayloads(rec model.ExchangeRateRecord) ([]ExchangeRateItemResult, error) {
-	ccy := strings.ToUpper(strings.TrimSpace(rec.CurrencyCode))
+// BuildExchangeRatePayloadsWithRule membentuk payload CurrencyExchangeRate dengan aturan skala/quotation opsional
+// agar sesuai rasio SAP TCURF dan batas DEC(9,5) tanpa Overflow.
+func BuildExchangeRatePayloadsWithRule(rec model.ExchangeRateRecord, rule *model.AllowedExchangeRateCurrency, includeUSDReverse bool) ([]ExchangeRateItemResult, error) {
+	ccy := model.NormalizeExchangeRateCurrencyCode(rec.CurrencyCode)
 	if ccy == "" {
 		return nil, fmt.Errorf("currency_code kosong")
 	}
@@ -708,12 +713,28 @@ func BuildExchangeRatePayloads(rec model.ExchangeRateRecord) ([]ExchangeRateItem
 	if rate <= 0 {
 		return nil, fmt.Errorf("kurs %s tidak valid: %.4f", ccy, rate)
 	}
-	// Rounding up (ceiling) ke atas sesuai arahan bisnis
-	finalRate := math.Ceil(rate)
+	// Rounding up (ceiling) ke atas sesuai arahan bisnis, lalu skalakan sesuai divisor (mis. /1000 untuk rasio 1:1000 SAP).
+	ceiled := math.Ceil(rate)
 
 	targetCcy := envOr("FIN_EXRATE_TARGET_CURRENCY", "IDR")
 	exType := envOr("FIN_EXRATE_TYPE", "M")
 	quotation := envOr("FIN_EXRATE_QUOTATION", "D")
+	divisor := 1.0
+	if rule != nil {
+		if q := strings.ToUpper(strings.TrimSpace(rule.Quotation)); q == "D" || q == "I" {
+			quotation = q
+		}
+		if rule.ScaleDivisor > 0 {
+			divisor = rule.ScaleDivisor
+		}
+	}
+
+	effectiveRate := ceiled / divisor
+	if quotation == "I" && effectiveRate > 0 {
+		effectiveRate = 1.0 / effectiveRate
+	}
+	// SAP TCURR-UKURS maksimal 5 digit desimal DEC(9,5)
+	finalRate := math.Round(effectiveRate*1e5) / 1e5
 
 	res := []ExchangeRateItemResult{
 		{
@@ -730,8 +751,8 @@ func BuildExchangeRatePayloads(rec model.ExchangeRateRecord) ([]ExchangeRateItem
 		},
 	}
 
-	// Aturan khusus: jika ccy == USD dan target IDR, tambahkan 1 baris balikan IDR -> USD dengan rate yang sama
-	if ccy == "USD" && targetCcy == "IDR" {
+	// Aturan khusus: jika ccy == USD dan target IDR (serta IDR aktif di whitelist), tambahkan 1 baris balikan IDR -> USD
+	if includeUSDReverse && ccy == "USD" && targetCcy == "IDR" {
 		res = append(res, ExchangeRateItemResult{
 			DocNo: fmt.Sprintf("EXR-%s-IDR-USD", validFrom),
 			Payload: model.SAPExchangeRatePayload{
@@ -749,6 +770,11 @@ func BuildExchangeRatePayloads(rec model.ExchangeRateRecord) ([]ExchangeRateItem
 	return res, nil
 }
 
+// BuildExchangeRatePayloads membentuk payload CurrencyExchangeRate (kompatibilitas tanpa rule tabel).
+func BuildExchangeRatePayloads(rec model.ExchangeRateRecord) ([]ExchangeRateItemResult, error) {
+	return BuildExchangeRatePayloadsWithRule(rec, nil, true)
+}
+
 // BuildExchangeRatePayload kompatibilitas single payload.
 func BuildExchangeRatePayload(rec model.ExchangeRateRecord) (string, model.SAPExchangeRatePayload, error) {
 	items, err := BuildExchangeRatePayloads(rec)
@@ -758,12 +784,19 @@ func BuildExchangeRatePayload(rec model.ExchangeRateRecord) (string, model.SAPEx
 	return items[0].DocNo, items[0].Payload, nil
 }
 
-// BuildExchangeRateBatchPayload membentuk format OData v4 Batch JSON dengan dependsOn sekuensial.
-func BuildExchangeRateBatchPayload(recs []model.ExchangeRateRecord) (*model.SAPExchangeRateBatchRequest, error) {
+// BuildExchangeRateBatchPayloadWithRules membentuk OData v4 Batch JSON memakai rule per mata uang.
+func BuildExchangeRateBatchPayloadWithRules(recs []model.ExchangeRateRecord, ruleMap map[string]model.AllowedExchangeRateCurrency, includeUSDReverse bool) (*model.SAPExchangeRateBatchRequest, error) {
 	var subReqs []model.SAPExchangeRateSubRequest
 	idx := 1
 	for _, rec := range recs {
-		items, err := BuildExchangeRatePayloads(rec)
+		var rulePtr *model.AllowedExchangeRateCurrency
+		if ruleMap != nil {
+			if rule, ok := ruleMap[model.NormalizeExchangeRateCurrencyCode(rec.CurrencyCode)]; ok {
+				rCopy := rule
+				rulePtr = &rCopy
+			}
+		}
+		items, err := BuildExchangeRatePayloadsWithRule(rec, rulePtr, includeUSDReverse)
 		if err != nil {
 			continue
 		}
@@ -793,46 +826,168 @@ func BuildExchangeRateBatchPayload(recs []model.ExchangeRateRecord) (*model.SAPE
 	return &model.SAPExchangeRateBatchRequest{Requests: subReqs}, nil
 }
 
-// ExchangeRateQueueResult meringkas hasil antre kurs.
-type ExchangeRateQueueResult struct {
-	KMKNumber string   `json:"kmk_number"`
-	Queued    []string `json:"queued"`
-	Skipped   []string `json:"skipped"`
-	Errors    []string `json:"errors,omitempty"`
+// BuildExchangeRateBatchPayload membentuk format OData v4 Batch JSON dengan dependsOn sekuensial.
+func BuildExchangeRateBatchPayload(recs []model.ExchangeRateRecord) (*model.SAPExchangeRateBatchRequest, error) {
+	return BuildExchangeRateBatchPayloadWithRules(recs, nil, true)
 }
 
-// QueueExchangeRates mengantrekan kurs satu KMK (kosong = terbaru) untuk dikirim ke SAP.
-// Kurs yang sudah sukses dikirim dilewati.
-func (f *FinanceService) QueueExchangeRates(ctx context.Context, kmk string) (*ExchangeRateQueueResult, error) {
+// ExchangeRateQueueResult meringkas hasil antre kurs.
+type ExchangeRateQueueResult struct {
+	KMKNumber          string   `json:"kmk_number"`
+	BatchDocNo         string   `json:"batch_doc_no,omitempty"`
+	TotalItems         int      `json:"total_items,omitempty"`
+	FilteredCurrencies []string `json:"filtered_currencies,omitempty"`
+	Queued             []string `json:"queued"`
+	Skipped            []string `json:"skipped"`
+	Errors             []string `json:"errors,omitempty"`
+}
+
+func (f *FinanceService) buildFilteredExchangeRateBatch(ctx context.Context, kmk string) (*model.SAPExchangeRateBatchRequest, []model.ExchangeRateRecord, string, error) {
 	recs, err := f.PGRepo.GetExchangeRatesForKMK(ctx, kmk)
 	if err != nil {
 		if errors.Is(err, repository.ErrNotFound) {
-			return nil, newValidation("data kurs untuk KMK tersebut tidak ditemukan")
+			return nil, nil, "", newValidation("data kurs untuk KMK tersebut tidak ditemukan")
 		}
-		return nil, err
+		return nil, nil, "", err
 	}
-	res := &ExchangeRateQueueResult{KMKNumber: recs[0].KMKNumber}
-	for _, rec := range recs {
-		items, err := BuildExchangeRatePayloads(rec)
-		if err != nil {
-			res.Errors = append(res.Errors, err.Error())
-			continue
-		}
-		for _, it := range items {
-			rawBytes, _ := json.Marshal(rec)
-			sapBytes, _ := json.Marshal(it.Payload)
-			err = f.PGRepo.QueueDocument(ctx, model.Document{
-				DocType: model.DocTypeExchangeRate, DocumentNo: it.DocNo, RawPayload: rawBytes, SAPPayload: sapBytes,
-			})
-			switch {
-			case errors.Is(err, repository.ErrAlreadyPosted):
-				res.Skipped = append(res.Skipped, it.DocNo)
-			case err != nil:
-				res.Errors = append(res.Errors, fmt.Sprintf("%s: %v", it.DocNo, err))
-			default:
-				res.Queued = append(res.Queued, it.DocNo)
+
+	kmkNo := strings.TrimSpace(recs[0].KMKNumber)
+	allowed, _ := f.PGRepo.ListAllowedCurrencies(ctx)
+
+	var ruleMap map[string]model.AllowedExchangeRateCurrency
+	includeReverse := true
+	filtered := recs
+	if len(allowed) > 0 {
+		ruleMap = make(map[string]model.AllowedExchangeRateCurrency)
+		for _, a := range allowed {
+			if a.IsActive {
+				ruleMap[model.NormalizeExchangeRateCurrencyCode(a.CurrencyCode)] = a
 			}
 		}
+		if _, ok := ruleMap["IDR"]; !ok {
+			includeReverse = false
+		}
+		filtered = make([]model.ExchangeRateRecord, 0, len(recs))
+		for _, r := range recs {
+			if _, ok := ruleMap[model.NormalizeExchangeRateCurrencyCode(r.CurrencyCode)]; ok {
+				filtered = append(filtered, r)
+			}
+		}
+		if len(filtered) == 0 {
+			return nil, nil, "", newValidation("tidak ada kurs pada KMK ini yang masuk daftar mata uang aktif ke SAP")
+		}
+	}
+
+	batchPayload, err := BuildExchangeRateBatchPayloadWithRules(filtered, ruleMap, includeReverse)
+	if err != nil {
+		return nil, nil, "", newValidation(err.Error())
+	}
+	return batchPayload, filtered, kmkNo, nil
+}
+
+// PreviewExchangeRateBatch menghasilkan preview $batch sesuai whitelist mata uang dan skala rate yang aktif.
+func (f *FinanceService) PreviewExchangeRateBatch(ctx context.Context, kmk string) (string, *model.SAPExchangeRateBatchRequest, []string, error) {
+	batch, recs, kmkNo, err := f.buildFilteredExchangeRateBatch(ctx, kmk)
+	if err != nil {
+		return "", nil, nil, err
+	}
+	codes := make([]string, 0, len(recs))
+	for _, r := range recs {
+		codes = append(codes, model.NormalizeExchangeRateCurrencyCode(r.CurrencyCode))
+	}
+	return kmkNo, batch, codes, nil
+}
+
+// buildKMKBulkDocNo membentuk document_no deterministik <= 50 karakter untuk batch 1 KMK.
+func buildKMKBulkDocNo(kmkNumber, validFrom string) string {
+	clean := strings.TrimSpace(kmkNumber)
+	if clean == "" {
+		clean = strings.TrimSpace(validFrom)
+	}
+	if clean == "" {
+		clean = time.Now().Format("2006-01-02")
+	}
+	docNo := "KMK-" + clean
+	if len(docNo) <= 50 {
+		return docNo
+	}
+	sum := sha1.Sum([]byte(docNo))
+	return docNo[:41] + "-" + hex.EncodeToString(sum[:])[:8]
+}
+
+// QueueExchangeRates mengantrekan seluruh kurs terfilter (whitelist) satu KMK sebagai SATU dokumen batch OData v4 ($batch) ke SAP.
+func (f *FinanceService) QueueExchangeRates(ctx context.Context, kmk string) (*ExchangeRateQueueResult, error) {
+	batchPayload, recs, kmkNo, err := f.buildFilteredExchangeRateBatch(ctx, kmk)
+	if err != nil {
+		return nil, err
+	}
+
+	validFrom := strings.TrimSpace(recs[0].ValidFrom)
+	validTo := strings.TrimSpace(recs[0].ValidTo)
+	docNo := buildKMKBulkDocNo(kmkNo, validFrom)
+
+	type bulkRateSummary struct {
+		CurrencyCode string  `json:"currency_code"`
+		CurrencyName string  `json:"currency_name,omitempty"`
+		Rate         float64 `json:"rate"`
+		Unit         int     `json:"unit"`
+		RatePerUnit  float64 `json:"rate_per_unit"`
+	}
+	summaries := make([]bulkRateSummary, 0, len(recs))
+	codes := make([]string, 0, len(recs))
+	for _, r := range recs {
+		rpu := r.RatePerUnit
+		if rpu <= 0 && r.Unit > 0 {
+			rpu = r.Rate / float64(r.Unit)
+		}
+		norm := model.NormalizeExchangeRateCurrencyCode(r.CurrencyCode)
+		codes = append(codes, norm)
+		summaries = append(summaries, bulkRateSummary{
+			CurrencyCode: norm,
+			CurrencyName: r.CurrencyName,
+			Rate:         r.Rate,
+			Unit:         r.Unit,
+			RatePerUnit:  rpu,
+		})
+	}
+
+	res := &ExchangeRateQueueResult{
+		KMKNumber:          kmkNo,
+		BatchDocNo:         docNo,
+		TotalItems:         len(batchPayload.Requests),
+		FilteredCurrencies: codes,
+	}
+
+	rawSummary := map[string]interface{}{
+		"mode":             "ODATA_V4_BATCH",
+		"kmk_number":       kmkNo,
+		"valid_from":       validFrom,
+		"valid_to":         validTo,
+		"total_currencies": len(recs),
+		"total_requests":   len(batchPayload.Requests),
+		"currencies":       codes,
+		"rates":            summaries,
+	}
+	rawBytes, _ := json.Marshal(rawSummary)
+	sapBytes, err := json.Marshal(batchPayload)
+	if err != nil {
+		return nil, err
+	}
+
+	err = f.PGRepo.QueueDocument(ctx, model.Document{
+		DocType:    model.DocTypeExchangeRate,
+		DocumentNo: docNo,
+		GroupID:    fmt.Sprintf("GRP-KMK-%s", docNo),
+		RawPayload: rawBytes,
+		SAPPayload: sapBytes,
+	})
+	switch {
+	case errors.Is(err, repository.ErrAlreadyPosted):
+		res.Skipped = append(res.Skipped, docNo)
+	case err != nil:
+		res.Errors = append(res.Errors, fmt.Sprintf("%s: %v", docNo, err))
+	default:
+		res.Queued = append(res.Queued, docNo)
 	}
 	return res, nil
 }
@@ -994,27 +1149,35 @@ func (f *FinanceService) ApproveAssetAcquisition(ctx context.Context, id uuid.UU
 				WHERE id = $1`, a.ID, by); err != nil {
 				return err
 			}
+			docKey := strings.TrimSpace(a.DocumentNumber)
+			if docKey == "" {
+				docKey = a.Reference
+			}
 			rawBytes, _ := json.Marshal(a)
 			sapBytes, _ := json.Marshal(BuildAssetAcquisitionPayload(*a))
 			return repository.QueueDocumentTx(ctx, tx, model.Document{
-				DocType: model.DocTypeAssetAcq, DocumentNo: a.Reference, RawPayload: rawBytes, SAPPayload: sapBytes,
+				DocType: model.DocTypeAssetAcq, DocumentNo: docKey, RawPayload: rawBytes, SAPPayload: sapBytes,
 			})
 		})
 }
 
-// EditAssetAcquisition mengubah data parking berstatus PARKED/FAILED (tombol "Edit" pengganti Reject).
-// Reference tetap; pengubah menjadi maker baru sehingga tidak bisa meng-approve hasil editnya sendiri,
-// dan Print Form wajib dicetak ulang sebelum Approve.
+// EditAssetAcquisition mengubah data parking berstatus PARKED/FAILED (tombol "Edit").
+// Field document_number tetap terkunci/immutable, sedangkan reference dapat diubah.
 func (f *FinanceService) EditAssetAcquisition(ctx context.Context, id uuid.UUID, req model.AssetAcquisitionRequest, by string) (*model.AssetAcquisition, error) {
 	if by = strings.TrimSpace(by); by == "" {
 		return nil, newValidation("by wajib diisi")
 	}
-	return f.PGRepo.TransitionAssetAcquisition(ctx, id,
+	updated, err := f.PGRepo.TransitionAssetAcquisition(ctx, id,
 		func(a *model.AssetAcquisition) error {
 			if a.Status != "PARKED" && a.Status != "FAILED" {
 				return newValidation(fmt.Sprintf("status %s tidak dapat diedit (hanya PARKED atau FAILED)", a.Status))
 			}
-			req.Reference, req.ParkedBy = a.Reference, by
+			// document_number immutable; Reference bisa diedit (bila kosong, pertahankan yang lama)
+			req.DocumentNumber = a.DocumentNumber
+			if strings.TrimSpace(req.Reference) == "" {
+				req.Reference = a.Reference
+			}
+			req.ParkedBy = by
 			if err := ValidateAssetAcquisition(&req); err != nil {
 				return err
 			}
@@ -1030,16 +1193,130 @@ func (f *FinanceService) EditAssetAcquisition(ctx context.Context, id uuid.UUID,
 		},
 		func(ctx context.Context, tx pgx.Tx, a *model.AssetAcquisition) error {
 			if _, err := tx.Exec(ctx, `
-				UPDATE asset_acquisitions SET company_code = $2, master_fixed_asset = $3, fixed_asset = $4, document_date = $5,
-					posting_date = $6, asset_value_date = $7, amount = $8, currency = $9, offsetting_account = $10, item_text = $11, document_header_text = $12,
-					status = 'PARKED', parked_by = $13, error_message = NULL, rejected_by = NULL, reject_reason = NULL, updated_at = NOW()
-				WHERE id = $1`, a.ID, req.CompanyCode, req.MasterFixedAsset, req.FixedAsset, req.DocumentDate, req.PostingDate,
+				UPDATE asset_acquisitions SET reference_no = $2, company_code = $3, master_fixed_asset = $4, fixed_asset = $5, document_date = $6,
+					posting_date = $7, asset_value_date = $8, amount = $9, currency = $10, offsetting_account = $11, item_text = $12, document_header_text = $13,
+					status = 'PARKED', parked_by = $14, error_message = NULL, rejected_by = NULL, reject_reason = NULL, updated_at = NOW()
+				WHERE id = $1`, a.ID, req.Reference, req.CompanyCode, req.MasterFixedAsset, req.FixedAsset, req.DocumentDate, req.PostingDate,
 				req.AssetValueDate, req.Amount, req.Currency, req.OffsettingAccount, req.ItemText, req.DocumentHeaderText, by); err != nil {
 				return err
 			}
 			_, err := tx.Exec(ctx, `DELETE FROM asset_acquisition_prints WHERE acquisition_id = $1`, a.ID)
 			return err
 		})
+	if err != nil && isUniqueViolation(err) {
+		return nil, newValidation("reference " + req.Reference + " sudah dipakai dokumen lain")
+	}
+	return updated, err
+}
+
+// ExportAssetAcquisitionsExcel mengekspor seluruh tabel staging parking aset beserta Document Number dan Reference ke file Excel (.xlsx).
+func (f *FinanceService) ExportAssetAcquisitionsExcel(ctx context.Context) ([]byte, string, error) {
+	items, err := f.PGRepo.ListAssetAcquisitions(ctx, "", 1000)
+	if err != nil {
+		return nil, "", err
+	}
+	headers := []string{
+		"Document Number", "Reference", "Header Text", "Company Code",
+		"Master Fixed Asset", "Sub Number", "Document Date", "Posting Date",
+		"Asset Value Date", "Currency", "Amount", "Offsetting Account",
+		"Item Text", "Status", "SAP Document No", "Parked By", "Approved By",
+		"Error / Reject Reason", "Created At",
+	}
+	rows := make([][]interface{}, 0, len(items))
+	for _, a := range items {
+		reason := a.ErrorMessage
+		if reason == "" {
+			reason = a.RejectReason
+		}
+		rows = append(rows, []interface{}{
+			a.DocumentNumber, a.Reference, a.DocumentHeaderText, a.CompanyCode,
+			a.MasterFixedAsset, a.FixedAsset, a.DocumentDate, a.PostingDate,
+			a.AssetValueDate, a.Currency, a.Amount, a.OffsettingAccount,
+			a.ItemText, a.Status, a.SAPDocumentNo, a.ParkedBy, a.ApprovedBy,
+			reason, a.CreatedAt.Format("2006-01-02 15:04:05"),
+		})
+	}
+	data, err := buildMinimalXLSX("Parking Aset", headers, rows)
+	if err != nil {
+		return nil, "", err
+	}
+	filename := fmt.Sprintf("Parking_Aset_%s.xlsx", time.Now().Format("20060102_150405"))
+	return data, filename, nil
+}
+
+func xlsxColName(idx int) string {
+	name := ""
+	for n := idx + 1; n > 0; {
+		n--
+		name = string(rune('A'+(n%26))) + name
+		n /= 26
+	}
+	return name
+}
+
+func xmlEscStr(s string) string {
+	var b bytes.Buffer
+	_ = xml.EscapeText(&b, []byte(s))
+	return b.String()
+}
+
+func buildMinimalXLSX(sheetName string, headers []string, rows [][]interface{}) ([]byte, error) {
+	var sheet strings.Builder
+	sheet.WriteString(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>`)
+	sheet.WriteString(`<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>`)
+
+	writeRow := func(rIdx int, vals []interface{}) {
+		fmt.Fprintf(&sheet, `<row r="%d">`, rIdx)
+		for cIdx, v := range vals {
+			ref := fmt.Sprintf("%s%d", xlsxColName(cIdx), rIdx)
+			switch n := v.(type) {
+			case float64:
+				fmt.Fprintf(&sheet, `<c r="%s"><v>%v</v></c>`, ref, n)
+			case int:
+				fmt.Fprintf(&sheet, `<c r="%s"><v>%d</v></c>`, ref, n)
+			default:
+				fmt.Fprintf(&sheet, `<c r="%s" t="inlineStr"><is><t>%s</t></is></c>`, ref, xmlEscStr(fmt.Sprint(v)))
+			}
+		}
+		sheet.WriteString(`</row>`)
+	}
+
+	hdrVals := make([]interface{}, len(headers))
+	for i, h := range headers {
+		hdrVals[i] = h
+	}
+	writeRow(1, hdrVals)
+	for i, r := range rows {
+		writeRow(i+2, r)
+	}
+	sheet.WriteString(`</sheetData></worksheet>`)
+
+	var buf bytes.Buffer
+	zw := zip.NewWriter(&buf)
+	writeEntry := func(name, content string) error {
+		w, err := zw.Create(name)
+		if err != nil {
+			return err
+		}
+		_, err = w.Write([]byte(content))
+		return err
+	}
+	files := [][2]string{
+		{"[Content_Types].xml", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>`},
+		{"_rels/.rels", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`},
+		{"xl/workbook.xml", fmt.Sprintf(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="%s" sheetId="1" r:id="rId1"/></sheets></workbook>`, xmlEscStr(sheetName))},
+		{"xl/_rels/workbook.xml.rels", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/></Relationships>`},
+		{"xl/worksheets/sheet1.xml", sheet.String()},
+	}
+	for _, f := range files {
+		if err := writeEntry(f[0], f[1]); err != nil {
+			return nil, err
+		}
+	}
+	if err := zw.Close(); err != nil {
+		return nil, err
+	}
+	return buf.Bytes(), nil
 }
 
 // PrintAssetAcquisition mencatat pencetakan Print Form; setelah itu tombol Approve/Reject tersedia.

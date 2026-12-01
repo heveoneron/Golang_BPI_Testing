@@ -284,6 +284,27 @@ type SAPExchangeRateSubRequest struct {
 	Body      SAPExchangeRatePayload `json:"body"`
 }
 
+// AllowedExchangeRateCurrency mengatur daftar mata uang KMK yang diizinkan masuk ke SAP beserta skala & quotation.
+type AllowedExchangeRateCurrency struct {
+	ID           int64     `json:"id"`
+	CurrencyCode string    `json:"currency_code"`
+	CurrencyName string    `json:"currency_name"`
+	Quotation    string    `json:"quotation"`     // D (Direct) atau I (Indirect)
+	ScaleDivisor float64   `json:"scale_divisor"` // Pembagi rate agar sesuai rasio SAP TCURF & batas DEC(9,5) (misal 1000 atau 1)
+	IsActive     bool      `json:"is_active"`
+	CreatedAt    time.Time `json:"created_at"`
+	UpdatedAt    time.Time `json:"updated_at"`
+}
+
+// NormalizeExchangeRateCurrencyCode menormalkan kode mata uang KMK (misal "euro" -> "EUR").
+func NormalizeExchangeRateCurrencyCode(code string) string {
+	c := strings.ToUpper(strings.TrimSpace(code))
+	if c == "EURO" {
+		return "EUR"
+	}
+	return c
+}
+
 // ===================== RICEF 7: Supplier Invoice (Excel) =====================
 
 // SupplierInvoiceRow adalah satu baris Excel/CSV upload reimbursement & business trip.
@@ -546,6 +567,7 @@ type MaximoExport struct {
 // ===================== RICEF 8: Asset Acquisition =====================
 
 type AssetAcquisitionRequest struct {
+	DocumentNumber     string  `json:"document_number,omitempty" example:"PA-202612-000001"`
 	Reference          string  `json:"reference" example:"AQ-2026-0001"`
 	CompanyCode        string  `json:"company_code" example:"5110"`
 	MasterFixedAsset   string  `json:"master_fixed_asset" example:"50000000"`
@@ -563,6 +585,7 @@ type AssetAcquisitionRequest struct {
 
 type AssetAcquisition struct {
 	ID                 uuid.UUID  `json:"id"`
+	DocumentNumber     string     `json:"document_number"`
 	Reference          string     `json:"reference"`
 	CompanyCode        string     `json:"company_code"`
 	MasterFixedAsset   string     `json:"master_fixed_asset"`

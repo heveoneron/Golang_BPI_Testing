@@ -68,6 +68,12 @@ func (r *PostgresRepository) MigrateFinance(ctx context.Context) error {
 	if _, err := r.Pool.Exec(ctx, enhancementMigrationSQL); err != nil {
 		errs = append(errs, fmt.Sprintf("enhancement migration: %v", err))
 	}
+	if err := r.EnsureAllowedExchangeRateCurrencies(ctx); err != nil {
+		errs = append(errs, fmt.Sprintf("ensure allowed exchange rate currencies: %v", err))
+	}
+	if err := r.EnsureAssetDocumentNumberColumn(ctx); err != nil {
+		errs = append(errs, fmt.Sprintf("ensure asset document_number: %v", err))
+	}
 	if len(errs) > 0 {
 		log.Printf("[ERROR] Peringatan migrasi finance/enhancement: %s", strings.Join(errs, " | "))
 	}
@@ -144,6 +150,10 @@ func (r *PostgresRepository) QueueDocument(ctx context.Context, doc model.Docume
 			status = 'pending',
 			retry_count = 0,
 			error_message = NULL,
+			sap_response = NULL,
+			is_sent = FALSE,
+			is_processing = FALSE,
+			sent_at = NULL,
 			updated_at = NOW()
 		WHERE documents.status <> 'success'
 	`, doc.ID, doc.DocType, doc.DocumentNo, doc.FlowType, doc.GroupID, doc.RawPayload, doc.SAPPayload)
@@ -254,7 +264,7 @@ func (r *PostgresRepository) ListDocumentsByType(ctx context.Context, docType st
 	}
 	rows, err := r.Pool.Query(ctx, `
 		SELECT id, doc_type, document_no, flow_type, group_id, raw_payload, sap_payload, status, retry_count,
-		       last_attempt_at, sap_document_no, error_message, created_at, updated_at
+		       last_attempt_at, sap_document_no, sap_response, error_message, created_at, updated_at
 		FROM documents WHERE doc_type = $1
 		ORDER BY created_at DESC LIMIT $2
 	`, docType, limit)
@@ -266,7 +276,7 @@ func (r *PostgresRepository) ListDocumentsByType(ctx context.Context, docType st
 	for rows.Next() {
 		var d model.Document
 		if err := rows.Scan(&d.ID, &d.DocType, &d.DocumentNo, &d.FlowType, &d.GroupID, &d.RawPayload, &d.SAPPayload,
-			&d.Status, &d.RetryCount, &d.LastAttemptAt, &d.SAPDocumentNo, &d.ErrorMessage, &d.CreatedAt, &d.UpdatedAt); err != nil {
+			&d.Status, &d.RetryCount, &d.LastAttemptAt, &d.SAPDocumentNo, &d.SAPResponse, &d.ErrorMessage, &d.CreatedAt, &d.UpdatedAt); err != nil {
 			return nil, err
 		}
 		out = append(out, d)
@@ -981,7 +991,7 @@ func (r *PostgresRepository) FixedAssetExists(ctx context.Context, companyCode, 
 // ===================== RICEF 8: Asset Acquisition =====================
 
 const assetAcqColumns = `
-	id, reference_no, company_code, master_fixed_asset, fixed_asset,
+	id, COALESCE(document_number, reference_no, ''), reference_no, company_code, master_fixed_asset, fixed_asset,
 	TO_CHAR(document_date, 'YYYY-MM-DD'), TO_CHAR(posting_date, 'YYYY-MM-DD'), TO_CHAR(asset_value_date, 'YYYY-MM-DD'),
 	amount::float8, currency, offsetting_account, COALESCE(item_text, ''), COALESCE(document_header_text, ''), status, parked_by,
 	COALESCE(approved_by, ''), approved_at, COALESCE(rejected_by, ''), COALESCE(reject_reason, ''),
@@ -990,7 +1000,7 @@ const assetAcqColumns = `
 
 func scanAssetAcq(row pgx.Row) (*model.AssetAcquisition, error) {
 	var a model.AssetAcquisition
-	err := row.Scan(&a.ID, &a.Reference, &a.CompanyCode, &a.MasterFixedAsset, &a.FixedAsset,
+	err := row.Scan(&a.ID, &a.DocumentNumber, &a.Reference, &a.CompanyCode, &a.MasterFixedAsset, &a.FixedAsset,
 		&a.DocumentDate, &a.PostingDate, &a.AssetValueDate, &a.Amount, &a.Currency, &a.OffsettingAccount, &a.ItemText,
 		&a.DocumentHeaderText, &a.Status, &a.ParkedBy, &a.ApprovedBy, &a.ApprovedAt, &a.RejectedBy, &a.RejectReason, &a.SAPDocumentNo,
 		&a.ErrorMessage, &a.CreatedAt, &a.UpdatedAt, &a.PrintedAt)
@@ -1020,16 +1030,43 @@ func (r *PostgresRepository) MarkAssetAcquisitionPrinted(ctx context.Context, id
 	return r.GetAssetAcquisition(ctx, id)
 }
 
+// EnsureAssetDocumentNumberColumn memastikan kolom document_number + sequence ada di asset_acquisitions dan ter-backfill.
+func (r *PostgresRepository) EnsureAssetDocumentNumberColumn(ctx context.Context) error {
+	if r == nil || r.Pool == nil {
+		return nil
+	}
+	for _, stmt := range []string{
+		`CREATE SEQUENCE IF NOT EXISTS asset_acq_doc_seq START WITH 1`,
+		`ALTER TABLE asset_acquisitions ADD COLUMN IF NOT EXISTS document_number VARCHAR(50)`,
+		`UPDATE asset_acquisitions SET document_number = 'PA-' || TO_CHAR(COALESCE(created_at, NOW()), 'YYYYMM') || '-' || LPAD(nextval('asset_acq_doc_seq')::text, 6, '0') WHERE COALESCE(document_number, '') = ''`,
+		`CREATE UNIQUE INDEX IF NOT EXISTS uq_asset_acq_doc_number ON asset_acquisitions(document_number)`,
+	} {
+		if _, err := r.Pool.Exec(ctx, stmt); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 func (r *PostgresRepository) CreateAssetAcquisition(ctx context.Context, req model.AssetAcquisitionRequest) (*model.AssetAcquisition, error) {
 	if r.Pool == nil {
 		return nil, fmt.Errorf("postgres pool not available")
 	}
+	docNo := strings.TrimSpace(req.DocumentNumber)
+	if docNo == "" {
+		var seq int64
+		if err := r.Pool.QueryRow(ctx, `SELECT nextval('asset_acq_doc_seq')`).Scan(&seq); err != nil {
+			docNo = fmt.Sprintf("PA-%s-%s", time.Now().Format("200601"), uuid.New().String()[:6])
+		} else {
+			docNo = fmt.Sprintf("PA-%s-%06d", time.Now().Format("200601"), seq)
+		}
+	}
 	row := r.Pool.QueryRow(ctx, `
-		INSERT INTO asset_acquisitions (reference_no, company_code, master_fixed_asset, fixed_asset, document_date, posting_date,
+		INSERT INTO asset_acquisitions (document_number, reference_no, company_code, master_fixed_asset, fixed_asset, document_date, posting_date,
 			asset_value_date, amount, currency, offsetting_account, item_text, document_header_text, status, parked_by, created_at, updated_at)
-		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,'PARKED',$13,NOW(),NOW())
+		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,'PARKED',$14,NOW(),NOW())
 		RETURNING `+assetAcqColumns,
-		req.Reference, req.CompanyCode, req.MasterFixedAsset, req.FixedAsset, req.DocumentDate, req.PostingDate,
+		docNo, req.Reference, req.CompanyCode, req.MasterFixedAsset, req.FixedAsset, req.DocumentDate, req.PostingDate,
 		req.AssetValueDate, req.Amount, req.Currency, req.OffsettingAccount, req.ItemText, req.DocumentHeaderText, req.ParkedBy)
 	return scanAssetAcq(row)
 }
@@ -1229,15 +1266,15 @@ func QueueDocumentTx(ctx context.Context, tx pgx.Tx, doc model.Document) error {
 }
 
 // UpdateAssetAcquisitionResult dipanggil hook pasca-kirim: POSTED (sukses) atau FAILED (ditolak SAP).
-func (r *PostgresRepository) UpdateAssetAcquisitionResult(ctx context.Context, reference, status, sapDocNo, errMsg string) error {
+func (r *PostgresRepository) UpdateAssetAcquisitionResult(ctx context.Context, docKey, status, sapDocNo, errMsg string) error {
 	if r.Pool == nil {
 		return nil
 	}
 	_, err := r.Pool.Exec(ctx, `
 		UPDATE asset_acquisitions
 		SET status = $2, sap_document_no = NULLIF($3, ''), error_message = NULLIF($4, ''), updated_at = NOW()
-		WHERE reference_no = $1 AND status IN ('APPROVED', 'FAILED')
-	`, reference, status, sapDocNo, errMsg)
+		WHERE (document_number = $1 OR reference_no = $1) AND status IN ('APPROVED', 'FAILED')
+	`, docKey, status, sapDocNo, errMsg)
 	return err
 }
 
@@ -1329,6 +1366,216 @@ func (r *PostgresRepository) GetExchangeRatesForKMK(ctx context.Context, kmk str
 		return nil, ErrNotFound
 	}
 	return out, rows.Err()
+}
+
+// KMKSummary merangkum daftar nomor KMK yang tersedia di exchange_rates (terbaru dulu).
+type KMKSummary struct {
+	KMKNumber     string    `json:"kmk_number"`
+	ValidFrom     string    `json:"valid_from"`
+	ValidTo       string    `json:"valid_to"`
+	CurrencyCount int       `json:"currency_count"`
+	LastCreatedAt time.Time `json:"last_created_at"`
+}
+
+// ListKMKSummaries mengambil daftar nomor KMK unik di tabel exchange_rates.
+func (r *PostgresRepository) ListKMKSummaries(ctx context.Context, limit int) ([]KMKSummary, error) {
+	if r.Pool == nil {
+		return nil, fmt.Errorf("postgres pool not available")
+	}
+	if limit <= 0 || limit > 200 {
+		limit = 50
+	}
+	rows, err := r.Pool.Query(ctx, `
+		SELECT COALESCE(kmk_number, ''),
+		       COALESCE(TO_CHAR(MAX(valid_from), 'YYYY-MM-DD'), ''),
+		       COALESCE(TO_CHAR(MAX(valid_to), 'YYYY-MM-DD'), ''),
+		       COUNT(DISTINCT currency_code) AS currency_count,
+		       MAX(created_at) AS last_created_at
+		FROM exchange_rates
+		WHERE COALESCE(kmk_number, '') <> ''
+		GROUP BY COALESCE(kmk_number, '')
+		ORDER BY MAX(id) DESC
+		LIMIT $1
+	`, limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []KMKSummary
+	for rows.Next() {
+		var s KMKSummary
+		if err := rows.Scan(&s.KMKNumber, &s.ValidFrom, &s.ValidTo, &s.CurrencyCount, &s.LastCreatedAt); err != nil {
+			return nil, err
+		}
+		out = append(out, s)
+	}
+	return out, rows.Err()
+}
+
+// RetryExchangeRateDocument mereset status dokumen EXCHANGE_RATE gagal agar dikirim ulang worker.
+func (r *PostgresRepository) RetryExchangeRateDocument(ctx context.Context, id uuid.UUID) error {
+	if r.Pool == nil {
+		return fmt.Errorf("postgres pool not available")
+	}
+	tag, err := r.Pool.Exec(ctx, `
+		UPDATE documents
+		SET status = 'pending', is_sent = FALSE, is_processing = FALSE,
+		    retry_count = 0, error_message = NULL, updated_at = NOW()
+		WHERE id = $1 AND doc_type = 'EXCHANGE_RATE' AND status <> 'success'
+	`, id)
+	if err != nil {
+		return err
+	}
+	if tag.RowsAffected() == 0 {
+		return ErrNotFound
+	}
+	return nil
+}
+
+// EnsureAllowedExchangeRateCurrencies membuat tabel whitelist kurs KMK & melakukan one-time seed 7 mata uang awal.
+func (r *PostgresRepository) EnsureAllowedExchangeRateCurrencies(ctx context.Context) error {
+	if r == nil || r.Pool == nil {
+		return nil
+	}
+	ddl := `
+		CREATE TABLE IF NOT EXISTS exchange_rate_allowed_currencies (
+			id            BIGSERIAL PRIMARY KEY,
+			currency_code VARCHAR(10) NOT NULL UNIQUE,
+			currency_name VARCHAR(100) NOT NULL DEFAULT '',
+			quotation     VARCHAR(1) NOT NULL DEFAULT 'D',
+			scale_divisor NUMERIC(18, 6) NOT NULL DEFAULT 1,
+			is_active     BOOLEAN NOT NULL DEFAULT TRUE,
+			created_at    TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
+			updated_at    TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+		);
+		CREATE TABLE IF NOT EXISTS seed_history (
+			seed_key   VARCHAR(100) PRIMARY KEY,
+			applied_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+		);`
+	if _, err := r.Pool.Exec(ctx, ddl); err != nil {
+		return err
+	}
+
+	const seedKey = "exchange_rate_allowed_currencies_v1"
+	var already bool
+	if err := r.Pool.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM seed_history WHERE seed_key = $1)`, seedKey).Scan(&already); err == nil && already {
+		return nil
+	}
+
+	seeds := []model.AllowedExchangeRateCurrency{
+		{CurrencyCode: "IDR", CurrencyName: "Rupiah Indonesia", Quotation: "D", ScaleDivisor: 1, IsActive: true},
+		{CurrencyCode: "USD", CurrencyName: "Dolar Amerika Serikat", Quotation: "D", ScaleDivisor: 1000, IsActive: true},
+		{CurrencyCode: "JPY", CurrencyName: "Yen Jepang", Quotation: "D", ScaleDivisor: 1, IsActive: true},
+		{CurrencyCode: "SGD", CurrencyName: "Dolar Singapura", Quotation: "D", ScaleDivisor: 1000, IsActive: true},
+		{CurrencyCode: "GBP", CurrencyName: "Pound Sterling Inggris", Quotation: "D", ScaleDivisor: 1000, IsActive: true},
+		{CurrencyCode: "AUD", CurrencyName: "Dolar Australia", Quotation: "D", ScaleDivisor: 1000, IsActive: true},
+		{CurrencyCode: "EUR", CurrencyName: "Euro Eropa (EURO)", Quotation: "D", ScaleDivisor: 1000, IsActive: true},
+	}
+	for _, s := range seeds {
+		if _, err := r.Pool.Exec(ctx, `
+			INSERT INTO exchange_rate_allowed_currencies (currency_code, currency_name, quotation, scale_divisor, is_active)
+			VALUES ($1, $2, $3, $4, $5)
+			ON CONFLICT (currency_code) DO NOTHING
+		`, s.CurrencyCode, s.CurrencyName, s.Quotation, s.ScaleDivisor, s.IsActive); err != nil {
+			return err
+		}
+	}
+	_, _ = r.Pool.Exec(ctx, `INSERT INTO seed_history (seed_key) VALUES ($1) ON CONFLICT DO NOTHING`, seedKey)
+	return nil
+}
+
+// ListAllowedCurrencies mengambil seluruh aturan whitelist mata uang KMK ke SAP.
+func (r *PostgresRepository) ListAllowedCurrencies(ctx context.Context) ([]model.AllowedExchangeRateCurrency, error) {
+	if r.Pool == nil {
+		return nil, fmt.Errorf("postgres pool not available")
+	}
+	rows, err := r.Pool.Query(ctx, `
+		SELECT id, currency_code, COALESCE(currency_name, ''), COALESCE(quotation, 'D'),
+		       COALESCE(scale_divisor, 1)::float8, is_active, created_at, updated_at
+		FROM exchange_rate_allowed_currencies
+		ORDER BY id ASC, currency_code ASC
+	`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []model.AllowedExchangeRateCurrency
+	for rows.Next() {
+		var c model.AllowedExchangeRateCurrency
+		if err := rows.Scan(&c.ID, &c.CurrencyCode, &c.CurrencyName, &c.Quotation, &c.ScaleDivisor, &c.IsActive, &c.CreatedAt, &c.UpdatedAt); err != nil {
+			return nil, err
+		}
+		out = append(out, c)
+	}
+	return out, rows.Err()
+}
+
+// UpsertAllowedCurrency menambah atau memperbarui aturan mata uang KMK yang boleh masuk ke SAP.
+func (r *PostgresRepository) UpsertAllowedCurrency(ctx context.Context, item model.AllowedExchangeRateCurrency) (*model.AllowedExchangeRateCurrency, error) {
+	if r.Pool == nil {
+		return nil, fmt.Errorf("postgres pool not available")
+	}
+	code := model.NormalizeExchangeRateCurrencyCode(item.CurrencyCode)
+	if code == "" {
+		return nil, fmt.Errorf("currency_code wajib diisi")
+	}
+	quot := strings.ToUpper(strings.TrimSpace(item.Quotation))
+	if quot != "I" {
+		quot = "D"
+	}
+	div := item.ScaleDivisor
+	if div <= 0 {
+		div = 1
+	}
+	var out model.AllowedExchangeRateCurrency
+	err := r.Pool.QueryRow(ctx, `
+		INSERT INTO exchange_rate_allowed_currencies (currency_code, currency_name, quotation, scale_divisor, is_active, created_at, updated_at)
+		VALUES ($1, $2, $3, $4, $5, NOW(), NOW())
+		ON CONFLICT (currency_code) DO UPDATE SET
+			currency_name = EXCLUDED.currency_name,
+			quotation     = EXCLUDED.quotation,
+			scale_divisor = EXCLUDED.scale_divisor,
+			is_active     = EXCLUDED.is_active,
+			updated_at    = NOW()
+		RETURNING id, currency_code, COALESCE(currency_name, ''), quotation, scale_divisor::float8, is_active, created_at, updated_at
+	`, code, strings.TrimSpace(item.CurrencyName), quot, div, item.IsActive).Scan(
+		&out.ID, &out.CurrencyCode, &out.CurrencyName, &out.Quotation, &out.ScaleDivisor, &out.IsActive, &out.CreatedAt, &out.UpdatedAt,
+	)
+	if err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+// DeleteAllowedCurrency menghapus mata uang dari tabel whitelist KMK ke SAP.
+func (r *PostgresRepository) DeleteAllowedCurrency(ctx context.Context, code string) error {
+	if r.Pool == nil {
+		return fmt.Errorf("postgres pool not available")
+	}
+	norm := model.NormalizeExchangeRateCurrencyCode(code)
+	tag, err := r.Pool.Exec(ctx, `DELETE FROM exchange_rate_allowed_currencies WHERE UPPER(currency_code) = $1 OR UPPER(currency_code) = UPPER($2)`, norm, strings.TrimSpace(code))
+	if err != nil {
+		return err
+	}
+	if tag.RowsAffected() == 0 {
+		return ErrNotFound
+	}
+	return nil
+}
+
+// DeleteExchangeRateDocument menghapus satu dokumen antrean EXCHANGE_RATE dari tabel documents.
+func (r *PostgresRepository) DeleteExchangeRateDocument(ctx context.Context, id uuid.UUID) error {
+	if r.Pool == nil {
+		return fmt.Errorf("postgres pool not available")
+	}
+	tag, err := r.Pool.Exec(ctx, `DELETE FROM documents WHERE id = $1 AND doc_type = 'EXCHANGE_RATE'`, id)
+	if err != nil {
+		return err
+	}
+	if tag.RowsAffected() == 0 {
+		return ErrNotFound
+	}
+	return nil
 }
 
 // LogFinanceWarning mencatat peringatan ke integration_logs (dan log aplikasi).

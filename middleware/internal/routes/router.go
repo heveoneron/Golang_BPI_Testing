@@ -123,6 +123,12 @@ func RegisterFinanceRoutes(r *gin.Engine, fc *controller.FinanceController) {
 		// RICEF 6
 		fin.POST("/exchange-rates/queue", fc.QueueExchangeRates)
 		fin.GET("/exchange-rates/documents", fc.ListExchangeRateDocuments)
+		fin.POST("/exchange-rates/documents/:id/retry", fc.RetryExchangeRateDocument)
+		fin.DELETE("/exchange-rates/documents/:id", fc.DeleteExchangeRateDocument)
+		fin.GET("/exchange-rates/kmk-list", fc.ListExchangeRateKMKs)
+		fin.GET("/exchange-rates/allowed-currencies", fc.ListAllowedCurrencies)
+		fin.POST("/exchange-rates/allowed-currencies", fc.SaveAllowedCurrency)
+		fin.DELETE("/exchange-rates/allowed-currencies/:code", fc.DeleteAllowedCurrency)
 		fin.GET("/exchange-rates/batch-preview", fc.PreviewExchangeRateBatch)
 		// RICEF 7
 		fin.POST("/supplier-invoices/upload", fc.UploadSupplierInvoices)
@@ -145,6 +151,7 @@ func RegisterFinanceRoutes(r *gin.Engine, fc *controller.FinanceController) {
 		fin.GET("/maximo/exports", fc.ListMaximoExports)
 		// RICEF 8
 		fin.GET("/assets/acquisitions", fc.ListAssetAcquisitions)
+		fin.GET("/assets/acquisitions/export", fc.ExportAssetAcquisitions)
 		fin.POST("/assets/acquisitions", fc.ParkAssetAcquisition)
 		fin.GET("/assets/offsetting-accounts", fc.ListMasterOffsettingAccounts)
 		fin.POST("/assets/offsetting-accounts", fc.CreateMasterOffsettingAccount)

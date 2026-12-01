@@ -257,20 +257,9 @@ func (s *SyncService) executePOChangePipeline(ctx context.Context, ep *model.SAP
 	}
 	baseURL := strings.TrimRight(ep.BaseURL, "/")
 
-	// Validasi Material Document di SAP (jika sudah ada pergerakan barang maka perubahan PO diblokir)
-	if s.PGRepo != nil {
-		canChange, reason, vErr := s.ValidatePOChange(ctx, doc.DocumentNo)
-		if vErr != nil {
-			return 0, "", "", fmt.Errorf("validasi Material Document gagal: %w", vErr)
-		}
-		if !canChange {
-			return 0, "", "", fmt.Errorf("PO Change Ditolak: %s", reason)
-		}
-	}
-
 	var poPayload model.SAPGrowPOPayload
 	if err := json.Unmarshal(doc.SAPPayload, &poPayload); err != nil {
-		return 0, "", "", fmt.Errorf("gagal unmarshal SAPPayload: %w", err)
+		return 400, "", "", fmt.Errorf("gagal unmarshal SAPPayload: %w", err)
 	}
 
 	var rawMap map[string]interface{}
@@ -282,9 +271,24 @@ func (s *SyncService) executePOChangePipeline(ctx context.Context, ep *model.SAP
 		rawStatus = strings.ToUpper(strings.TrimSpace(st))
 	}
 
-	sapPONum := poPayload.PurchaseOrder
+	sapPONum := strings.TrimSpace(poPayload.PurchaseOrder)
 	if sapPONum == "" {
 		sapPONum = ConvertMaximoPOToSAP(doc.DocumentNo)
+	}
+
+	// Validasi Material Document di SAP wajib memakai nomor PO SAP (maks 10 karakter), bukan nomor Maximo (mis. 4700000030-2).
+	if s.PGRepo != nil {
+		canChange, reason, vErr := s.ValidatePOChange(ctx, sapPONum)
+		if vErr != nil {
+			code := 0
+			if strings.Contains(vErr.Error(), "HTTP 4") {
+				code = 400
+			}
+			return code, "", "", fmt.Errorf("validasi Material Document gagal: %w", vErr)
+		}
+		if !canChange {
+			return 400, "", "", fmt.Errorf("PO Change Ditolak: %s", reason)
+		}
 	}
 
 	root := client.ServiceRoot(ep.EndpointPath)

@@ -31,6 +31,8 @@ type ExchangeRatePayload struct {
 
 type ExchangeRateService interface {
 	GetRates(limit int, search string) ([]models.ExchangeRate, error)
+	GetRatesPaged(page, pageSize int, search, kmk string) ([]models.ExchangeRate, int64, error)
+	GetKMKNumbers() ([]string, error)
 	GetSummary() (models.ExchangeRateSummary, error)
 	ProcessJSONPayload(rawJSON []byte) (int, error)
 }
@@ -45,6 +47,14 @@ func NewExchangeRateService(repo repository.ExchangeRateRepository) ExchangeRate
 
 func (s *exchangeRateService) GetRates(limit int, search string) ([]models.ExchangeRate, error) {
 	return s.repo.GetAll(limit, search)
+}
+
+func (s *exchangeRateService) GetRatesPaged(page, pageSize int, search, kmk string) ([]models.ExchangeRate, int64, error) {
+	return s.repo.GetPaged(page, pageSize, search, kmk)
+}
+
+func (s *exchangeRateService) GetKMKNumbers() ([]string, error) {
+	return s.repo.GetKMKNumbers()
 }
 
 func (s *exchangeRateService) GetSummary() (models.ExchangeRateSummary, error) {

@@ -84,6 +84,7 @@ CREATE TABLE IF NOT EXISTS sap_fixed_assets (
 -- RICEF 8: Parking & approval jurnal pengakuan aset
 CREATE TABLE IF NOT EXISTS asset_acquisitions (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    document_number VARCHAR(50),
     reference_no VARCHAR(50) NOT NULL UNIQUE,
     company_code VARCHAR(10) NOT NULL,
     master_fixed_asset VARCHAR(20) NOT NULL,
@@ -377,3 +378,23 @@ BEGIN
         WHERE key = 'PO_DEFAULT_PLANT' AND (value = '5110' OR value = '' OR default_value = '5110');
     END IF;
 END $$;
+
+-- RICEF 6: Whitelist mata uang KMK yang dikirim ke SAP (IDR, USD, JPY, SGD, GBP, AUD, EUR)
+CREATE TABLE IF NOT EXISTS exchange_rate_allowed_currencies (
+    id            BIGSERIAL PRIMARY KEY,
+    currency_code VARCHAR(10) NOT NULL UNIQUE,
+    currency_name VARCHAR(100) NOT NULL DEFAULT '',
+    quotation     VARCHAR(1) NOT NULL DEFAULT 'D',
+    scale_divisor NUMERIC(18, 6) NOT NULL DEFAULT 1,
+    is_active     BOOLEAN NOT NULL DEFAULT TRUE,
+    created_at    TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
+    updated_at    TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+);
+
+-- RICEF 8: Document Number Parking Aset (immutable di staging DB)
+CREATE SEQUENCE IF NOT EXISTS asset_acq_doc_seq START WITH 1;
+ALTER TABLE asset_acquisitions ADD COLUMN IF NOT EXISTS document_number VARCHAR(50);
+UPDATE asset_acquisitions
+SET document_number = 'PA-' || TO_CHAR(COALESCE(created_at, NOW()), 'YYYYMM') || '-' || LPAD(nextval('asset_acq_doc_seq')::text, 6, '0')
+WHERE COALESCE(document_number, '') = '';
+CREATE UNIQUE INDEX IF NOT EXISTS uq_asset_acq_doc_number ON asset_acquisitions(document_number);

@@ -33,30 +33,94 @@ func (c *ExchangeRateController) ShowExchangeRates(ctx *gin.Context) {
 	}
 
 	search := ctx.Query("q")
-	limit := 100
-	if l := ctx.Query("limit"); l != "" {
-		if val, err := strconv.Atoi(l); err == nil && val > 0 {
-			limit = val
+	kmk := strings.TrimSpace(ctx.Query("kmk"))
+	page := 1
+	if p := ctx.Query("page"); p != "" {
+		if val, err := strconv.Atoi(p); err == nil && val > 0 {
+			page = val
+		}
+	}
+	pageSize := 25
+	if ps := ctx.Query("page_size"); ps != "" {
+		if val, err := strconv.Atoi(ps); err == nil && (val == 10 || val == 25 || val == 50 || val == 100) {
+			pageSize = val
 		}
 	}
 
-	rates, err := c.svc.GetRates(limit, search)
+	rates, totalCount, err := c.svc.GetRatesPaged(page, pageSize, search, kmk)
 	if err != nil {
 		rates = []models.ExchangeRate{}
 	}
 
+	totalPages := int((totalCount + int64(pageSize) - 1) / int64(pageSize))
+	if totalPages < 1 {
+		totalPages = 1
+	}
+	if page > totalPages {
+		page = totalPages
+		if rates, totalCount, err = c.svc.GetRatesPaged(page, pageSize, search, kmk); err != nil {
+			rates = []models.ExchangeRate{}
+		}
+	}
+
+	startItem, endItem := 0, 0
+	if totalCount > 0 && len(rates) > 0 {
+		startItem = (page-1)*pageSize + 1
+		endItem = startItem + len(rates) - 1
+	}
+
+	prevPage := page - 1
+	if prevPage < 1 {
+		prevPage = 1
+	}
+	nextPage := page + 1
+	if nextPage > totalPages {
+		nextPage = totalPages
+	}
+
+	// Buat daftar nomor halaman (jendela maksimal 7 tombol)
+	startP := page - 3
+	if startP < 1 {
+		startP = 1
+	}
+	endP := startP + 6
+	if endP > totalPages {
+		endP = totalPages
+		startP = endP - 6
+		if startP < 1 {
+			startP = 1
+		}
+	}
+	var pageNumbers []int
+	for i := startP; i <= endP; i++ {
+		pageNumbers = append(pageNumbers, i)
+	}
+
+	kmkList, _ := c.svc.GetKMKNumbers()
 	summary, err := c.svc.GetSummary()
 	if err != nil {
 		summary = models.ExchangeRateSummary{}
 	}
 
 	ctx.HTML(http.StatusOK, "exchange_rates.html", gin.H{
-		"Title":      "Master Data Exchange Rate (Kurs Pajak)",
-		"Username":   username,
-		"Rates":      rates,
-		"Summary":    summary,
-		"Search":     search,
-		"ActiveMenu": "exchange_rates",
+		"Title":       "Master Data Exchange Rate (Kurs Pajak)",
+		"Username":    username,
+		"Rates":       rates,
+		"Summary":     summary,
+		"Search":      search,
+		"SelectedKMK": kmk,
+		"KMKList":     kmkList,
+		"Page":        page,
+		"PageSize":    pageSize,
+		"PageSizes":   []int{10, 25, 50, 100},
+		"TotalCount":  totalCount,
+		"TotalPages":  totalPages,
+		"StartItem":   startItem,
+		"EndItem":     endItem,
+		"PrevPage":    prevPage,
+		"NextPage":    nextPage,
+		"PageNumbers": pageNumbers,
+		"ActiveMenu":  "exchange_rates",
 	})
 }
 
@@ -102,22 +166,41 @@ func (c *ExchangeRateController) HandleUploadJSON(ctx *gin.Context) {
 
 func (c *ExchangeRateController) GetRatesAPI(ctx *gin.Context) {
 	search := ctx.Query("q")
-	limit := 100
-	if l := ctx.Query("limit"); l != "" {
+	kmk := strings.TrimSpace(ctx.Query("kmk"))
+	page := 1
+	if p := ctx.Query("page"); p != "" {
+		if val, err := strconv.Atoi(p); err == nil && val > 0 {
+			page = val
+		}
+	}
+	pageSize := 25
+	if ps := ctx.Query("page_size"); ps != "" {
+		if val, err := strconv.Atoi(ps); err == nil && val > 0 {
+			pageSize = val
+		}
+	} else if l := ctx.Query("limit"); l != "" {
 		if val, err := strconv.Atoi(l); err == nil && val > 0 {
-			limit = val
+			pageSize = val
 		}
 	}
 
-	rates, err := c.svc.GetRates(limit, search)
+	rates, total, err := c.svc.GetRatesPaged(page, pageSize, search, kmk)
 	if err != nil {
 		ctx.JSON(http.StatusInternalServerError, gin.H{"status": "error", "message": err.Error()})
 		return
 	}
 
+	totalPages := int((total + int64(pageSize) - 1) / int64(pageSize))
+	if totalPages < 1 {
+		totalPages = 1
+	}
+
 	ctx.JSON(http.StatusOK, gin.H{
-		"status": "success",
-		"total":  len(rates),
-		"data":   rates,
+		"status":      "success",
+		"total":       total,
+		"page":        page,
+		"page_size":   pageSize,
+		"total_pages": totalPages,
+		"data":        rates,
 	})
 }
