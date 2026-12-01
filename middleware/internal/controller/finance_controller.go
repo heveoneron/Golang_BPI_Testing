@@ -1037,6 +1037,58 @@ func (c *FinanceController) EnqueueSupplierInvoice(ctx *gin.Context) {
 	ctx.JSON(http.StatusOK, gin.H{"status": "success", "message": "Supplier invoice berhasil dimasukkan ke antrean tracking"})
 }
 
+// UpdateSupplierInvoice godoc
+// @Summary      [RICEF 7] Edit data invoice reimbursement & opsional langsung retry ke SAP
+// @Tags         Finance - Supplier Invoice
+// @Accept       json
+// @Produce      json
+// @Param        id   path      int                               true  "Reimbursement Request ID"
+// @Param        body body      service.UpdateSupplierInvoiceInput true "Perubahan data invoice"
+// @Success      200  {object}  map[string]interface{}
+// @Router       /finance/supplier-invoices/{id} [put]
+func (c *FinanceController) UpdateSupplierInvoice(ctx *gin.Context) {
+	if !c.ready(ctx) {
+		return
+	}
+	id, err := strconv.ParseInt(ctx.Param("id"), 10, 64)
+	if err != nil || id <= 0 {
+		ctx.JSON(http.StatusBadRequest, gin.H{"error": "id pengajuan tidak valid"})
+		return
+	}
+	var req service.UpdateSupplierInvoiceInput
+	if err := ctx.ShouldBindJSON(&req); err != nil {
+		ctx.JSON(http.StatusBadRequest, ErrorResponse{Error: err.Error()})
+		return
+	}
+	sapDocNo, err := c.Svc.UpdateSupplierInvoice(ctx.Request.Context(), id, req)
+	if err != nil {
+		if req.RetryNow && !errors.Is(err, repository.ErrNotFound) && !errors.Is(err, repository.ErrAlreadyPosted) {
+			var vErr *service.ValidationError
+			if !errors.As(err, &vErr) {
+				ctx.JSON(http.StatusUnprocessableEntity, gin.H{
+					"status":  "error",
+					"message": err.Error(),
+				})
+				return
+			}
+		}
+		respondFinanceError(ctx, err)
+		return
+	}
+	msg := "Data supplier invoice berhasil diperbarui dan diantrekan ulang"
+	if req.RetryNow {
+		msg = "Data diperbarui dan dokumen supplier invoice berhasil diposting ke SAP"
+		if sapDocNo != "" {
+			msg += fmt.Sprintf(" (Nomor Dokumen: %s)", sapDocNo)
+		}
+	}
+	ctx.JSON(http.StatusOK, gin.H{
+		"status":          "success",
+		"message":         msg,
+		"sap_document_no": sapDocNo,
+	})
+}
+
 // DeleteSupplierInvoice godoc
 // @Summary      [RICEF 7] Hapus satu baris invoice reimbursement berserta antrean trackingnya
 // @Tags         Finance - Supplier Invoice

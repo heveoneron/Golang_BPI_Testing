@@ -133,6 +133,7 @@ func RegisterFinanceRoutes(r *gin.Engine, fc *controller.FinanceController) {
 		// RICEF 7
 		fin.POST("/supplier-invoices/upload", fc.UploadSupplierInvoices)
 		fin.GET("/supplier-invoices", fc.ListSupplierInvoices)
+		fin.PUT("/supplier-invoices/:id", fc.UpdateSupplierInvoice)
 		fin.POST("/supplier-invoices/:id/enqueue", fc.EnqueueSupplierInvoice)
 		fin.POST("/supplier-invoices/:id/retry", fc.RetrySupplierInvoice)
 		fin.DELETE("/supplier-invoices/:id", fc.DeleteSupplierInvoice)

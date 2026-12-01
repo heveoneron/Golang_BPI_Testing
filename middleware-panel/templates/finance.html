@@ -24,8 +24,8 @@
         .section-hint { color: var(--text-muted); font-size: 12.5px; margin-bottom: 14px; }
         .form-label { font-size: 12px; font-weight: 600; color: #475569; margin-bottom: 2px; }
         .badge-status { font-size: 11px; font-weight: 700; padding: 4px 8px; border-radius: 6px; }
-        .st-success, .st-POSTED, .st-APPLIED, .st-QUEUED, .st-COMMITTED { background: #DCFCE7; color: #166534; }
-        .st-pending, .st-processing, .st-PARKED, .st-APPROVED, .st-PENDING, .st-RESERVED { background: #FEF9C3; color: #854D0E; }
+        .st-success, .st-SUCCESS, .st-POSTED, .st-APPLIED, .st-QUEUED, .st-COMMITTED { background: #DCFCE7; color: #166534; }
+        .st-pending, .st-processing, .st-PROCESSING, .st-PARKED, .st-APPROVED, .st-PENDING, .st-RESERVED { background: #FEF9C3; color: #854D0E; }
         .st-error_data, .st-error_conn, .st-FAILED, .st-REJECTED { background: #FEE2E2; color: #991B1B; }
         .st-skipped, .st-RELEASED { background: #E2E8F0; color: #334155; }
         .table-wrap { max-height: 460px; overflow: auto; }
@@ -516,6 +516,92 @@
                     <span class="small text-muted fw-bold" id="glDetailCountInfo">0 item ditemukan</span>
                     <button type="button" class="btn btn-secondary btn-sm px-3" data-bs-dismiss="modal">Tutup</button>
                 </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal Edit & Retry Supplier Invoice (RICEF 7) -->
+    <div class="modal fade" id="modalEditInvoice" tabindex="-1">
+        <div class="modal-dialog modal-lg modal-dialog-scrollable">
+            <div class="modal-content">
+                <form id="formEditInvoice">
+                    <div class="modal-header">
+                        <h6 class="modal-title fw-bold mb-0"><i class="bi bi-pencil-square text-primary me-1"></i> Edit Data Invoice <span id="editInvTitleRef" class="font-monospace text-primary"></span></h6>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                    </div>
+                    <div class="modal-body">
+                        <input type="hidden" name="id" id="editInvId">
+                        <div class="row g-2">
+                            <div class="col-12 col-md-4">
+                                <label class="form-label">Ref / Trans ID</label>
+                                <input class="form-control form-control-sm bg-light font-monospace" id="editInvRef" readonly>
+                            </div>
+                            <div class="col-12 col-md-4">
+                                <label class="form-label">Vendor / Employee ID <span class="text-danger">*</span></label>
+                                <input class="form-control form-control-sm" name="employee_id" id="editInvEmpId" required>
+                            </div>
+                            <div class="col-12 col-md-4">
+                                <label class="form-label">Nama Karyawan</label>
+                                <input class="form-control form-control-sm" name="employee_name" id="editInvEmpName">
+                            </div>
+                            <div class="col-12 col-md-6">
+                                <label class="form-label">Kebijakan / Trip Type</label>
+                                <input class="form-control form-control-sm" name="policy_or_trip_type" id="editInvPolicy">
+                            </div>
+                            <div class="col-6 col-md-2">
+                                <label class="form-label">CIP Flag</label>
+                                <select class="form-select form-select-sm" name="cip_flag" id="editInvCIP">
+                                    <option value="CIP">CIP</option>
+                                    <option value="NON_CIP">Non CIP</option>
+                                </select>
+                            </div>
+                            <div class="col-6 col-md-2">
+                                <label class="form-label">GL Account</label>
+                                <input class="form-control form-control-sm font-monospace" name="gl_account" id="editInvGL" placeholder="Auto">
+                            </div>
+                            <div class="col-6 col-md-2">
+                                <label class="form-label">Cost Center</label>
+                                <input class="form-control form-control-sm font-monospace" name="cost_center" id="editInvCC">
+                            </div>
+                            <div class="col-6 col-md-3">
+                                <label class="form-label">Document Date <span class="text-danger">*</span></label>
+                                <input class="form-control form-control-sm" type="date" name="document_date" id="editInvDocDate" required>
+                            </div>
+                            <div class="col-6 col-md-3">
+                                <label class="form-label">Posting Date <span class="text-danger">*</span></label>
+                                <input class="form-control form-control-sm" type="date" name="posting_date" id="editInvPostDate" required>
+                            </div>
+                            <div class="col-4 col-md-2">
+                                <label class="form-label">Currency</label>
+                                <input class="form-control form-control-sm text-uppercase" name="currency" id="editInvCurr" maxlength="5" value="IDR" required>
+                            </div>
+                            <div class="col-4 col-md-2">
+                                <label class="form-label">Gross Amount</label>
+                                <input class="form-control form-control-sm" type="number" step="0.01" min="0.01" name="gross_amount" id="editInvGross" required>
+                            </div>
+                            <div class="col-4 col-md-2">
+                                <label class="form-label">Paid Amount</label>
+                                <input class="form-control form-control-sm" type="number" step="0.01" min="0.01" name="paid_amount" id="editInvPaid" required>
+                            </div>
+                            <div class="col-12 col-md-5">
+                                <label class="form-label">Benefit / Destination (Assignment)</label>
+                                <input class="form-control form-control-sm" name="benefit_or_destination" id="editInvBenefit">
+                            </div>
+                            <div class="col-12 col-md-7">
+                                <label class="form-label">Keterangan / Item Text</label>
+                                <input class="form-control form-control-sm" name="description_or_notes" id="editInvText">
+                            </div>
+                        </div>
+                        <div class="form-text mt-2">Kosongkan <code>GL Account</code> bila ingin sistem resolve ulang otomatis dari tabel mapping kebijakan.</div>
+                    </div>
+                    <div class="modal-footer d-flex justify-content-between">
+                        <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Batal</button>
+                        <div class="d-flex gap-2">
+                            <button type="submit" class="btn btn-outline-primary btn-sm" id="btnEditInvSave"><i class="bi bi-save me-1"></i>Simpan ke Antrean</button>
+                            <button type="button" class="btn btn-warning btn-sm fw-semibold text-dark" id="btnEditInvSaveRetry"><i class="bi bi-arrow-repeat me-1"></i>Simpan &amp; Kirim ke SAP</button>
+                        </div>
+                    </div>
+                </form>
             </div>
         </div>
     </div>
@@ -1282,6 +1368,7 @@
             try {
                 const url = currentBatchFilter ? `/supplier-invoices?batch_id=${encodeURIComponent(currentBatchFilter)}` : '/supplier-invoices';
                 const d = await api('GET', url);
+                store.invoices = d.data || [];
                 if (currentBatchFilter && noticeEl && d.batches) {
                     const b = d.batches.find(x => String(x.id) === String(currentBatchFilter));
                     if (b) {
@@ -1324,10 +1411,20 @@
                     ['No. SAP', r => r.sap_document_no ? `<span class="fw-bold font-monospace text-success">${esc(r.sap_document_no)}</span>` : '<span class="text-muted">-</span>'],
                     ['Pesan / Info', r => r.error_message ? `<span class="small text-danger text-wrap" style="max-width:240px; display:inline-block;" title="${esc(r.error_message)}"><i class="bi bi-exclamation-circle me-1"></i>${esc(r.error_message)}</span>` : '<span class="text-muted small">-</span>'],
                     ['Aksi', r => {
-                        const isErr = r.is_in_tracking_queue && ['error_data', 'error_conn', 'failed', 'blocked'].includes((r.tracking_status || '').toLowerCase());
+                        const trackSt = (r.tracking_status || '').toLowerCase();
+                        const rowSt = (r.status || '').toUpperCase();
+                        const isLocked = ['success', 'sent', 'processing'].includes(trackSt) || ['SUCCESS', 'PROCESSING'].includes(rowSt);
+                        const isErr = r.is_in_tracking_queue && ['error_data', 'error_conn', 'failed', 'blocked'].includes(trackSt);
+                        if (isLocked) {
+                            return `
+                            <div class="d-flex gap-1 align-items-center">
+                                <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2" disabled title="Invoice sudah ${esc(trackSt || rowSt)} di SAP dan dikunci"><i class="bi bi-lock-fill"></i></button>
+                            </div>`;
+                        }
                         return `
                         <div class="d-flex gap-1 align-items-center">
                             ${!r.is_in_tracking_queue ? `<button type="button" class="btn btn-primary btn-sm py-0 px-2 text-nowrap" onclick="finEnqueueInvoice(${r.id})" title="Post ke antrean tracking"><i class="bi bi-send-plus"></i> Post</button>` : ''}
+                            <button type="button" class="btn btn-outline-primary btn-sm py-0 px-2 text-nowrap" onclick="finOpenEditInvoice(${r.id})" title="Edit data invoice sebelum kirim ulang"><i class="bi bi-pencil"></i> Edit</button>
                             ${isErr ? `<button type="button" class="btn btn-warning btn-sm py-0 px-2 text-nowrap fw-semibold text-dark" id="btnRetry-${r.id}" onclick="finRetryInvoice(${r.id}, '${esc(r.invoice_ref)}')" title="Coba posting ulang ke SAP"><i class="bi bi-arrow-repeat me-1"></i>Retry</button>` : ''}
                             <button type="button" class="btn btn-outline-danger btn-sm py-0 px-2" onclick="finDeleteInvoice(${r.id}, '${esc(r.invoice_ref)}')" title="Hapus baris invoice ini"><i class="bi bi-trash"></i></button>
                         </div>
@@ -1413,6 +1510,74 @@
                 toast(`Gagal menghapus batch: ${err.message}`, false);
             }
         };
+        window.finOpenEditInvoice = function(id) {
+            const r = (store.invoices || []).find(x => String(x.id) === String(id));
+            if (!r) return;
+            document.getElementById('editInvId').value = r.id;
+            document.getElementById('editInvTitleRef').textContent = r.invoice_ref || '';
+            document.getElementById('editInvRef').value = r.invoice_ref || '';
+            document.getElementById('editInvEmpId').value = r.employee_id || r.invoicing_party || '';
+            document.getElementById('editInvEmpName').value = r.employee_name || '';
+            document.getElementById('editInvPolicy').value = r.policy_or_trip_type || '';
+            document.getElementById('editInvCIP').value = (r.cip_flag || 'CIP').toUpperCase() === 'NON_CIP' ? 'NON_CIP' : 'CIP';
+            document.getElementById('editInvGL').value = r.gl_account || '';
+            document.getElementById('editInvCC').value = r.cost_center || '';
+            document.getElementById('editInvDocDate').value = r.document_date || today;
+            document.getElementById('editInvPostDate').value = r.posting_date || r.document_date || today;
+            document.getElementById('editInvCurr').value = r.currency || 'IDR';
+            document.getElementById('editInvGross').value = Number(r.gross_amount || 0);
+            document.getElementById('editInvPaid').value = Number(r.paid_amount || r.gross_amount || 0);
+            document.getElementById('editInvBenefit').value = r.benefit_or_destination || '';
+            document.getElementById('editInvText').value = r.item_text || '';
+            bootstrap.Modal.getOrCreateInstance(document.getElementById('modalEditInvoice')).show();
+        };
+        async function submitEditInvoice(retryNow) {
+            const f = document.getElementById('formEditInvoice');
+            if (!f.reportValidity()) return;
+            const id = document.getElementById('editInvId').value;
+            const btnSave = document.getElementById('btnEditInvSave');
+            const btnRetry = document.getElementById('btnEditInvSaveRetry');
+            const origRetryHtml = btnRetry.innerHTML;
+            btnSave.disabled = true;
+            btnRetry.disabled = true;
+            if (retryNow) {
+                btnRetry.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Mengirim...';
+            }
+            try {
+                const payload = {
+                    employee_id: document.getElementById('editInvEmpId').value.trim(),
+                    employee_name: document.getElementById('editInvEmpName').value.trim(),
+                    policy_or_trip_type: document.getElementById('editInvPolicy').value.trim(),
+                    cip_flag: document.getElementById('editInvCIP').value,
+                    gl_account: document.getElementById('editInvGL').value.trim(),
+                    cost_center: document.getElementById('editInvCC').value.trim(),
+                    document_date: document.getElementById('editInvDocDate').value,
+                    posting_date: document.getElementById('editInvPostDate').value,
+                    currency: document.getElementById('editInvCurr').value.trim(),
+                    gross_amount: Number(document.getElementById('editInvGross').value || 0),
+                    paid_amount: Number(document.getElementById('editInvPaid').value || 0),
+                    benefit_or_destination: document.getElementById('editInvBenefit').value.trim(),
+                    description_or_notes: document.getElementById('editInvText').value.trim(),
+                    retry_now: !!retryNow
+                };
+                const res = await api('PUT', `/supplier-invoices/${encodeURIComponent(id)}`, payload);
+                toast(res.message || 'Data invoice berhasil diperbarui', true);
+                bootstrap.Modal.getInstance(document.getElementById('modalEditInvoice'))?.hide();
+                loadInvoice();
+            } catch (err) {
+                toast(err.message || 'Gagal memperbarui data invoice', false);
+                loadInvoice();
+            } finally {
+                btnSave.disabled = false;
+                btnRetry.disabled = false;
+                btnRetry.innerHTML = origRetryHtml;
+            }
+        }
+        document.getElementById('formEditInvoice').addEventListener('submit', ev => {
+            ev.preventDefault();
+            submitEditInvoice(false);
+        });
+        document.getElementById('btnEditInvSaveRetry').addEventListener('click', () => submitEditInvoice(true));
         let reimbMapEditId = '';
         function resetReimbMapForm() {
             const f = document.getElementById('formReimbMap');
@@ -1476,7 +1641,21 @@
             const box = document.getElementById('uploadErrors'); box.innerHTML = '';
             try {
                 const r = await api('POST', '/supplier-invoices/upload', new FormData(ev.target), true);
-                toast(`${(r.invoices || []).length} invoice diantre ke SAP`, true); ev.target.reset(); loadInvoice();
+                const queued = (r.invoices || []).length;
+                const skipped = r.skipped || [];
+                const msg = skipped.length
+                    ? `${queued} invoice baru diantre ke SAP (${skipped.length} invoice sudah sukses/diproses dilewati)`
+                    : `${queued} invoice diantre ke SAP`;
+                toast(msg, true);
+                if (skipped.length) {
+                    box.innerHTML = '<div class="alert alert-info small mb-0"><strong>Upload selesai sebagian.</strong> ' +
+                        `${esc(queued)} invoice baru berhasil diantrekan (${esc((r.invoices || []).join(', '))}). ` +
+                        `Invoice berikut otomatis dilewati karena sudah sukses/sedang diproses di SAP:<ul class="mb-0 mt-1">` +
+                        skipped.map(x => `<li>Baris ${esc(x.row)} (<span class="font-monospace">${esc(x.invoice_ref)}</span>): ${esc(x.reason)}</li>`).join('') +
+                        '</ul></div>';
+                }
+                ev.target.reset();
+                loadInvoice();
             } catch (e) {
                 const errs = e.data && e.data.batch && e.data.batch.errors;
                 if (errs && errs.length) {

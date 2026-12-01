@@ -1675,6 +1675,45 @@ func (r *PostgresRepository) ListReimbursementRequests(ctx context.Context, limi
 	return out, rows.Err()
 }
 
+const reimbursementRequestSelect = `
+	SELECT r.id, r.batch_id, r.doc_type, r.transaction_id, r.employee_id, r.employee_name,
+	       r.policy_or_trip_type, r.benefit_or_destination, r.description_or_notes,
+	       COALESCE(to_char(r.effective_date, 'YYYY-MM-DD'), ''),
+	       COALESCE(to_char(r.posting_date, 'YYYY-MM-DD'), ''),
+	       r.currency, r.gross_amount::float8, r.paid_amount::float8,
+	       COALESCE(r.cip_flag, ''), COALESCE(r.gl_account, ''), COALESCE(r.cost_center, ''),
+	       CASE
+	           WHEN d.status = 'success' THEN 'SUCCESS'
+	           WHEN d.status IN ('error_data', 'error_conn', 'blocked') THEN 'FAILED'
+	           WHEN d.status = 'processing' THEN 'PROCESSING'
+	           WHEN d.status = 'pending' THEN 'QUEUED'
+	           ELSE r.status
+	       END AS effective_status,
+	       COALESCE(NULLIF(r.sap_document_no, ''), d.sap_document_no, ''),
+	       COALESCE(NULLIF(d.error_message, ''), r.error_message, ''),
+	       COALESCE(r.raw_data::text, ''),
+	       COALESCE(b.file_name, ''),
+	       (d.document_no IS NOT NULL) AS is_in_tracking,
+	       COALESCE(d.status, '') AS tracking_status,
+	       r.created_at, r.updated_at
+	FROM reimbursement_requests r
+	LEFT JOIN excel_upload_batches b ON b.id = r.batch_id
+	LEFT JOIN documents d ON d.doc_type = 'SUPPLIER_INVOICE' AND d.document_no = r.transaction_id AND d.flow_type = 'forward'
+`
+
+func scanReimbursementRequest(scan func(dest ...any) error) (model.ReimbursementRequest, error) {
+	var req model.ReimbursementRequest
+	err := scan(
+		&req.ID, &req.BatchID, &req.DocType, &req.TransactionID, &req.EmployeeID, &req.EmployeeName,
+		&req.PolicyOrTripType, &req.BenefitOrDestination, &req.DescriptionOrNotes,
+		&req.EffectiveDate, &req.PostingDate, &req.Currency, &req.GrossAmount, &req.PaidAmount,
+		&req.CIPFlag, &req.GLAccount, &req.CostCenter, &req.Status, &req.SAPDocumentNo, &req.ErrorMessage,
+		&req.RawData, &req.FileName, &req.IsInTracking, &req.TrackingStatus,
+		&req.CreatedAt, &req.UpdatedAt,
+	)
+	return req, err
+}
+
 // ListReimbursementRequestsByBatch mengambil daftar invoice dari batch tertentu (batch_id = 0 untuk semua).
 func (r *PostgresRepository) ListReimbursementRequestsByBatch(ctx context.Context, batchID int64, limit int) ([]model.ReimbursementRequest, error) {
 	if r.Pool == nil {
@@ -1683,22 +1722,7 @@ func (r *PostgresRepository) ListReimbursementRequestsByBatch(ctx context.Contex
 	if limit <= 0 || limit > 1000 {
 		limit = 200
 	}
-	query := `
-		SELECT r.id, r.batch_id, r.doc_type, r.transaction_id, r.employee_id, r.employee_name,
-		       r.policy_or_trip_type, r.benefit_or_destination, r.description_or_notes,
-		       COALESCE(to_char(r.effective_date, 'YYYY-MM-DD'), ''),
-		       COALESCE(to_char(r.posting_date, 'YYYY-MM-DD'), ''),
-		       r.currency, r.gross_amount::float8, r.paid_amount::float8,
-		       COALESCE(r.cip_flag, ''), COALESCE(r.gl_account, ''), COALESCE(r.cost_center, ''),
-		       r.status, COALESCE(NULLIF(r.sap_document_no, ''), d.sap_document_no, ''), COALESCE(NULLIF(d.error_message, ''), r.error_message, ''),
-		       COALESCE(r.raw_data::text, ''),
-		       COALESCE(b.file_name, ''),
-		       (d.document_no IS NOT NULL) AS is_in_tracking,
-		       COALESCE(d.status, '') AS tracking_status,
-		       r.created_at, r.updated_at
-		FROM reimbursement_requests r
-		LEFT JOIN excel_upload_batches b ON b.id = r.batch_id
-		LEFT JOIN documents d ON d.doc_type = 'SUPPLIER_INVOICE' AND d.document_no = r.transaction_id
+	query := reimbursementRequestSelect + `
 		WHERE ($1 = 0 OR r.batch_id = $1)
 		ORDER BY r.id DESC
 		LIMIT $2
@@ -1710,15 +1734,8 @@ func (r *PostgresRepository) ListReimbursementRequestsByBatch(ctx context.Contex
 	defer rows.Close()
 	var out []model.ReimbursementRequest
 	for rows.Next() {
-		var req model.ReimbursementRequest
-		if err := rows.Scan(
-			&req.ID, &req.BatchID, &req.DocType, &req.TransactionID, &req.EmployeeID, &req.EmployeeName,
-			&req.PolicyOrTripType, &req.BenefitOrDestination, &req.DescriptionOrNotes,
-			&req.EffectiveDate, &req.PostingDate, &req.Currency, &req.GrossAmount, &req.PaidAmount,
-			&req.CIPFlag, &req.GLAccount, &req.CostCenter, &req.Status, &req.SAPDocumentNo, &req.ErrorMessage,
-			&req.RawData, &req.FileName, &req.IsInTracking, &req.TrackingStatus,
-			&req.CreatedAt, &req.UpdatedAt,
-		); err != nil {
+		req, err := scanReimbursementRequest(rows.Scan)
+		if err != nil {
 			return nil, err
 		}
 		out = append(out, req)
@@ -1731,56 +1748,124 @@ func (r *PostgresRepository) GetReimbursementRequestByID(ctx context.Context, id
 	if r.Pool == nil {
 		return nil, fmt.Errorf("postgres pool not available")
 	}
-	row := r.Pool.QueryRow(ctx, `
-		SELECT r.id, r.batch_id, r.doc_type, r.transaction_id, r.employee_id, r.employee_name,
-		       r.policy_or_trip_type, r.benefit_or_destination, r.description_or_notes,
-		       COALESCE(to_char(r.effective_date, 'YYYY-MM-DD'), ''),
-		       COALESCE(to_char(r.posting_date, 'YYYY-MM-DD'), ''),
-		       r.currency, r.gross_amount::float8, r.paid_amount::float8,
-		       COALESCE(r.cip_flag, ''), COALESCE(r.gl_account, ''), COALESCE(r.cost_center, ''),
-		       r.status, COALESCE(NULLIF(r.sap_document_no, ''), d.sap_document_no, ''), COALESCE(NULLIF(d.error_message, ''), r.error_message, ''),
-		       COALESCE(r.raw_data::text, ''),
-		       COALESCE(b.file_name, ''),
-		       (d.document_no IS NOT NULL) AS is_in_tracking,
-		       COALESCE(d.status, '') AS tracking_status,
-		       r.created_at, r.updated_at
-		FROM reimbursement_requests r
-		LEFT JOIN excel_upload_batches b ON b.id = r.batch_id
-		LEFT JOIN documents d ON d.doc_type = 'SUPPLIER_INVOICE' AND d.document_no = r.transaction_id
-		WHERE r.id = $1
-	`, id)
-	var req model.ReimbursementRequest
-	if err := row.Scan(
-		&req.ID, &req.BatchID, &req.DocType, &req.TransactionID, &req.EmployeeID, &req.EmployeeName,
-		&req.PolicyOrTripType, &req.BenefitOrDestination, &req.DescriptionOrNotes,
-		&req.EffectiveDate, &req.PostingDate, &req.Currency, &req.GrossAmount, &req.PaidAmount,
-		&req.CIPFlag, &req.GLAccount, &req.CostCenter, &req.Status, &req.SAPDocumentNo, &req.ErrorMessage,
-		&req.RawData, &req.FileName, &req.IsInTracking, &req.TrackingStatus,
-		&req.CreatedAt, &req.UpdatedAt,
-	); err != nil {
+	row := r.Pool.QueryRow(ctx, reimbursementRequestSelect+` WHERE r.id = $1`, id)
+	req, err := scanReimbursementRequest(row.Scan)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, ErrNotFound
+		}
 		return nil, err
 	}
 	return &req, nil
 }
 
-// DeleteSingleReimbursementRequest menghapus satu pengajuan invoice dan antrean dokumennya jika ada.
+// ListReimbursementRequestsByTransactionID mengambil seluruh baris pengajuan untuk satu TransactionID/InvoiceRef.
+func (r *PostgresRepository) ListReimbursementRequestsByTransactionID(ctx context.Context, txID string) ([]model.ReimbursementRequest, error) {
+	if r.Pool == nil {
+		return nil, fmt.Errorf("postgres pool not available")
+	}
+	rows, err := r.Pool.Query(ctx, reimbursementRequestSelect+` WHERE r.transaction_id = $1 ORDER BY r.id ASC`, txID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []model.ReimbursementRequest
+	for rows.Next() {
+		req, err := scanReimbursementRequest(rows.Scan)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, req)
+	}
+	return out, rows.Err()
+}
+
+// DeleteReimbursementRequestsByTxIDs menghapus baris pengajuan lama untuk TransactionID yang diantrekan ulang.
+func (r *PostgresRepository) DeleteReimbursementRequestsByTxIDs(ctx context.Context, txIDs []string) error {
+	if r.Pool == nil || len(txIDs) == 0 {
+		return nil
+	}
+	_, err := r.Pool.Exec(ctx, `DELETE FROM reimbursement_requests WHERE transaction_id = ANY($1)`, txIDs)
+	return err
+}
+
+// UpdateReimbursementRequest memperbarui kolom dan raw_data satu baris pengajuan reimbursement.
+func (r *PostgresRepository) UpdateReimbursementRequest(ctx context.Context, req *model.ReimbursementRequest) error {
+	if r.Pool == nil {
+		return fmt.Errorf("postgres pool not available")
+	}
+	tag, err := r.Pool.Exec(ctx, `
+		UPDATE reimbursement_requests
+		SET employee_id = $2,
+		    employee_name = $3,
+		    policy_or_trip_type = $4,
+		    benefit_or_destination = $5,
+		    description_or_notes = $6,
+		    effective_date = $7,
+		    posting_date = $8,
+		    currency = $9,
+		    gross_amount = $10,
+		    paid_amount = $11,
+		    cip_flag = $12,
+		    gl_account = $13,
+		    cost_center = $14,
+		    raw_data = $15,
+		    status = 'QUEUED',
+		    error_message = NULL,
+		    updated_at = NOW()
+		WHERE id = $1
+	`, req.ID, req.EmployeeID, req.EmployeeName,
+		req.PolicyOrTripType, req.BenefitOrDestination, req.DescriptionOrNotes,
+		nullIfEmpty(req.EffectiveDate), nullIfEmpty(req.PostingDate), req.Currency,
+		req.GrossAmount, req.PaidAmount, req.CIPFlag, req.GLAccount, req.CostCenter,
+		nullIfEmpty(req.RawData))
+	if err != nil {
+		return err
+	}
+	if tag.RowsAffected() == 0 {
+		return ErrNotFound
+	}
+	return nil
+}
+
+// DeleteSingleReimbursementRequest menghapus satu pengajuan invoice dan antrean dokumennya jika belum sukses/sedang diproses SAP.
 func (r *PostgresRepository) DeleteSingleReimbursementRequest(ctx context.Context, id int64) error {
 	if r.Pool == nil {
 		return fmt.Errorf("postgres pool not available")
 	}
 	var txID string
-	_ = r.Pool.QueryRow(ctx, `SELECT transaction_id FROM reimbursement_requests WHERE id = $1`, id).Scan(&txID)
-	_, err := r.Pool.Exec(ctx, `DELETE FROM reimbursement_requests WHERE id = $1`, id)
+	err := r.Pool.QueryRow(ctx, `SELECT transaction_id FROM reimbursement_requests WHERE id = $1`, id).Scan(&txID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return fmt.Errorf("pengajuan invoice tidak ditemukan: %w", ErrNotFound)
+	}
 	if err != nil {
 		return err
 	}
 	if txID != "" {
-		_, _ = r.Pool.Exec(ctx, `DELETE FROM documents WHERE doc_type = $1 AND document_no = $2`, model.DocTypeSupplierInvoice, txID)
+		status, found, stErr := r.GetDocumentStatus(ctx, model.DocTypeSupplierInvoice, txID)
+		if stErr != nil {
+			return stErr
+		}
+		if found && (status == "success" || status == "processing") {
+			return fmt.Errorf("invoice %s sudah %s di SAP sehingga tidak dapat dihapus: %w", txID, status, ErrAlreadyPosted)
+		}
+	}
+	if _, err := r.Pool.Exec(ctx, `DELETE FROM reimbursement_requests WHERE id = $1`, id); err != nil {
+		return err
+	}
+	if txID != "" {
+		_, _ = r.Pool.Exec(ctx, `
+			DELETE FROM documents
+			WHERE doc_type = $1 AND document_no = $2
+			  AND status NOT IN ('success', 'processing')
+			  AND NOT EXISTS (SELECT 1 FROM reimbursement_requests WHERE transaction_id = $2)
+		`, model.DocTypeSupplierInvoice, txID)
 	}
 	return nil
 }
 
-// DeleteUploadBatch menghapus riwayat upload batch, seluruh baris reimbursement_requests, dan antrean documents terkait.
+// DeleteUploadBatch menghapus riwayat upload batch, seluruh baris reimbursement_requests, dan antrean documents terkait
+// bila tidak ada invoice di batch tersebut yang sudah sukses/sedang diproses SAP.
 func (r *PostgresRepository) DeleteUploadBatch(ctx context.Context, batchID int64) error {
 	if r.Pool == nil {
 		return fmt.Errorf("postgres pool not available")
@@ -1799,9 +1884,27 @@ func (r *PostgresRepository) DeleteUploadBatch(ctx context.Context, batchID int6
 	}
 	rows.Close()
 
-	// 2. Hapus dokumen di antrean documents
+	// 2. Tolak hapus jika ada invoice di batch yang sudah success / processing di SAP
 	if len(docNos) > 0 {
-		_, _ = r.Pool.Exec(ctx, `DELETE FROM documents WHERE doc_type = $1 AND document_no = ANY($2)`, model.DocTypeSupplierInvoice, docNos)
+		var lockedNo, lockedStatus string
+		err := r.Pool.QueryRow(ctx, `
+			SELECT document_no, status
+			FROM documents
+			WHERE doc_type = $1 AND flow_type = 'forward'
+			  AND document_no = ANY($2) AND status IN ('success', 'processing')
+			LIMIT 1
+		`, model.DocTypeSupplierInvoice, docNos).Scan(&lockedNo, &lockedStatus)
+		if err == nil {
+			return fmt.Errorf("batch tidak dapat dihapus karena invoice %s sudah %s di SAP: %w", lockedNo, lockedStatus, ErrAlreadyPosted)
+		}
+		if !errors.Is(err, pgx.ErrNoRows) {
+			return err
+		}
+		_, _ = r.Pool.Exec(ctx, `
+			DELETE FROM documents
+			WHERE doc_type = $1 AND document_no = ANY($2)
+			  AND status NOT IN ('success', 'processing')
+		`, model.DocTypeSupplierInvoice, docNos)
 	}
 
 	// 3. Hapus data baris transaksi

@@ -837,3 +837,614 @@ Please check https://pkg.go.dev/github.com/gin-gonic/gin#readme-don-t-trust-all-
 [GIN] 2026/12/01 - 15:27:31 | 200 |     33.7297ms |             ::1 | GET      "/dashboard"
 [GIN] 2026/12/01 - 15:31:29 | 200 |    973.0146ms |             ::1 | POST     "/sync/send"
 [GIN] 2026/12/01 - 15:31:29 | 200 |     54.5447ms |             ::1 | GET      "/dashboard"
+[GIN-debug] [WARNING] Creating an Engine instance with the Logger and Recovery middleware already attached.
+
+[GIN-debug] [WARNING] Running in "debug" mode. Switch to "release" mode in production.
+ - using env:	export GIN_MODE=release
+ - using code:	gin.SetMode(gin.ReleaseMode)
+
+[GIN-debug] GET    /static/*filepath         --> github.com/gin-gonic/gin.(*RouterGroup).createStaticHandler.func1 (4 handlers)
+[GIN-debug] HEAD   /static/*filepath         --> github.com/gin-gonic/gin.(*RouterGroup).createStaticHandler.func1 (4 handlers)
+[GIN-debug] Loaded HTML Templates (22): 
+	- config.html
+	- sidebar.html
+	- uom_mapping.html
+	- users.html
+	- close_period.html
+	- finance.html
+	- scheduler_config.html
+	- vendor_master.html
+	- 
+	- backup_config.html
+	- default_values.html
+	- material_mapping.html
+	- table_api_mapping.html
+	- dashboard.html
+	- exchange_rates.html
+	- gl_mapping.html
+	- login.html
+	- po_outstanding.html
+	- recon_account_mapping.html
+	- sap_endpoints.html
+	- sidebar
+	- bp_group_mapping.html
+
+[GIN-debug] GET    /                         --> middleware-panel/routes.SetupRouter.func2 (4 handlers)
+[GIN-debug] GET    /login                    --> middleware-panel/controllers.(*AuthController).ShowLogin-fm (4 handlers)
+[GIN-debug] POST   /login                    --> middleware-panel/controllers.(*AuthController).ProcessLogin-fm (4 handlers)
+[GIN-debug] GET    /logout                   --> middleware-panel/controllers.(*AuthController).ProcessLogout-fm (4 handlers)
+[GIN-debug] GET    /dashboard                --> middleware-panel/controllers.(*DashboardController).ShowDashboard-fm (5 handlers)
+[GIN-debug] POST   /sync/send                --> middleware-panel/controllers.(*DashboardController).HandleSendToSAP-fm (5 handlers)
+[GIN-debug] POST   /sync/send-bulk           --> middleware-panel/controllers.(*DashboardController).HandleBulkSendToSAP-fm (5 handlers)
+[GIN-debug] POST   /documents/delete         --> middleware-panel/controllers.(*DashboardController).HandleDeleteDocument-fm (5 handlers)
+[GIN-debug] POST   /documents/delete-bulk    --> middleware-panel/controllers.(*DashboardController).HandleBulkDelete-fm (5 handlers)
+[GIN-debug] POST   /documents/clear-all      --> middleware-panel/controllers.(*DashboardController).HandleClearAll-fm (5 handlers)
+[GIN-debug] POST   /api/trigger-push         --> middleware-panel/controllers.(*DashboardController).HandleTriggerPush-fm (5 handlers)
+[GIN-debug] POST   /api/ingest-po            --> middleware-panel/controllers.(*DashboardController).HandleIngestTestPO-fm (5 handlers)
+[GIN-debug] GET    /api/documents/:parent_no/children --> middleware-panel/controllers.(*DashboardController).GetChildrenAPI-fm (5 handlers)
+[GIN-debug] POST   /api/documents/update-payload --> middleware-panel/controllers.(*DashboardController).HandleUpdatePayload-fm (5 handlers)
+[GIN-debug] POST   /api/documents/transform-preview --> middleware-panel/controllers.HandleTransformPreview (5 handlers)
+[GIN-debug] GET    /api/audit-trail          --> middleware-panel/controllers.(*DashboardController).GetAuditTrailAPI-fm (5 handlers)
+[GIN-debug] GET    /config                   --> middleware-panel/controllers.(*AppConfigController).ShowConfig-fm (5 handlers)
+[GIN-debug] POST   /api/config               --> middleware-panel/controllers.(*AppConfigController).SaveConfig-fm (5 handlers)
+[GIN-debug] DELETE /api/config/:key          --> middleware-panel/controllers.(*AppConfigController).DeleteConfig-fm (5 handlers)
+[GIN-debug] GET    /default-values           --> middleware-panel/controllers.(*DefaultValueController).ShowDefaultValues-fm (5 handlers)
+[GIN-debug] POST   /api/default-values       --> middleware-panel/controllers.(*DefaultValueController).HandleSave-fm (5 handlers)
+[GIN-debug] POST   /api/default-values/reset/:key --> middleware-panel/controllers.(*DefaultValueController).HandleReset-fm (5 handlers)
+[GIN-debug] GET    /close-period             --> middleware-panel/controllers.(*ClosePeriodController).ShowClosePeriod-fm (5 handlers)
+[GIN-debug] POST   /api/close-period         --> middleware-panel/controllers.(*ClosePeriodController).HandleSave-fm (5 handlers)
+[GIN-debug] GET    /po-outstanding           --> middleware-panel/controllers.(*POOutstandingController).ShowPage-fm (5 handlers)
+[GIN-debug] GET    /api/po-outstanding/*path --> middleware-panel/controllers.(*POOutstandingController).Proxy-fm (5 handlers)
+[GIN-debug] POST   /api/po-outstanding/*path --> middleware-panel/controllers.(*POOutstandingController).Proxy-fm (5 handlers)
+[GIN-debug] PUT    /api/po-outstanding/*path --> middleware-panel/controllers.(*POOutstandingController).Proxy-fm (5 handlers)
+[GIN-debug] PATCH  /api/po-outstanding/*path --> middleware-panel/controllers.(*POOutstandingController).Proxy-fm (5 handlers)
+[GIN-debug] HEAD   /api/po-outstanding/*path --> middleware-panel/controllers.(*POOutstandingController).Proxy-fm (5 handlers)
+[GIN-debug] OPTIONS /api/po-outstanding/*path --> middleware-panel/controllers.(*POOutstandingController).Proxy-fm (5 handlers)
+[GIN-debug] DELETE /api/po-outstanding/*path --> middleware-panel/controllers.(*POOutstandingController).Proxy-fm (5 handlers)
+[GIN-debug] CONNECT /api/po-outstanding/*path --> middleware-panel/controllers.(*POOutstandingController).Proxy-fm (5 handlers)
+[GIN-debug] TRACE  /api/po-outstanding/*path --> middleware-panel/controllers.(*POOutstandingController).Proxy-fm (5 handlers)
+[GIN-debug] GET    /sap-endpoints            --> middleware-panel/controllers.(*SAPEndpointController).ShowEndpoints-fm (5 handlers)
+[GIN-debug] POST   /api/sap-endpoints        --> middleware-panel/controllers.(*SAPEndpointController).HandleSaveEndpoint-fm (5 handlers)
+[GIN-debug] POST   /api/sap-endpoints/global-base-url --> middleware-panel/controllers.(*SAPEndpointController).HandleUpdateGlobalBaseURL-fm (5 handlers)
+[GIN-debug] POST   /api/sap-endpoints/test   --> middleware-panel/controllers.(*SAPEndpointController).HandleTestHandshake-fm (5 handlers)
+[GIN-debug] POST   /api/sap-endpoints/execute-sandbox --> middleware-panel/controllers.(*SAPEndpointController).HandleExecuteSandbox-fm (5 handlers)
+[GIN-debug] GET    /api/sap/material-document/:doc_no --> middleware-panel/controllers.(*SAPEndpointController).HandleGetMaterialDocument-fm (5 handlers)
+[GIN-debug] DELETE /api/sap-endpoints/:code  --> middleware-panel/controllers.(*SAPEndpointController).HandleDeleteEndpoint-fm (5 handlers)
+[GIN-debug] GET    /exchange-rates           --> middleware-panel/controllers.(*ExchangeRateController).ShowExchangeRates-fm (5 handlers)
+[GIN-debug] POST   /api/exchange-rates/upload --> middleware-panel/controllers.(*ExchangeRateController).HandleUploadJSON-fm (5 handlers)
+[GIN-debug] GET    /api/exchange-rates       --> middleware-panel/controllers.(*ExchangeRateController).GetRatesAPI-fm (5 handlers)
+[GIN-debug] GET    /uom-mapping              --> middleware-panel/controllers.(*UOMMappingController).ShowUOMMappings-fm (5 handlers)
+[GIN-debug] POST   /api/uom-mapping          --> middleware-panel/controllers.(*UOMMappingController).HandleSave-fm (5 handlers)
+[GIN-debug] POST   /api/uom-mapping/toggle/:id --> middleware-panel/controllers.(*UOMMappingController).HandleToggleActive-fm (5 handlers)
+[GIN-debug] DELETE /api/uom-mapping/:id      --> middleware-panel/controllers.(*UOMMappingController).HandleDelete-fm (5 handlers)
+[GIN-debug] GET    /bp-group-mapping         --> middleware-panel/routes.SetupRouter.func3 (4 handlers)
+[GIN-debug] GET    /recon-account-mapping    --> middleware-panel/controllers.(*ReconAccountMappingController).ShowReconAccountMappings-fm (5 handlers)
+[GIN-debug] POST   /api/recon-account-mapping --> middleware-panel/controllers.(*ReconAccountMappingController).HandleSave-fm (5 handlers)
+[GIN-debug] POST   /api/recon-account-mapping/toggle/:id --> middleware-panel/controllers.(*ReconAccountMappingController).HandleToggleActive-fm (5 handlers)
+[GIN-debug] DELETE /api/recon-account-mapping/:id --> middleware-panel/controllers.(*ReconAccountMappingController).HandleDelete-fm (5 handlers)
+[GIN-debug] GET    /material-mapping         --> middleware-panel/controllers.(*MaterialConfigMappingController).ShowMaterialMappings-fm (5 handlers)
+[GIN-debug] POST   /api/material-mapping     --> middleware-panel/controllers.(*MaterialConfigMappingController).HandleSave-fm (5 handlers)
+[GIN-debug] POST   /api/material-mapping/toggle/:id --> middleware-panel/controllers.(*MaterialConfigMappingController).HandleToggleActive-fm (5 handlers)
+[GIN-debug] DELETE /api/material-mapping/:id --> middleware-panel/controllers.(*MaterialConfigMappingController).HandleDelete-fm (5 handlers)
+[GIN-debug] GET    /vendor-master            --> middleware-panel/controllers.(*VendorMasterController).ShowVendorMaster-fm (5 handlers)
+[GIN-debug] GET    /api/vendor-master/:code  --> middleware-panel/controllers.(*VendorMasterController).HandleGetByCode-fm (5 handlers)
+[GIN-debug] POST   /api/vendor-master        --> middleware-panel/controllers.(*VendorMasterController).HandleSave-fm (5 handlers)
+[GIN-debug] POST   /api/vendor-master/toggle/:code --> middleware-panel/controllers.(*VendorMasterController).HandleToggleActive-fm (5 handlers)
+[GIN-debug] DELETE /api/vendor-master/:code  --> middleware-panel/controllers.(*VendorMasterController).HandleDelete-fm (5 handlers)
+[GIN-debug] POST   /api/vendor-master/sync-sap --> middleware-panel/controllers.(*VendorMasterController).HandleSyncSAP-fm (5 handlers)
+[GIN-debug] GET    /scheduler-config         --> middleware-panel/controllers.(*SchedulerController).ShowSchedulerConfig-fm (5 handlers)
+[GIN-debug] POST   /scheduler-config         --> middleware-panel/controllers.(*SchedulerController).UpdateSchedulerConfig-fm (5 handlers)
+[GIN-debug] POST   /scheduler/pull           --> middleware-panel/controllers.(*SchedulerController).ExecutePullNow-fm (5 handlers)
+[GIN-debug] GET    /scheduler/pull           --> middleware-panel/controllers.(*SchedulerController).ExecutePullNow-fm (5 handlers)
+[GIN-debug] POST   /scheduler/toggle         --> middleware-panel/controllers.(*SchedulerController).QuickToggleAutoPull-fm (5 handlers)
+[GIN-debug] GET    /backup-config            --> middleware-panel/controllers.(*BackupScheduleController).ShowConfigPage-fm (5 handlers)
+[GIN-debug] POST   /backup-config/update     --> middleware-panel/controllers.(*BackupScheduleController).UpdateSchedule-fm (5 handlers)
+[GIN-debug] POST   /backup-config/run        --> middleware-panel/controllers.(*BackupScheduleController).HandleBackupNow-fm (5 handlers)
+[GIN-debug] GET    /gl-mapping               --> middleware-panel/controllers.(*GLMappingController).ShowPage-fm (5 handlers)
+[GIN-debug] POST   /api/gl-mapping           --> middleware-panel/controllers.(*GLMappingController).Save-fm (5 handlers)
+[GIN-debug] DELETE /api/gl-mapping/:id       --> middleware-panel/controllers.(*GLMappingController).Delete-fm (5 handlers)
+[GIN-debug] GET    /table-api-mapping        --> middleware-panel/controllers.(*TableAPIMappingController).ShowMappings-fm (5 handlers)
+[GIN-debug] POST   /api/table-mapping        --> middleware-panel/controllers.(*TableAPIMappingController).HandleSaveMapping-fm (5 handlers)
+[GIN-debug] POST   /api/table-mapping/toggle/:id --> middleware-panel/controllers.(*TableAPIMappingController).HandleToggleActive-fm (5 handlers)
+[GIN-debug] DELETE /api/table-mapping/:id    --> middleware-panel/controllers.(*TableAPIMappingController).HandleDeleteMapping-fm (5 handlers)
+[GIN-debug] GET    /finance                  --> middleware-panel/controllers.(*FinanceController).ShowPage-fm (5 handlers)
+[GIN-debug] GET    /api/finance/*path        --> middleware-panel/controllers.(*FinanceController).Proxy-fm (5 handlers)
+[GIN-debug] POST   /api/finance/*path        --> middleware-panel/controllers.(*FinanceController).Proxy-fm (5 handlers)
+[GIN-debug] PUT    /api/finance/*path        --> middleware-panel/controllers.(*FinanceController).Proxy-fm (5 handlers)
+[GIN-debug] PATCH  /api/finance/*path        --> middleware-panel/controllers.(*FinanceController).Proxy-fm (5 handlers)
+[GIN-debug] HEAD   /api/finance/*path        --> middleware-panel/controllers.(*FinanceController).Proxy-fm (5 handlers)
+[GIN-debug] OPTIONS /api/finance/*path        --> middleware-panel/controllers.(*FinanceController).Proxy-fm (5 handlers)
+[GIN-debug] DELETE /api/finance/*path        --> middleware-panel/controllers.(*FinanceController).Proxy-fm (5 handlers)
+[GIN-debug] CONNECT /api/finance/*path        --> middleware-panel/controllers.(*FinanceController).Proxy-fm (5 handlers)
+[GIN-debug] TRACE  /api/finance/*path        --> middleware-panel/controllers.(*FinanceController).Proxy-fm (5 handlers)
+[GIN-debug] GET    /users                    --> middleware-panel/controllers.(*UserController).ShowUsers-fm (5 handlers)
+[GIN-debug] POST   /api/users                --> middleware-panel/controllers.(*UserController).CreateUser-fm (5 handlers)
+[GIN-debug] POST   /api/users/update         --> middleware-panel/controllers.(*UserController).UpdateUser-fm (5 handlers)
+[GIN-debug] POST   /api/users/toggle/:id     --> middleware-panel/controllers.(*UserController).ToggleActive-fm (5 handlers)
+[GIN-debug] DELETE /api/users/:id            --> middleware-panel/controllers.(*UserController).DeleteUser-fm (5 handlers)
+[GIN-debug] [WARNING] You trusted all proxies, this is NOT safe. We recommend you to set a value.
+Please check https://pkg.go.dev/github.com/gin-gonic/gin#readme-don-t-trust-all-proxies for details.
+[GIN-debug] Listening and serving HTTP on :8091
+[GIN-debug] [ERROR] listen tcp :8091: bind: An attempt was made to access a socket in a way forbidden by its access permissions.
+[GIN-debug] [WARNING] Creating an Engine instance with the Logger and Recovery middleware already attached.
+
+[GIN-debug] [WARNING] Running in "debug" mode. Switch to "release" mode in production.
+ - using env:	export GIN_MODE=release
+ - using code:	gin.SetMode(gin.ReleaseMode)
+
+[GIN-debug] GET    /static/*filepath         --> github.com/gin-gonic/gin.(*RouterGroup).createStaticHandler.func1 (4 handlers)
+[GIN-debug] HEAD   /static/*filepath         --> github.com/gin-gonic/gin.(*RouterGroup).createStaticHandler.func1 (4 handlers)
+[GIN-debug] Loaded HTML Templates (22): 
+	- default_values.html
+	- exchange_rates.html
+	- gl_mapping.html
+	- login.html
+	- config.html
+	- dashboard.html
+	- material_mapping.html
+	- po_outstanding.html
+	- recon_account_mapping.html
+	- sap_endpoints.html
+	- uom_mapping.html
+	- 
+	- bp_group_mapping.html
+	- close_period.html
+	- table_api_mapping.html
+	- users.html
+	- backup_config.html
+	- finance.html
+	- scheduler_config.html
+	- sidebar.html
+	- sidebar
+	- vendor_master.html
+
+[GIN-debug] GET    /                         --> middleware-panel/routes.SetupRouter.func2 (4 handlers)
+[GIN-debug] GET    /login                    --> middleware-panel/controllers.(*AuthController).ShowLogin-fm (4 handlers)
+[GIN-debug] POST   /login                    --> middleware-panel/controllers.(*AuthController).ProcessLogin-fm (4 handlers)
+[GIN-debug] GET    /logout                   --> middleware-panel/controllers.(*AuthController).ProcessLogout-fm (4 handlers)
+[GIN-debug] GET    /dashboard                --> middleware-panel/controllers.(*DashboardController).ShowDashboard-fm (5 handlers)
+[GIN-debug] POST   /sync/send                --> middleware-panel/controllers.(*DashboardController).HandleSendToSAP-fm (5 handlers)
+[GIN-debug] POST   /sync/send-bulk           --> middleware-panel/controllers.(*DashboardController).HandleBulkSendToSAP-fm (5 handlers)
+[GIN-debug] POST   /documents/delete         --> middleware-panel/controllers.(*DashboardController).HandleDeleteDocument-fm (5 handlers)
+[GIN-debug] POST   /documents/delete-bulk    --> middleware-panel/controllers.(*DashboardController).HandleBulkDelete-fm (5 handlers)
+[GIN-debug] POST   /documents/clear-all      --> middleware-panel/controllers.(*DashboardController).HandleClearAll-fm (5 handlers)
+[GIN-debug] POST   /api/trigger-push         --> middleware-panel/controllers.(*DashboardController).HandleTriggerPush-fm (5 handlers)
+[GIN-debug] POST   /api/ingest-po            --> middleware-panel/controllers.(*DashboardController).HandleIngestTestPO-fm (5 handlers)
+[GIN-debug] GET    /api/documents/:parent_no/children --> middleware-panel/controllers.(*DashboardController).GetChildrenAPI-fm (5 handlers)
+[GIN-debug] POST   /api/documents/update-payload --> middleware-panel/controllers.(*DashboardController).HandleUpdatePayload-fm (5 handlers)
+[GIN-debug] POST   /api/documents/transform-preview --> middleware-panel/controllers.HandleTransformPreview (5 handlers)
+[GIN-debug] GET    /api/audit-trail          --> middleware-panel/controllers.(*DashboardController).GetAuditTrailAPI-fm (5 handlers)
+[GIN-debug] GET    /config                   --> middleware-panel/controllers.(*AppConfigController).ShowConfig-fm (5 handlers)
+[GIN-debug] POST   /api/config               --> middleware-panel/controllers.(*AppConfigController).SaveConfig-fm (5 handlers)
+[GIN-debug] DELETE /api/config/:key          --> middleware-panel/controllers.(*AppConfigController).DeleteConfig-fm (5 handlers)
+[GIN-debug] GET    /default-values           --> middleware-panel/controllers.(*DefaultValueController).ShowDefaultValues-fm (5 handlers)
+[GIN-debug] POST   /api/default-values       --> middleware-panel/controllers.(*DefaultValueController).HandleSave-fm (5 handlers)
+[GIN-debug] POST   /api/default-values/reset/:key --> middleware-panel/controllers.(*DefaultValueController).HandleReset-fm (5 handlers)
+[GIN-debug] GET    /close-period             --> middleware-panel/controllers.(*ClosePeriodController).ShowClosePeriod-fm (5 handlers)
+[GIN-debug] POST   /api/close-period         --> middleware-panel/controllers.(*ClosePeriodController).HandleSave-fm (5 handlers)
+[GIN-debug] GET    /po-outstanding           --> middleware-panel/controllers.(*POOutstandingController).ShowPage-fm (5 handlers)
+[GIN-debug] GET    /api/po-outstanding/*path --> middleware-panel/controllers.(*POOutstandingController).Proxy-fm (5 handlers)
+[GIN-debug] POST   /api/po-outstanding/*path --> middleware-panel/controllers.(*POOutstandingController).Proxy-fm (5 handlers)
+[GIN-debug] PUT    /api/po-outstanding/*path --> middleware-panel/controllers.(*POOutstandingController).Proxy-fm (5 handlers)
+[GIN-debug] PATCH  /api/po-outstanding/*path --> middleware-panel/controllers.(*POOutstandingController).Proxy-fm (5 handlers)
+[GIN-debug] HEAD   /api/po-outstanding/*path --> middleware-panel/controllers.(*POOutstandingController).Proxy-fm (5 handlers)
+[GIN-debug] OPTIONS /api/po-outstanding/*path --> middleware-panel/controllers.(*POOutstandingController).Proxy-fm (5 handlers)
+[GIN-debug] DELETE /api/po-outstanding/*path --> middleware-panel/controllers.(*POOutstandingController).Proxy-fm (5 handlers)
+[GIN-debug] CONNECT /api/po-outstanding/*path --> middleware-panel/controllers.(*POOutstandingController).Proxy-fm (5 handlers)
+[GIN-debug] TRACE  /api/po-outstanding/*path --> middleware-panel/controllers.(*POOutstandingController).Proxy-fm (5 handlers)
+[GIN-debug] GET    /sap-endpoints            --> middleware-panel/controllers.(*SAPEndpointController).ShowEndpoints-fm (5 handlers)
+[GIN-debug] POST   /api/sap-endpoints        --> middleware-panel/controllers.(*SAPEndpointController).HandleSaveEndpoint-fm (5 handlers)
+[GIN-debug] POST   /api/sap-endpoints/global-base-url --> middleware-panel/controllers.(*SAPEndpointController).HandleUpdateGlobalBaseURL-fm (5 handlers)
+[GIN-debug] POST   /api/sap-endpoints/test   --> middleware-panel/controllers.(*SAPEndpointController).HandleTestHandshake-fm (5 handlers)
+[GIN-debug] POST   /api/sap-endpoints/execute-sandbox --> middleware-panel/controllers.(*SAPEndpointController).HandleExecuteSandbox-fm (5 handlers)
+[GIN-debug] GET    /api/sap/material-document/:doc_no --> middleware-panel/controllers.(*SAPEndpointController).HandleGetMaterialDocument-fm (5 handlers)
+[GIN-debug] DELETE /api/sap-endpoints/:code  --> middleware-panel/controllers.(*SAPEndpointController).HandleDeleteEndpoint-fm (5 handlers)
+[GIN-debug] GET    /exchange-rates           --> middleware-panel/controllers.(*ExchangeRateController).ShowExchangeRates-fm (5 handlers)
+[GIN-debug] POST   /api/exchange-rates/upload --> middleware-panel/controllers.(*ExchangeRateController).HandleUploadJSON-fm (5 handlers)
+[GIN-debug] GET    /api/exchange-rates       --> middleware-panel/controllers.(*ExchangeRateController).GetRatesAPI-fm (5 handlers)
+[GIN-debug] GET    /uom-mapping              --> middleware-panel/controllers.(*UOMMappingController).ShowUOMMappings-fm (5 handlers)
+[GIN-debug] POST   /api/uom-mapping          --> middleware-panel/controllers.(*UOMMappingController).HandleSave-fm (5 handlers)
+[GIN-debug] POST   /api/uom-mapping/toggle/:id --> middleware-panel/controllers.(*UOMMappingController).HandleToggleActive-fm (5 handlers)
+[GIN-debug] DELETE /api/uom-mapping/:id      --> middleware-panel/controllers.(*UOMMappingController).HandleDelete-fm (5 handlers)
+[GIN-debug] GET    /bp-group-mapping         --> middleware-panel/routes.SetupRouter.func3 (4 handlers)
+[GIN-debug] GET    /recon-account-mapping    --> middleware-panel/controllers.(*ReconAccountMappingController).ShowReconAccountMappings-fm (5 handlers)
+[GIN-debug] POST   /api/recon-account-mapping --> middleware-panel/controllers.(*ReconAccountMappingController).HandleSave-fm (5 handlers)
+[GIN-debug] POST   /api/recon-account-mapping/toggle/:id --> middleware-panel/controllers.(*ReconAccountMappingController).HandleToggleActive-fm (5 handlers)
+[GIN-debug] DELETE /api/recon-account-mapping/:id --> middleware-panel/controllers.(*ReconAccountMappingController).HandleDelete-fm (5 handlers)
+[GIN-debug] GET    /material-mapping         --> middleware-panel/controllers.(*MaterialConfigMappingController).ShowMaterialMappings-fm (5 handlers)
+[GIN-debug] POST   /api/material-mapping     --> middleware-panel/controllers.(*MaterialConfigMappingController).HandleSave-fm (5 handlers)
+[GIN-debug] POST   /api/material-mapping/toggle/:id --> middleware-panel/controllers.(*MaterialConfigMappingController).HandleToggleActive-fm (5 handlers)
+[GIN-debug] DELETE /api/material-mapping/:id --> middleware-panel/controllers.(*MaterialConfigMappingController).HandleDelete-fm (5 handlers)
+[GIN-debug] GET    /vendor-master            --> middleware-panel/controllers.(*VendorMasterController).ShowVendorMaster-fm (5 handlers)
+[GIN-debug] GET    /api/vendor-master/:code  --> middleware-panel/controllers.(*VendorMasterController).HandleGetByCode-fm (5 handlers)
+[GIN-debug] POST   /api/vendor-master        --> middleware-panel/controllers.(*VendorMasterController).HandleSave-fm (5 handlers)
+[GIN-debug] POST   /api/vendor-master/toggle/:code --> middleware-panel/controllers.(*VendorMasterController).HandleToggleActive-fm (5 handlers)
+[GIN-debug] DELETE /api/vendor-master/:code  --> middleware-panel/controllers.(*VendorMasterController).HandleDelete-fm (5 handlers)
+[GIN-debug] POST   /api/vendor-master/sync-sap --> middleware-panel/controllers.(*VendorMasterController).HandleSyncSAP-fm (5 handlers)
+[GIN-debug] GET    /scheduler-config         --> middleware-panel/controllers.(*SchedulerController).ShowSchedulerConfig-fm (5 handlers)
+[GIN-debug] POST   /scheduler-config         --> middleware-panel/controllers.(*SchedulerController).UpdateSchedulerConfig-fm (5 handlers)
+[GIN-debug] POST   /scheduler/pull           --> middleware-panel/controllers.(*SchedulerController).ExecutePullNow-fm (5 handlers)
+[GIN-debug] GET    /scheduler/pull           --> middleware-panel/controllers.(*SchedulerController).ExecutePullNow-fm (5 handlers)
+[GIN-debug] POST   /scheduler/toggle         --> middleware-panel/controllers.(*SchedulerController).QuickToggleAutoPull-fm (5 handlers)
+[GIN-debug] GET    /backup-config            --> middleware-panel/controllers.(*BackupScheduleController).ShowConfigPage-fm (5 handlers)
+[GIN-debug] POST   /backup-config/update     --> middleware-panel/controllers.(*BackupScheduleController).UpdateSchedule-fm (5 handlers)
+[GIN-debug] POST   /backup-config/run        --> middleware-panel/controllers.(*BackupScheduleController).HandleBackupNow-fm (5 handlers)
+[GIN-debug] GET    /gl-mapping               --> middleware-panel/controllers.(*GLMappingController).ShowPage-fm (5 handlers)
+[GIN-debug] POST   /api/gl-mapping           --> middleware-panel/controllers.(*GLMappingController).Save-fm (5 handlers)
+[GIN-debug] DELETE /api/gl-mapping/:id       --> middleware-panel/controllers.(*GLMappingController).Delete-fm (5 handlers)
+[GIN-debug] GET    /table-api-mapping        --> middleware-panel/controllers.(*TableAPIMappingController).ShowMappings-fm (5 handlers)
+[GIN-debug] POST   /api/table-mapping        --> middleware-panel/controllers.(*TableAPIMappingController).HandleSaveMapping-fm (5 handlers)
+[GIN-debug] POST   /api/table-mapping/toggle/:id --> middleware-panel/controllers.(*TableAPIMappingController).HandleToggleActive-fm (5 handlers)
+[GIN-debug] DELETE /api/table-mapping/:id    --> middleware-panel/controllers.(*TableAPIMappingController).HandleDeleteMapping-fm (5 handlers)
+[GIN-debug] GET    /finance                  --> middleware-panel/controllers.(*FinanceController).ShowPage-fm (5 handlers)
+[GIN-debug] GET    /api/finance/*path        --> middleware-panel/controllers.(*FinanceController).Proxy-fm (5 handlers)
+[GIN-debug] POST   /api/finance/*path        --> middleware-panel/controllers.(*FinanceController).Proxy-fm (5 handlers)
+[GIN-debug] PUT    /api/finance/*path        --> middleware-panel/controllers.(*FinanceController).Proxy-fm (5 handlers)
+[GIN-debug] PATCH  /api/finance/*path        --> middleware-panel/controllers.(*FinanceController).Proxy-fm (5 handlers)
+[GIN-debug] HEAD   /api/finance/*path        --> middleware-panel/controllers.(*FinanceController).Proxy-fm (5 handlers)
+[GIN-debug] OPTIONS /api/finance/*path        --> middleware-panel/controllers.(*FinanceController).Proxy-fm (5 handlers)
+[GIN-debug] DELETE /api/finance/*path        --> middleware-panel/controllers.(*FinanceController).Proxy-fm (5 handlers)
+[GIN-debug] CONNECT /api/finance/*path        --> middleware-panel/controllers.(*FinanceController).Proxy-fm (5 handlers)
+[GIN-debug] TRACE  /api/finance/*path        --> middleware-panel/controllers.(*FinanceController).Proxy-fm (5 handlers)
+[GIN-debug] GET    /users                    --> middleware-panel/controllers.(*UserController).ShowUsers-fm (5 handlers)
+[GIN-debug] POST   /api/users                --> middleware-panel/controllers.(*UserController).CreateUser-fm (5 handlers)
+[GIN-debug] POST   /api/users/update         --> middleware-panel/controllers.(*UserController).UpdateUser-fm (5 handlers)
+[GIN-debug] POST   /api/users/toggle/:id     --> middleware-panel/controllers.(*UserController).ToggleActive-fm (5 handlers)
+[GIN-debug] DELETE /api/users/:id            --> middleware-panel/controllers.(*UserController).DeleteUser-fm (5 handlers)
+[GIN-debug] [WARNING] You trusted all proxies, this is NOT safe. We recommend you to set a value.
+Please check https://pkg.go.dev/github.com/gin-gonic/gin#readme-don-t-trust-all-proxies for details.
+[GIN-debug] Listening and serving HTTP on :8091
+[GIN-debug] [ERROR] listen tcp :8091: bind: An attempt was made to access a socket in a way forbidden by its access permissions.
+[GIN-debug] [WARNING] Creating an Engine instance with the Logger and Recovery middleware already attached.
+
+[GIN-debug] [WARNING] Running in "debug" mode. Switch to "release" mode in production.
+ - using env:	export GIN_MODE=release
+ - using code:	gin.SetMode(gin.ReleaseMode)
+
+[GIN-debug] GET    /static/*filepath         --> github.com/gin-gonic/gin.(*RouterGroup).createStaticHandler.func1 (4 handlers)
+[GIN-debug] HEAD   /static/*filepath         --> github.com/gin-gonic/gin.(*RouterGroup).createStaticHandler.func1 (4 handlers)
+[GIN-debug] Loaded HTML Templates (22): 
+	- 
+	- backup_config.html
+	- default_values.html
+	- finance.html
+	- table_api_mapping.html
+	- users.html
+	- bp_group_mapping.html
+	- config.html
+	- dashboard.html
+	- gl_mapping.html
+	- login.html
+	- material_mapping.html
+	- sidebar
+	- vendor_master.html
+	- close_period.html
+	- exchange_rates.html
+	- po_outstanding.html
+	- scheduler_config.html
+	- recon_account_mapping.html
+	- sap_endpoints.html
+	- sidebar.html
+	- uom_mapping.html
+
+[GIN-debug] GET    /                         --> middleware-panel/routes.SetupRouter.func2 (4 handlers)
+[GIN-debug] GET    /login                    --> middleware-panel/controllers.(*AuthController).ShowLogin-fm (4 handlers)
+[GIN-debug] POST   /login                    --> middleware-panel/controllers.(*AuthController).ProcessLogin-fm (4 handlers)
+[GIN-debug] GET    /logout                   --> middleware-panel/controllers.(*AuthController).ProcessLogout-fm (4 handlers)
+[GIN-debug] GET    /dashboard                --> middleware-panel/controllers.(*DashboardController).ShowDashboard-fm (5 handlers)
+[GIN-debug] POST   /sync/send                --> middleware-panel/controllers.(*DashboardController).HandleSendToSAP-fm (5 handlers)
+[GIN-debug] POST   /sync/send-bulk           --> middleware-panel/controllers.(*DashboardController).HandleBulkSendToSAP-fm (5 handlers)
+[GIN-debug] POST   /documents/delete         --> middleware-panel/controllers.(*DashboardController).HandleDeleteDocument-fm (5 handlers)
+[GIN-debug] POST   /documents/delete-bulk    --> middleware-panel/controllers.(*DashboardController).HandleBulkDelete-fm (5 handlers)
+[GIN-debug] POST   /documents/clear-all      --> middleware-panel/controllers.(*DashboardController).HandleClearAll-fm (5 handlers)
+[GIN-debug] POST   /api/trigger-push         --> middleware-panel/controllers.(*DashboardController).HandleTriggerPush-fm (5 handlers)
+[GIN-debug] POST   /api/ingest-po            --> middleware-panel/controllers.(*DashboardController).HandleIngestTestPO-fm (5 handlers)
+[GIN-debug] GET    /api/documents/:parent_no/children --> middleware-panel/controllers.(*DashboardController).GetChildrenAPI-fm (5 handlers)
+[GIN-debug] POST   /api/documents/update-payload --> middleware-panel/controllers.(*DashboardController).HandleUpdatePayload-fm (5 handlers)
+[GIN-debug] POST   /api/documents/transform-preview --> middleware-panel/controllers.HandleTransformPreview (5 handlers)
+[GIN-debug] GET    /api/audit-trail          --> middleware-panel/controllers.(*DashboardController).GetAuditTrailAPI-fm (5 handlers)
+[GIN-debug] GET    /config                   --> middleware-panel/controllers.(*AppConfigController).ShowConfig-fm (5 handlers)
+[GIN-debug] POST   /api/config               --> middleware-panel/controllers.(*AppConfigController).SaveConfig-fm (5 handlers)
+[GIN-debug] DELETE /api/config/:key          --> middleware-panel/controllers.(*AppConfigController).DeleteConfig-fm (5 handlers)
+[GIN-debug] GET    /default-values           --> middleware-panel/controllers.(*DefaultValueController).ShowDefaultValues-fm (5 handlers)
+[GIN-debug] POST   /api/default-values       --> middleware-panel/controllers.(*DefaultValueController).HandleSave-fm (5 handlers)
+[GIN-debug] POST   /api/default-values/reset/:key --> middleware-panel/controllers.(*DefaultValueController).HandleReset-fm (5 handlers)
+[GIN-debug] GET    /close-period             --> middleware-panel/controllers.(*ClosePeriodController).ShowClosePeriod-fm (5 handlers)
+[GIN-debug] POST   /api/close-period         --> middleware-panel/controllers.(*ClosePeriodController).HandleSave-fm (5 handlers)
+[GIN-debug] GET    /po-outstanding           --> middleware-panel/controllers.(*POOutstandingController).ShowPage-fm (5 handlers)
+[GIN-debug] GET    /api/po-outstanding/*path --> middleware-panel/controllers.(*POOutstandingController).Proxy-fm (5 handlers)
+[GIN-debug] POST   /api/po-outstanding/*path --> middleware-panel/controllers.(*POOutstandingController).Proxy-fm (5 handlers)
+[GIN-debug] PUT    /api/po-outstanding/*path --> middleware-panel/controllers.(*POOutstandingController).Proxy-fm (5 handlers)
+[GIN-debug] PATCH  /api/po-outstanding/*path --> middleware-panel/controllers.(*POOutstandingController).Proxy-fm (5 handlers)
+[GIN-debug] HEAD   /api/po-outstanding/*path --> middleware-panel/controllers.(*POOutstandingController).Proxy-fm (5 handlers)
+[GIN-debug] OPTIONS /api/po-outstanding/*path --> middleware-panel/controllers.(*POOutstandingController).Proxy-fm (5 handlers)
+[GIN-debug] DELETE /api/po-outstanding/*path --> middleware-panel/controllers.(*POOutstandingController).Proxy-fm (5 handlers)
+[GIN-debug] CONNECT /api/po-outstanding/*path --> middleware-panel/controllers.(*POOutstandingController).Proxy-fm (5 handlers)
+[GIN-debug] TRACE  /api/po-outstanding/*path --> middleware-panel/controllers.(*POOutstandingController).Proxy-fm (5 handlers)
+[GIN-debug] GET    /sap-endpoints            --> middleware-panel/controllers.(*SAPEndpointController).ShowEndpoints-fm (5 handlers)
+[GIN-debug] POST   /api/sap-endpoints        --> middleware-panel/controllers.(*SAPEndpointController).HandleSaveEndpoint-fm (5 handlers)
+[GIN-debug] POST   /api/sap-endpoints/global-base-url --> middleware-panel/controllers.(*SAPEndpointController).HandleUpdateGlobalBaseURL-fm (5 handlers)
+[GIN-debug] POST   /api/sap-endpoints/test   --> middleware-panel/controllers.(*SAPEndpointController).HandleTestHandshake-fm (5 handlers)
+[GIN-debug] POST   /api/sap-endpoints/execute-sandbox --> middleware-panel/controllers.(*SAPEndpointController).HandleExecuteSandbox-fm (5 handlers)
+[GIN-debug] GET    /api/sap/material-document/:doc_no --> middleware-panel/controllers.(*SAPEndpointController).HandleGetMaterialDocument-fm (5 handlers)
+[GIN-debug] DELETE /api/sap-endpoints/:code  --> middleware-panel/controllers.(*SAPEndpointController).HandleDeleteEndpoint-fm (5 handlers)
+[GIN-debug] GET    /exchange-rates           --> middleware-panel/controllers.(*ExchangeRateController).ShowExchangeRates-fm (5 handlers)
+[GIN-debug] POST   /api/exchange-rates/upload --> middleware-panel/controllers.(*ExchangeRateController).HandleUploadJSON-fm (5 handlers)
+[GIN-debug] GET    /api/exchange-rates       --> middleware-panel/controllers.(*ExchangeRateController).GetRatesAPI-fm (5 handlers)
+[GIN-debug] GET    /uom-mapping              --> middleware-panel/controllers.(*UOMMappingController).ShowUOMMappings-fm (5 handlers)
+[GIN-debug] POST   /api/uom-mapping          --> middleware-panel/controllers.(*UOMMappingController).HandleSave-fm (5 handlers)
+[GIN-debug] POST   /api/uom-mapping/toggle/:id --> middleware-panel/controllers.(*UOMMappingController).HandleToggleActive-fm (5 handlers)
+[GIN-debug] DELETE /api/uom-mapping/:id      --> middleware-panel/controllers.(*UOMMappingController).HandleDelete-fm (5 handlers)
+[GIN-debug] GET    /bp-group-mapping         --> middleware-panel/routes.SetupRouter.func3 (4 handlers)
+[GIN-debug] GET    /recon-account-mapping    --> middleware-panel/controllers.(*ReconAccountMappingController).ShowReconAccountMappings-fm (5 handlers)
+[GIN-debug] POST   /api/recon-account-mapping --> middleware-panel/controllers.(*ReconAccountMappingController).HandleSave-fm (5 handlers)
+[GIN-debug] POST   /api/recon-account-mapping/toggle/:id --> middleware-panel/controllers.(*ReconAccountMappingController).HandleToggleActive-fm (5 handlers)
+[GIN-debug] DELETE /api/recon-account-mapping/:id --> middleware-panel/controllers.(*ReconAccountMappingController).HandleDelete-fm (5 handlers)
+[GIN-debug] GET    /material-mapping         --> middleware-panel/controllers.(*MaterialConfigMappingController).ShowMaterialMappings-fm (5 handlers)
+[GIN-debug] POST   /api/material-mapping     --> middleware-panel/controllers.(*MaterialConfigMappingController).HandleSave-fm (5 handlers)
+[GIN-debug] POST   /api/material-mapping/toggle/:id --> middleware-panel/controllers.(*MaterialConfigMappingController).HandleToggleActive-fm (5 handlers)
+[GIN-debug] DELETE /api/material-mapping/:id --> middleware-panel/controllers.(*MaterialConfigMappingController).HandleDelete-fm (5 handlers)
+[GIN-debug] GET    /vendor-master            --> middleware-panel/controllers.(*VendorMasterController).ShowVendorMaster-fm (5 handlers)
+[GIN-debug] GET    /api/vendor-master/:code  --> middleware-panel/controllers.(*VendorMasterController).HandleGetByCode-fm (5 handlers)
+[GIN-debug] POST   /api/vendor-master        --> middleware-panel/controllers.(*VendorMasterController).HandleSave-fm (5 handlers)
+[GIN-debug] POST   /api/vendor-master/toggle/:code --> middleware-panel/controllers.(*VendorMasterController).HandleToggleActive-fm (5 handlers)
+[GIN-debug] DELETE /api/vendor-master/:code  --> middleware-panel/controllers.(*VendorMasterController).HandleDelete-fm (5 handlers)
+[GIN-debug] POST   /api/vendor-master/sync-sap --> middleware-panel/controllers.(*VendorMasterController).HandleSyncSAP-fm (5 handlers)
+[GIN-debug] GET    /scheduler-config         --> middleware-panel/controllers.(*SchedulerController).ShowSchedulerConfig-fm (5 handlers)
+[GIN-debug] POST   /scheduler-config         --> middleware-panel/controllers.(*SchedulerController).UpdateSchedulerConfig-fm (5 handlers)
+[GIN-debug] POST   /scheduler/pull           --> middleware-panel/controllers.(*SchedulerController).ExecutePullNow-fm (5 handlers)
+[GIN-debug] GET    /scheduler/pull           --> middleware-panel/controllers.(*SchedulerController).ExecutePullNow-fm (5 handlers)
+[GIN-debug] POST   /scheduler/toggle         --> middleware-panel/controllers.(*SchedulerController).QuickToggleAutoPull-fm (5 handlers)
+[GIN-debug] GET    /backup-config            --> middleware-panel/controllers.(*BackupScheduleController).ShowConfigPage-fm (5 handlers)
+[GIN-debug] POST   /backup-config/update     --> middleware-panel/controllers.(*BackupScheduleController).UpdateSchedule-fm (5 handlers)
+[GIN-debug] POST   /backup-config/run        --> middleware-panel/controllers.(*BackupScheduleController).HandleBackupNow-fm (5 handlers)
+[GIN-debug] GET    /gl-mapping               --> middleware-panel/controllers.(*GLMappingController).ShowPage-fm (5 handlers)
+[GIN-debug] POST   /api/gl-mapping           --> middleware-panel/controllers.(*GLMappingController).Save-fm (5 handlers)
+[GIN-debug] DELETE /api/gl-mapping/:id       --> middleware-panel/controllers.(*GLMappingController).Delete-fm (5 handlers)
+[GIN-debug] GET    /table-api-mapping        --> middleware-panel/controllers.(*TableAPIMappingController).ShowMappings-fm (5 handlers)
+[GIN-debug] POST   /api/table-mapping        --> middleware-panel/controllers.(*TableAPIMappingController).HandleSaveMapping-fm (5 handlers)
+[GIN-debug] POST   /api/table-mapping/toggle/:id --> middleware-panel/controllers.(*TableAPIMappingController).HandleToggleActive-fm (5 handlers)
+[GIN-debug] DELETE /api/table-mapping/:id    --> middleware-panel/controllers.(*TableAPIMappingController).HandleDeleteMapping-fm (5 handlers)
+[GIN-debug] GET    /finance                  --> middleware-panel/controllers.(*FinanceController).ShowPage-fm (5 handlers)
+[GIN-debug] GET    /api/finance/*path        --> middleware-panel/controllers.(*FinanceController).Proxy-fm (5 handlers)
+[GIN-debug] POST   /api/finance/*path        --> middleware-panel/controllers.(*FinanceController).Proxy-fm (5 handlers)
+[GIN-debug] PUT    /api/finance/*path        --> middleware-panel/controllers.(*FinanceController).Proxy-fm (5 handlers)
+[GIN-debug] PATCH  /api/finance/*path        --> middleware-panel/controllers.(*FinanceController).Proxy-fm (5 handlers)
+[GIN-debug] HEAD   /api/finance/*path        --> middleware-panel/controllers.(*FinanceController).Proxy-fm (5 handlers)
+[GIN-debug] OPTIONS /api/finance/*path        --> middleware-panel/controllers.(*FinanceController).Proxy-fm (5 handlers)
+[GIN-debug] DELETE /api/finance/*path        --> middleware-panel/controllers.(*FinanceController).Proxy-fm (5 handlers)
+[GIN-debug] CONNECT /api/finance/*path        --> middleware-panel/controllers.(*FinanceController).Proxy-fm (5 handlers)
+[GIN-debug] TRACE  /api/finance/*path        --> middleware-panel/controllers.(*FinanceController).Proxy-fm (5 handlers)
+[GIN-debug] GET    /users                    --> middleware-panel/controllers.(*UserController).ShowUsers-fm (5 handlers)
+[GIN-debug] POST   /api/users                --> middleware-panel/controllers.(*UserController).CreateUser-fm (5 handlers)
+[GIN-debug] POST   /api/users/update         --> middleware-panel/controllers.(*UserController).UpdateUser-fm (5 handlers)
+[GIN-debug] POST   /api/users/toggle/:id     --> middleware-panel/controllers.(*UserController).ToggleActive-fm (5 handlers)
+[GIN-debug] DELETE /api/users/:id            --> middleware-panel/controllers.(*UserController).DeleteUser-fm (5 handlers)
+[GIN-debug] [WARNING] You trusted all proxies, this is NOT safe. We recommend you to set a value.
+Please check https://pkg.go.dev/github.com/gin-gonic/gin#readme-don-t-trust-all-proxies for details.
+[GIN-debug] Listening and serving HTTP on :8091
+[GIN] 2026/12/01 - 20:15:02 | 302 |       522.2µs |             ::1 | GET      "/"
+[GIN] 2026/12/01 - 20:15:02 | 200 |     32.0088ms |             ::1 | GET      "/login"
+[GIN] 2026/12/01 - 20:15:07 | 200 |     76.1865ms |             ::1 | POST     "/login"
+[GIN] 2026/12/01 - 20:15:08 | 200 |     49.6206ms |             ::1 | GET      "/dashboard"
+[GIN] 2026/12/01 - 20:15:11 | 200 |     16.3328ms |             ::1 | GET      "/finance"
+[GIN] 2026/12/01 - 20:15:11 | 200 |     64.9848ms |             ::1 | GET      "/api/finance/budget/masters"
+[GIN] 2026/12/01 - 20:15:11 | 200 |       2.809ms |             ::1 | GET      "/api/finance/budget/locks?limit=200"
+[GIN] 2026/12/01 - 20:15:13 | 200 |      2.8805ms |             ::1 | GET      "/api/finance/journal-entries"
+[GIN] 2026/12/01 - 20:15:18 | 200 |     40.7411ms |             ::1 | GET      "/api/finance/gl-line-items?category=&from=&to=&q="
+[GIN] 2026/12/01 - 20:15:23 | 200 |      2.4051ms |             ::1 | GET      "/api/finance/journal-entries"
+[GIN] 2026/12/01 - 20:15:28 | 200 |      6.6764ms |             ::1 | GET      "/api/finance/gl-line-items?category=&from=&to=&q="
+[GIN] 2026/12/01 - 20:15:30 | 200 |       4.791ms |             ::1 | GET      "/api/finance/payment-proposals?q="
+[GIN] 2026/12/01 - 20:15:43 | 200 |     12.5572ms |             ::1 | GET      "/api/finance/exchange-rates/kmk-list"
+[GIN] 2026/12/01 - 20:15:43 | 200 |     18.9077ms |             ::1 | GET      "/api/finance/exchange-rates/allowed-currencies"
+[GIN] 2026/12/01 - 20:15:43 | 200 |     50.1155ms |             ::1 | GET      "/api/finance/exchange-rates/documents?limit=200"
+[GIN] 2026/12/01 - 20:15:53 | 200 |     21.4318ms |             ::1 | GET      "/api/finance/supplier-invoices"
+[GIN] 2026/12/01 - 20:15:53 | 200 |      5.4654ms |             ::1 | GET      "/api/finance/reimbursement-mappings"
+[GIN] 2026/12/01 - 20:18:59 | 422 |     22.6261ms |             ::1 | POST     "/api/finance/supplier-invoices/upload"
+[GIN] 2026/12/01 - 20:18:59 | 200 |      4.0419ms |             ::1 | GET      "/api/finance/supplier-invoices"
+[GIN] 2026/12/01 - 20:18:59 | 200 |      2.0833ms |             ::1 | GET      "/api/finance/reimbursement-mappings"
+[GIN] 2026/12/01 - 20:19:36 | 200 |     41.6088ms |             ::1 | GET      "/finance"
+[GIN] 2026/12/01 - 20:19:36 | 200 |      3.4332ms |             ::1 | GET      "/api/finance/budget/masters"
+[GIN] 2026/12/01 - 20:19:36 | 200 |      3.0619ms |             ::1 | GET      "/api/finance/budget/locks?limit=200"
+[GIN] 2026/12/01 - 20:19:38 | 200 |      3.3014ms |             ::1 | GET      "/api/finance/payment-proposals?q="
+[GIN] 2026/12/01 - 20:19:40 | 200 |      3.6506ms |             ::1 | GET      "/api/finance/supplier-invoices"
+[GIN] 2026/12/01 - 20:19:40 | 200 |      2.7979ms |             ::1 | GET      "/api/finance/reimbursement-mappings"
+[GIN] 2026/12/01 - 20:19:43 | 200 |      2.3859ms |             ::1 | GET      "/api/finance/supplier-invoices?batch_id=10"
+[GIN] 2026/12/01 - 20:19:43 | 200 |      5.2976ms |             ::1 | GET      "/api/finance/reimbursement-mappings"
+[GIN] 2026/12/01 - 20:19:51 | 200 |     11.3484ms |             ::1 | DELETE   "/api/finance/supplier-invoices/batches/10"
+[GIN] 2026/12/01 - 20:19:51 | 200 |      3.5151ms |             ::1 | GET      "/api/finance/supplier-invoices"
+[GIN] 2026/12/01 - 20:19:51 | 200 |      4.0343ms |             ::1 | GET      "/api/finance/reimbursement-mappings"
+[GIN] 2026/12/01 - 20:20:11 | 202 |      36.205ms |             ::1 | POST     "/api/finance/supplier-invoices/upload"
+[GIN] 2026/12/01 - 20:20:11 | 200 |      1.7553ms |             ::1 | GET      "/api/finance/supplier-invoices"
+[GIN] 2026/12/01 - 20:20:11 | 200 |      2.4576ms |             ::1 | GET      "/api/finance/reimbursement-mappings"
+[GIN] 2026/12/01 - 20:20:20 | 200 |     19.2311ms |             ::1 | GET      "/finance"
+[GIN] 2026/12/01 - 20:20:21 | 200 |      4.2937ms |             ::1 | GET      "/api/finance/budget/masters"
+[GIN] 2026/12/01 - 20:20:21 | 200 |      3.2418ms |             ::1 | GET      "/api/finance/budget/locks?limit=200"
+[GIN] 2026/12/01 - 20:20:23 | 200 |     32.1208ms |             ::1 | GET      "/dashboard"
+[GIN] 2026/12/01 - 20:20:24 | 200 |      25.384ms |             ::1 | GET      "/dashboard"
+[GIN] 2026/12/01 - 20:20:35 | 200 |     26.0332ms |             ::1 | GET      "/dashboard"
+[GIN] 2026/12/01 - 20:20:44 | 200 |    2.3005318s |             ::1 | POST     "/sync/send"
+[GIN] 2026/12/01 - 20:20:44 | 200 |     36.6565ms |             ::1 | GET      "/dashboard"
+[GIN] 2026/12/01 - 20:21:39 | 200 |     10.8924ms |             ::1 | GET      "/sap-endpoints"
+[GIN] 2026/12/01 - 20:21:43 | 200 |    114.6014ms |             ::1 | POST     "/api/sap-endpoints/test"
+[GIN] 2026/12/01 - 20:21:45 | 200 |        8.54ms |             ::1 | GET      "/sap-endpoints"
+[GIN] 2026/12/01 - 20:21:48 | 200 |     99.7698ms |             ::1 | POST     "/api/sap-endpoints/test"
+[GIN] 2026/12/01 - 20:21:49 | 200 |      9.8046ms |             ::1 | GET      "/sap-endpoints"
+[GIN] 2026/12/01 - 20:21:53 | 200 |     27.2175ms |             ::1 | GET      "/dashboard"
+[GIN] 2026/12/01 - 20:21:59 | 200 |     24.6897ms |             ::1 | GET      "/dashboard"
+[GIN] 2026/12/01 - 20:22:50 | 200 |     24.1559ms |             ::1 | POST     "/documents/delete"
+[GIN] 2026/12/01 - 20:22:50 | 200 |      37.691ms |             ::1 | GET      "/dashboard"
+[GIN] 2026/12/01 - 20:22:52 | 200 |     14.0524ms |             ::1 | GET      "/finance"
+[GIN] 2026/12/01 - 20:22:52 | 200 |      7.2798ms |             ::1 | GET      "/api/finance/budget/masters"
+[GIN] 2026/12/01 - 20:22:52 | 200 |      4.3607ms |             ::1 | GET      "/api/finance/budget/locks?limit=200"
+[GIN] 2026/12/01 - 20:22:54 | 200 |      3.0465ms |             ::1 | GET      "/api/finance/supplier-invoices"
+[GIN] 2026/12/01 - 20:22:54 | 200 |      1.0338ms |             ::1 | GET      "/api/finance/reimbursement-mappings"
+[GIN] 2026/12/01 - 20:22:59 | 200 |      7.6511ms |             ::1 | DELETE   "/api/finance/supplier-invoices/17"
+[GIN] 2026/12/01 - 20:23:00 | 200 |      5.0009ms |             ::1 | GET      "/api/finance/supplier-invoices"
+[GIN] 2026/12/01 - 20:23:00 | 200 |      3.0487ms |             ::1 | GET      "/api/finance/reimbursement-mappings"
+[GIN] 2026/12/01 - 20:23:18 | 422 |      8.8358ms |             ::1 | POST     "/api/finance/supplier-invoices/upload"
+[GIN] 2026/12/01 - 20:23:18 | 200 |      1.4691ms |             ::1 | GET      "/api/finance/supplier-invoices"
+[GIN] 2026/12/01 - 20:23:18 | 200 |      1.8628ms |             ::1 | GET      "/api/finance/reimbursement-mappings"
+[GIN] 2026/12/01 - 20:23:21 | 200 |      5.0586ms |             ::1 | GET      "/api/finance/supplier-invoices?batch_id=12"
+[GIN] 2026/12/01 - 20:23:22 | 200 |      7.6136ms |             ::1 | GET      "/api/finance/reimbursement-mappings"
+[GIN] 2026/12/01 - 20:23:28 | 200 |       5.525ms |             ::1 | DELETE   "/api/finance/supplier-invoices/batches/12"
+[GIN] 2026/12/01 - 20:23:28 | 200 |       3.539ms |             ::1 | GET      "/api/finance/supplier-invoices"
+[GIN] 2026/12/01 - 20:23:28 | 200 |      2.4535ms |             ::1 | GET      "/api/finance/reimbursement-mappings"
+[GIN] 2026/12/01 - 20:23:32 | 200 |     15.2259ms |             ::1 | GET      "/finance"
+[GIN] 2026/12/01 - 20:23:32 | 200 |      2.5152ms |             ::1 | GET      "/api/finance/budget/masters"
+[GIN] 2026/12/01 - 20:23:32 | 200 |      2.6323ms |             ::1 | GET      "/api/finance/budget/locks?limit=200"
+[GIN] 2026/12/01 - 20:23:34 | 200 |      2.6782ms |             ::1 | GET      "/api/finance/exchange-rates/kmk-list"
+[GIN] 2026/12/01 - 20:23:34 | 200 |      4.2604ms |             ::1 | GET      "/api/finance/exchange-rates/documents?limit=200"
+[GIN] 2026/12/01 - 20:23:34 | 200 |      3.2261ms |             ::1 | GET      "/api/finance/exchange-rates/allowed-currencies"
+[GIN] 2026/12/01 - 20:23:36 | 200 |      3.6256ms |             ::1 | GET      "/api/finance/supplier-invoices"
+[GIN] 2026/12/01 - 20:23:36 | 200 |       934.7µs |             ::1 | GET      "/api/finance/reimbursement-mappings"
+[GIN] 2026/12/01 - 20:23:43 | 422 |      7.0116ms |             ::1 | POST     "/api/finance/supplier-invoices/upload"
+[GIN] 2026/12/01 - 20:23:43 | 200 |      3.1121ms |             ::1 | GET      "/api/finance/supplier-invoices"
+[GIN] 2026/12/01 - 20:23:43 | 200 |      8.7515ms |             ::1 | GET      "/api/finance/reimbursement-mappings"
+[GIN] 2026/12/01 - 20:24:24 | 200 |     38.2651ms |             ::1 | GET      "/dashboard"
+[GIN-debug] [WARNING] Creating an Engine instance with the Logger and Recovery middleware already attached.
+
+[GIN-debug] [WARNING] Running in "debug" mode. Switch to "release" mode in production.
+ - using env:	export GIN_MODE=release
+ - using code:	gin.SetMode(gin.ReleaseMode)
+
+[GIN-debug] GET    /static/*filepath         --> github.com/gin-gonic/gin.(*RouterGroup).createStaticHandler.func1 (4 handlers)
+[GIN-debug] HEAD   /static/*filepath         --> github.com/gin-gonic/gin.(*RouterGroup).createStaticHandler.func1 (4 handlers)
+[GIN-debug] Loaded HTML Templates (22): 
+	- finance.html
+	- po_outstanding.html
+	- recon_account_mapping.html
+	- scheduler_config.html
+	- sidebar.html
+	- table_api_mapping.html
+	- backup_config.html
+	- gl_mapping.html
+	- login.html
+	- sap_endpoints.html
+	- 
+	- config.html
+	- exchange_rates.html
+	- material_mapping.html
+	- sidebar
+	- uom_mapping.html
+	- vendor_master.html
+	- bp_group_mapping.html
+	- default_values.html
+	- users.html
+	- close_period.html
+	- dashboard.html
+
+[GIN-debug] GET    /                         --> middleware-panel/routes.SetupRouter.func2 (4 handlers)
+[GIN-debug] GET    /login                    --> middleware-panel/controllers.(*AuthController).ShowLogin-fm (4 handlers)
+[GIN-debug] POST   /login                    --> middleware-panel/controllers.(*AuthController).ProcessLogin-fm (4 handlers)
+[GIN-debug] GET    /logout                   --> middleware-panel/controllers.(*AuthController).ProcessLogout-fm (4 handlers)
+[GIN-debug] GET    /dashboard                --> middleware-panel/controllers.(*DashboardController).ShowDashboard-fm (5 handlers)
+[GIN-debug] POST   /sync/send                --> middleware-panel/controllers.(*DashboardController).HandleSendToSAP-fm (5 handlers)
+[GIN-debug] POST   /sync/send-bulk           --> middleware-panel/controllers.(*DashboardController).HandleBulkSendToSAP-fm (5 handlers)
+[GIN-debug] POST   /documents/delete         --> middleware-panel/controllers.(*DashboardController).HandleDeleteDocument-fm (5 handlers)
+[GIN-debug] POST   /documents/delete-bulk    --> middleware-panel/controllers.(*DashboardController).HandleBulkDelete-fm (5 handlers)
+[GIN-debug] POST   /documents/clear-all      --> middleware-panel/controllers.(*DashboardController).HandleClearAll-fm (5 handlers)
+[GIN-debug] POST   /api/trigger-push         --> middleware-panel/controllers.(*DashboardController).HandleTriggerPush-fm (5 handlers)
+[GIN-debug] POST   /api/ingest-po            --> middleware-panel/controllers.(*DashboardController).HandleIngestTestPO-fm (5 handlers)
+[GIN-debug] GET    /api/documents/:parent_no/children --> middleware-panel/controllers.(*DashboardController).GetChildrenAPI-fm (5 handlers)
+[GIN-debug] POST   /api/documents/update-payload --> middleware-panel/controllers.(*DashboardController).HandleUpdatePayload-fm (5 handlers)
+[GIN-debug] POST   /api/documents/transform-preview --> middleware-panel/controllers.HandleTransformPreview (5 handlers)
+[GIN-debug] GET    /api/audit-trail          --> middleware-panel/controllers.(*DashboardController).GetAuditTrailAPI-fm (5 handlers)
+[GIN-debug] GET    /config                   --> middleware-panel/controllers.(*AppConfigController).ShowConfig-fm (5 handlers)
+[GIN-debug] POST   /api/config               --> middleware-panel/controllers.(*AppConfigController).SaveConfig-fm (5 handlers)
+[GIN-debug] DELETE /api/config/:key          --> middleware-panel/controllers.(*AppConfigController).DeleteConfig-fm (5 handlers)
+[GIN-debug] GET    /default-values           --> middleware-panel/controllers.(*DefaultValueController).ShowDefaultValues-fm (5 handlers)
+[GIN-debug] POST   /api/default-values       --> middleware-panel/controllers.(*DefaultValueController).HandleSave-fm (5 handlers)
+[GIN-debug] POST   /api/default-values/reset/:key --> middleware-panel/controllers.(*DefaultValueController).HandleReset-fm (5 handlers)
+[GIN-debug] GET    /close-period             --> middleware-panel/controllers.(*ClosePeriodController).ShowClosePeriod-fm (5 handlers)
+[GIN-debug] POST   /api/close-period         --> middleware-panel/controllers.(*ClosePeriodController).HandleSave-fm (5 handlers)
+[GIN-debug] GET    /po-outstanding           --> middleware-panel/controllers.(*POOutstandingController).ShowPage-fm (5 handlers)
+[GIN-debug] GET    /api/po-outstanding/*path --> middleware-panel/controllers.(*POOutstandingController).Proxy-fm (5 handlers)
+[GIN-debug] POST   /api/po-outstanding/*path --> middleware-panel/controllers.(*POOutstandingController).Proxy-fm (5 handlers)
+[GIN-debug] PUT    /api/po-outstanding/*path --> middleware-panel/controllers.(*POOutstandingController).Proxy-fm (5 handlers)
+[GIN-debug] PATCH  /api/po-outstanding/*path --> middleware-panel/controllers.(*POOutstandingController).Proxy-fm (5 handlers)
+[GIN-debug] HEAD   /api/po-outstanding/*path --> middleware-panel/controllers.(*POOutstandingController).Proxy-fm (5 handlers)
+[GIN-debug] OPTIONS /api/po-outstanding/*path --> middleware-panel/controllers.(*POOutstandingController).Proxy-fm (5 handlers)
+[GIN-debug] DELETE /api/po-outstanding/*path --> middleware-panel/controllers.(*POOutstandingController).Proxy-fm (5 handlers)
+[GIN-debug] CONNECT /api/po-outstanding/*path --> middleware-panel/controllers.(*POOutstandingController).Proxy-fm (5 handlers)
+[GIN-debug] TRACE  /api/po-outstanding/*path --> middleware-panel/controllers.(*POOutstandingController).Proxy-fm (5 handlers)
+[GIN-debug] GET    /sap-endpoints            --> middleware-panel/controllers.(*SAPEndpointController).ShowEndpoints-fm (5 handlers)
+[GIN-debug] POST   /api/sap-endpoints        --> middleware-panel/controllers.(*SAPEndpointController).HandleSaveEndpoint-fm (5 handlers)
+[GIN-debug] POST   /api/sap-endpoints/global-base-url --> middleware-panel/controllers.(*SAPEndpointController).HandleUpdateGlobalBaseURL-fm (5 handlers)
+[GIN-debug] POST   /api/sap-endpoints/test   --> middleware-panel/controllers.(*SAPEndpointController).HandleTestHandshake-fm (5 handlers)
+[GIN-debug] POST   /api/sap-endpoints/execute-sandbox --> middleware-panel/controllers.(*SAPEndpointController).HandleExecuteSandbox-fm (5 handlers)
+[GIN-debug] GET    /api/sap/material-document/:doc_no --> middleware-panel/controllers.(*SAPEndpointController).HandleGetMaterialDocument-fm (5 handlers)
+[GIN-debug] DELETE /api/sap-endpoints/:code  --> middleware-panel/controllers.(*SAPEndpointController).HandleDeleteEndpoint-fm (5 handlers)
+[GIN-debug] GET    /exchange-rates           --> middleware-panel/controllers.(*ExchangeRateController).ShowExchangeRates-fm (5 handlers)
+[GIN-debug] POST   /api/exchange-rates/upload --> middleware-panel/controllers.(*ExchangeRateController).HandleUploadJSON-fm (5 handlers)
+[GIN-debug] GET    /api/exchange-rates       --> middleware-panel/controllers.(*ExchangeRateController).GetRatesAPI-fm (5 handlers)
+[GIN-debug] GET    /uom-mapping              --> middleware-panel/controllers.(*UOMMappingController).ShowUOMMappings-fm (5 handlers)
+[GIN-debug] POST   /api/uom-mapping          --> middleware-panel/controllers.(*UOMMappingController).HandleSave-fm (5 handlers)
+[GIN-debug] POST   /api/uom-mapping/toggle/:id --> middleware-panel/controllers.(*UOMMappingController).HandleToggleActive-fm (5 handlers)
+[GIN-debug] DELETE /api/uom-mapping/:id      --> middleware-panel/controllers.(*UOMMappingController).HandleDelete-fm (5 handlers)
+[GIN-debug] GET    /bp-group-mapping         --> middleware-panel/routes.SetupRouter.func3 (4 handlers)
+[GIN-debug] GET    /recon-account-mapping    --> middleware-panel/controllers.(*ReconAccountMappingController).ShowReconAccountMappings-fm (5 handlers)
+[GIN-debug] POST   /api/recon-account-mapping --> middleware-panel/controllers.(*ReconAccountMappingController).HandleSave-fm (5 handlers)
+[GIN-debug] POST   /api/recon-account-mapping/toggle/:id --> middleware-panel/controllers.(*ReconAccountMappingController).HandleToggleActive-fm (5 handlers)
+[GIN-debug] DELETE /api/recon-account-mapping/:id --> middleware-panel/controllers.(*ReconAccountMappingController).HandleDelete-fm (5 handlers)
+[GIN-debug] GET    /material-mapping         --> middleware-panel/controllers.(*MaterialConfigMappingController).ShowMaterialMappings-fm (5 handlers)
+[GIN-debug] POST   /api/material-mapping     --> middleware-panel/controllers.(*MaterialConfigMappingController).HandleSave-fm (5 handlers)
+[GIN-debug] POST   /api/material-mapping/toggle/:id --> middleware-panel/controllers.(*MaterialConfigMappingController).HandleToggleActive-fm (5 handlers)
+[GIN-debug] DELETE /api/material-mapping/:id --> middleware-panel/controllers.(*MaterialConfigMappingController).HandleDelete-fm (5 handlers)
+[GIN-debug] GET    /vendor-master            --> middleware-panel/controllers.(*VendorMasterController).ShowVendorMaster-fm (5 handlers)
+[GIN-debug] GET    /api/vendor-master/:code  --> middleware-panel/controllers.(*VendorMasterController).HandleGetByCode-fm (5 handlers)
+[GIN-debug] POST   /api/vendor-master        --> middleware-panel/controllers.(*VendorMasterController).HandleSave-fm (5 handlers)
+[GIN-debug] POST   /api/vendor-master/toggle/:code --> middleware-panel/controllers.(*VendorMasterController).HandleToggleActive-fm (5 handlers)
+[GIN-debug] DELETE /api/vendor-master/:code  --> middleware-panel/controllers.(*VendorMasterController).HandleDelete-fm (5 handlers)
+[GIN-debug] POST   /api/vendor-master/sync-sap --> middleware-panel/controllers.(*VendorMasterController).HandleSyncSAP-fm (5 handlers)
+[GIN-debug] GET    /scheduler-config         --> middleware-panel/controllers.(*SchedulerController).ShowSchedulerConfig-fm (5 handlers)
+[GIN-debug] POST   /scheduler-config         --> middleware-panel/controllers.(*SchedulerController).UpdateSchedulerConfig-fm (5 handlers)
+[GIN-debug] POST   /scheduler/pull           --> middleware-panel/controllers.(*SchedulerController).ExecutePullNow-fm (5 handlers)
+[GIN-debug] GET    /scheduler/pull           --> middleware-panel/controllers.(*SchedulerController).ExecutePullNow-fm (5 handlers)
+[GIN-debug] POST   /scheduler/toggle         --> middleware-panel/controllers.(*SchedulerController).QuickToggleAutoPull-fm (5 handlers)
+[GIN-debug] GET    /backup-config            --> middleware-panel/controllers.(*BackupScheduleController).ShowConfigPage-fm (5 handlers)
+[GIN-debug] POST   /backup-config/update     --> middleware-panel/controllers.(*BackupScheduleController).UpdateSchedule-fm (5 handlers)
+[GIN-debug] POST   /backup-config/run        --> middleware-panel/controllers.(*BackupScheduleController).HandleBackupNow-fm (5 handlers)
+[GIN-debug] GET    /gl-mapping               --> middleware-panel/controllers.(*GLMappingController).ShowPage-fm (5 handlers)
+[GIN-debug] POST   /api/gl-mapping           --> middleware-panel/controllers.(*GLMappingController).Save-fm (5 handlers)
+[GIN-debug] DELETE /api/gl-mapping/:id       --> middleware-panel/controllers.(*GLMappingController).Delete-fm (5 handlers)
+[GIN-debug] GET    /table-api-mapping        --> middleware-panel/controllers.(*TableAPIMappingController).ShowMappings-fm (5 handlers)
+[GIN-debug] POST   /api/table-mapping        --> middleware-panel/controllers.(*TableAPIMappingController).HandleSaveMapping-fm (5 handlers)
+[GIN-debug] POST   /api/table-mapping/toggle/:id --> middleware-panel/controllers.(*TableAPIMappingController).HandleToggleActive-fm (5 handlers)
+[GIN-debug] DELETE /api/table-mapping/:id    --> middleware-panel/controllers.(*TableAPIMappingController).HandleDeleteMapping-fm (5 handlers)
+[GIN-debug] GET    /finance                  --> middleware-panel/controllers.(*FinanceController).ShowPage-fm (5 handlers)
+[GIN-debug] GET    /api/finance/*path        --> middleware-panel/controllers.(*FinanceController).Proxy-fm (5 handlers)
+[GIN-debug] POST   /api/finance/*path        --> middleware-panel/controllers.(*FinanceController).Proxy-fm (5 handlers)
+[GIN-debug] PUT    /api/finance/*path        --> middleware-panel/controllers.(*FinanceController).Proxy-fm (5 handlers)
+[GIN-debug] PATCH  /api/finance/*path        --> middleware-panel/controllers.(*FinanceController).Proxy-fm (5 handlers)
+[GIN-debug] HEAD   /api/finance/*path        --> middleware-panel/controllers.(*FinanceController).Proxy-fm (5 handlers)
+[GIN-debug] OPTIONS /api/finance/*path        --> middleware-panel/controllers.(*FinanceController).Proxy-fm (5 handlers)
+[GIN-debug] DELETE /api/finance/*path        --> middleware-panel/controllers.(*FinanceController).Proxy-fm (5 handlers)
+[GIN-debug] CONNECT /api/finance/*path        --> middleware-panel/controllers.(*FinanceController).Proxy-fm (5 handlers)
+[GIN-debug] TRACE  /api/finance/*path        --> middleware-panel/controllers.(*FinanceController).Proxy-fm (5 handlers)
+[GIN-debug] GET    /users                    --> middleware-panel/controllers.(*UserController).ShowUsers-fm (5 handlers)
+[GIN-debug] POST   /api/users                --> middleware-panel/controllers.(*UserController).CreateUser-fm (5 handlers)
+[GIN-debug] POST   /api/users/update         --> middleware-panel/controllers.(*UserController).UpdateUser-fm (5 handlers)
+[GIN-debug] POST   /api/users/toggle/:id     --> middleware-panel/controllers.(*UserController).ToggleActive-fm (5 handlers)
+[GIN-debug] DELETE /api/users/:id            --> middleware-panel/controllers.(*UserController).DeleteUser-fm (5 handlers)
+[GIN-debug] [WARNING] You trusted all proxies, this is NOT safe. We recommend you to set a value.
+Please check https://pkg.go.dev/github.com/gin-gonic/gin#readme-don-t-trust-all-proxies for details.
+[GIN-debug] Listening and serving HTTP on :8091
+[GIN] 2026/12/01 - 20:44:31 | 200 |     89.5611ms |             ::1 | GET      "/finance"
+[GIN] 2026/12/01 - 20:44:32 | 200 |    128.2095ms |             ::1 | GET      "/api/finance/budget/masters"
+[GIN] 2026/12/01 - 20:44:32 | 200 |      5.4478ms |             ::1 | GET      "/api/finance/budget/locks?limit=200"
+[GIN] 2026/12/01 - 20:44:33 | 200 |     84.9643ms |             ::1 | GET      "/api/finance/supplier-invoices"
+[GIN] 2026/12/01 - 20:44:33 | 200 |     10.8717ms |             ::1 | GET      "/api/finance/reimbursement-mappings"
+[GIN] 2026/12/01 - 20:44:39 | 202 |     70.9349ms |             ::1 | POST     "/api/finance/supplier-invoices/upload"
+[GIN] 2026/12/01 - 20:44:39 | 200 |      3.6648ms |             ::1 | GET      "/api/finance/supplier-invoices"
+[GIN] 2026/12/01 - 20:44:39 | 200 |      1.9017ms |             ::1 | GET      "/api/finance/reimbursement-mappings"
+[GIN] 2026/12/01 - 20:44:50 | 200 |     25.4078ms |             ::1 | GET      "/finance"
+[GIN] 2026/12/01 - 20:44:50 | 200 |       3.423ms |             ::1 | GET      "/api/finance/budget/masters"
+[GIN] 2026/12/01 - 20:44:50 | 200 |      1.5316ms |             ::1 | GET      "/api/finance/budget/locks?limit=200"
+[GIN] 2026/12/01 - 20:44:52 | 200 |      4.9247ms |             ::1 | GET      "/api/finance/supplier-invoices"
+[GIN] 2026/12/01 - 20:44:52 | 200 |      1.7418ms |             ::1 | GET      "/api/finance/reimbursement-mappings"
+[GIN] 2026/12/01 - 20:44:58 | 200 |    111.0124ms |             ::1 | GET      "/dashboard"
+[GIN] 2026/12/01 - 20:44:59 | 200 |     32.1892ms |             ::1 | GET      "/dashboard"
+[GIN] 2026/12/01 - 20:45:00 | 200 |     27.1669ms |             ::1 | GET      "/dashboard"
+[GIN] 2026/12/01 - 20:45:01 | 200 |     28.0813ms |             ::1 | GET      "/dashboard"
+[GIN] 2026/12/01 - 20:45:25 | 200 |     31.1712ms |             ::1 | GET      "/dashboard"

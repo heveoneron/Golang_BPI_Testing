@@ -1103,3 +1103,50 @@ func TestSyncVendorMaster_MultiBankModel(t *testing.T) {
 		t.Errorf("unexpected bank account 3: %+v", v.BankAccounts[2])
 	}
 }
+
+func TestBuildDocumentFromReimbursementRequests_MultiLineAndUpdatedRaw(t *testing.T) {
+	raw1, _ := json.Marshal(model.SupplierInvoiceRow{
+		InvoiceRef:     "BT20260955987",
+		CompanyCode:    "5110",
+		DocumentDate:   "2026-12-01",
+		PostingDate:    "2026-12-01",
+		InvoicingParty: "22028",
+		Currency:       "IDR",
+		GrossAmount:    500000,
+		Amount:         300000,
+		GLAccount:      "615027",
+		CostCenter:     "10081",
+		ItemText:       "Hotel",
+	})
+	raw2, _ := json.Marshal(model.SupplierInvoiceRow{
+		InvoiceRef:     "BT20260955987",
+		CompanyCode:    "5110",
+		DocumentDate:   "2026-12-01",
+		PostingDate:    "2026-12-01",
+		InvoicingParty: "22028",
+		Currency:       "IDR",
+		GrossAmount:    500000,
+		Amount:         200000,
+		GLAccount:      "615027",
+		CostCenter:     "10081",
+		ItemText:       "Transport",
+	})
+	reqs := []model.ReimbursementRequest{
+		{ID: 1, TransactionID: "BT20260955987", FileName: "bt.xlsx", RawData: string(raw1)},
+		{ID: 2, TransactionID: "BT20260955987", FileName: "bt.xlsx", RawData: string(raw2)},
+	}
+	doc, ref, err := buildDocumentFromReimbursementRequests(reqs, "edit")
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if ref != "BT20260955987" || doc.DocumentNo != "BT20260955987" {
+		t.Fatalf("unexpected ref: %s / %s", ref, doc.DocumentNo)
+	}
+	var payload model.SAPSupplierInvoicePayload
+	if err := json.Unmarshal(doc.SAPPayload, &payload); err != nil {
+		t.Fatalf("unmarshal payload: %v", err)
+	}
+	if payload.InvoiceGrossAmount != "500000.00" || len(payload.ToSupplierInvoiceItemGLAcct) != 2 {
+		t.Fatalf("unexpected payload: %+v", payload)
+	}
+}

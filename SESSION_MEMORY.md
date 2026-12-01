@@ -729,6 +729,13 @@ Dokumen ini adalah ringkasan status, arsitektur, progres implementasi terakhir, 
    - Mengubah baris balikan `IDR -> USD` di `BuildExchangeRatePayloadsWithRule` agar menggunakan `"ExchangeRateQuotation": "I"` (pasangan utama `USD -> IDR` tetap memakai `"D"`).
    - **Verifikasi**: `TestBuildExchangeRate*` & `TestExecuteExchangeRateBatchDocument*` (5/5 **PASS**) dan `go build ./...` (`EXIT 0`).
 
+25. **RICEF 7 (Reimbursement & Business Trip): Partial Re-upload Auto-Skip, Status Sync, Proteksi Hapus, & Edit-Retry Modal ([finance_excel.go](middleware/internal/service/finance_excel.go), [finance_repo.go](middleware/internal/repository/finance_repo.go), [finance_controller.go](middleware/internal/controller/finance_controller.go), [router.go](middleware/internal/routes/router.go), [finance.html](middleware-panel/templates/finance.html))**:
+   - `UploadSupplierInvoices` sekarang otomatis melewati (`skipped`) invoice yang sudah `success` / `processing` di SAP saat upload ulang file yang sama, selama masih ada invoice lain yang perlu diproses; tetap menolak jika seluruh isi file sudah sukses atau ada error validasi baris aktif.
+   - `ListReimbursementRequestsByBatch` & `GetReimbursementRequestByID` menyinkronkan `effective_status` dengan status tabel `documents` (`SUCCESS`, `FAILED`, `PROCESSING`, `QUEUED`) agar tampilan panel konsisten dengan No. SAP.
+   - `DeleteSingleReimbursementRequest` & `DeleteUploadBatch` menolak penghapusan (HTTP 409 `ErrAlreadyPosted`) jika invoice sudah `success` / `processing` di SAP.
+   - Menambahkan endpoint `PUT /api/v1/finance/supplier-invoices/:id` (`UpdateSupplierInvoice`) beserta modal Edit & Kirim Ulang di `finance.html` plus info daftar invoice yang di-skip saat upload parsial.
+   - **Verifikasi**: `go test ./internal/service ./internal/routes ./internal/repository ./internal/controller -count=1` (`PASS`), `go build ./...` di `middleware` & `middleware-panel` (`EXIT 0`).
+
 ---
 
 ## 4. Status Verifikasi & Testing
