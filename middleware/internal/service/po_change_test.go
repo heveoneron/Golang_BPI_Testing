@@ -228,8 +228,8 @@ func TestExecutePOChangePipeline_NormalChange_HitsAllSequences(t *testing.T) {
 	// 1: DELETE PurOrderItemPricingElement(...,Step='200',...) (Seq 2 Delete DRG1)
 	// 2: PATCH PurchaseOrderItem(...,PurchaseOrderItem='1') (Seq 2 Item + NetPriceAmount)
 	// 3: PATCH PurOrderItemPricingElement(...,Step='060',...) (Seq 3 Harga)
-	// 4: POST PurchaseOrderItem/450005678/00001/_PurOrdPricingElement (Seq 4 Post DRG1)
-	// 5: PATCH PurchaseOrderItemNote(...) (Seq 5 Note)
+	// 4: POST PurchaseOrderItem/450005678/1/_PurOrdPricingElement (Seq 4 Post DRG1)
+	// 5: PATCH PurchaseOrderItemNote(PurchaseOrder='450005678',PurchaseOrderItem='1',...) (Seq 5 Note)
 	// 6: PATCH PurchaseOrderAccountAssignment(...) (Seq 7 Cost Center)
 	if len(calls) != 7 {
 		t.Fatalf("Expected 7 mutation calls, got %d: %+v", len(calls), calls)
@@ -240,8 +240,12 @@ func TestExecutePOChangePipeline_NormalChange_HitsAllSequences(t *testing.T) {
 	if calls[2].Method != "PATCH" || calls[2].Body["NetPriceAmount"] != float64(16000000) || calls[2].Body["InvoiceIsGoodsReceiptBased"] != true {
 		t.Errorf("Expected call[2] PATCH Item with NetPriceAmount=16000000 and InvoiceIsGoodsReceiptBased=true, got %+v", calls[2])
 	}
-	if calls[4].Method != "POST" || !strings.Contains(calls[4].Path, "PurchaseOrderItem/450005678/00001/_PurOrdPricingElement") {
+	if calls[4].Method != "POST" || !strings.Contains(calls[4].Path, "PurchaseOrderItem/450005678/1/_PurOrdPricingElement") {
 		t.Errorf("Expected call[4] POST _PurOrdPricingElement sheet URL, got %+v", calls[4])
+	}
+	expectedSeq5Path := "PurchaseOrderItemNote(PurchaseOrder='450005678',PurchaseOrderItem='1',TextObjectType='F01',Language='EN')"
+	if calls[5].Method != "PATCH" || !strings.Contains(calls[5].Path, expectedSeq5Path) {
+		t.Errorf("Expected call[5] Note PATCH path %q, got %+v", expectedSeq5Path, calls[5])
 	}
 	if calls[4].Body["ConditionType"] != "DRG1" || calls[4].Body["ConditionRateAmount"] != float64(11) {
 		t.Errorf("Expected call[4] DRG1 rate 11, got %+v", calls[4].Body)
@@ -514,13 +518,13 @@ func TestExecutePOChangePipeline_NotePatchError_FallbacksToSeq6Post(t *testing.T
 	foundSeq6Post := false
 	foundSeq4ZeroTax := false
 	for _, c := range calls {
-		if c.Method == "POST" && strings.Contains(c.Path, "PurchaseOrderItem/450005678/00001/_PurchaseOrderItemNote") {
+		if c.Method == "POST" && strings.Contains(c.Path, "PurchaseOrderItem/450005678/1/_PurchaseOrderItemNote") {
 			foundSeq6Post = true
 			if c.Body["TextObjectType"] != "F01" || c.Body["Language"] != "EN" || c.Body["PlainLongText"] != "Barang Deskripsi Lengkap" {
 				t.Errorf("Unexpected Seq 6 Note POST payload: %+v", c.Body)
 			}
 		}
-		if c.Method == "POST" && strings.Contains(c.Path, "PurchaseOrderItem/450005678/00001/_PurOrdPricingElement") {
+		if c.Method == "POST" && strings.Contains(c.Path, "PurchaseOrderItem/450005678/1/_PurOrdPricingElement") {
 			if c.Body["ConditionType"] == "DRG1" && c.Body["ConditionRateAmount"] == float64(0) {
 				foundSeq4ZeroTax = true
 			}

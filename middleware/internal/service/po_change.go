@@ -107,7 +107,7 @@ func formatPOItemNumbers(rawItem string) (string, string, string) {
 	if itemNumInt <= 0 {
 		itemNumInt = 1
 	}
-	return itemNum, fmt.Sprintf("%05d", itemNumInt), fmt.Sprintf("%06d", itemNumInt)
+	return strconv.Itoa(itemNumInt), fmt.Sprintf("%05d", itemNumInt), fmt.Sprintf("%06d", itemNumInt)
 }
 
 func extractDRG1TaxRate(item model.SAPGrowPOItem) float64 {
@@ -733,7 +733,7 @@ func (s *SyncService) executePOItemChangeSequences(ep *model.SAPEndpoint, baseUR
 
 	// --- SEQUENCE 4 (New Step): Post DRG1 (POST) ---
 	taxRate := extractDRG1TaxRate(item)
-	postTaxPath := fmt.Sprintf("%s/PurchaseOrderItem/%s/%s/_PurOrdPricingElement", root, sapPONum, itemNum5Digit)
+	postTaxPath := fmt.Sprintf("%s/PurchaseOrderItem/%s/%s/_PurOrdPricingElement", root, sapPONum, itemNum)
 	postTaxFullURL := fmt.Sprintf("%s%s", baseURL, postTaxPath)
 	postTaxEP := *ep
 	postTaxEP.EndpointPath = postTaxPath
@@ -776,7 +776,7 @@ func (s *SyncService) executePOItemChangeSequences(ep *model.SAPEndpoint, baseUR
 		noteText = item.PurchaseOrderItemText
 	}
 	notePath := fmt.Sprintf("%s/PurchaseOrderItemNote(PurchaseOrder='%s',PurchaseOrderItem='%s',TextObjectType='F01',Language='EN')",
-		root, sapPONum, itemNum5Digit)
+		root, sapPONum, itemNum)
 	noteFullURL := fmt.Sprintf("%s%s", baseURL, notePath)
 	patchEP.EndpointPath = notePath
 	noteMap := map[string]interface{}{
@@ -805,7 +805,7 @@ func (s *SyncService) executePOItemChangeSequences(ep *model.SAPEndpoint, baseUR
 		report.Sequences = append(report.Sequences, auditSeq5)
 
 		// Step 5 error -> lanjut ke Step 6 (Create PO Item Note POST)
-		postNotePath := fmt.Sprintf("%s/PurchaseOrderItem/%s/%s/_PurchaseOrderItemNote", root, sapPONum, itemNum5Digit)
+		postNotePath := fmt.Sprintf("%s/PurchaseOrderItem/%s/%s/_PurchaseOrderItemNote", root, sapPONum, itemNum)
 		postNoteFullURL := fmt.Sprintf("%s%s", baseURL, postNotePath)
 		postNoteEP := *ep
 		postNoteEP.EndpointPath = postNotePath

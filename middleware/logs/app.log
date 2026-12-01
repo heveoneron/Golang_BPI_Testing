@@ -8107,3 +8107,5 @@
 2026/12/01 15:39:26.854374 [WORKER-PULL] Siklus cek antrean Maximo selesai: 0 record baru.
 2026/12/01 15:40:26.850503 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
 2026/12/01 15:40:26.851188 [WORKER-PULL] Siklus cek antrean Maximo selesai: 0 record baru.
+2026/12/01 15:40:45.037583 [INFO] Mematikan service secara graceful...
+2026/12/01 15:40:45.039164 [INFO] Engine berhasil dimatikan dengan aman.

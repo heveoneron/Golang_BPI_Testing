@@ -720,6 +720,11 @@ Dokumen ini adalah ringkasan status, arsitektur, progres implementasi terakhir, 
    - Diperbaiki agar memakai `sapPONum` (`poPayload.PurchaseOrder` / `ConvertMaximoPOToSAP`, misal `470030002`) dan mengembalikan HTTP 400 (`error_data`) bila terjadi error facet OData 4xx.
    - **Verifikasi**: `TestExecutePOChangePipeline*`, `TestSyncService_ValidatePOChange_Calculation`, `TestSyncService_ConvertMaximoPOToSAP`, `TestResolveSAPPONumberFromPayload_AvoidsLongMaximoNo` (8/8 **PASS**), `go build ./...` (`EXIT 0`).
 
+23. **Penyelarasan Format `PurchaseOrderItem` Unpadded vs 5-Digit pada Sequence 1–7 PO Change (`po_change.go`)**:
+   - Menyamakan URL Sequence 4 (`Post DRG1`), Sequence 5 (`Change PO Item Note`), dan Sequence 6 (`Create PO Item Note`) dengan contoh spec terbaru agar memakai `PurchaseOrderItem` **unpadded** (`1`, `2`, dst) — sedangkan `Delete DRG1` dan `Seq 3 Change PO Harga` tetap memakai **5 digit zero-padded** (`00001`, `00007`).
+   - Memastikan `formatPOItemNumbers` menormalkan `itemNum` unpadded secara konsisten (`strconv.Itoa(itemNumInt)`).
+   - **Verifikasi**: `TestExecutePOChangePipeline*` (5/5 **PASS**) & `go build ./...` (`EXIT 0`).
+
 ---
 
 ## 4. Status Verifikasi & Testing
