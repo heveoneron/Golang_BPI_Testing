@@ -725,6 +725,10 @@ Dokumen ini adalah ringkasan status, arsitektur, progres implementasi terakhir, 
    - Memastikan `formatPOItemNumbers` menormalkan `itemNum` unpadded secara konsisten (`strconv.Itoa(itemNumInt)`).
    - **Verifikasi**: `TestExecutePOChangePipeline*` (5/5 **PASS**) & `go build ./...` (`EXIT 0`).
 
+24. **Quotation `"I"` pada Pair Balikan `IDR -> USD` Kurs KMK ([finance_service.go](middleware/internal/service/finance_service.go))**:
+   - Mengubah baris balikan `IDR -> USD` di `BuildExchangeRatePayloadsWithRule` agar menggunakan `"ExchangeRateQuotation": "I"` (pasangan utama `USD -> IDR` tetap memakai `"D"`).
+   - **Verifikasi**: `TestBuildExchangeRate*` & `TestExecuteExchangeRateBatchDocument*` (5/5 **PASS**) dan `go build ./...` (`EXIT 0`).
+
 ---
 
 ## 4. Status Verifikasi & Testing

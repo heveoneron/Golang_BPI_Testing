@@ -751,7 +751,7 @@ func BuildExchangeRatePayloadsWithRule(rec model.ExchangeRateRecord, rule *model
 		},
 	}
 
-	// Aturan khusus: jika ccy == USD dan target IDR (serta IDR aktif di whitelist), tambahkan 1 baris balikan IDR -> USD
+	// Aturan khusus: jika ccy == USD dan target IDR (serta IDR aktif di whitelist), tambahkan 1 baris balikan IDR -> USD dengan Quotation "I"
 	if includeUSDReverse && ccy == "USD" && targetCcy == "IDR" {
 		res = append(res, ExchangeRateItemResult{
 			DocNo: fmt.Sprintf("EXR-%s-IDR-USD", validFrom),
@@ -761,7 +761,7 @@ func BuildExchangeRatePayloadsWithRule(rec model.ExchangeRateRecord, rule *model
 				SourceCurrencyForEdit:         "IDR",
 				TargetCurrencyForEdit:         "USD",
 				ExchangeRateEffectiveDateFoEd: validFrom,
-				ExchangeRateQuotation:         quotation,
+				ExchangeRateQuotation:         "I",
 				AbsoluteExchangeRate:          finalRate,
 			},
 		})

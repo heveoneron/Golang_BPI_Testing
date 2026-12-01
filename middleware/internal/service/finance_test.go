@@ -448,8 +448,8 @@ func TestBuildExchangeRatePayloads_AutoReverseUSD(t *testing.T) {
 	if items[0].Payload.SourceCurrencyForEdit != "USD" || items[0].Payload.TargetCurrencyForEdit != "IDR" {
 		t.Errorf("unexpected pair: %s -> %s", items[0].Payload.SourceCurrencyForEdit, items[0].Payload.TargetCurrencyForEdit)
 	}
-	if items[0].Payload.AbsoluteExchangeRate != 18500 { // Ceil(18499.25) = 18500
-		t.Errorf("expected AbsoluteExchangeRate 18500, got %f", items[0].Payload.AbsoluteExchangeRate)
+	if items[0].Payload.AbsoluteExchangeRate != 18500 || items[0].Payload.ExchangeRateQuotation != "D" { // Ceil(18499.25) = 18500
+		t.Errorf("expected AbsoluteExchangeRate 18500 and Quotation D, got %+v", items[0].Payload)
 	}
 
 	// Item 2: IDR -> USD
@@ -459,8 +459,8 @@ func TestBuildExchangeRatePayloads_AutoReverseUSD(t *testing.T) {
 	if items[1].Payload.SourceCurrencyForEdit != "IDR" || items[1].Payload.TargetCurrencyForEdit != "USD" {
 		t.Errorf("unexpected reverse pair: %s -> %s", items[1].Payload.SourceCurrencyForEdit, items[1].Payload.TargetCurrencyForEdit)
 	}
-	if items[1].Payload.AbsoluteExchangeRate != 18500 {
-		t.Errorf("expected reverse AbsoluteExchangeRate 18500, got %f", items[1].Payload.AbsoluteExchangeRate)
+	if items[1].Payload.AbsoluteExchangeRate != 18500 || items[1].Payload.ExchangeRateQuotation != "I" {
+		t.Errorf("expected reverse AbsoluteExchangeRate 18500 and Quotation I, got %+v", items[1].Payload)
 	}
 }
 
