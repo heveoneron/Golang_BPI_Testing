@@ -502,16 +502,6 @@ ALTER TABLE material_config_mappings ADD COLUMN IF NOT EXISTS goods_issue_gl VAR
 ALTER TABLE material_config_mappings ADD COLUMN IF NOT EXISTS stock_adj_gl VARCHAR(50);
 ALTER TABLE material_config_mappings ADD COLUMN IF NOT EXISTS cost_center VARCHAR(50);
 
--- Preset Akun GL & Cost Center untuk Item Group / Valuation Class (DJ-MM-ENH-ZME003)
-UPDATE material_config_mappings SET inventory_posting_gl = '114001', goods_issue_gl = '512033', stock_adj_gl = '512033', cost_center = '71098' WHERE sap_value = 'S001' AND config_type = 'ITEM_GROUP';
-UPDATE material_config_mappings SET inventory_posting_gl = '114004', goods_issue_gl = '512030', stock_adj_gl = '512030', cost_center = '71099' WHERE sap_value = 'S002' AND config_type = 'ITEM_GROUP';
-UPDATE material_config_mappings SET inventory_posting_gl = '114009', goods_issue_gl = '512031', stock_adj_gl = '512031', cost_center = '71099' WHERE sap_value = 'S003' AND config_type = 'ITEM_GROUP';
-UPDATE material_config_mappings SET inventory_posting_gl = '114012', goods_issue_gl = '512032', stock_adj_gl = '512032', cost_center = '71099' WHERE sap_value = 'S004' AND config_type = 'ITEM_GROUP';
-UPDATE material_config_mappings SET inventory_posting_gl = '114006', goods_issue_gl = '512034', stock_adj_gl = '512034', cost_center = '71099' WHERE sap_value = 'S006' AND config_type = 'ITEM_GROUP';
-UPDATE material_config_mappings SET inventory_posting_gl = '114017', goods_issue_gl = '512028', stock_adj_gl = '512028', cost_center = '71099' WHERE sap_value = 'S009' AND config_type = 'ITEM_GROUP';
-UPDATE material_config_mappings SET inventory_posting_gl = '114016', goods_issue_gl = '512023', stock_adj_gl = '512023', cost_center = '71099' WHERE sap_value = 'S011' AND config_type = 'ITEM_GROUP';
-
-
 -- Seed Material Config Mappings
 INSERT INTO material_config_mappings (config_type, maximo_value, sap_value, description, is_active, created_at, updated_at) VALUES ('ITEM_TYPE', 'Item', 'ZITM', 'ITEM_TYPE Mapping: Item -> ZITM', true, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP) ON CONFLICT (config_type, maximo_value) DO UPDATE SET sap_value = EXCLUDED.sap_value, updated_at = CURRENT_TIMESTAMP;
 INSERT INTO material_config_mappings (config_type, maximo_value, sap_value, description, is_active, created_at, updated_at) VALUES ('ITEM_GROUP', 'IN-01', 'N001', 'ITEM_GROUP Mapping: IN-01 -> N001', true, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP) ON CONFLICT (config_type, maximo_value) DO UPDATE SET sap_value = EXCLUDED.sap_value, updated_at = CURRENT_TIMESTAMP;
@@ -533,6 +523,16 @@ INSERT INTO material_config_mappings (config_type, maximo_value, sap_value, desc
 INSERT INTO material_config_mappings (config_type, maximo_value, sap_value, description, is_active, created_at, updated_at) VALUES ('ITEM_GROUP', 'IS-08', 'S008', 'ITEM_GROUP Mapping: IS-08 -> S008', true, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP) ON CONFLICT (config_type, maximo_value) DO UPDATE SET sap_value = EXCLUDED.sap_value, updated_at = CURRENT_TIMESTAMP;
 INSERT INTO material_config_mappings (config_type, maximo_value, sap_value, description, is_active, created_at, updated_at) VALUES ('ITEM_GROUP', 'IS-09', 'S009', 'ITEM_GROUP Mapping: IS-09 -> S009', true, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP) ON CONFLICT (config_type, maximo_value) DO UPDATE SET sap_value = EXCLUDED.sap_value, updated_at = CURRENT_TIMESTAMP;
 INSERT INTO material_config_mappings (config_type, maximo_value, sap_value, description, is_active, created_at, updated_at) VALUES ('ITEM_GROUP', 'IS-11', 'S011', 'ITEM_GROUP Mapping: IS-11 -> S011', true, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP) ON CONFLICT (config_type, maximo_value) DO UPDATE SET sap_value = EXCLUDED.sap_value, updated_at = CURRENT_TIMESTAMP;
+
+-- Preset Akun GL & Cost Center untuk Item Group / Valuation Class (DJ-MM-ENH-ZME003)
+UPDATE material_config_mappings SET inventory_posting_gl = '114231', goods_issue_gl = '523001', stock_adj_gl = '523001', cost_center = '71098' WHERE sap_value = 'S001' AND config_type = 'ITEM_GROUP';
+UPDATE material_config_mappings SET inventory_posting_gl = '114242', goods_issue_gl = '524002', stock_adj_gl = '524002', cost_center = '71099' WHERE sap_value = 'S002' AND config_type = 'ITEM_GROUP';
+UPDATE material_config_mappings SET inventory_posting_gl = '114241', goods_issue_gl = '524001', stock_adj_gl = '524001', cost_center = '71099' WHERE sap_value = 'S003' AND config_type = 'ITEM_GROUP';
+UPDATE material_config_mappings SET inventory_posting_gl = '114243', goods_issue_gl = '524003', stock_adj_gl = '524003', cost_center = '71099' WHERE sap_value = 'S004' AND config_type = 'ITEM_GROUP';
+UPDATE material_config_mappings SET inventory_posting_gl = '114245', goods_issue_gl = '524005', stock_adj_gl = '524005', cost_center = '71099' WHERE sap_value = 'S006' AND config_type = 'ITEM_GROUP';
+UPDATE material_config_mappings SET inventory_posting_gl = '114211', goods_issue_gl = '521001', stock_adj_gl = '521001', cost_center = '71099' WHERE sap_value = 'S007' AND config_type = 'ITEM_GROUP';
+UPDATE material_config_mappings SET inventory_posting_gl = '114221', goods_issue_gl = '522001', stock_adj_gl = '522001', cost_center = '71099' WHERE sap_value = 'S008' AND config_type = 'ITEM_GROUP';
+UPDATE material_config_mappings SET inventory_posting_gl = '114244', goods_issue_gl = '524004', stock_adj_gl = '524004', cost_center = '71099' WHERE sap_value = 'S011' AND config_type = 'ITEM_GROUP';
 INSERT INTO material_config_mappings (config_type, maximo_value, sap_value, description, is_active, created_at, updated_at) VALUES ('ITEM_GROUP', 'SG-001', 'G001', 'ITEM_GROUP Mapping: SG-001 -> G001', true, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP) ON CONFLICT (config_type, maximo_value) DO UPDATE SET sap_value = EXCLUDED.sap_value, updated_at = CURRENT_TIMESTAMP;
 INSERT INTO material_config_mappings (config_type, maximo_value, sap_value, description, is_active, created_at, updated_at) VALUES ('ITEM_GROUP', 'SG-002', 'G002', 'ITEM_GROUP Mapping: SG-002 -> G002', true, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP) ON CONFLICT (config_type, maximo_value) DO UPDATE SET sap_value = EXCLUDED.sap_value, updated_at = CURRENT_TIMESTAMP;
 INSERT INTO material_config_mappings (config_type, maximo_value, sap_value, description, is_active, created_at, updated_at) VALUES ('ITEM_GROUP', 'SG-003', 'G003', 'ITEM_GROUP Mapping: SG-003 -> G003', true, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP) ON CONFLICT (config_type, maximo_value) DO UPDATE SET sap_value = EXCLUDED.sap_value, updated_at = CURRENT_TIMESTAMP;

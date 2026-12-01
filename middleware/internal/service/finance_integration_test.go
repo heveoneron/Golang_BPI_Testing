@@ -550,8 +550,8 @@ func TestIntegration_ReimbursementPolicyMapping(t *testing.T) {
 			t.Errorf("raw payload must keep resolved budget code: %s", d.RawPayload)
 		}
 	}
-	// MED-001: vendor CIP + Medical Claim – Outpatient -> 511006; BT-002: kolom Non CIP + Domestic -> 522234.
-	if gl["MED-001"] != "511006" || gl["BT-002"] != "522234" {
+	// MED-001: vendor CIP + Medical Claim – Outpatient -> 515018; BT-002: kolom Non CIP + Domestic -> 615027.
+	if gl["MED-001"] != "515018" || gl["BT-002"] != "615027" {
 		t.Errorf("unexpected GL resolution %v", gl)
 	}
 }

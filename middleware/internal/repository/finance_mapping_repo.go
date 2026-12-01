@@ -12,44 +12,57 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-// DefaultReimbursementMappings berasal dari dokumen "Mapping Table Reimbers & Business trip to golang"
-// (sheet BT): kebijakan reimbursement x CIP/Non CIP -> GL account & budget code.
+// DefaultReimbursementMappings berasal dari dokumen "MainAccount Mapping Rmb & BT new V1.0.xlsx"
+// (Reimbursement & Business Trip x CIP/Non CIP -> MainAccountId / GL account & BudgetCode).
 var DefaultReimbursementMappings = []model.ReimbursementGLMapping{
-	{PolicyName: "Medical Claim - Outpatient", CIPFlag: "CIP", GLAccount: "511006", BudgetCode: "10081"},
-	{PolicyName: "Medical Claim - Outpatient", CIPFlag: "NON_CIP", GLAccount: "522108", BudgetCode: "10081"},
-	{PolicyName: "Medical Claim - Inpatient", CIPFlag: "CIP", GLAccount: "511006", BudgetCode: "10081"},
-	{PolicyName: "Medical Claim - Inpatient", CIPFlag: "NON_CIP", GLAccount: "522108", BudgetCode: "10081"},
-	{PolicyName: "Maternity", CIPFlag: "CIP", GLAccount: "511006", BudgetCode: "10081"},
-	{PolicyName: "Maternity", CIPFlag: "NON_CIP", GLAccount: "522108", BudgetCode: "10081"},
-	{PolicyName: "Glasses – Frame & Lense", CIPFlag: "CIP", GLAccount: "511006", BudgetCode: "10081"},
-	{PolicyName: "Glasses – Frame & Lense", CIPFlag: "NON_CIP", GLAccount: "522108", BudgetCode: "10081"},
-	{PolicyName: "Club Membership", CIPFlag: "CIP", GLAccount: "522106", BudgetCode: "10131"},
-	{PolicyName: "Club Membership", CIPFlag: "NON_CIP", GLAccount: "522106", BudgetCode: "10131"},
-	{PolicyName: "Club Membership - Register", CIPFlag: "CIP", GLAccount: "522106", BudgetCode: "10131"},
-	{PolicyName: "Club Membership - Register", CIPFlag: "NON_CIP", GLAccount: "522106", BudgetCode: "10131"},
-	{PolicyName: "Glasess – Lense", CIPFlag: "CIP", GLAccount: "511006", BudgetCode: "10081"},
-	{PolicyName: "Glasess – Lense", CIPFlag: "NON_CIP", GLAccount: "522108", BudgetCode: "10081"},
-	{PolicyName: "Bantuan Menikah", CIPFlag: "CIP", GLAccount: "522106", BudgetCode: "10131"},
-	{PolicyName: "Bantuan Menikah", CIPFlag: "NON_CIP", GLAccount: "522106", BudgetCode: "10131"},
-	{PolicyName: "Bantuan Dukacita", CIPFlag: "CIP", GLAccount: "522106", BudgetCode: "10131"},
-	{PolicyName: "Bantuan Dukacita", CIPFlag: "NON_CIP", GLAccount: "522106", BudgetCode: "10131"},
-	{PolicyName: "Domestic", CIPFlag: "CIP", GLAccount: "511018", BudgetCode: "19031"},
-	{PolicyName: "Domestic", CIPFlag: "NON_CIP", GLAccount: "522234", BudgetCode: "19031"},
-	{PolicyName: "International", CIPFlag: "CIP", GLAccount: "511018", BudgetCode: "19031"},
-	{PolicyName: "International", CIPFlag: "NON_CIP", GLAccount: "522234", BudgetCode: "19031"},
+	{PolicyName: "Medical Claim - Outpatient", CIPFlag: "CIP", GLAccount: "515018", BudgetCode: "10081"},
+	{PolicyName: "Medical Claim - Outpatient", CIPFlag: "NON_CIP", GLAccount: "615018", BudgetCode: "10081"},
+	{PolicyName: "Medical Claim - Inpatient", CIPFlag: "CIP", GLAccount: "515018", BudgetCode: "10081"},
+	{PolicyName: "Medical Claim - Inpatient", CIPFlag: "NON_CIP", GLAccount: "615018", BudgetCode: "10081"},
+	{PolicyName: "Maternity", CIPFlag: "CIP", GLAccount: "515018", BudgetCode: "10081"},
+	{PolicyName: "Maternity", CIPFlag: "NON_CIP", GLAccount: "615018", BudgetCode: "10081"},
+	{PolicyName: "Glasses – Frame & Lense", CIPFlag: "CIP", GLAccount: "515018", BudgetCode: "10081"},
+	{PolicyName: "Glasses – Frame & Lense", CIPFlag: "NON_CIP", GLAccount: "615018", BudgetCode: "10081"},
+	{PolicyName: "Club Membership", CIPFlag: "CIP", GLAccount: "615019", BudgetCode: "10131"},
+	{PolicyName: "Club Membership", CIPFlag: "NON_CIP", GLAccount: "615019", BudgetCode: "10131"},
+	{PolicyName: "Club Membership - Register", CIPFlag: "CIP", GLAccount: "615019", BudgetCode: "10131"},
+	{PolicyName: "Club Membership - Register", CIPFlag: "NON_CIP", GLAccount: "615019", BudgetCode: "10131"},
+	{PolicyName: "Glasess – Lense", CIPFlag: "CIP", GLAccount: "515018", BudgetCode: "10081"},
+	{PolicyName: "Glasess – Lense", CIPFlag: "NON_CIP", GLAccount: "615018", BudgetCode: "10081"},
+	{PolicyName: "Bantuan Menikah", CIPFlag: "CIP", GLAccount: "615019", BudgetCode: "10131"},
+	{PolicyName: "Bantuan Menikah", CIPFlag: "NON_CIP", GLAccount: "615019", BudgetCode: "10131"},
+	{PolicyName: "Bantuan Dukacita", CIPFlag: "CIP", GLAccount: "615019", BudgetCode: "10131"},
+	{PolicyName: "Bantuan Dukacita", CIPFlag: "NON_CIP", GLAccount: "615019", BudgetCode: "10131"},
+	{PolicyName: "Domestic", CIPFlag: "CIP", GLAccount: "515027", BudgetCode: "19031"},
+	{PolicyName: "Domestic", CIPFlag: "NON_CIP", GLAccount: "615027", BudgetCode: "19031"},
+	{PolicyName: "International", CIPFlag: "CIP", GLAccount: "515027", BudgetCode: "19031"},
+	{PolicyName: "International", CIPFlag: "NON_CIP", GLAccount: "615027", BudgetCode: "19031"},
 }
 
-// seedReimbursementMappings mengisi mapping default tanpa menimpa perubahan dari Panel.
+// seedReimbursementMappings mengisi / memperbarui mapping ke versi V1.0 hanya SEKALI (ditandai di seed_history),
+// sehingga baris yang dihapus atau diedit dari Web Panel tidak akan muncul kembali saat server di-restart.
 func (r *PostgresRepository) seedReimbursementMappings(ctx context.Context) error {
+	const seedKey = "reimbursement_gl_mappings_v1_0_new"
+	var applied bool
+	if err := r.Pool.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM seed_history WHERE seed_key = $1)`, seedKey).Scan(&applied); err == nil && applied {
+		return nil
+	}
 	batch := &pgx.Batch{}
 	for _, m := range DefaultReimbursementMappings {
 		batch.Queue(`
-			INSERT INTO reimbursement_gl_mappings (policy_name, policy_key, cip_flag, gl_account, budget_code)
-			VALUES ($1, $2, $3, $4, $5)
-			ON CONFLICT (policy_key, cip_flag) DO NOTHING
+			INSERT INTO reimbursement_gl_mappings (policy_name, policy_key, cip_flag, gl_account, budget_code, is_active, updated_at)
+			VALUES ($1, $2, $3, $4, $5, TRUE, NOW())
+			ON CONFLICT (policy_key, cip_flag) DO UPDATE SET
+				policy_name = EXCLUDED.policy_name,
+				gl_account  = EXCLUDED.gl_account,
+				budget_code = EXCLUDED.budget_code,
+				updated_at  = NOW()
 		`, m.PolicyName, model.NormalizePolicyName(m.PolicyName), m.CIPFlag, m.GLAccount, m.BudgetCode)
 	}
-	_, err := execBatch(ctx, r, batch, len(DefaultReimbursementMappings))
+	if _, err := execBatch(ctx, r, batch, len(DefaultReimbursementMappings)); err != nil {
+		return err
+	}
+	_, err := r.Pool.Exec(ctx, `INSERT INTO seed_history (seed_key) VALUES ($1) ON CONFLICT (seed_key) DO NOTHING`, seedKey)
 	return err
 }
 
@@ -89,6 +102,22 @@ func (r *PostgresRepository) SaveReimbursementMapping(ctx context.Context, m mod
 			policy_name = EXCLUDED.policy_name, gl_account = EXCLUDED.gl_account,
 			budget_code = EXCLUDED.budget_code, is_active = EXCLUDED.is_active, updated_at = NOW()
 	`, strings.TrimSpace(m.PolicyName), model.NormalizePolicyName(m.PolicyName), m.CIPFlag, m.GLAccount, m.BudgetCode, m.IsActive)
+	return err
+}
+
+// UpdateReimbursementMapping memperbarui mapping kebijakan reimbursement berdasarkan ID.
+func (r *PostgresRepository) UpdateReimbursementMapping(ctx context.Context, id int, m model.ReimbursementGLMapping) error {
+	if r.Pool == nil {
+		return fmt.Errorf("postgres pool not available")
+	}
+	tag, err := r.Pool.Exec(ctx, `
+		UPDATE reimbursement_gl_mappings
+		SET policy_name = $1, policy_key = $2, cip_flag = $3, gl_account = $4, budget_code = $5, is_active = $6, updated_at = NOW()
+		WHERE id = $7
+	`, strings.TrimSpace(m.PolicyName), model.NormalizePolicyName(m.PolicyName), m.CIPFlag, m.GLAccount, m.BudgetCode, m.IsActive, id)
+	if err == nil && tag.RowsAffected() == 0 {
+		return ErrNotFound
+	}
 	return err
 }
 
@@ -268,23 +297,30 @@ func (r *PostgresRepository) LookupEmployeeVendorCIP(ctx context.Context, vendor
 // defaultValuationClassGLMappings berasal dari Enhancement Specification DJ-MM-ENH-ZME003:
 // Pemetaan Valuation Class ke Akun Inventory Posting, Goods Issue, Stock Adj, dan Cost Center.
 var defaultValuationClassGLMappings = []model.ValuationClassGLMapping{
-	{ValuationClass: "S001", InventoryPostingGL: "114001", GoodsIssueGL: "512033", StockAdjGL: "512033", CostCenter: "71098", Description: "Mechanical Spare Parts", IsActive: true},
-	{ValuationClass: "S002", InventoryPostingGL: "114004", GoodsIssueGL: "512030", StockAdjGL: "512030", CostCenter: "71099", Description: "Electrical Spare Parts", IsActive: true},
-	{ValuationClass: "S003", InventoryPostingGL: "114009", GoodsIssueGL: "512031", StockAdjGL: "512031", CostCenter: "71099", Description: "Instrumentation", IsActive: true},
-	{ValuationClass: "S004", InventoryPostingGL: "114012", GoodsIssueGL: "512032", StockAdjGL: "512032", CostCenter: "71099", Description: "Chemical & Oil", IsActive: true},
-	{ValuationClass: "S006", InventoryPostingGL: "114006", GoodsIssueGL: "512034", StockAdjGL: "512034", CostCenter: "71099", Description: "Consumable", IsActive: true},
-	{ValuationClass: "S009", InventoryPostingGL: "114017", GoodsIssueGL: "512028", StockAdjGL: "512028", CostCenter: "71099", Description: "Safety & Tools", IsActive: true},
-	{ValuationClass: "S011", InventoryPostingGL: "114016", GoodsIssueGL: "512023", StockAdjGL: "512023", CostCenter: "71099", Description: "General / Others", IsActive: true},
+	{ValuationClass: "S001", InventoryPostingGL: "114231", GoodsIssueGL: "523001", StockAdjGL: "523001", CostCenter: "71098", Description: "Mechanical Spare Parts", IsActive: true},
+	{ValuationClass: "S002", InventoryPostingGL: "114242", GoodsIssueGL: "524002", StockAdjGL: "524002", CostCenter: "71099", Description: "Electrical Spare Parts", IsActive: true},
+	{ValuationClass: "S003", InventoryPostingGL: "114241", GoodsIssueGL: "524001", StockAdjGL: "524001", CostCenter: "71099", Description: "Instrumentation", IsActive: true},
+	{ValuationClass: "S004", InventoryPostingGL: "114243", GoodsIssueGL: "524003", StockAdjGL: "524003", CostCenter: "71099", Description: "Chemical & Oil", IsActive: true},
+	{ValuationClass: "S006", InventoryPostingGL: "114245", GoodsIssueGL: "524005", StockAdjGL: "524005", CostCenter: "71099", Description: "Consumable", IsActive: true},
+	{ValuationClass: "S007", InventoryPostingGL: "114211", GoodsIssueGL: "521001", StockAdjGL: "521001", CostCenter: "71099", Description: "Material S007", IsActive: true},
+	{ValuationClass: "S008", InventoryPostingGL: "114221", GoodsIssueGL: "522001", StockAdjGL: "522001", CostCenter: "71099", Description: "Material S008", IsActive: true},
+	{ValuationClass: "S011", InventoryPostingGL: "114244", GoodsIssueGL: "524004", StockAdjGL: "524004", CostCenter: "71099", Description: "General / Others", IsActive: true},
 }
 
-// seedValuationClassGLMappings mengisi mapping default 7 Valuation Class tanpa menimpa data yang diedit di Panel.
+// seedValuationClassGLMappings mengisi mapping default 8 Valuation Class serta memigrasi nilai seed lama tanpa menimpa edit manual di Panel.
 func (r *PostgresRepository) seedValuationClassGLMappings(ctx context.Context) error {
 	batch := &pgx.Batch{}
 	for _, m := range defaultValuationClassGLMappings {
 		batch.Queue(`
 			INSERT INTO valuation_class_gl_mappings (valuation_class, inventory_posting_gl, goods_issue_gl, stock_adj_gl, cost_center, description, is_active)
 			VALUES ($1, $2, $3, $4, $5, $6, $7)
-			ON CONFLICT (valuation_class) DO NOTHING
+			ON CONFLICT (valuation_class) DO UPDATE SET
+				inventory_posting_gl = EXCLUDED.inventory_posting_gl,
+				goods_issue_gl = EXCLUDED.goods_issue_gl,
+				stock_adj_gl = EXCLUDED.stock_adj_gl,
+				cost_center = EXCLUDED.cost_center,
+				updated_at = NOW()
+			WHERE valuation_class_gl_mappings.inventory_posting_gl IN ('114001','114004','114009','114012','114006','114016')
 		`, m.ValuationClass, m.InventoryPostingGL, m.GoodsIssueGL, m.StockAdjGL, m.CostCenter, m.Description, m.IsActive)
 	}
 	_, err := execBatch(ctx, r, batch, len(defaultValuationClassGLMappings))

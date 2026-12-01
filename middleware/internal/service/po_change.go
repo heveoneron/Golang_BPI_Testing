@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"log"
 	"net/url"
 	"strconv"
 	"strings"
@@ -12,7 +13,7 @@ import (
 	"golang-bpi-testing/internal/model"
 )
 
-// SAPPricingElement merepresentasikan item pricing element yang dikembalikan oleh SAP OData v4
+// SAPPricingElement merepresentasikan item pricing element yang dikembalikan oleh SAP OData v4.
 type SAPPricingElement struct {
 	PurchaseOrder           string  `json:"PurchaseOrder"`
 	PurchaseOrderItem       string  `json:"PurchaseOrderItem"`
@@ -25,7 +26,14 @@ type SAPPricingElement struct {
 	ConditionCurrency       string  `json:"ConditionCurrency"`
 }
 
-// POChangeSequenceAudit mencatat detail eksekusi setiap Sequence ke SAP
+// SAPExistingPOItem merepresentasikan item PO yang aktif di SAP OData v4 untuk diff antar revisi.
+type SAPExistingPOItem struct {
+	PurchaseOrder         string `json:"PurchaseOrder"`
+	PurchaseOrderItem     string `json:"PurchaseOrderItem"`
+	IsCompletelyDelivered bool   `json:"IsCompletelyDelivered"`
+}
+
+// POChangeSequenceAudit mencatat detail eksekusi setiap Sequence ke SAP.
 type POChangeSequenceAudit struct {
 	Sequence   int                    `json:"sequence"`
 	LineItem   string                 `json:"line_item,omitempty"`
@@ -34,12 +42,12 @@ type POChangeSequenceAudit struct {
 	URL        string                 `json:"url"`
 	Payload    map[string]interface{} `json:"payload"`
 	StatusCode int                    `json:"status_code"`
-	Status     string                 `json:"status"` // "SUCCESS", "FAILED", "PENDING"
+	Status     string                 `json:"status"` // "SUCCESS", "FAILED", "SKIPPED", "PENDING"
 	Response   string                 `json:"response,omitempty"`
 	Error      string                 `json:"error,omitempty"`
 }
 
-// POChangeExecutionReport adalah ringkasan seluruh sequence yang dieksekusi untuk PO Change
+// POChangeExecutionReport adalah ringkasan seluruh sequence yang dieksekusi untuk PO Change.
 type POChangeExecutionReport struct {
 	Type           string                  `json:"type"` // "PO_CHANGE_SEQUENTIAL"
 	PurchaseOrder  string                  `json:"purchase_order"`
@@ -53,13 +61,104 @@ type POChangeExecutionReport struct {
 	Sequences      []POChangeSequenceAudit `json:"sequences"`
 }
 
-// fetchPOItemPricingElements mengambil daftar pricing element aktif dari SAP untuk mendapatkan PricingDocument
-func (s *SyncService) fetchPOItemPricingElements(ep *model.SAPEndpoint, root, sapPONum, itemNum, itemNum5Digit string) ([]SAPPricingElement, error) {
-	// Urutan endpoint GET untuk mengambil pricing element sesuai panduan SAP S/4HANA OData v4:
-	// 1. Navigation dari item asli: /PurchaseOrderItem(PurchaseOrder='...',PurchaseOrderItem='12')/_PurOrdPricingElement
-	// 2. Navigation dari 5-digit item: /PurchaseOrderItem(PurchaseOrder='...',PurchaseOrderItem='00012')/_PurOrdPricingElement
-	// 3. Fallback filter koleksi: /PurOrderItemPricingElement?$filter=...
+// decodeODataList mengekstrak array entity dari response OData v4 ("value") maupun v2 ("d.results").
+func decodeODataList[T any](body []byte) ([]T, bool) {
+	var v4Resp struct {
+		Value []T `json:"value"`
+	}
+	if err := json.Unmarshal(body, &v4Resp); err == nil && v4Resp.Value != nil {
+		return v4Resp.Value, true
+	}
+
+	var v2Resp struct {
+		D struct {
+			Results []T `json:"results"`
+		} `json:"d"`
+	}
+	if err := json.Unmarshal(body, &v2Resp); err == nil && v2Resp.D.Results != nil {
+		return v2Resp.D.Results, true
+	}
+
+	return nil, false
+}
+
+// normalizePOItemKey menormalisasi nomor line item PO secara numerik agar "00001" dan "1" cocok.
+func normalizePOItemKey(item string) string {
+	trimmed := strings.TrimSpace(item)
+	if trimmed == "" {
+		return ""
+	}
+	if n, err := strconv.Atoi(trimmed); err == nil && n > 0 {
+		return strconv.Itoa(n)
+	}
+	noZero := strings.TrimLeft(trimmed, "0")
+	if noZero == "" {
+		return "0"
+	}
+	return noZero
+}
+
+func formatPOItemNumbers(rawItem string) (string, string, string) {
+	itemNum := strings.TrimSpace(rawItem)
+	if itemNum == "" {
+		itemNum = "1"
+	}
+	itemNumInt, _ := strconv.Atoi(itemNum)
+	if itemNumInt <= 0 {
+		itemNumInt = 1
+	}
+	return itemNum, fmt.Sprintf("%05d", itemNumInt), fmt.Sprintf("%06d", itemNumInt)
+}
+
+func extractDRG1TaxRate(item model.SAPGrowPOItem) float64 {
+	for _, pe := range item.PurOrdPricingElement {
+		if strings.EqualFold(pe.ConditionType, "DRG1") {
+			return pe.ConditionRateAmount
+		}
+	}
+	return 0
+}
+
+func failPOChangeReport(report *POChangeExecutionReport, seq int, itemNum, fullURL string, payload map[string]interface{}, msg string, err error, code int) (int, string, string, error) {
+	report.Status = "FAILED"
+	report.FailedSequence = seq
+	report.FailedLineItem = itemNum
+	report.FailedURL = fullURL
+	report.FailedPayload = payload
+	report.Message = msg
+	reportBytes, _ := json.Marshal(report)
+	return code, "", string(reportBytes), err
+}
+
+// fetchExistingSAPPOItems mengambil daftar line item PO yang saat ini aktif di SAP S/4HANA.
+func (s *SyncService) fetchExistingSAPPOItems(ep *model.SAPEndpoint, root, sapPONum string) ([]SAPExistingPOItem, error) {
 	paths := []string{
+		fmt.Sprintf("%s/PurchaseOrder('%s')/_PurchaseOrderItem", root, sapPONum),
+		fmt.Sprintf("%s/PurchaseOrder/%s/_PurchaseOrderItem", root, sapPONum),
+		fmt.Sprintf("%s/PurchaseOrderItem?$filter=%s", root, url.QueryEscape(fmt.Sprintf("PurchaseOrder eq '%s'", sapPONum))),
+	}
+
+	var allErrors []string
+	for _, p := range paths {
+		code, body, err := s.SAPClient.GetOData(ep, p)
+		if err != nil || code != 200 || len(body) == 0 {
+			allErrors = append(allErrors, fmt.Sprintf("[%s -> code:%d err:%v]", p, code, err))
+			continue
+		}
+		if items, ok := decodeODataList[SAPExistingPOItem](body); ok {
+			return items, nil
+		}
+	}
+
+	return nil, fmt.Errorf("gagal query item PO existing: %s", strings.Join(allErrors, "; "))
+}
+
+// fetchPOItemPricingElements mengambil daftar pricing element aktif dari SAP untuk mendapatkan PricingDocument.
+func (s *SyncService) fetchPOItemPricingElements(ep *model.SAPEndpoint, root, sapPONum, itemNum, itemNum5Digit string) ([]SAPPricingElement, error) {
+	// Urutan endpoint GET: format sheet Change PO baru terlebih dahulu, lalu fallback key OData v4 standar & filter.
+	paths := []string{
+		fmt.Sprintf("%s/PurchaseOrderItem/%s/%s/_PurOrdPricingElement", root, sapPONum, itemNum5Digit),
+		fmt.Sprintf("%s/PurchaseOrderItem/%s/%s/_PurOrdPricingElement", root, sapPONum, itemNum),
 		fmt.Sprintf("%s/PurchaseOrderItem(PurchaseOrder='%s',PurchaseOrderItem='%s')/_PurOrdPricingElement", root, sapPONum, itemNum),
 		fmt.Sprintf("%s/PurchaseOrderItem(PurchaseOrder='%s',PurchaseOrderItem='%s')/_PurOrdPricingElement", root, sapPONum, itemNum5Digit),
 		fmt.Sprintf("%s/PurOrderItemPricingElement?$filter=%s", root, url.QueryEscape(fmt.Sprintf("PurchaseOrder eq '%s' and (PurchaseOrderItem eq '%s' or PurchaseOrderItem eq '%s')", sapPONum, itemNum, itemNum5Digit))),
@@ -69,44 +168,88 @@ func (s *SyncService) fetchPOItemPricingElements(ep *model.SAPEndpoint, root, sa
 	for _, p := range paths {
 		code, body, err := s.SAPClient.GetOData(ep, p)
 		if err != nil || code != 200 || len(body) == 0 {
-			errMsg := fmt.Sprintf("[%s -> code:%d err:%v]", p, code, err)
-			allErrors = append(allErrors, errMsg)
+			allErrors = append(allErrors, fmt.Sprintf("[%s -> code:%d err:%v]", p, code, err))
 			continue
 		}
-
-		// Coba unmarshal response OData v4: {"value": [...]}
-		var v4Resp struct {
-			Value []SAPPricingElement `json:"value"`
-		}
-		if err := json.Unmarshal(body, &v4Resp); err == nil && len(v4Resp.Value) > 0 {
-			return v4Resp.Value, nil
-		}
-
-		// Coba unmarshal response OData v2: {"d": {"results": [...]}}
-		var v2Resp struct {
-			D struct {
-				Results []SAPPricingElement `json:"results"`
-			} `json:"d"`
-		}
-		if err := json.Unmarshal(body, &v2Resp); err == nil && len(v2Resp.D.Results) > 0 {
-			return v2Resp.D.Results, nil
+		if elements, ok := decodeODataList[SAPPricingElement](body); ok && len(elements) > 0 {
+			return elements, nil
 		}
 	}
 
 	return nil, fmt.Errorf("gagal query PricingDocument: %s", strings.Join(allErrors, "; "))
 }
 
+// classifyPOChangeItems membandingkan line item revisi terbaru dengan line item yang aktif di SAP
+// (atau payload PO awal di PostgreSQL sebagai fallback) untuk menentukan item tambah, update, dan close.
+func (s *SyncService) classifyPOChangeItems(ctx context.Context, ep *model.SAPEndpoint, root, sapPONum string, doc model.Document, newItems []model.SAPGrowPOItem) (toAdd []model.SAPGrowPOItem, toUpdate []model.SAPGrowPOItem, toClose []string) {
+	var baseline []SAPExistingPOItem
+
+	if sapItems, err := s.fetchExistingSAPPOItems(ep, root, sapPONum); err == nil && len(sapItems) > 0 {
+		baseline = sapItems
+	} else if s.PGRepo != nil && doc.DocumentNo != "" {
+		if prevDoc, dbErr := s.PGRepo.GetDocumentByTypeAndNo(ctx, "PO", doc.DocumentNo); dbErr == nil && prevDoc != nil && len(prevDoc.SAPPayload) > 0 {
+			var prevPayload model.SAPGrowPOPayload
+			if uErr := json.Unmarshal(prevDoc.SAPPayload, &prevPayload); uErr == nil {
+				for _, it := range prevPayload.PurchaseOrderItem {
+					baseline = append(baseline, SAPExistingPOItem{
+						PurchaseOrder:         sapPONum,
+						PurchaseOrderItem:     it.PurchaseOrderItem,
+						IsCompletelyDelivered: it.IsCompletelyDelivered,
+					})
+				}
+			}
+		}
+	}
+
+	if len(baseline) == 0 {
+		log.Printf("[PO_CHANGE] Tidak ada pembanding item SAP/DB untuk PO %s; seluruh %d line diproses sebagai update", sapPONum, len(newItems))
+		return nil, newItems, nil
+	}
+
+	baselineMap := make(map[string]SAPExistingPOItem, len(baseline))
+	for _, ex := range baseline {
+		if k := normalizePOItemKey(ex.PurchaseOrderItem); k != "" {
+			baselineMap[k] = ex
+		}
+	}
+
+	newKeys := make(map[string]bool, len(newItems))
+	for _, item := range newItems {
+		k := normalizePOItemKey(item.PurchaseOrderItem)
+		if k != "" {
+			newKeys[k] = true
+		}
+		if _, exists := baselineMap[k]; exists {
+			toUpdate = append(toUpdate, item)
+		} else {
+			toAdd = append(toAdd, item)
+		}
+	}
+
+	for _, ex := range baseline {
+		k := normalizePOItemKey(ex.PurchaseOrderItem)
+		if k != "" && !newKeys[k] && !ex.IsCompletelyDelivered {
+			closeNum := strings.TrimSpace(ex.PurchaseOrderItem)
+			if closeNum != "" {
+				toClose = append(toClose, closeNum)
+			}
+		}
+	}
+
+	return toAdd, toUpdate, toClose
+}
+
 // executePOChangePipeline menjalankan eksekusi berantai perubahan PO ke SAP S/4HANA Grow OData v4
-// sesuai spesifikasi Change PO:
-// - Jika Status = "CAN" (Closed / Batal): Hanya menembak Sequence 2 untuk set IsCompletelyDelivered = true.
-// - Jika PO Change (RevisionNum > 0 & Status APPR): Menembak Sequence 1 s/d 6 secara berurutan.
-// Seluruh jejak eksekusi tiap sequence (URL target lengkap, payload, status response) dicatat secara terstruktur.
+// sesuai sheet Change PO:
+// - Status = "CAN": close seluruh item dengan IsCompletelyDelivered = true.
+// - PO Change (RevisionNum > 0 & Status APPR):
+//   - Diff item terhadap SAP: Nambah Line Item (POST), Close Line Item (PATCH IsCompletelyDelivered = true)
+//   - Item existing: Seq 1 Header -> Seq 2 Delete DRG1 & Change PO Item (+NetPriceAmount) -> Seq 3 Harga -> Seq 4 Post DRG1 -> Seq 5/6 Note -> Seq 7 Cost Center.
 func (s *SyncService) executePOChangePipeline(ctx context.Context, ep *model.SAPEndpoint, doc model.Document) (int, string, string, error) {
 	if ep == nil {
 		return 0, "", "", fmt.Errorf("endpoint SAP PO kosong")
 	}
 
-	// Pastikan Base URL selalu sinkron dengan Global Base URL Sentral / ENV
 	if s.PGRepo != nil {
 		if gBase := s.PGRepo.GetEffectiveGlobalBaseURL(ctx); gBase != "" {
 			ep.BaseURL = gBase
@@ -114,7 +257,7 @@ func (s *SyncService) executePOChangePipeline(ctx context.Context, ep *model.SAP
 	}
 	baseURL := strings.TrimRight(ep.BaseURL, "/")
 
-	// 1. Validasi Material Document di SAP (jika sudah ada pergerakan barang maka perubahan PO diblokir)
+	// Validasi Material Document di SAP (jika sudah ada pergerakan barang maka perubahan PO diblokir)
 	if s.PGRepo != nil {
 		canChange, reason, vErr := s.ValidatePOChange(ctx, doc.DocumentNo)
 		if vErr != nil {
@@ -155,60 +298,27 @@ func (s *SyncService) executePOChangePipeline(ctx context.Context, ep *model.SAP
 		PurchaseOrder: sapPONum,
 		BaseURL:       baseURL,
 		Status:        "SUCCESS",
-		Sequences:     make([]POChangeSequenceAudit, 0, 6),
+		Sequences:     make([]POChangeSequenceAudit, 0, 8),
 	}
 
 	// =========================================================================
 	// KONDISI 1: PO CANCELLED / CLOSED (Status = CAN)
-	// Langsung hit Sequence 2 saja untuk set IsCompletelyDelivered = true
+	// Menutup semua item dengan IsCompletelyDelivered = true.
 	// =========================================================================
 	if rawStatus == "CAN" {
-		var lastCode int
+		lastCode := 200
 		for _, item := range poPayload.PurchaseOrderItem {
-			itemNum := item.PurchaseOrderItem
+			itemNum := strings.TrimSpace(item.PurchaseOrderItem)
 			if itemNum == "" {
 				itemNum = "1"
 			}
-			itemPath := fmt.Sprintf("%s/PurchaseOrderItem(PurchaseOrder='%s',PurchaseOrderItem='%s')", root, sapPONum, itemNum)
-			itemFullURL := fmt.Sprintf("%s%s", baseURL, itemPath)
-			patchEP := *ep
-			patchEP.EndpointPath = itemPath
-			patchEP.CSRFPath = csrfPath
-
-			closePayload := map[string]interface{}{
-				"IsCompletelyDelivered": true,
-			}
-			closeBytes, _ := json.Marshal(closePayload)
-
-			auditClose := POChangeSequenceAudit{
-				Sequence: 2,
-				LineItem: itemNum,
-				Name:     fmt.Sprintf("Close PO Item %s (IsCompletelyDelivered)", itemNum),
-				Method:   "PATCH",
-				URL:      itemFullURL,
-				Payload:  closePayload,
-			}
-
-			code, _, body, err := s.SAPClient.ExecuteOData(&patchEP, "PATCH", closeBytes)
-			lastCode = code
-			auditClose.StatusCode = code
-			auditClose.Response = body
-
+			code, err := s.executeClosePOItem(ep, baseURL, root, csrfPath, sapPONum, itemNum, 2, &report)
 			if err != nil {
-				auditClose.Status = "FAILED"
-				auditClose.Error = err.Error()
-				report.Sequences = append(report.Sequences, auditClose)
-				report.Status = "FAILED"
-				report.FailedSequence = 2
-				report.FailedLineItem = itemNum
-				report.FailedURL = itemFullURL
-				report.FailedPayload = closePayload
-				report.Message = fmt.Sprintf("Seq 2 Close Item %s gagal: %v", itemNum, err)
-				reportBytes, _ := json.Marshal(report)
-				return code, "", string(reportBytes), fmt.Errorf("Seq 2 Close Item %s gagal [PATCH %s]: %w", itemNum, itemFullURL, err)
+				msg := fmt.Sprintf("Seq 2 Close Item %s gagal: %v", itemNum, err)
+				lastAudit := report.Sequences[len(report.Sequences)-1]
+				return failPOChangeReport(&report, 2, itemNum, lastAudit.URL, lastAudit.Payload, msg, err, code)
 			}
-			auditClose.Status = "SUCCESS"
-			report.Sequences = append(report.Sequences, auditClose)
+			lastCode = code
 		}
 		report.Status = "SUCCESS"
 		report.Message = fmt.Sprintf("PO %s berhasil diclose (IsCompletelyDelivered = true)", sapPONum)
@@ -218,10 +328,52 @@ func (s *SyncService) executePOChangePipeline(ctx context.Context, ep *model.SAP
 
 	// =========================================================================
 	// KONDISI 2: PO CHANGE (RevisionNum > 0 & Status APPR)
-	// Menjalankan Sequence 1 sampai 6 secara berurutan
 	// =========================================================================
 
 	// --- SEQUENCE 1: Change PO Header ---
+	if code, err := s.executeChangePOHeader(ep, baseURL, root, csrfPath, sapPONum, poPayload, &report); err != nil {
+		lastAudit := report.Sequences[len(report.Sequences)-1]
+		msg := fmt.Sprintf("Seq 1 Change PO Header gagal: %v", err)
+		return failPOChangeReport(&report, 1, "-", lastAudit.URL, lastAudit.Payload, msg, err, code)
+	}
+
+	// Klasifikasikan line item baru, existing (update), dan yang dihapus (close)
+	itemsToAdd, itemsToUpdate, itemsToClose := s.classifyPOChangeItems(ctx, ep, root, sapPONum, doc, poPayload.PurchaseOrderItem)
+
+	// --- NEW STEP: Close Line Item yang berkurang dari revisi sebelumnya (PATCH) ---
+	for _, closeItemNum := range itemsToClose {
+		if code, err := s.executeClosePOItem(ep, baseURL, root, csrfPath, sapPONum, closeItemNum, 1, &report); err != nil {
+			lastAudit := report.Sequences[len(report.Sequences)-1]
+			msg := fmt.Sprintf("Close Line Item %s gagal: %v", closeItemNum, err)
+			return failPOChangeReport(&report, 1, closeItemNum, lastAudit.URL, lastAudit.Payload, msg, err, code)
+		}
+	}
+
+	// --- NEW STEP: Nambah Line Item baru yang tidak ada di revisi sebelumnya (POST) ---
+	for _, addItem := range itemsToAdd {
+		if code, err := s.executeAddPOItem(ep, baseURL, root, csrfPath, sapPONum, addItem, &report); err != nil {
+			lastAudit := report.Sequences[len(report.Sequences)-1]
+			itemNum := strings.TrimSpace(addItem.PurchaseOrderItem)
+			msg := fmt.Sprintf("Nambah Line Item %s gagal: %v", itemNum, err)
+			return failPOChangeReport(&report, 1, itemNum, lastAudit.URL, lastAudit.Payload, msg, err, code)
+		}
+	}
+
+	// --- SEQUENCE 2 s/d 7 untuk line item existing yang masih aktif ---
+	for _, item := range itemsToUpdate {
+		if code, seq, urlStr, payload, err := s.executePOItemChangeSequences(ep, baseURL, root, csrfPath, sapPONum, item, &report); err != nil {
+			lastAudit := report.Sequences[len(report.Sequences)-1]
+			return failPOChangeReport(&report, seq, lastAudit.LineItem, urlStr, payload, err.Error(), err, code)
+		}
+	}
+
+	report.Status = "SUCCESS"
+	report.Message = fmt.Sprintf("PO Change (%s) berhasil diposting ke SAP (Semua Sequence Berhasil)", sapPONum)
+	reportBytes, _ := json.Marshal(report)
+	return 200, sapPONum, string(reportBytes), nil
+}
+
+func (s *SyncService) executeChangePOHeader(ep *model.SAPEndpoint, baseURL, root, csrfPath, sapPONum string, poPayload model.SAPGrowPOPayload, report *POChangeExecutionReport) (int, error) {
 	headerPath := fmt.Sprintf("%s/PurchaseOrder('%s')", root, sapPONum)
 	headerFullURL := fmt.Sprintf("%s%s", baseURL, headerPath)
 	patchEP := *ep
@@ -258,373 +410,488 @@ func (s *SyncService) executePOChangePipeline(ctx context.Context, ep *model.SAP
 		auditSeq1.Status = "FAILED"
 		auditSeq1.Error = err.Error()
 		report.Sequences = append(report.Sequences, auditSeq1)
-		report.Status = "FAILED"
-		report.FailedSequence = 1
-		report.FailedLineItem = "-"
-		report.FailedURL = headerFullURL
-		report.FailedPayload = headerMap
-		report.Message = fmt.Sprintf("Seq 1 Change PO Header gagal: %v", err)
-		reportBytes, _ := json.Marshal(report)
-		return code, "", string(reportBytes), fmt.Errorf("Seq 1 Change PO Header gagal [PATCH %s]: %w", headerFullURL, err)
+		return code, fmt.Errorf("Seq 1 Change PO Header gagal [PATCH %s]: %w", headerFullURL, err)
 	}
 	auditSeq1.Status = "SUCCESS"
 	report.Sequences = append(report.Sequences, auditSeq1)
+	return code, nil
+}
 
-	// Loop setiap line item untuk Sequence 2 s/d 6
-	for _, item := range poPayload.PurchaseOrderItem {
-		itemNum := item.PurchaseOrderItem
-		if itemNum == "" {
-			itemNum = "1"
+func (s *SyncService) executeClosePOItem(ep *model.SAPEndpoint, baseURL, root, csrfPath, sapPONum, itemNum string, seq int, report *POChangeExecutionReport) (int, error) {
+	itemPath := fmt.Sprintf("%s/PurchaseOrderItem(PurchaseOrder='%s',PurchaseOrderItem='%s')", root, sapPONum, itemNum)
+	itemFullURL := fmt.Sprintf("%s%s", baseURL, itemPath)
+	patchEP := *ep
+	patchEP.EndpointPath = itemPath
+	patchEP.CSRFPath = csrfPath
+
+	closePayload := map[string]interface{}{
+		"IsCompletelyDelivered": true,
+	}
+	closeBytes, _ := json.Marshal(closePayload)
+
+	auditClose := POChangeSequenceAudit{
+		Sequence: seq,
+		LineItem: itemNum,
+		Name:     fmt.Sprintf("Close PO Item %s (IsCompletelyDelivered)", itemNum),
+		Method:   "PATCH",
+		URL:      itemFullURL,
+		Payload:  closePayload,
+	}
+
+	code, _, body, err := s.SAPClient.ExecuteOData(&patchEP, "PATCH", closeBytes)
+	auditClose.StatusCode = code
+	auditClose.Response = body
+	if err != nil {
+		auditClose.Status = "FAILED"
+		auditClose.Error = err.Error()
+		report.Sequences = append(report.Sequences, auditClose)
+		return code, fmt.Errorf("PATCH %s: %w", itemFullURL, err)
+	}
+	auditClose.Status = "SUCCESS"
+	report.Sequences = append(report.Sequences, auditClose)
+	return code, nil
+}
+
+func (s *SyncService) executeAddPOItem(ep *model.SAPEndpoint, baseURL, root, csrfPath, sapPONum string, item model.SAPGrowPOItem, report *POChangeExecutionReport) (int, error) {
+	itemNum, _, _ := formatPOItemNumbers(item.PurchaseOrderItem)
+	item.PurchaseOrderItem = itemNum
+	for i := range item.PurOrdAccountAssignment {
+		if item.PurOrdAccountAssignment[i].PurchaseOrder == "" {
+			item.PurOrdAccountAssignment[i].PurchaseOrder = sapPONum
 		}
-		itemNumInt, _ := strconv.Atoi(itemNum)
-		if itemNumInt <= 0 {
-			itemNumInt = 1
+		if item.PurOrdAccountAssignment[i].PurchaseOrderItem == "" {
+			item.PurOrdAccountAssignment[i].PurchaseOrderItem = itemNum
 		}
-		itemNum5Digit := fmt.Sprintf("%05d", itemNumInt)
-
-		// --- SEQUENCE 2: Change PO Item ---
-		itemPath := fmt.Sprintf("%s/PurchaseOrderItem(PurchaseOrder='%s',PurchaseOrderItem='%s')", root, sapPONum, itemNum)
-		itemFullURL := fmt.Sprintf("%s%s", baseURL, itemPath)
-		patchEP.EndpointPath = itemPath
-		patchEP.CSRFPath = csrfPath
-
-		itemMap := map[string]interface{}{
-			"Material":                  item.Material,
-			"ManufacturerMaterial":      item.Material,
-			"Plant":                     item.Plant,
-			"DocumentCurrency":          item.DocumentCurrency,
-			"PurchaseOrderItemText":      item.PurchaseOrderItemText,
-			"PurchaseOrderQuantityUnit": item.PurchaseOrderQuantityUnit,
-			"OrderPriceUnit":            item.OrderPriceUnit,
-			"OrderQuantity":             item.OrderQuantity,
-			"IsCompletelyDelivered":     false,
+		if strings.TrimSpace(item.PurOrdAccountAssignment[i].AccountAssignmentNumber) == "" {
+			item.PurOrdAccountAssignment[i].AccountAssignmentNumber = "1"
 		}
-		itemBytes, _ := json.Marshal(itemMap)
-
-		auditSeq2 := POChangeSequenceAudit{
-			Sequence: 2,
-			LineItem: itemNum,
-			Name:     fmt.Sprintf("Change PO Item %s", itemNum),
-			Method:   "PATCH",
-			URL:      itemFullURL,
-			Payload:  itemMap,
+	}
+	for i := range item.PurchaseOrderItemNote {
+		if item.PurchaseOrderItemNote[i].PurchaseOrder == "" {
+			item.PurchaseOrderItemNote[i].PurchaseOrder = sapPONum
 		}
-
-		code, _, body, err = s.SAPClient.ExecuteOData(&patchEP, "PATCH", itemBytes)
-		auditSeq2.StatusCode = code
-		auditSeq2.Response = body
-		if err != nil {
-			auditSeq2.Status = "FAILED"
-			auditSeq2.Error = err.Error()
-			report.Sequences = append(report.Sequences, auditSeq2)
-			report.Status = "FAILED"
-			report.FailedSequence = 2
-			report.FailedLineItem = itemNum
-			report.FailedURL = itemFullURL
-			report.FailedPayload = itemMap
-			report.Message = fmt.Sprintf("Seq 2 Change PO Item %s gagal: %v", itemNum, err)
-			reportBytes, _ := json.Marshal(report)
-			return code, "", string(reportBytes), fmt.Errorf("Seq 2 Change PO Item %s gagal [PATCH %s]: %w", itemNum, itemFullURL, err)
+		if item.PurchaseOrderItemNote[i].PurchaseOrderItem == "" {
+			item.PurchaseOrderItemNote[i].PurchaseOrderItem = itemNum
 		}
-		auditSeq2.Status = "SUCCESS"
-		report.Sequences = append(report.Sequences, auditSeq2)
-
-		// --- SEQUENCE 3: Change PO Harga ---
-		elements, fetchErr := s.fetchPOItemPricingElements(ep, root, sapPONum, itemNum, itemNum5Digit)
-		if fetchErr != nil {
-			pricingNavURL := fmt.Sprintf("%s%s/PurchaseOrderItem(PurchaseOrder='%s',PurchaseOrderItem='%s')/_PurOrdPricingElement", baseURL, root, sapPONum, itemNum)
-			report.Status = "FAILED"
-			report.FailedSequence = 3
-			report.FailedLineItem = itemNum
-			report.FailedURL = pricingNavURL
-			report.Message = fmt.Sprintf("Seq 3 Change PO Harga Item %s gagal (GET PricingDocument): %v", itemNum, fetchErr)
-			reportBytes, _ := json.Marshal(report)
-			return 0, "", string(reportBytes), fmt.Errorf("Seq 3 Change PO Harga Item %s gagal (GET PricingDocument pada %s): %w", itemNum, pricingNavURL, fetchErr)
+		if item.PurchaseOrderItemNote[i].TextObjectType == "" {
+			item.PurchaseOrderItemNote[i].TextObjectType = "F01"
 		}
+		if item.PurchaseOrderItemNote[i].Language == "" {
+			item.PurchaseOrderItemNote[i].Language = "EN"
+		}
+	}
+	for i := range item.PurOrdPricingElement {
+		if item.PurOrdPricingElement[i].PurchaseOrderItem == "" {
+			item.PurOrdPricingElement[i].PurchaseOrderItem = itemNum
+		}
+		if item.PurOrdPricingElement[i].ConditionRateRatioUnit == "" {
+			item.PurOrdPricingElement[i].ConditionRateRatioUnit = "%"
+		}
+	}
+	if len(item.PurOrdPricingElement) == 0 {
+		item.PurOrdPricingElement = []model.SAPGrowPurOrdPricingElement{
+			{
+				PurchaseOrderItem:      itemNum,
+				ConditionType:          "DRG1",
+				ConditionRateAmount:    0,
+				ConditionRateRatioUnit: "%",
+			},
+		}
+	}
+	if item.TaxCode == "" {
+		item.TaxCode = "V0"
+	}
+	if item.AccountAssignmentCategory == "" {
+		item.AccountAssignmentCategory = "K"
+	}
 
-		var priceElement *SAPPricingElement
+	addPath := fmt.Sprintf("%s/PurchaseOrder/%s/_PurchaseOrderItem", root, sapPONum)
+	addFullURL := fmt.Sprintf("%s%s", baseURL, addPath)
+	postEP := *ep
+	postEP.EndpointPath = addPath
+	postEP.CSRFPath = csrfPath
+
+	addBytes, _ := json.Marshal(item)
+	var addMap map[string]interface{}
+	_ = json.Unmarshal(addBytes, &addMap)
+
+	auditAdd := POChangeSequenceAudit{
+		Sequence: 1,
+		LineItem: itemNum,
+		Name:     fmt.Sprintf("Nambah Line Item %s", itemNum),
+		Method:   "POST",
+		URL:      addFullURL,
+		Payload:  addMap,
+	}
+
+	code, _, body, err := s.SAPClient.ExecuteOData(&postEP, "POST", addBytes)
+	auditAdd.StatusCode = code
+	auditAdd.Response = body
+	if err != nil {
+		auditAdd.Status = "FAILED"
+		auditAdd.Error = err.Error()
+		report.Sequences = append(report.Sequences, auditAdd)
+		return code, fmt.Errorf("POST %s: %w", addFullURL, err)
+	}
+	auditAdd.Status = "SUCCESS"
+	report.Sequences = append(report.Sequences, auditAdd)
+	return code, nil
+}
+
+func (s *SyncService) executePOItemChangeSequences(ep *model.SAPEndpoint, baseURL, root, csrfPath, sapPONum string, item model.SAPGrowPOItem, report *POChangeExecutionReport) (int, int, string, map[string]interface{}, error) {
+	itemNum, itemNum5Digit, docItem6Digit := formatPOItemNumbers(item.PurchaseOrderItem)
+	patchEP := *ep
+	patchEP.CSRFPath = csrfPath
+
+	// Ambil daftar pricing element aktif sekali per item untuk Seq 2 (Delete DRG1) dan Seq 3 (Harga)
+	elements, fetchErr := s.fetchPOItemPricingElements(ep, root, sapPONum, itemNum, itemNum5Digit)
+
+	// --- SEQUENCE 2 (New Step): Delete DRG1 (DELETE) sebelum Change PO Item ---
+	if fetchErr == nil && len(elements) > 0 {
+		var drg1Element *SAPPricingElement
 		for i := range elements {
 			el := &elements[i]
-			if el.PricingProcedureStep == "60" || el.PricingProcedureStep == "080" || strings.EqualFold(el.ConditionType, "PPR0") || strings.EqualFold(el.ConditionType, "PMP0") {
+			if strings.EqualFold(el.ConditionType, "DRG1") || strings.TrimLeft(strings.TrimSpace(el.PricingProcedureStep), "0") == "200" {
+				drg1Element = el
+				break
+			}
+		}
+
+		if drg1Element != nil && drg1Element.PricingDocument != "" {
+			pDocItem := docItem6Digit
+			if strings.TrimSpace(drg1Element.PricingDocumentItem) != "" {
+				pDocItem = strings.TrimSpace(drg1Element.PricingDocumentItem)
+			}
+			pStep := "200"
+			if strings.TrimSpace(drg1Element.PricingProcedureStep) != "" {
+				pStep = strings.TrimSpace(drg1Element.PricingProcedureStep)
+			}
+			pCounter := "001"
+			if strings.TrimSpace(drg1Element.PricingProcedureCounter) != "" {
+				pCounter = strings.TrimSpace(drg1Element.PricingProcedureCounter)
+			}
+
+			delPath := fmt.Sprintf("%s/PurOrderItemPricingElement(PurchaseOrder='%s',PurchaseOrderItem='%s',PricingDocument='%s',PricingDocumentItem='%s',PricingProcedureStep='%s',PricingProcedureCounter='%s')",
+				root, sapPONum, itemNum5Digit, drg1Element.PricingDocument, pDocItem, pStep, pCounter)
+			delFullURL := fmt.Sprintf("%s%s", baseURL, delPath)
+			delEP := *ep
+			delEP.EndpointPath = delPath
+			delEP.CSRFPath = csrfPath
+
+			auditDel := POChangeSequenceAudit{
+				Sequence: 2,
+				LineItem: itemNum,
+				Name:     fmt.Sprintf("Delete DRG1 Item %s", itemNum),
+				Method:   "DELETE",
+				URL:      delFullURL,
+				Payload:  nil,
+			}
+			code, _, body, err := s.SAPClient.ExecuteOData(&delEP, "DELETE", nil)
+			auditDel.StatusCode = code
+			auditDel.Response = body
+			if err != nil && code != 404 {
+				auditDel.Status = "FAILED"
+				auditDel.Error = err.Error()
+				report.Sequences = append(report.Sequences, auditDel)
+				return code, 2, delFullURL, nil, fmt.Errorf("Seq 2 Delete DRG1 Item %s gagal [DELETE %s]: %w", itemNum, delFullURL, err)
+			}
+			auditDel.Status = "SUCCESS"
+			report.Sequences = append(report.Sequences, auditDel)
+		} else {
+			report.Sequences = append(report.Sequences, POChangeSequenceAudit{
+				Sequence:   2,
+				LineItem:   itemNum,
+				Name:       fmt.Sprintf("Delete DRG1 Item %s", itemNum),
+				Method:     "DELETE",
+				StatusCode: 200,
+				Status:     "SKIPPED",
+				Response:   fmt.Sprintf(`{"status":"SKIPPED","message":"Condition DRG1 belum ada di SAP untuk item %s"}`, itemNum),
+			})
+		}
+	}
+
+	// --- SEQUENCE 2: Change PO Item (PATCH + NetPriceAmount) ---
+	itemPath := fmt.Sprintf("%s/PurchaseOrderItem(PurchaseOrder='%s',PurchaseOrderItem='%s')", root, sapPONum, itemNum)
+	itemFullURL := fmt.Sprintf("%s%s", baseURL, itemPath)
+	patchEP.EndpointPath = itemPath
+
+	itemMap := map[string]interface{}{
+		"Material":                   item.Material,
+		"ManufacturerMaterial":       item.Material,
+		"Plant":                      item.Plant,
+		"DocumentCurrency":           item.DocumentCurrency,
+		"PurchaseOrderItemText":      item.PurchaseOrderItemText,
+		"PurchaseOrderQuantityUnit":  item.PurchaseOrderQuantityUnit,
+		"OrderPriceUnit":             item.OrderPriceUnit,
+		"InvoiceIsGoodsReceiptBased": true,
+		"NetPriceAmount":             item.NetPriceAmount,
+		"OrderQuantity":              item.OrderQuantity,
+		"IsCompletelyDelivered":      false,
+	}
+	itemBytes, _ := json.Marshal(itemMap)
+
+	auditSeq2 := POChangeSequenceAudit{
+		Sequence: 2,
+		LineItem: itemNum,
+		Name:     fmt.Sprintf("Change PO Item %s", itemNum),
+		Method:   "PATCH",
+		URL:      itemFullURL,
+		Payload:  itemMap,
+	}
+
+	code, _, body, err := s.SAPClient.ExecuteOData(&patchEP, "PATCH", itemBytes)
+	auditSeq2.StatusCode = code
+	auditSeq2.Response = body
+	if err != nil {
+		auditSeq2.Status = "FAILED"
+		auditSeq2.Error = err.Error()
+		report.Sequences = append(report.Sequences, auditSeq2)
+		return code, 2, itemFullURL, itemMap, fmt.Errorf("Seq 2 Change PO Item %s gagal [PATCH %s]: %w", itemNum, itemFullURL, err)
+	}
+	auditSeq2.Status = "SUCCESS"
+	report.Sequences = append(report.Sequences, auditSeq2)
+
+	// --- SEQUENCE 3: Change PO Harga (PATCH) ---
+	if fetchErr != nil {
+		pricingNavURL := fmt.Sprintf("%s%s/PurchaseOrderItem/%s/%s/_PurOrdPricingElement", baseURL, root, sapPONum, itemNum5Digit)
+		return 0, 3, pricingNavURL, nil, fmt.Errorf("Seq 3 Change PO Harga Item %s gagal (GET PricingDocument pada %s): %w", itemNum, pricingNavURL, fetchErr)
+	}
+
+	var priceElement *SAPPricingElement
+	for i := range elements {
+		el := &elements[i]
+		if el.PricingProcedureStep == "060" || el.PricingProcedureStep == "60" || el.PricingProcedureStep == "080" ||
+			strings.EqualFold(el.ConditionType, "PPR0") || strings.EqualFold(el.ConditionType, "PMP0") {
+			priceElement = el
+			break
+		}
+	}
+	if priceElement == nil {
+		for i := range elements {
+			el := &elements[i]
+			if !strings.EqualFold(el.ConditionType, "DRG1") && strings.TrimLeft(strings.TrimSpace(el.PricingProcedureStep), "0") != "200" {
 				priceElement = el
 				break
 			}
 		}
-		if priceElement == nil && len(elements) > 0 {
-			priceElement = &elements[0]
-		}
-		if priceElement == nil || priceElement.PricingDocument == "" {
-			pricingNavURL := fmt.Sprintf("%s%s/PurchaseOrderItem(PurchaseOrder='%s',PurchaseOrderItem='%s')/_PurOrdPricingElement", baseURL, root, sapPONum, itemNum)
-			report.Status = "FAILED"
-			report.FailedSequence = 3
-			report.FailedLineItem = itemNum
-			report.FailedURL = pricingNavURL
-			report.Message = fmt.Sprintf("Seq 3 Change PO Harga Item %s gagal: PricingDocument tidak ditemukan di data SAP", itemNum)
-			reportBytes, _ := json.Marshal(report)
-			return 0, "", string(reportBytes), fmt.Errorf("Seq 3 Change PO Harga Item %s gagal: PricingDocument tidak ditemukan di data SAP [GET %s]", itemNum, pricingNavURL)
-		}
-
-		// Pastikan format padding konsisten sesuai spesifikasi SAP & arahan user:
-		// PurchaseOrderItem: 5 digit ('00001', '00012')
-		// PricingDocumentItem: 6 digit ('000001', '000012')
-		// PricingProcedureCounter: 3 digit ('001')
-		docItem6Digit := fmt.Sprintf("%06d", itemNumInt)
-		counter3Digit := "001"
-
-		// Seq 3: Change PO Harga menggunakan Step '60' (PMP0)
-		peStep := "60"
-		if priceElement.PricingProcedureStep != "" && (priceElement.PricingProcedureStep == "60" || priceElement.PricingProcedureStep == "060" || priceElement.PricingProcedureStep == "080") {
-			peStep = priceElement.PricingProcedureStep
-		}
-
-		pricePath := fmt.Sprintf("%s/PurOrderItemPricingElement(PurchaseOrder='%s',PurchaseOrderItem='%s',PricingDocument='%s',PricingDocumentItem='%s',PricingProcedureStep='%s',PricingProcedureCounter='%s')",
-			root, sapPONum, itemNum5Digit, priceElement.PricingDocument, docItem6Digit, peStep, counter3Digit)
-		priceFullURL := fmt.Sprintf("%s%s", baseURL, pricePath)
-		patchEP.EndpointPath = pricePath
-		priceMap := map[string]interface{}{
-			"ConditionRateAmount": item.NetPriceAmount,
-			"ConditionCurrency":   item.DocumentCurrency,
-		}
-		priceBytes, _ := json.Marshal(priceMap)
-
-		auditSeq3 := POChangeSequenceAudit{
-			Sequence: 3,
-			LineItem: itemNum,
-			Name:     fmt.Sprintf("Change PO Harga Item %s", itemNum),
-			Method:   "PATCH",
-			URL:      priceFullURL,
-			Payload:  priceMap,
-		}
-
-		code, _, body, err = s.SAPClient.ExecuteOData(&patchEP, "PATCH", priceBytes)
-		auditSeq3.StatusCode = code
-		auditSeq3.Response = body
-		if err != nil {
-			auditSeq3.Status = "FAILED"
-			auditSeq3.Error = err.Error()
-			report.Sequences = append(report.Sequences, auditSeq3)
-			report.Status = "FAILED"
-			report.FailedSequence = 3
-			report.FailedLineItem = itemNum
-			report.FailedURL = priceFullURL
-			report.FailedPayload = priceMap
-			report.Message = fmt.Sprintf("Seq 3 Change PO Harga Item %s gagal: %v", itemNum, err)
-			reportBytes, _ := json.Marshal(report)
-			return code, "", string(reportBytes), fmt.Errorf("Seq 3 Change PO Harga Item %s gagal [PATCH %s]: %w", itemNum, priceFullURL, err)
-		}
-		auditSeq3.Status = "SUCCESS"
-		report.Sequences = append(report.Sequences, auditSeq3)
-
-		// --- SEQUENCE 4: Change PO Tax ---
-		// Cari tarif pajak dari payload
-		var taxRate float64 = 0
-		for _, pe := range item.PurOrdPricingElement {
-			if strings.EqualFold(pe.ConditionType, "DRG1") {
-				taxRate = pe.ConditionRateAmount
-				break
-			}
-		}
-
-		// Cari elemen pajak DRG1 aktif yang ada di data SAP
-		var taxElement *SAPPricingElement
-		for i := range elements {
-			el := &elements[i]
-			if el.PricingProcedureStep == "200" || strings.EqualFold(el.ConditionType, "DRG1") {
-				taxElement = el
-				break
-			}
-		}
-
-		// URL Seq 4 standar sesuai arahan user & spesifikasi: PricingProcedureStep='200'
-		taxPath := fmt.Sprintf("%s/PurOrderItemPricingElement(PurchaseOrder='%s',PurchaseOrderItem='%s',PricingDocument='%s',PricingDocumentItem='%s',PricingProcedureStep='200',PricingProcedureCounter='%s')",
-			root, sapPONum, itemNum5Digit, priceElement.PricingDocument, docItem6Digit, counter3Digit)
-		taxFullURL := fmt.Sprintf("%s%s", baseURL, taxPath)
-		patchEP.EndpointPath = taxPath
-		taxMap := map[string]interface{}{
-			"ConditionRateAmount": taxRate,
-		}
-		taxBytes, _ := json.Marshal(taxMap)
-
-		auditSeq4 := POChangeSequenceAudit{
-			Sequence: 4,
-			LineItem: itemNum,
-			Name:     fmt.Sprintf("Change PO Tax Item %s", itemNum),
-			Method:   "PATCH",
-			URL:      taxFullURL,
-			Payload:  taxMap,
-		}
-
-		if taxRate == 0 && taxElement == nil {
-			// Item bebas pajak (taxRate 0 dari database) dan di SAP memang tidak ada condition DRG1.
-			// Jangan tembak PATCH ke entity yang tidak ada agar tidak menghasilkan 404 palsu.
-			auditSeq4.StatusCode = 200
-			auditSeq4.Status = "SUCCESS"
-			auditSeq4.Response = fmt.Sprintf(`{"status":"SUCCESS","message":"Item %s bebas pajak di SAP (tarif 0, tidak ada condition DRG1)"}`, itemNum)
-			report.Sequences = append(report.Sequences, auditSeq4)
-		} else {
-			// Item dikenakan pajak atau kondisi DRG1 sudah ada di SAP -> jalankan PATCH
-			code, _, body, err = s.SAPClient.ExecuteOData(&patchEP, "PATCH", taxBytes)
-			// Jika PATCH return 404 tapi taxRate > 0 (elemen DRG1 belum terbentuk di SAP), fallback POST ke navigation property
-			if err != nil && code == 404 && taxRate > 0 {
-				postTaxPath := fmt.Sprintf("%s/PurchaseOrderItem(PurchaseOrder='%s',PurchaseOrderItem='%s')/_PurOrdPricingElement", root, sapPONum, itemNum5Digit)
-				postTaxFullURL := fmt.Sprintf("%s%s", baseURL, postTaxPath)
-				postEP := *ep
-				postEP.EndpointPath = postTaxPath
-				postEP.CSRFPath = csrfPath
-				postTaxMap := map[string]interface{}{
-					"ConditionType":          "DRG1",
-					"ConditionRateAmount":    taxRate,
-					"ConditionRateRatioUnit": "%",
-				}
-				postTaxBytes, _ := json.Marshal(postTaxMap)
-				code, _, body, err = s.SAPClient.ExecuteOData(&postEP, "POST", postTaxBytes)
-				auditSeq4.Method = "POST"
-				auditSeq4.URL = postTaxFullURL
-				auditSeq4.Payload = postTaxMap
-			}
-
-			auditSeq4.StatusCode = code
-			auditSeq4.Response = body
-			if err != nil {
-				auditSeq4.Status = "FAILED"
-				auditSeq4.Error = err.Error()
-				report.Sequences = append(report.Sequences, auditSeq4)
-				report.Status = "FAILED"
-				report.FailedSequence = 4
-				report.FailedLineItem = itemNum
-				report.FailedURL = auditSeq4.URL
-				report.FailedPayload = auditSeq4.Payload
-				report.Message = fmt.Sprintf("Seq 4 Change PO Tax Item %s gagal: %v", itemNum, err)
-				reportBytes, _ := json.Marshal(report)
-				return code, "", string(reportBytes), fmt.Errorf("Seq 4 Change PO Tax Item %s gagal [%s %s]: %w", itemNum, auditSeq4.Method, auditSeq4.URL, err)
-			}
-			auditSeq4.Status = "SUCCESS"
-			report.Sequences = append(report.Sequences, auditSeq4)
-		}
-
-		// --- SEQUENCE 5: Change PO Item Note (PlainLongText) ---
-		noteText := ""
-		if len(item.PurchaseOrderItemNote) > 0 {
-			noteText = item.PurchaseOrderItemNote[0].PlainLongText
-		}
-		if noteText == "" {
-			noteText = item.PurchaseOrderItemText
-		}
-		notePath := fmt.Sprintf("%s/PurchaseOrderItemNote(PurchaseOrder='%s',PurchaseOrderItem='%s',TextObjectType='F01',Language='EN')",
-			root, sapPONum, itemNum5Digit)
-		noteFullURL := fmt.Sprintf("%s%s", baseURL, notePath)
-		patchEP.EndpointPath = notePath
-		noteMap := map[string]interface{}{
-			"PlainLongText": noteText,
-		}
-		noteBytes, _ := json.Marshal(noteMap)
-
-		auditSeq5 := POChangeSequenceAudit{
-			Sequence: 5,
-			LineItem: itemNum,
-			Name:     fmt.Sprintf("Change PO Item Note %s", itemNum),
-			Method:   "PATCH",
-			URL:      noteFullURL,
-			Payload:  noteMap,
-		}
-
-		code, _, body, err = s.SAPClient.ExecuteOData(&patchEP, "PATCH", noteBytes)
-		// Jika PATCH 404 (note F01 belum ada), coba fallback POST ke navigation property
-		if err != nil && code == 404 {
-			postNotePath := fmt.Sprintf("%s/PurchaseOrderItem(PurchaseOrder='%s',PurchaseOrderItem='%s')/_PurchaseOrderItemNote", root, sapPONum, itemNum5Digit)
-			postNoteEP := *ep
-			postNoteEP.EndpointPath = postNotePath
-			postNoteEP.CSRFPath = csrfPath
-			postNoteMap := map[string]interface{}{
-				"TextObjectType": "F01",
-				"Language":       "EN",
-				"PlainLongText":  noteText,
-			}
-			postNoteBytes, _ := json.Marshal(postNoteMap)
-			code, _, body, err = s.SAPClient.ExecuteOData(&postNoteEP, "POST", postNoteBytes)
-			auditSeq5.Method = "POST"
-			auditSeq5.URL = fmt.Sprintf("%s%s", baseURL, postNotePath)
-		}
-		auditSeq5.StatusCode = code
-		auditSeq5.Response = body
-		if err != nil {
-			auditSeq5.Status = "FAILED"
-			auditSeq5.Error = err.Error()
-			report.Sequences = append(report.Sequences, auditSeq5)
-			report.Status = "FAILED"
-			report.FailedSequence = 5
-			report.FailedLineItem = itemNum
-			report.FailedURL = noteFullURL
-			report.FailedPayload = noteMap
-			report.Message = fmt.Sprintf("Seq 5 Change PO Note Item %s gagal: %v", itemNum, err)
-			reportBytes, _ := json.Marshal(report)
-			return code, "", string(reportBytes), fmt.Errorf("Seq 5 Change PO Note Item %s gagal [PATCH %s]: %w", itemNum, noteFullURL, err)
-		}
-		auditSeq5.Status = "SUCCESS"
-		report.Sequences = append(report.Sequences, auditSeq5)
-
-		// --- SEQUENCE 6: Change PO Cost Center (Account Assignment) ---
-		costCenter := ""
-		if len(item.PurOrdAccountAssignment) > 0 {
-			costCenter = item.PurOrdAccountAssignment[0].CostCenter
-		}
-		if costCenter != "" {
-			ccPath := fmt.Sprintf("%s/PurOrdAccountAssignment(PurchaseOrder='%s',PurchaseOrderItem='%s',AccountAssignmentNumber='1')",
-				root, sapPONum, itemNum5Digit)
-			ccFullURL := fmt.Sprintf("%s%s", baseURL, ccPath)
-			patchEP.EndpointPath = ccPath
-			ccMap := map[string]interface{}{
-				"CostCenter": costCenter,
-			}
-			ccBytes, _ := json.Marshal(ccMap)
-
-			auditSeq6 := POChangeSequenceAudit{
-				Sequence: 6,
-				LineItem: itemNum,
-				Name:     fmt.Sprintf("Change PO Cost Center Item %s", itemNum),
-				Method:   "PATCH",
-				URL:      ccFullURL,
-				Payload:  ccMap,
-			}
-
-			code, _, body, err = s.SAPClient.ExecuteOData(&patchEP, "PATCH", ccBytes)
-			// Jika PATCH 404 (account assignment 1 belum ada), fallback POST ke navigation property
-			if err != nil && code == 404 {
-				postCCPath := fmt.Sprintf("%s/PurchaseOrderItem(PurchaseOrder='%s',PurchaseOrderItem='%s')/_PurOrdAccountAssignment", root, sapPONum, itemNum5Digit)
-				postCCEP := *ep
-				postCCEP.EndpointPath = postCCPath
-				postCCEP.CSRFPath = csrfPath
-				postCCMap := map[string]interface{}{
-					"AccountAssignmentNumber": "1",
-					"CostCenter":              costCenter,
-				}
-				postCCBytes, _ := json.Marshal(postCCMap)
-				code, _, body, err = s.SAPClient.ExecuteOData(&postCCEP, "POST", postCCBytes)
-				auditSeq6.Method = "POST"
-				auditSeq6.URL = fmt.Sprintf("%s%s", baseURL, postCCPath)
-			}
-			auditSeq6.StatusCode = code
-			auditSeq6.Response = body
-			if err != nil {
-				auditSeq6.Status = "FAILED"
-				auditSeq6.Error = err.Error()
-				report.Sequences = append(report.Sequences, auditSeq6)
-				report.Status = "FAILED"
-				report.FailedSequence = 6
-				report.FailedLineItem = itemNum
-				report.FailedURL = ccFullURL
-				report.FailedPayload = ccMap
-				report.Message = fmt.Sprintf("Seq 6 Change PO Cost Center Item %s gagal: %v", itemNum, err)
-				reportBytes, _ := json.Marshal(report)
-				return code, "", string(reportBytes), fmt.Errorf("Seq 6 Change PO Cost Center Item %s gagal [PATCH %s]: %w", itemNum, ccFullURL, err)
-			}
-			auditSeq6.Status = "SUCCESS"
-			report.Sequences = append(report.Sequences, auditSeq6)
-		}
+	}
+	if priceElement == nil && len(elements) > 0 {
+		priceElement = &elements[0]
+	}
+	if priceElement == nil || priceElement.PricingDocument == "" {
+		pricingNavURL := fmt.Sprintf("%s%s/PurchaseOrderItem/%s/%s/_PurOrdPricingElement", baseURL, root, sapPONum, itemNum5Digit)
+		return 0, 3, pricingNavURL, nil, fmt.Errorf("Seq 3 Change PO Harga Item %s gagal: PricingDocument tidak ditemukan di data SAP [GET %s]", itemNum, pricingNavURL)
 	}
 
-	report.Status = "SUCCESS"
-	report.Message = fmt.Sprintf("PO Change (%s) berhasil diposting ke SAP (Semua Sequence Berhasil)", sapPONum)
-	reportBytes, _ := json.Marshal(report)
-	return 200, sapPONum, string(reportBytes), nil
+	pDocItem := docItem6Digit
+	if strings.TrimSpace(priceElement.PricingDocumentItem) != "" {
+		pDocItem = strings.TrimSpace(priceElement.PricingDocumentItem)
+	}
+	counter3Digit := "001"
+	if strings.TrimSpace(priceElement.PricingProcedureCounter) != "" {
+		counter3Digit = strings.TrimSpace(priceElement.PricingProcedureCounter)
+	}
+	peStep := "060"
+	if step := strings.TrimSpace(priceElement.PricingProcedureStep); step == "060" || step == "60" || step == "080" {
+		peStep = step
+	}
+
+	pricePath := fmt.Sprintf("%s/PurOrderItemPricingElement(PurchaseOrder='%s',PurchaseOrderItem='%s',PricingDocument='%s',PricingDocumentItem='%s',PricingProcedureStep='%s',PricingProcedureCounter='%s')",
+		root, sapPONum, itemNum5Digit, priceElement.PricingDocument, pDocItem, peStep, counter3Digit)
+	priceFullURL := fmt.Sprintf("%s%s", baseURL, pricePath)
+	patchEP.EndpointPath = pricePath
+	priceMap := map[string]interface{}{
+		"ConditionRateAmount": item.NetPriceAmount,
+		"ConditionCurrency":   item.DocumentCurrency,
+	}
+	priceBytes, _ := json.Marshal(priceMap)
+
+	auditSeq3 := POChangeSequenceAudit{
+		Sequence: 3,
+		LineItem: itemNum,
+		Name:     fmt.Sprintf("Change PO Harga Item %s", itemNum),
+		Method:   "PATCH",
+		URL:      priceFullURL,
+		Payload:  priceMap,
+	}
+
+	code, _, body, err = s.SAPClient.ExecuteOData(&patchEP, "PATCH", priceBytes)
+	auditSeq3.StatusCode = code
+	auditSeq3.Response = body
+	if err != nil {
+		auditSeq3.Status = "FAILED"
+		auditSeq3.Error = err.Error()
+		report.Sequences = append(report.Sequences, auditSeq3)
+		return code, 3, priceFullURL, priceMap, fmt.Errorf("Seq 3 Change PO Harga Item %s gagal [PATCH %s]: %w", itemNum, priceFullURL, err)
+	}
+	auditSeq3.Status = "SUCCESS"
+	report.Sequences = append(report.Sequences, auditSeq3)
+
+	// --- SEQUENCE 4 (New Step): Post DRG1 (POST) ---
+	taxRate := extractDRG1TaxRate(item)
+	postTaxPath := fmt.Sprintf("%s/PurchaseOrderItem/%s/%s/_PurOrdPricingElement", root, sapPONum, itemNum5Digit)
+	postTaxFullURL := fmt.Sprintf("%s%s", baseURL, postTaxPath)
+	postTaxEP := *ep
+	postTaxEP.EndpointPath = postTaxPath
+	postTaxEP.CSRFPath = csrfPath
+	postTaxMap := map[string]interface{}{
+		"ConditionType":          "DRG1",
+		"ConditionRateAmount":    taxRate,
+		"ConditionRateRatioUnit": "%",
+	}
+	postTaxBytes, _ := json.Marshal(postTaxMap)
+
+	auditSeq4 := POChangeSequenceAudit{
+		Sequence: 4,
+		LineItem: itemNum,
+		Name:     fmt.Sprintf("Post DRG1 Tax Item %s", itemNum),
+		Method:   "POST",
+		URL:      postTaxFullURL,
+		Payload:  postTaxMap,
+	}
+
+	code, _, body, err = s.SAPClient.ExecuteOData(&postTaxEP, "POST", postTaxBytes)
+	auditSeq4.StatusCode = code
+	auditSeq4.Response = body
+	if err != nil {
+		auditSeq4.Status = "FAILED"
+		auditSeq4.Error = err.Error()
+		report.Sequences = append(report.Sequences, auditSeq4)
+		return code, 4, postTaxFullURL, postTaxMap, fmt.Errorf("Seq 4 Post DRG1 Item %s gagal [POST %s]: %w", itemNum, postTaxFullURL, err)
+	}
+	auditSeq4.Status = "SUCCESS"
+	report.Sequences = append(report.Sequences, auditSeq4)
+
+	// --- SEQUENCE 5: Change PO Item Note (PATCH) ---
+	// --- SEQUENCE 6 (New Step): Create PO Item Note (POST) hanya jika Step 5 error ---
+	noteText := ""
+	if len(item.PurchaseOrderItemNote) > 0 {
+		noteText = item.PurchaseOrderItemNote[0].PlainLongText
+	}
+	if noteText == "" {
+		noteText = item.PurchaseOrderItemText
+	}
+	notePath := fmt.Sprintf("%s/PurchaseOrderItemNote(PurchaseOrder='%s',PurchaseOrderItem='%s',TextObjectType='F01',Language='EN')",
+		root, sapPONum, itemNum5Digit)
+	noteFullURL := fmt.Sprintf("%s%s", baseURL, notePath)
+	patchEP.EndpointPath = notePath
+	noteMap := map[string]interface{}{
+		"PlainLongText": noteText,
+	}
+	noteBytes, _ := json.Marshal(noteMap)
+
+	auditSeq5 := POChangeSequenceAudit{
+		Sequence: 5,
+		LineItem: itemNum,
+		Name:     fmt.Sprintf("Change PO Item Note %s", itemNum),
+		Method:   "PATCH",
+		URL:      noteFullURL,
+		Payload:  noteMap,
+	}
+
+	code, _, body, err = s.SAPClient.ExecuteOData(&patchEP, "PATCH", noteBytes)
+	auditSeq5.StatusCode = code
+	auditSeq5.Response = body
+	if err == nil {
+		auditSeq5.Status = "SUCCESS"
+		report.Sequences = append(report.Sequences, auditSeq5)
+	} else {
+		auditSeq5.Status = "FAILED"
+		auditSeq5.Error = err.Error()
+		report.Sequences = append(report.Sequences, auditSeq5)
+
+		// Step 5 error -> lanjut ke Step 6 (Create PO Item Note POST)
+		postNotePath := fmt.Sprintf("%s/PurchaseOrderItem/%s/%s/_PurchaseOrderItemNote", root, sapPONum, itemNum5Digit)
+		postNoteFullURL := fmt.Sprintf("%s%s", baseURL, postNotePath)
+		postNoteEP := *ep
+		postNoteEP.EndpointPath = postNotePath
+		postNoteEP.CSRFPath = csrfPath
+		postNoteMap := map[string]interface{}{
+			"TextObjectType": "F01",
+			"Language":       "EN",
+			"PlainLongText":  noteText,
+		}
+		postNoteBytes, _ := json.Marshal(postNoteMap)
+
+		auditSeq6 := POChangeSequenceAudit{
+			Sequence: 6,
+			LineItem: itemNum,
+			Name:     fmt.Sprintf("Create PO Item Note %s", itemNum),
+			Method:   "POST",
+			URL:      postNoteFullURL,
+			Payload:  postNoteMap,
+		}
+
+		code, _, body, err = s.SAPClient.ExecuteOData(&postNoteEP, "POST", postNoteBytes)
+		auditSeq6.StatusCode = code
+		auditSeq6.Response = body
+		if err != nil {
+			auditSeq6.Status = "FAILED"
+			auditSeq6.Error = err.Error()
+			report.Sequences = append(report.Sequences, auditSeq6)
+			return code, 6, postNoteFullURL, postNoteMap, fmt.Errorf("Seq 6 Create PO Note Item %s gagal [POST %s]: %w", itemNum, postNoteFullURL, err)
+		}
+		auditSeq6.Status = "SUCCESS"
+		report.Sequences = append(report.Sequences, auditSeq6)
+	}
+
+	// --- SEQUENCE 7: Change PO Cost Center (PATCH) ---
+	costCenter := ""
+	acctAssignNum := "1"
+	if len(item.PurOrdAccountAssignment) > 0 {
+		costCenter = item.PurOrdAccountAssignment[0].CostCenter
+		if strings.TrimSpace(item.PurOrdAccountAssignment[0].AccountAssignmentNumber) != "" {
+			acctAssignNum = strings.TrimSpace(item.PurOrdAccountAssignment[0].AccountAssignmentNumber)
+		}
+	}
+	if costCenter != "" {
+		ccPath := fmt.Sprintf("%s/PurchaseOrderAccountAssignment(PurchaseOrder='%s',PurchaseOrderItem='%s',AccountAssignmentNumber='%s')",
+			root, sapPONum, itemNum, acctAssignNum)
+		ccFullURL := fmt.Sprintf("%s%s", baseURL, ccPath)
+		patchEP.EndpointPath = ccPath
+		ccMap := map[string]interface{}{
+			"CostCenter": costCenter,
+		}
+		ccBytes, _ := json.Marshal(ccMap)
+
+		auditSeq7 := POChangeSequenceAudit{
+			Sequence: 7,
+			LineItem: itemNum,
+			Name:     fmt.Sprintf("Change PO Cost Center Item %s", itemNum),
+			Method:   "PATCH",
+			URL:      ccFullURL,
+			Payload:  ccMap,
+		}
+
+		code, _, body, err = s.SAPClient.ExecuteOData(&patchEP, "PATCH", ccBytes)
+		if err != nil && code == 404 {
+			postCCPath := fmt.Sprintf("%s/PurchaseOrderAccountAssignment", root)
+			postCCEP := *ep
+			postCCEP.EndpointPath = postCCPath
+			postCCEP.CSRFPath = csrfPath
+			postCCMap := map[string]interface{}{
+				"PurchaseOrder":           sapPONum,
+				"PurchaseOrderItem":       itemNum,
+				"AccountAssignmentNumber": acctAssignNum,
+				"CostCenter":              costCenter,
+			}
+			postCCBytes, _ := json.Marshal(postCCMap)
+			code, _, body, err = s.SAPClient.ExecuteOData(&postCCEP, "POST", postCCBytes)
+			auditSeq7.Method = "POST"
+			auditSeq7.URL = fmt.Sprintf("%s%s", baseURL, postCCPath)
+			auditSeq7.Payload = postCCMap
+		}
+		auditSeq7.StatusCode = code
+		auditSeq7.Response = body
+		if err != nil {
+			auditSeq7.Status = "FAILED"
+			auditSeq7.Error = err.Error()
+			report.Sequences = append(report.Sequences, auditSeq7)
+			return code, 7, auditSeq7.URL, auditSeq7.Payload, fmt.Errorf("Seq 7 Change PO Cost Center Item %s gagal [%s %s]: %w", itemNum, auditSeq7.Method, auditSeq7.URL, err)
+		}
+		auditSeq7.Status = "SUCCESS"
+		report.Sequences = append(report.Sequences, auditSeq7)
+	}
+
+	return 200, 0, "", nil, nil
 }

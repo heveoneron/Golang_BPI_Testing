@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"log"
+	"os"
 	"strings"
 	"time"
 )
@@ -38,6 +39,77 @@ func NewSQLServerRepository(db *sql.DB) *SQLServerRepository {
 	return &SQLServerRepository{DB: db}
 }
 
+func parseTableListEnv(envKey string) []string {
+	raw := strings.TrimSpace(os.Getenv(envKey))
+	if raw == "" {
+		return nil
+	}
+	seen := make(map[string]bool)
+	var out []string
+	for _, part := range strings.Split(raw, ",") {
+		clean := strings.ToUpper(strings.TrimSpace(part))
+		if clean == "" || seen[clean] {
+			continue
+		}
+		seen[clean] = true
+		out = append(out, clean)
+	}
+	return out
+}
+
+// ParseOnlyIfaceTables membaca daftar whitelist ifacetbname dari ENV PULL_ONLY_TABLES (dipisah koma).
+func ParseOnlyIfaceTables() []string {
+	return parseTableListEnv("PULL_ONLY_TABLES")
+}
+
+// ParseIgnoredIfaceTables membaca daftar nama tabel ifacetbname yang diabaikan dari ENV PULL_IGNORE_TABLES (dipisah koma).
+func ParseIgnoredIfaceTables() []string {
+	return parseTableListEnv("PULL_IGNORE_TABLES")
+}
+
+func appendInClause(conds []string, args []interface{}, paramIdx int, tables []string, negate bool) ([]string, []interface{}, int) {
+	if len(tables) == 0 {
+		return conds, args, paramIdx
+	}
+	var placeholders []string
+	for _, tbl := range tables {
+		placeholders = append(placeholders, fmt.Sprintf("@p%d", paramIdx))
+		args = append(args, tbl)
+		paramIdx++
+	}
+	op := "IN"
+	if negate {
+		op = "NOT IN"
+	}
+	conds = append(conds, fmt.Sprintf("UPPER(LTRIM(RTRIM(ISNULL(ifacetbname, '')))) %s (%s)", op, strings.Join(placeholders, ", ")))
+	return conds, args, paramIdx
+}
+
+func buildMxoutQueueQuery(batchSize int, lastTransID int64, only []string, ignored []string) (string, []interface{}) {
+	var conds []string
+	var args []interface{}
+	conds = append(conds, "(ax = 0 OR ax IS NULL)")
+	paramIdx := 1
+
+	if lastTransID > 0 {
+		conds = append(conds, fmt.Sprintf("transid < @p%d", paramIdx))
+		args = append(args, lastTransID)
+		paramIdx++
+	}
+
+	conds, args, paramIdx = appendInClause(conds, args, paramIdx, only, false)
+	conds, args, _ = appendInClause(conds, args, paramIdx, ignored, true)
+
+	query := fmt.Sprintf(`
+		SELECT TOP (%d) transid, ISNULL(ifacename, ''), ISNULL(ifacetbname, ''), ISNULL([action], '')
+		FROM mxout_inter_trans
+		WHERE %s
+		ORDER BY transid DESC
+	`, batchSize, strings.Join(conds, " AND "))
+
+	return query, args
+}
+
 // ExtractData menarik data antrean dari mxout_inter_trans dengan batas limit data valid.
 // Hanya data yang terbukti memiliki baris detail di tabel ifacetbname yang akan ditarik.
 func (r *SQLServerRepository) ExtractData(ctx context.Context, limit int) ([]ExtractedRecord, error) {
@@ -49,6 +121,18 @@ func (r *SQLServerRepository) ExtractData(ctx context.Context, limit int) ([]Ext
 		limit = 1
 	}
 
+	onlyList := ParseOnlyIfaceTables()
+	onlySet := make(map[string]bool, len(onlyList))
+	for _, tbl := range onlyList {
+		onlySet[tbl] = true
+	}
+
+	ignoredList := ParseIgnoredIfaceTables()
+	ignoredSet := make(map[string]bool, len(ignoredList))
+	for _, tbl := range ignoredList {
+		ignoredSet[tbl] = true
+	}
+
 	var records []ExtractedRecord
 	seenTransIDs := make(map[int64]bool)
 	var lastTransID int64 = 0
@@ -57,27 +141,8 @@ func (r *SQLServerRepository) ExtractData(ctx context.Context, limit int) ([]Ext
 	// atau sampai tidak ada lagi antrean yang belum diproses.
 	for len(records) < limit {
 		batchSize := 50
-		var query string
-		var rows *sql.Rows
-		var err error
-
-		if lastTransID > 0 {
-			query = fmt.Sprintf(`
-				SELECT TOP (%d) transid, ISNULL(ifacename, ''), ISNULL(ifacetbname, ''), ISNULL([action], '')
-				FROM mxout_inter_trans
-				WHERE (ax = 0 OR ax IS NULL) AND transid < @p1
-				ORDER BY transid DESC
-			`, batchSize)
-			rows, err = r.DB.QueryContext(ctx, query, lastTransID)
-		} else {
-			query = fmt.Sprintf(`
-				SELECT TOP (%d) transid, ISNULL(ifacename, ''), ISNULL(ifacetbname, ''), ISNULL([action], '')
-				FROM mxout_inter_trans
-				WHERE (ax = 0 OR ax IS NULL)
-				ORDER BY transid DESC
-			`, batchSize)
-			rows, err = r.DB.QueryContext(ctx, query)
-		}
+		query, args := buildMxoutQueueQuery(batchSize, lastTransID, onlyList, ignoredList)
+		rows, err := r.DB.QueryContext(ctx, query, args...)
 
 		if err != nil {
 			return nil, fmt.Errorf("error query mxout_inter_trans: %w", err)
@@ -123,6 +188,9 @@ func (r *SQLServerRepository) ExtractData(ctx context.Context, limit int) ([]Ext
 				// Status ax TETAP 0 (jangan di-markProcessed agar tidak hilang tanpa jejak)
 				continue
 			}
+			if (len(onlySet) > 0 && !onlySet[tbUpper]) || ignoredSet[tbUpper] {
+				continue
+			}
 
 			var rec *ExtractedRecord
 			var extractErr error
@@ -132,7 +200,7 @@ func (r *SQLServerRepository) ExtractData(ctx context.Context, limit int) ([]Ext
 				rec, extractErr = r.extractPO(ctx, it.transID, it.action)
 			case "AXPR":
 				rec, extractErr = r.extractPR(ctx, it.transID, it.action)
-			case "AXRECEIPT", "MATRECTRANS", "RECEIPT":
+			case "AXRECEIPT", "MATRECTRANS", "RECEIPT", "AXSERVICERECEIPT", "SERVICERECEIPT":
 				rec, extractErr = r.extractReceipt(ctx, it.transID, it.ifacetbname, it.action)
 			case "AXVENDOR", "VENDOR":
 				rec, extractErr = r.extractVendor(ctx, it.transID, it.action)
@@ -218,33 +286,85 @@ func (r *SQLServerRepository) InsertInboundControl(ctx context.Context, rec Inbo
 	return err
 }
 
-// Ekstraksi data PO Maximo (Header + Lines) dari tabel axmxpo
-func (r *SQLServerRepository) extractPO(ctx context.Context, transID int64, action string) (*ExtractedRecord, error) {
+// getTableColumns returns lowercase column names present on tableName via INFORMATION_SCHEMA.COLUMNS.
+func (r *SQLServerRepository) getTableColumns(ctx context.Context, tableName string) map[string]bool {
+	cols := make(map[string]bool)
+	if r == nil || r.DB == nil {
+		return cols
+	}
+	rows, err := r.DB.QueryContext(ctx, "SELECT LOWER(COLUMN_NAME) FROM INFORMATION_SCHEMA.COLUMNS WHERE LOWER(TABLE_NAME) = LOWER(@p1)", tableName)
+	if err != nil {
+		return cols
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var name string
+		if scanErr := rows.Scan(&name); scanErr == nil && name != "" {
+			cols[strings.ToLower(strings.TrimSpace(name))] = true
+		}
+	}
+	return cols
+}
+
+// buildExtractPOQuery constructs the SELECT query for axmxpo, substituting defaults for optional columns missing in Maximo DB.
+func buildExtractPOQuery(cols map[string]bool) string {
+	strCol := func(candidates ...string) string {
+		for _, c := range candidates {
+			if cols[strings.ToLower(c)] {
+				return fmt.Sprintf("ISNULL(%s, '')", c)
+			}
+		}
+		return "''"
+	}
+	numCol := func(name string) string {
+		if cols[strings.ToLower(name)] {
+			return fmt.Sprintf("ISNULL(%s, 0)", name)
+		}
+		return "0"
+	}
+
 	colDesc := "''"
-	var hasPolDesc, hasRemark int
-	_ = r.DB.QueryRowContext(ctx, "SELECT CASE WHEN COL_LENGTH('axmxpo', 'pol_desc_ld') IS NOT NULL THEN 1 ELSE 0 END").Scan(&hasPolDesc)
-	_ = r.DB.QueryRowContext(ctx, "SELECT CASE WHEN COL_LENGTH('axmxpo', 'remark_ld') IS NOT NULL THEN 1 ELSE 0 END").Scan(&hasRemark)
-	if hasPolDesc == 1 && hasRemark == 1 {
+	hasPolDesc := cols["pol_desc_ld"]
+	hasRemark := cols["remark_ld"]
+	if hasPolDesc && hasRemark {
 		colDesc = "ISNULL(NULLIF(CONVERT(NVARCHAR(MAX), pol_desc_ld), ''), ISNULL(CONVERT(NVARCHAR(MAX), remark_ld), ''))"
-	} else if hasPolDesc == 1 {
+	} else if hasPolDesc {
 		colDesc = "ISNULL(CONVERT(NVARCHAR(MAX), pol_desc_ld), '')"
-	} else if hasRemark == 1 {
+	} else if hasRemark {
 		colDesc = "ISNULL(CONVERT(NVARCHAR(MAX), remark_ld), '')"
 	}
 
-	query := fmt.Sprintf(`
+	return fmt.Sprintf(`
 		SELECT 
 			ISNULL(ponum, ''), ISNULL(vendor, ''), orderdate, ISNULL(currencycode, 'IDR'),
-			ISNULL(status, 'APPR'), ISNULL(revisionnum, 0), ISNULL(siteid, ''),
-			ISNULL(polinenum, 0), ISNULL(prnum, ''), ISNULL(prlinenum, 0), ISNULL(linetype, 'ITEM'),
+			ISNULL(status, 'APPR'), %s, %s,
+			ISNULL(polinenum, 0), %s, %s, ISNULL(linetype, 'ITEM'),
 			ISNULL(itemnum, ''), ISNULL(orderqty, 0), ISNULL(orderunit, 'PCS'), ISNULL(unitcost, 0),
-			ISNULL(bpibudgetcode, ''), ISNULL(bpidepartment, ''), ISNULL(bpicoa, ''),
-			ISNULL(taxcode1, ''), ISNULL(storeloc, ''), ISNULL(budgetyear, ''),
+			%s, %s, %s,
+			%s, %s, %s,
 			%s, transseq
 		FROM axmxpo
 		WHERE transid = @p1
 		ORDER BY transseq ASC
-	`, colDesc)
+	`,
+		numCol("revisionnum"),
+		strCol("siteid"),
+		strCol("prnum"),
+		numCol("prlinenum"),
+		strCol("bpibudgetcode"),
+		strCol("bpidepartment"),
+		strCol("bpicoa", "gldebitacct"),
+		strCol("taxcode1"),
+		strCol("storeloc"),
+		strCol("budgetyear"),
+		colDesc,
+	)
+}
+
+// Ekstraksi data PO Maximo (Header + Lines) dari tabel axmxpo
+func (r *SQLServerRepository) extractPO(ctx context.Context, transID int64, action string) (*ExtractedRecord, error) {
+	cols := r.getTableColumns(ctx, "axmxpo")
+	query := buildExtractPOQuery(cols)
 	rows, err := r.DB.QueryContext(ctx, query, transID)
 	if err != nil {
 		return nil, err
@@ -361,17 +481,37 @@ func (r *SQLServerRepository) extractPO(ctx context.Context, transID int64, acti
 	}, nil
 }
 
-// Ekstraksi data PR Maximo dari tabel axpr
-func (r *SQLServerRepository) extractPR(ctx context.Context, transID int64, action string) (*ExtractedRecord, error) {
-	query := `
+// buildExtractPRQuery constructs the SELECT query for axpr, substituting defaults for optional columns missing in Maximo DB.
+func buildExtractPRQuery(cols map[string]bool) string {
+	strCol := func(candidates ...string) string {
+		for _, c := range candidates {
+			if cols[strings.ToLower(c)] {
+				return fmt.Sprintf("ISNULL(%s, '')", c)
+			}
+		}
+		return "''"
+	}
+	return fmt.Sprintf(`
 		SELECT 
-			ISNULL(prnum, ''), ISNULL(requestedby, ''), issuedate, ISNULL(status, 'APPR'), ISNULL(siteid, ''),
+			ISNULL(prnum, ''), %s, issuedate, ISNULL(status, 'APPR'), %s,
 			ISNULL(prlinenum, 0), ISNULL(itemnum, ''), ISNULL(linetype, 'ITEM'), ISNULL(orderqty, 0),
-			ISNULL(orderunit, 'PCS'), ISNULL(bpibudgetcode, ''), ISNULL(bpidepartment, ''), ISNULL(bpicoa, ''), transseq
+			ISNULL(orderunit, 'PCS'), %s, %s, %s, transseq
 		FROM axpr
 		WHERE transid = @p1
 		ORDER BY transseq ASC
-	`
+	`,
+		strCol("requestedby"),
+		strCol("siteid"),
+		strCol("bpibudgetcode"),
+		strCol("bpidepartment"),
+		strCol("bpicoa", "gldebitacct"),
+	)
+}
+
+// Ekstraksi data PR Maximo dari tabel axpr
+func (r *SQLServerRepository) extractPR(ctx context.Context, transID int64, action string) (*ExtractedRecord, error) {
+	cols := r.getTableColumns(ctx, "axpr")
+	query := buildExtractPRQuery(cols)
 	rows, err := r.DB.QueryContext(ctx, query, transID)
 	if err != nil {
 		return nil, err
@@ -449,38 +589,56 @@ func (r *SQLServerRepository) extractPR(ctx context.Context, transID int64, acti
 	}, nil
 }
 
-// Ekstraksi data Penerimaan Barang (GRN/Receipt/Return/Void) dari tabel axreceipt atau MATRECTRANS
+// Ekstraksi data Penerimaan Barang/Jasa (GRN/Receipt/Return/Void) dari tabel axreceipt, axservicereceipt, atau MATRECTRANS
 func (r *SQLServerRepository) extractReceipt(ctx context.Context, transID int64, ifacetbname string, action string) (*ExtractedRecord, error) {
 	if r.DB == nil {
 		return nil, nil
 	}
 
 	targetTable := "axreceipt"
+	isServiceReceipt := false
 	if strings.EqualFold(strings.TrimSpace(ifacetbname), "MATRECTRANS") {
 		targetTable = "MATRECTRANS"
+	} else if strings.EqualFold(strings.TrimSpace(ifacetbname), "AXSERVICERECEIPT") || strings.EqualFold(strings.TrimSpace(ifacetbname), "SERVICERECEIPT") {
+		targetTable = "axservicereceipt"
+		isServiceReceipt = true
+	}
+
+	grnCol := "bpigrnnumber"
+	qtyCol := "qty"
+	packSlipCol := "ISNULL(packingslipnum, '')"
+	condCodeCol := "ISNULL(conditioncode, '')"
+
+	if isServiceReceipt {
+		grnCol = "grnnumber"
+		qtyCol = "quantity"
+		// Sesuai catatan spesifikasi Gambar 7: packingslipnum disamakan dengan grnnumber
+		packSlipCol = "ISNULL(grnnumber, '')"
+		condCodeCol = "''"
 	}
 
 	// 1. Ambil data baris awal berdasarkan transid
 	querySingle := fmt.Sprintf(`
 		SELECT 
-			ISNULL(bpigrnnumber, ''), 
+			ISNULL(%s, ''), 
 			ISNULL(issuetype, 'RECEIPT'), 
-			ISNULL(packingslipnum, ''), 
+			%s, 
 			ISNULL(ponum, ''), 
 			ISNULL(polinenum, 0), 
 			ISNULL(itemnum, ''),
-			ISNULL(qty, 0), 
+			ISNULL(%s, 0), 
 			ISNULL(receiptref, ''), 
 			ISNULL(matrectransid, 0), 
-			ISNULL(conditioncode, ''),
+			%s,
 			actualdate, 
 			transdate, 
 			ISNULL(status, 'COMP'), 
-			transseq
+			transseq,
+			ISNULL(siteid, '')
 		FROM %s
 		WHERE transid = @p1
 		ORDER BY transseq ASC
-	`, targetTable)
+	`, grnCol, packSlipCol, qtyCol, condCodeCol, targetTable)
 
 	rows, err := r.DB.QueryContext(ctx, querySingle, transID)
 	if err != nil {
@@ -488,14 +646,14 @@ func (r *SQLServerRepository) extractReceipt(ctx context.Context, transID int64,
 	}
 	defer rows.Close()
 
-	var grnNo, issueType, packSlip, poNum, status, receiptRef, condCode string
+	var grnNo, issueType, packSlip, poNum, status, receiptRef, condCode, headerSiteID string
 	var actDate, trDate sql.NullTime
 	var lines []map[string]interface{}
 	var associatedTransIDs []int64
 	isFirst := true
 
 	for rows.Next() {
-		var gNo, iType, pSlip, pNo, itm, rRef, cCode, st string
+		var gNo, iType, pSlip, pNo, itm, rRef, cCode, st, sID string
 		var pLine, seq int
 		var matID int64
 		var qty float64
@@ -503,7 +661,7 @@ func (r *SQLServerRepository) extractReceipt(ctx context.Context, transID int64,
 
 		if err := rows.Scan(
 			&gNo, &iType, &pSlip, &pNo, &pLine, &itm,
-			&qty, &rRef, &matID, &cCode, &aDate, &tDate, &st, &seq,
+			&qty, &rRef, &matID, &cCode, &aDate, &tDate, &st, &seq, &sID,
 		); err != nil {
 			continue
 		}
@@ -521,6 +679,7 @@ func (r *SQLServerRepository) extractReceipt(ctx context.Context, transID int64,
 			condCode = strings.TrimSpace(cCode)
 			actDate = aDate
 			trDate = tDate
+			headerSiteID = strings.TrimSpace(sID)
 			isFirst = false
 		}
 
@@ -534,6 +693,7 @@ func (r *SQLServerRepository) extractReceipt(ctx context.Context, transID int64,
 			"TRANSID":       transID,
 			"TRANSSEQ":      seq,
 			"PONUM":         pNo,
+			"SITEID":        strings.TrimSpace(sID),
 		})
 	}
 	_ = rows.Close()
@@ -542,23 +702,24 @@ func (r *SQLServerRepository) extractReceipt(ctx context.Context, transID int64,
 		return nil, nil
 	}
 
-	// 2. Jika grnNo ada, kumpulkan seluruh line item dengan BPIGRNNumber dan issuetype yang sama
+	// 2. Jika grnNo ada, kumpulkan seluruh line item dengan nomor GRN dan issuetype yang sama
 	if grnNo != "" {
 		queryMulti := fmt.Sprintf(`
 			SELECT 
 				ISNULL(polinenum, 0), 
 				ISNULL(itemnum, ''), 
-				ISNULL(qty, 0), 
+				ISNULL(%s, 0), 
 				ISNULL(receiptref, ''), 
 				ISNULL(matrectransid, 0), 
-				ISNULL(conditioncode, ''), 
+				%s, 
 				transid, 
 				transseq, 
-				ISNULL(ponum, '')
+				ISNULL(ponum, ''),
+				ISNULL(siteid, '')
 			FROM %s
-			WHERE bpigrnnumber = @p1 AND (issuetype = @p2 OR (@p2 = 'RECEIPT' AND issuetype IS NULL))
+			WHERE %s = @p1 AND (issuetype = @p2 OR (@p2 = 'RECEIPT' AND issuetype IS NULL))
 			ORDER BY polinenum ASC, transseq ASC
-		`, targetTable)
+		`, qtyCol, condCodeCol, targetTable, grnCol)
 
 		mRows, mErr := r.DB.QueryContext(ctx, queryMulti, grnNo, issueType)
 		if mErr == nil {
@@ -567,11 +728,11 @@ func (r *SQLServerRepository) extractReceipt(ctx context.Context, transID int64,
 
 			for mRows.Next() {
 				var pLine, seq int
-				var itm, rRef, cCode, pNo string
+				var itm, rRef, cCode, pNo, sID string
 				var matID, tID int64
 				var qty float64
 
-				if err := mRows.Scan(&pLine, &itm, &qty, &rRef, &matID, &cCode, &tID, &seq, &pNo); err == nil {
+				if err := mRows.Scan(&pLine, &itm, &qty, &rRef, &matID, &cCode, &tID, &seq, &pNo, &sID); err == nil {
 					key := fmt.Sprintf("%d|%s|%d|%d", pLine, itm, tID, seq)
 					if !seenLines[key] {
 						seenLines[key] = true
@@ -588,6 +749,7 @@ func (r *SQLServerRepository) extractReceipt(ctx context.Context, transID int64,
 							"TRANSID":       tID,
 							"TRANSSEQ":      seq,
 							"PONUM":         pNo,
+							"SITEID":        strings.TrimSpace(sID),
 						})
 					}
 				}
@@ -604,7 +766,7 @@ func (r *SQLServerRepository) extractReceipt(ctx context.Context, transID int64,
 	refBPIGRNNumber := ""
 	if receiptRef != "" && (issueType == "RETURN" || issueType == "VOIDRETURN" || issueType == "VOIDRECEIPT") {
 		var origGRN string
-		qOrig := fmt.Sprintf("SELECT TOP 1 ISNULL(bpigrnnumber, '') FROM %s WHERE matrectransid = @p1", targetTable)
+		qOrig := fmt.Sprintf("SELECT TOP 1 ISNULL(%s, '') FROM %s WHERE matrectransid = @p1", grnCol, targetTable)
 		if err := r.DB.QueryRowContext(ctx, qOrig, receiptRef).Scan(&origGRN); err == nil && origGRN != "" {
 			refBPIGRNNumber = origGRN
 		}
@@ -636,6 +798,7 @@ func (r *SQLServerRepository) extractReceipt(ctx context.Context, transID int64,
 		"CONDITIONCODE":   condCode,
 		"RECEIPTREF":      receiptRef,
 		"REF_BPIGRNUMBER": refBPIGRNNumber,
+		"SITEID":          headerSiteID,
 		"LINES":           lines,
 	}
 

@@ -337,28 +337,46 @@ type ReimbursementRequest struct {
 	SAPDocumentNo        *string   `json:"sap_document_no,omitempty"`
 	ErrorMessage         *string   `json:"error_message,omitempty"`
 	RawData              string    `json:"raw_data,omitempty"`
+	FileName             string    `json:"file_name,omitempty"`
+	IsInTracking         bool      `json:"is_in_tracking"`
+	TrackingStatus       string    `json:"tracking_status,omitempty"`
 	CreatedAt            time.Time `json:"created_at"`
 	UpdatedAt            time.Time `json:"updated_at"`
 }
 
 // SAPSupplierInvoicePayload mengikuti template "BPI - Payload API BT & Reimbursement.txt"
-// (A_SupplierInvoice deep insert, item GL tanpa referensi PO).
+// (A_SupplierInvoice deep insert: to_SuplrInvcItemPurOrdRef + to_SupplierInvoiceItemGLAcct).
 type SAPSupplierInvoicePayload struct {
-	CompanyCode                   string                         `json:"CompanyCode"`
-	DocumentDate                  string                         `json:"DocumentDate"`
-	PostingDate                   string                         `json:"PostingDate"`
-	TaxDeterminationDate          string                         `json:"TaxDeterminationDate"`
-	SupplierInvoiceIDByInvcgParty string                         `json:"SupplierInvoiceIDByInvcgParty"`
-	InvoicingParty                string                         `json:"InvoicingParty"`
-	DocumentCurrency              string                         `json:"DocumentCurrency"`
-	InvoiceGrossAmount            string                         `json:"InvoiceGrossAmount"`
-	DocumentHeaderText            string                         `json:"DocumentHeaderText,omitempty"`
-	SupplierInvoiceStatus         string                         `json:"SupplierInvoiceStatus,omitempty"`
-	AccountingDocumentType        string                         `json:"AccountingDocumentType,omitempty"`
-	TaxIsCalculatedAutomatically  bool                           `json:"TaxIsCalculatedAutomatically"`
-	PaymentTerms                  string                         `json:"PaymentTerms,omitempty"`
-	DueCalculationBaseDate        string                         `json:"DueCalculationBaseDate"`
-	ToSupplierInvoiceItemGLAcct   []SAPSupplierInvoiceGLAcctItem `json:"to_SupplierInvoiceItemGLAcct"`
+	CompanyCode                   string                            `json:"CompanyCode"`
+	DocumentDate                  string                            `json:"DocumentDate"`
+	PostingDate                   string                            `json:"PostingDate"`
+	TaxDeterminationDate          string                            `json:"TaxDeterminationDate"`
+	SupplierInvoiceIDByInvcgParty string                            `json:"SupplierInvoiceIDByInvcgParty"`
+	InvoicingParty                string                            `json:"InvoicingParty"`
+	DocumentCurrency              string                            `json:"DocumentCurrency"`
+	InvoiceGrossAmount            string                            `json:"InvoiceGrossAmount"`
+	DocumentHeaderText            string                            `json:"DocumentHeaderText,omitempty"`
+	SupplierInvoiceStatus         string                            `json:"SupplierInvoiceStatus,omitempty"`
+	AccountingDocumentType        string                            `json:"AccountingDocumentType,omitempty"`
+	TaxIsCalculatedAutomatically  bool                              `json:"TaxIsCalculatedAutomatically"`
+	PaymentTerms                  string                            `json:"PaymentTerms,omitempty"`
+	DueCalculationBaseDate        string                            `json:"DueCalculationBaseDate"`
+	AssignmentReference           string                            `json:"AssignmentReference"`
+	SupplierPostingLineItemText   string                            `json:"SupplierPostingLineItemText"`
+	ToSuplrInvcItemPurOrdRef      []SAPSupplierInvoicePurOrdRefItem `json:"to_SuplrInvcItemPurOrdRef"`
+	ToSupplierInvoiceItemGLAcct   []SAPSupplierInvoiceGLAcctItem    `json:"to_SupplierInvoiceItemGLAcct"`
+}
+
+type SAPSupplierInvoicePurOrdRefItem struct {
+	SupplierInvoiceItem         string `json:"SupplierInvoiceItem"`
+	PurchaseOrder               string `json:"PurchaseOrder"`
+	PurchaseOrderItem           string `json:"PurchaseOrderItem"`
+	DocumentCurrency            string `json:"DocumentCurrency"`
+	SupplierInvoiceItemAmount   string `json:"SupplierInvoiceItemAmount"`
+	QuantityInPurchaseOrderUnit string `json:"QuantityInPurchaseOrderUnit"`
+	PurchaseOrderQuantityUnit   string `json:"PurchaseOrderQuantityUnit"`
+	TaxCode                     string `json:"TaxCode"`
+	SupplierInvoiceItemText     string `json:"SupplierInvoiceItemText"`
 }
 
 type SAPSupplierInvoiceGLAcctItem struct {

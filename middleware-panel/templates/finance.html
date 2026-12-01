@@ -216,13 +216,14 @@
                                 <i class="bi bi-info-circle me-1"></i>Master Data Vendor &amp; Status CIP dipusatkan di menu <a href="/vendor-master" class="text-primary text-decoration-underline fw-bold">Master Data &rarr; Vendor Master Data</a>
                             </span>
                         </div>
-                        <div class="section-hint">Sumber: Mapping Table Reimbers &amp; Business trip (sheet BT). Simpan dengan nama + CIP yang sama untuk mengubah.</div>
+                        <div class="section-hint">Sumber: MainAccount Mapping Rmb &amp; BT new V1.0. Klik Edit untuk mengubah baris tertentu, atau simpan langsung ke database.</div>
                         <form id="formReimbMap" class="d-flex flex-wrap gap-2 mb-2">
                             <input class="form-control form-control-sm" name="policy_name" placeholder="Nama kebijakan" required style="width:220px">
                             <select class="form-select form-select-sm" name="cip_flag" style="width:110px"><option value="CIP">CIP</option><option value="NON_CIP">Non CIP</option></select>
                             <input class="form-control form-control-sm" name="gl_account" placeholder="GL account" required style="width:110px">
                             <input class="form-control form-control-sm" name="budget_code" placeholder="Budget code" required style="width:110px">
-                            <button class="btn btn-outline-primary btn-sm">Simpan</button>
+                            <button class="btn btn-outline-primary btn-sm" id="btnReimbMapSave" type="submit">Simpan</button>
+                            <button class="btn btn-outline-secondary btn-sm d-none" id="btnReimbMapCancel" type="button">Batal</button>
                         </form>
                         <div class="table-wrap"><table class="table table-custom mb-0" id="tblReimbMap"></table></div>
                     </div></div>
@@ -234,25 +235,100 @@
                 <div class="main-card">
                     <div class="section-title">Parking jurnal pengakuan aset (RICEF 8)</div>
                     <div class="section-hint">Aset wajib sudah tersinkron dari SAP (RICEF 9). Cetak Print Form dulu, baru tombol Approve muncul. Approve harus oleh user berbeda dari pembuat/pengubah parking; setelah approve, dokumen diposting ke SAP. Edit mengubah data parking dan mewajibkan cetak ulang.</div>
-                    <form id="formAsset" class="row g-2">
-                        <div class="col-md-2"><label class="form-label">Reference</label><input class="form-control form-control-sm" name="reference" maxlength="18" placeholder="Max 18 digit" required></div>
-                        <div class="col-md-1"><label class="form-label">Company</label><input class="form-control form-control-sm" name="company_code" placeholder="default"></div>
-                        <div class="col-md-2"><label class="form-label">Master fixed asset</label><input class="form-control form-control-sm" name="master_fixed_asset" required list="assetList"></div>
-                        <div class="col-md-1"><label class="form-label">Sub</label><input class="form-control form-control-sm" name="fixed_asset" value="0"></div>
-                        <div class="col-md-2"><label class="form-label">Document date</label><input class="form-control form-control-sm" type="date" name="document_date" data-default-today required></div>
-                        <div class="col-md-2"><label class="form-label">Posting date</label><input class="form-control form-control-sm" type="date" name="posting_date" data-default-today required></div>
-                        <div class="col-md-2"><label class="form-label">Asset value date</label><input class="form-control form-control-sm" type="date" name="asset_value_date" data-default-today required></div>
-                        <div class="col-md-2"><label class="form-label">Jumlah</label><input class="form-control form-control-sm" type="number" step="0.01" min="0.01" name="amount" required></div>
-                        <div class="col-md-1"><label class="form-label">Currency</label><input class="form-control form-control-sm" name="currency" value="IDR"></div>
-                        <div class="col-md-3"><label class="form-label">Offsetting account</label><input class="form-control form-control-sm" name="offsetting_account" required list="listOffsetting" placeholder="Pilih akun offsetting..."></div>
-                        <div class="col-md-3"><label class="form-label">Header text</label><input class="form-control form-control-sm" name="document_header_text" maxlength="100" placeholder="Header text dokumen SAP"></div>
-                        <div class="col-md-3"><label class="form-label">Item text</label><input class="form-control form-control-sm" name="item_text" maxlength="50" placeholder="Keterangan baris"></div>
-                        <div class="col-md-2 d-flex align-items-end gap-1"><button class="btn btn-primary btn-sm w-100" id="btnAssetSave">Simpan parking</button><button type="button" class="btn btn-outline-secondary btn-sm d-none" id="btnAssetCancel">Batal</button></div>
+                    
+                    <div id="assetViewNotice" class="alert alert-secondary py-2 px-3 d-none d-flex justify-content-between align-items-center mb-3">
+                        <span><i class="bi bi-lock-fill me-1 text-primary"></i> <strong>Mode Pratinjau Dokumen POSTED:</strong> Dokumen ini sudah berhasil diposting ke SAP S/4HANA (Read-Only). Semua field dikunci berwarna abu-abu agar data historis transaksi aman.</span>
+                        <button type="button" class="btn btn-sm btn-outline-dark" id="btnAssetCloseView"><i class="bi bi-x-circle me-1"></i> Tutup Pratinjau</button>
+                    </div>
+
+                    <form id="formAsset" class="row g-3">
+                        <div class="col-12 col-md-6 col-lg-3">
+                            <label class="form-label fw-semibold">Reference <span class="text-danger">*</span></label>
+                            <input class="form-control form-control-sm" name="reference" maxlength="18" placeholder="Contoh: 1800000001" required>
+                        </div>
+                        <div class="col-12 col-md-6 col-lg-2">
+                            <label class="form-label fw-semibold">Company Code</label>
+                            <input class="form-control form-control-sm" name="company_code" placeholder="default (5100)">
+                        </div>
+                        <div class="col-12 col-md-8 col-lg-5">
+                            <label class="form-label fw-semibold">Master Fixed Asset <span class="text-danger">*</span></label>
+                            <input class="form-control form-control-sm" name="master_fixed_asset" required list="assetList" placeholder="Ketik nomor atau nama aset...">
+                        </div>
+                        <div class="col-12 col-md-4 col-lg-2">
+                            <label class="form-label fw-semibold">Sub Number</label>
+                            <input class="form-control form-control-sm" name="fixed_asset" value="0">
+                        </div>
+
+                        <div class="col-12 col-md-4 col-lg-3">
+                            <label class="form-label fw-semibold">Document Date <span class="text-danger">*</span></label>
+                            <input class="form-control form-control-sm" type="date" name="document_date" data-default-today required>
+                        </div>
+                        <div class="col-12 col-md-4 col-lg-3">
+                            <label class="form-label fw-semibold">Posting Date <span class="text-danger">*</span></label>
+                            <input class="form-control form-control-sm" type="date" name="posting_date" data-default-today required>
+                        </div>
+                        <div class="col-12 col-md-4 col-lg-3">
+                            <label class="form-label fw-semibold">Asset Value Date <span class="text-danger">*</span></label>
+                            <input class="form-control form-control-sm" type="date" name="asset_value_date" data-default-today required>
+                        </div>
+                        <div class="col-12 col-md-6 col-lg-3">
+                            <label class="form-label fw-semibold">Currency</label>
+                            <input class="form-control form-control-sm" name="currency" value="IDR">
+                        </div>
+
+                        <div class="col-12 col-md-6 col-lg-4">
+                            <label class="form-label fw-semibold">Jumlah (Amount) <span class="text-danger">*</span></label>
+                            <input class="form-control form-control-sm" type="number" step="0.01" min="0.01" name="amount" required placeholder="0.00">
+                        </div>
+                        <div class="col-12 col-md-6 col-lg-8">
+                            <label class="form-label fw-semibold">Offsetting Account <span class="text-danger">*</span></label>
+                            <input class="form-control form-control-sm" name="offsetting_account" required list="listOffsetting" placeholder="Pilih akun offsetting...">
+                        </div>
+
+                        <div class="col-12 col-md-6">
+                            <label class="form-label fw-semibold">Header Text</label>
+                            <input class="form-control form-control-sm" name="document_header_text" maxlength="100" placeholder="Header text dokumen SAP">
+                        </div>
+                        <div class="col-12 col-md-6">
+                            <label class="form-label fw-semibold">Item Text</label>
+                            <input class="form-control form-control-sm" name="item_text" maxlength="50" placeholder="Keterangan baris">
+                        </div>
+
+                        <div class="col-12 d-flex justify-content-end gap-2 mt-2">
+                            <button type="button" class="btn btn-outline-secondary btn-sm d-none" id="btnAssetCancel">Batal</button>
+                            <button class="btn btn-primary btn-sm px-4" id="btnAssetSave"><i class="bi bi-save me-1"></i> Simpan Parking</button>
+                        </div>
                     </form>
                     <datalist id="assetList"></datalist>
                     <datalist id="listOffsetting"></datalist>
                 </div>
+
                 <div class="main-card"><div class="section-title mb-2">Parking aset</div><div class="table-wrap"><table class="table table-custom mb-0" id="tblAcq"></table></div></div>
+
+                <div class="main-card">
+                    <div class="d-flex justify-content-between align-items-center mb-2 flex-wrap gap-2">
+                        <div>
+                            <div class="section-title mb-0">Master Data Offsetting Account</div>
+                            <div class="section-hint mb-0">Kelola master akun lawan (Offsetting Account) yang digunakan untuk jurnal pengakuan aset. Akun yang didaftarkan di sini akan otomatis muncul sebagai opsi lookup pada form di atas.</div>
+                        </div>
+                    </div>
+                    <form id="formOffsetting" class="row g-2 align-items-end mb-3">
+                        <div class="col-12 col-sm-4 col-md-3">
+                            <label class="form-label small fw-semibold">Nomor Akun GL <span class="text-danger">*</span></label>
+                            <input class="form-control form-control-sm" name="account_no" placeholder="Contoh: 11110001" required>
+                        </div>
+                        <div class="col-12 col-sm-6 col-md-6">
+                            <label class="form-label small fw-semibold">Deskripsi Akun <span class="text-danger">*</span></label>
+                            <input class="form-control form-control-sm" name="description" placeholder="Contoh: Kas / Bank Operasional" required>
+                        </div>
+                        <div class="col-12 col-sm-2 col-md-3 d-flex gap-1">
+                            <button class="btn btn-outline-primary btn-sm w-100" id="btnOffSave" type="submit"><i class="bi bi-plus-circle me-1"></i> Tambah Akun</button>
+                            <button class="btn btn-outline-secondary btn-sm d-none" id="btnOffCancel" type="button">Batal</button>
+                        </div>
+                    </form>
+                    <div class="table-wrap"><table class="table table-custom mb-0" id="tblOffsetting"></table></div>
+                </div>
+
                 <div class="main-card">
                     <div class="d-flex justify-content-between align-items-center mb-2">
                         <div class="section-title mb-0">Master fixed asset dari SAP (RICEF 9)</div>
@@ -769,24 +845,31 @@
                 const d = await api('GET', '/payment-proposals?q=' + encodeURIComponent(q));
                 store.payment = d.data || [];
                 table('tblPayment', [
-                    ['<input type="checkbox" class="form-check-input" id="checkAllPayment" title="Pilih Semua">', r => `<input type="checkbox" class="form-check-input pay-check" data-key="${esc(r.record_key)}" data-doc="${esc(r.payment_document)}" title="Pilih proposal ini">`],
-                    ['Run date', r => esc(r.payment_run_date || '')],
-                    ['Run ID', r => esc(r.payment_run_id)],
-                    ['Company', r => esc(r.company_code)],
-                    ['Supplier', r => esc(r.supplier)],
-                    ['Dokumen Bayar', r => esc(r.payment_document)],
-                    ['Accounting Doc', r => `<span class="fw-bold text-primary">${esc(r.accounting_document || '-')}</span>`],
-                    ['Jumlah', r => num(r.amount)],
-                    ['Cur', r => esc(r.currency)],
+                    ['<div class="form-check m-0 d-flex justify-content-center"><input type="checkbox" class="form-check-input" id="checkAllPayment" title="Pilih Semua"></div>', 
+                        r => `<div class="form-check m-0 d-flex justify-content-center"><input type="checkbox" class="form-check-input pay-check" data-key="${esc(r.record_key)}" data-doc="${esc(r.payment_document)}" title="Pilih proposal ini"></div>`],
+                    ['Run Date', r => esc(r.payment_run_date || '-')],
+                    ['Run ID', r => `<span class="badge bg-secondary-subtle text-dark border font-monospace fw-bold">${esc(r.payment_run_id)}</span>`],
+                    ['Company', r => `<span class="font-monospace">${esc(r.company_code)}</span>`],
+                    ['Supplier', r => {
+                        const bpName = (r.raw && (r.raw.OrganizationBPName1 || r.raw.PayeeName)) || '';
+                        return `<span class="fw-semibold font-monospace text-dark">${esc(r.supplier || '-')}</span>` + 
+                            (bpName ? `<br><span class="small text-muted text-truncate d-inline-block" style="max-width:180px" title="${esc(bpName)}">${esc(bpName)}</span>` : '');
+                    }],
+                    ['Dokumen Bayar', r => `<span class="font-monospace fw-bold text-dark">${esc(r.payment_document || '-')}</span>`],
+                    ['Accounting Doc', r => {
+                        const accDoc = r.accounting_document || (r.raw && (r.raw.AccountingDocument || r.raw.BELNR || r.raw.DocumentReferenceID)) || '-';
+                        return `<span class="badge bg-primary-subtle text-primary border border-primary-subtle font-monospace fw-bold px-2 py-1">${esc(accDoc)}</span>`;
+                    }],
+                    ['Jumlah', r => `<span class="fw-bold font-monospace">${num(r.amount)}</span> <span class="small text-muted">${esc(r.currency || 'IDR')}</span>`],
                     ['Status Bank', r => {
                         let badges = '';
-                        if (r.is_generated_btmu) badges += '<span class="badge bg-success me-1" title="BTMU di-generate: ' + esc(dt(r.generated_btmu_at)) + '">BTMU</span>';
-                        if (r.is_generated_bri) badges += '<span class="badge bg-primary me-1" title="BRI di-generate: ' + esc(dt(r.generated_bri_at)) + '">BRI</span>';
+                        if (r.is_generated_btmu) badges += '<span class="badge bg-success me-1 shadow-sm" title="BTMU di-generate: ' + esc(dt(r.generated_btmu_at)) + '"><i class="bi bi-check2"></i> BTMU</span>';
+                        if (r.is_generated_bri) badges += '<span class="badge bg-primary me-1 shadow-sm" title="BRI di-generate: ' + esc(dt(r.generated_bri_at)) + '"><i class="bi bi-check2"></i> BRI</span>';
                         if (!badges) badges = '<span class="badge bg-light text-muted border">Belum</span>';
                         return badges;
                     }],
-                    ['', r => `<button class="btn btn-link btn-sm p-0" onclick="finShow('payment', ${store.payment.indexOf(r)})">Raw</button>`]
-                ], store.payment, 'Belum ada data. Klik "Tarik SAP".');
+                    ['Aksi', r => `<button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2 fw-semibold" onclick="finShow('payment', ${store.payment.indexOf(r)})" title="Lihat detail JSON mentah SAP"><i class="bi bi-code-slash"></i> Raw</button>`]
+                ], store.payment, 'Belum ada data proposal pembayaran. Klik "Tarik dari SAP".');
                 updateSelectedPayCount();
             } catch (e) { toast(e.message, false); }
         }
@@ -863,15 +946,15 @@
         // ---------- RICEF 7 ----------
         let currentBatchFilter = '';
         async function loadInvoice(batchID) {
-            if (typeof batchID === 'string') {
-                currentBatchFilter = batchID;
+            if (batchID !== undefined && batchID !== null) {
+                currentBatchFilter = String(batchID).trim();
             }
             const noticeEl = document.getElementById('batchFilterNotice');
             if (noticeEl) {
                 if (currentBatchFilter) {
                     noticeEl.innerHTML = `<div class="alert alert-info py-2 px-3 d-flex justify-content-between align-items-center mb-3">
                         <span><i class="bi bi-funnel-fill me-2"></i>Menampilkan invoice untuk riwayat batch: <strong class="font-monospace">${esc(currentBatchFilter)}</strong></span>
-                        <button type="button" class="btn btn-sm btn-outline-primary" onclick="loadInvoice('')"><i class="bi bi-x-circle me-1"></i>Tampilkan Semua</button>
+                        <button type="button" class="btn btn-sm btn-outline-primary fw-semibold" onclick="window.loadInvoice('')"><i class="bi bi-x-circle me-1"></i>Tampilkan Semua Data</button>
                     </div>`;
                     noticeEl.classList.remove('d-none');
                 } else {
@@ -882,36 +965,126 @@
             try {
                 const url = currentBatchFilter ? `/supplier-invoices?batch_id=${encodeURIComponent(currentBatchFilter)}` : '/supplier-invoices';
                 const d = await api('GET', url);
+                if (currentBatchFilter && noticeEl && d.batches) {
+                    const b = d.batches.find(x => String(x.id) === String(currentBatchFilter));
+                    if (b) {
+                        noticeEl.innerHTML = `<div class="alert alert-info py-2 px-3 d-flex justify-content-between align-items-center mb-3">
+                            <span><i class="bi bi-funnel-fill me-2"></i>Menampilkan invoice untuk file: <strong>${esc(b.file_name)}</strong> (Batch #${esc(currentBatchFilter)})</span>
+                            <button type="button" class="btn btn-sm btn-outline-primary fw-semibold" onclick="window.loadInvoice('')"><i class="bi bi-x-circle me-1"></i>Tampilkan Semua Data</button>
+                        </div>`;
+                    }
+                }
                 table('tblInvoice', [
                     ['Tipe', r => r.doc_category === 'BUSINESS_TRIP' ? '<span class="badge bg-info text-dark">Business Trip</span>' : '<span class="badge bg-primary">Reimbursement</span>'],
-                    ['Ref / Trans ID', r => `<span class="fw-bold">${esc(r.invoice_ref)}</span>`],
+                    ['File Sumber', r => r.file_name ? `<span class="badge bg-light text-dark border text-truncate" style="max-width:140px" title="${esc(r.file_name)}"><i class="bi bi-file-earmark-excel me-1 text-success"></i>${esc(r.file_name)}</span>` : '<span class="text-muted small">-</span>'],
+                    ['Ref / Trans ID', r => `<span class="fw-bold font-monospace">${esc(r.invoice_ref)}</span>`],
                     ['Karyawan / Vendor', r => `<span class="fw-semibold">${esc(r.employee_name || r.invoicing_party)}</span><br><span class="text-muted small">ID: ${esc(r.employee_id || r.invoicing_party)}</span>`],
                     ['Kebijakan / Trip', r => `<span class="badge bg-secondary-subtle text-secondary border">${esc(r.policy_or_trip_type || '-')}</span>`],
-                    ['Keterangan / Tujuan', r => `<span class="text-truncate d-inline-block" style="max-width:180px" title="${esc(r.item_text || r.benefit_or_destination || '')}">${esc(r.item_text || r.benefit_or_destination || '-')}</span>`],
+                    ['Keterangan / Tujuan', r => `<span class="text-truncate d-inline-block" style="max-width:160px" title="${esc(r.item_text || r.benefit_or_destination || '')}">${esc(r.item_text || r.benefit_or_destination || '-')}</span>`],
                     ['Tanggal', r => esc(r.document_date)],
                     ['GL / Cost Center', r => `<span class="badge bg-light text-dark border">${esc(r.gl_account || '-')}</span> / <span class="badge bg-light text-dark border">${esc(r.cost_center || '-')}</span>`],
                     ['Gross (IDR)', r => `<span class="fw-bold">${num(r.gross_amount)}</span> <span class="small text-muted">${esc(r.currency || 'IDR')}</span>`],
+                    ['Status Antrean', r => {
+                        if (!r.is_in_tracking_queue) {
+                            return `<span class="badge bg-warning-subtle text-warning border border-warning-subtle" title="Belum masuk antrean sync ke SAP"><i class="bi bi-exclamation-circle me-1"></i>Belum di Antrean</span>`;
+                        }
+                        const st = (r.tracking_status || 'QUEUED').toLowerCase();
+                        let cls = 'bg-secondary-subtle text-secondary border border-secondary-subtle';
+                        let icon = 'bi-hourglass-split';
+                        if (st === 'success' || st === 'sent') {
+                            cls = 'bg-success-subtle text-success border border-success-subtle';
+                            icon = 'bi-check-circle';
+                        } else if (st === 'error_data' || st === 'error_conn' || st === 'failed' || st === 'blocked') {
+                            cls = 'bg-danger-subtle text-danger border border-danger-subtle';
+                            icon = 'bi-exclamation-triangle';
+                        } else if (st === 'queued' || st === 'pending' || st === 'in_progress') {
+                            cls = 'bg-info-subtle text-info border border-info-subtle';
+                            icon = 'bi-clock-history';
+                        }
+                        return `<span class="badge ${cls}" title="Status Dokumen Tracking: ${esc(r.tracking_status)}"><i class="bi ${icon} me-1"></i>Di Antrean (${esc(r.tracking_status)})</span>`;
+                    }],
                     ['Status', r => badge(r.status)],
-                    ['No. SAP', r => esc(r.sap_document_no || '-')],
-                    ['Pesan / Info', r => `<span class="small text-danger">${esc(r.error_message || '')}</span>`]
+                    ['No. SAP', r => r.sap_document_no ? `<span class="fw-bold font-monospace text-success">${esc(r.sap_document_no)}</span>` : '<span class="text-muted">-</span>'],
+                    ['Pesan / Info', r => r.error_message ? `<span class="small text-danger text-wrap" style="max-width:240px; display:inline-block;" title="${esc(r.error_message)}"><i class="bi bi-exclamation-circle me-1"></i>${esc(r.error_message)}</span>` : '<span class="text-muted small">-</span>'],
+                    ['Aksi', r => {
+                        const isErr = r.is_in_tracking_queue && ['error_data', 'error_conn', 'failed', 'blocked'].includes((r.tracking_status || '').toLowerCase());
+                        return `
+                        <div class="d-flex gap-1 align-items-center">
+                            ${!r.is_in_tracking_queue ? `<button type="button" class="btn btn-primary btn-sm py-0 px-2 text-nowrap" onclick="finEnqueueInvoice(${r.id})" title="Post ke antrean tracking"><i class="bi bi-send-plus"></i> Post</button>` : ''}
+                            ${isErr ? `<button type="button" class="btn btn-warning btn-sm py-0 px-2 text-nowrap fw-semibold text-dark" id="btnRetry-${r.id}" onclick="finRetryInvoice(${r.id}, '${esc(r.invoice_ref)}')" title="Coba posting ulang ke SAP"><i class="bi bi-arrow-repeat me-1"></i>Retry</button>` : ''}
+                            <button type="button" class="btn btn-outline-danger btn-sm py-0 px-2" onclick="finDeleteInvoice(${r.id}, '${esc(r.invoice_ref)}')" title="Hapus baris invoice ini"><i class="bi bi-trash"></i></button>
+                        </div>
+                    `;}]
                 ], d.data, 'Belum ada data supplier invoice yang diunggah');
                 table('tblBatches', [
                     ['Waktu', r => dt(r.created_at)],
-                    ['File', r => `<a href="javascript:void(0)" class="fw-bold text-decoration-none text-primary" onclick="loadInvoice('${esc(r.id)}')" title="Klik untuk memfilter invoice file ini">${esc(r.file_name)}</a>`],
+                    ['File', r => `<a href="javascript:void(0)" class="fw-bold text-decoration-none text-primary" onclick="finViewBatch('${esc(r.id)}')" title="Klik untuk memfilter invoice file ini">${esc(r.file_name)}</a>`],
                     ['Oleh', r => esc(r.uploaded_by)],
                     ['Baris', r => esc(r.total_rows)],
                     ['Invoice', r => esc(r.total_invoices)],
                     ['Status', r => badge(r.status)],
-                    ['Aksi', r => `<button type="button" class="btn btn-outline-danger btn-sm py-0 px-2 fw-semibold" onclick="finDeleteBatch('${esc(r.id)}', '${esc(r.file_name)}')" title="Hapus riwayat upload batch ini beserta rinciannya"><i class="bi bi-trash"></i> Hapus</button>`]
+                    ['Aksi', r => `
+                        <button type="button" class="btn btn-outline-primary btn-sm py-0 px-2 fw-semibold me-1" onclick="finViewBatch('${esc(r.id)}')" title="Lihat transaksi file ini"><i class="bi bi-eye"></i> Lihat Data</button>
+                        <button type="button" class="btn btn-outline-danger btn-sm py-0 px-2 fw-semibold" onclick="finDeleteBatch('${esc(r.id)}', '${esc(r.file_name)}')" title="Hapus riwayat upload batch ini beserta rinciannya"><i class="bi bi-trash"></i> Hapus</button>
+                    `]
                 ], d.batches);
                 const m = await api('GET', '/reimbursement-mappings');
+                store.reimbMap = m.data || [];
                 table('tblReimbMap', [
                     ['Kebijakan', r => esc(r.policy_name)], ['CIP', r => esc(r.cip_flag === 'NON_CIP' ? 'Non CIP' : 'CIP')],
                     ['GL', r => esc(r.gl_account)], ['Budget code', r => esc(r.budget_code)],
-                    ['', r => `<button class="btn btn-link btn-sm text-danger p-0" data-del-map="${esc(r.id)}">Hapus</button>`]
+                    ['Aksi', r => `<div class="d-flex gap-2">
+                        <button type="button" class="btn btn-outline-primary btn-sm py-0 px-2" data-edit-map="${esc(r.id)}"><i class="bi bi-pencil"></i> Edit</button>
+                        <button type="button" class="btn btn-outline-danger btn-sm py-0 px-2" data-del-map="${esc(r.id)}"><i class="bi bi-trash"></i> Hapus</button>
+                    </div>`]
                 ], m.data, 'Belum ada mapping');
             } catch (e) { toast(e.message, false); }
         }
+        window.loadInvoice = loadInvoice;
+        window.finViewBatch = function(batchID) {
+            window.loadInvoice(batchID);
+            const el = document.getElementById('tblInvoice');
+            if (el) el.scrollIntoView({ behavior: 'smooth' });
+        };
+        window.finEnqueueInvoice = async function(id) {
+            try {
+                await api('POST', `/supplier-invoices/${encodeURIComponent(id)}/enqueue`);
+                toast('Invoice berhasil dimasukkan ke antrean tracking', true);
+                loadInvoice();
+            } catch (err) {
+                toast(`Gagal antre invoice: ${err.message}`, false);
+            }
+        };
+        window.finRetryInvoice = async function(id, invoiceRef) {
+            const btn = document.getElementById(`btnRetry-${id}`);
+            const origHtml = btn ? btn.innerHTML : '';
+            if (btn) {
+                btn.disabled = true;
+                btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Mengirim...';
+            }
+            try {
+                const res = await api('POST', `/supplier-invoices/${encodeURIComponent(id)}/retry`);
+                toast(res.message || `Invoice ${invoiceRef} berhasil diposting ke SAP`, true);
+            } catch (err) {
+                toast(err.message || `Gagal mengirim ulang dokumen ${invoiceRef} ke SAP`, false);
+            } finally {
+                if (btn) {
+                    btn.disabled = false;
+                    btn.innerHTML = origHtml;
+                }
+                loadInvoice();
+            }
+        };
+        window.finDeleteInvoice = async function(id, ref) {
+            if (!confirm(`Hapus transaksi invoice ${ref || id}?`)) return;
+            try {
+                await api('DELETE', `/supplier-invoices/${encodeURIComponent(id)}`);
+                toast('Transaksi invoice berhasil dihapus', true);
+                loadInvoice();
+            } catch (err) {
+                toast(`Gagal menghapus invoice: ${err.message}`, false);
+            }
+        };
         window.finDeleteBatch = async function(batchID, fileName) {
             if (!confirm(`Hapus riwayat upload "${fileName || batchID}" beserta semua data invoicenya?`)) return;
             try {
@@ -923,10 +1096,63 @@
                 toast(`Gagal menghapus batch: ${err.message}`, false);
             }
         };
-        bindPost('formReimbMap', '/reimbursement-mappings', [], () => { toast('Mapping disimpan', true); loadInvoice(); });
+        let reimbMapEditId = '';
+        function resetReimbMapForm() {
+            const f = document.getElementById('formReimbMap');
+            f.reset();
+            reimbMapEditId = '';
+            document.getElementById('btnReimbMapSave').textContent = 'Simpan';
+            document.getElementById('btnReimbMapCancel').classList.add('d-none');
+        }
+        document.getElementById('btnReimbMapCancel').addEventListener('click', resetReimbMapForm);
+        document.getElementById('formReimbMap').addEventListener('submit', async ev => {
+            ev.preventDefault();
+            const f = ev.target;
+            const body = {
+                policy_name: f.policy_name.value.trim(),
+                cip_flag: f.cip_flag.value,
+                gl_account: f.gl_account.value.trim(),
+                budget_code: f.budget_code.value.trim()
+            };
+            try {
+                if (reimbMapEditId) {
+                    await api('PUT', '/reimbursement-mappings/' + encodeURIComponent(reimbMapEditId), body);
+                    toast('Mapping berhasil diperbarui', true);
+                } else {
+                    await api('POST', '/reimbursement-mappings', body);
+                    toast('Mapping disimpan', true);
+                }
+                resetReimbMapForm();
+                loadInvoice();
+            } catch (e) { toast(e.message, false); }
+        });
         document.getElementById('tblReimbMap').addEventListener('click', async ev => {
-            const id = ev.target.getAttribute('data-del-map'); if (!id || !confirm('Hapus mapping ini?')) return;
-            try { await api('DELETE', '/reimbursement-mappings/' + encodeURIComponent(id)); loadInvoice(); } catch (e) { toast(e.message, false); }
+            const edBtn = ev.target.closest('[data-edit-map]');
+            if (edBtn) {
+                const id = edBtn.getAttribute('data-edit-map');
+                const r = (store.reimbMap || []).find(x => String(x.id) === String(id));
+                if (!r) return;
+                const f = document.getElementById('formReimbMap');
+                f.policy_name.value = r.policy_name || '';
+                f.cip_flag.value = r.cip_flag || 'CIP';
+                f.gl_account.value = r.gl_account || '';
+                f.budget_code.value = r.budget_code || '';
+                reimbMapEditId = String(id);
+                document.getElementById('btnReimbMapSave').textContent = 'Simpan Perubahan';
+                document.getElementById('btnReimbMapCancel').classList.remove('d-none');
+                f.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                return;
+            }
+            const delBtn = ev.target.closest('[data-del-map]');
+            if (!delBtn) return;
+            const id = delBtn.getAttribute('data-del-map');
+            if (!id || !confirm('Hapus mapping ini dari database?')) return;
+            try {
+                await api('DELETE', '/reimbursement-mappings/' + encodeURIComponent(id));
+                if (reimbMapEditId === String(id)) resetReimbMapForm();
+                toast('Mapping dihapus', true);
+                loadInvoice();
+            } catch (e) { toast(e.message, false); }
         });
         document.getElementById('formUpload').addEventListener('submit', async ev => {
             ev.preventDefault();
@@ -953,16 +1179,90 @@
         });
 
         // ---------- RICEF 8/9 ----------
+        let offEditAcctNo = '';
+        function resetOffsettingForm() {
+            const f = document.getElementById('formOffsetting');
+            if (!f) return;
+            f.reset();
+            offEditAcctNo = '';
+            const btnSave = document.getElementById('btnOffSave');
+            const btnCancel = document.getElementById('btnOffCancel');
+            if (btnSave) btnSave.innerHTML = '<i class="bi bi-plus-circle me-1"></i> Tambah Akun';
+            if (btnCancel) btnCancel.classList.add('d-none');
+        }
+        document.getElementById('btnOffCancel')?.addEventListener('click', resetOffsettingForm);
+
         async function loadOffsettingAccounts() {
             try {
                 const res = await api('GET', '/assets/offsetting-accounts');
                 const list = document.getElementById('listOffsetting');
-                if (list && res.data) {
-                    list.innerHTML = res.data.map(a => `<option value="${esc(a.account_no)}">${esc(a.account_no)} - ${esc(a.description)}</option>`).join('');
+                const accounts = res.data || [];
+                store.offsetting = accounts;
+                if (list) {
+                    list.innerHTML = accounts.map(a => `<option value="${esc(a.account_no)}">${esc(a.account_no)} - ${esc(a.description)}</option>`).join('');
                 }
+                table('tblOffsetting', [
+                    ['Nomor Akun GL', r => `<span class="fw-bold font-monospace">${esc(r.account_no)}</span>`],
+                    ['Deskripsi Akun', r => `<span class="fw-semibold">${esc(r.description)}</span>`],
+                    ['Status', r => r.is_active ? '<span class="badge bg-success">Aktif</span>' : '<span class="badge bg-secondary">Non-Aktif</span>'],
+                    ['Aksi', r => `<div class="d-flex gap-1">
+                        <button type="button" class="btn btn-outline-primary btn-sm py-0 px-2" onclick="finEditOffsetting('${esc(r.account_no)}')"><i class="bi bi-pencil"></i> Edit</button>
+                        <button type="button" class="btn btn-outline-danger btn-sm py-0 px-2" onclick="finDeleteOffsetting('${esc(r.account_no)}')"><i class="bi bi-trash"></i> Hapus</button>
+                    </div>`]
+                ], accounts, 'Belum ada master data offsetting account');
             } catch (e) {
                 console.warn('Gagal memuat offsetting accounts:', e);
             }
+        }
+
+        window.finEditOffsetting = function(accNo) {
+            const r = (store.offsetting || []).find(x => x.account_no === accNo);
+            const f = document.getElementById('formOffsetting');
+            if (!r || !f) return;
+            f.account_no.value = r.account_no || '';
+            f.description.value = r.description || '';
+            offEditAcctNo = r.account_no;
+            const btnSave = document.getElementById('btnOffSave');
+            const btnCancel = document.getElementById('btnOffCancel');
+            if (btnSave) btnSave.innerHTML = '<i class="bi bi-save me-1"></i> Simpan Perubahan';
+            if (btnCancel) btnCancel.classList.remove('d-none');
+            f.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        };
+
+        window.finDeleteOffsetting = async function(accNo) {
+            if (!confirm(`Hapus master offsetting account ${accNo} dari database?`)) return;
+            try {
+                await api('DELETE', `/assets/offsetting-accounts/${encodeURIComponent(accNo)}`);
+                if (offEditAcctNo === accNo) resetOffsettingForm();
+                toast(`Offsetting account ${accNo} berhasil dihapus`, true);
+                loadOffsettingAccounts();
+            } catch (err) {
+                toast(`Gagal menghapus: ${err.message}`, false);
+            }
+        };
+
+        const formOffEl = document.getElementById('formOffsetting');
+        if (formOffEl) {
+            formOffEl.addEventListener('submit', async ev => {
+                ev.preventDefault();
+                const f = ev.target;
+                const accNo = f.account_no.value.trim();
+                const desc = f.description.value.trim();
+                if (!accNo || !desc) return;
+                try {
+                    if (offEditAcctNo) {
+                        await api('PUT', `/assets/offsetting-accounts/${encodeURIComponent(offEditAcctNo)}`, { account_no: accNo, description: desc, is_active: true });
+                        toast(`Akun offsetting ${accNo} berhasil diperbarui`, true);
+                    } else {
+                        await api('POST', '/assets/offsetting-accounts', { account_no: accNo, description: desc, is_active: true });
+                        toast(`Akun offsetting ${accNo} berhasil ditambahkan`, true);
+                    }
+                    resetOffsettingForm();
+                    loadOffsettingAccounts();
+                } catch (err) {
+                    toast(`Gagal menyimpan akun: ${err.message}`, false);
+                }
+            });
         }
 
         async function loadAsset() {
@@ -982,6 +1282,9 @@
                             : '') +
                         ((r.status === 'PARKED' || r.status === 'FAILED')
                             ? ` <button class="btn btn-outline-primary btn-sm py-0" data-edit="${esc(r.id)}">Edit</button>`
+                            : '') +
+                        (r.status === 'POSTED'
+                            ? ` <button class="btn btn-outline-info btn-sm py-0" data-view="${esc(r.id)}"><i class="bi bi-eye"></i> Lihat</button>`
                             : '')]
                 ], d.data);
                 const a = await api('GET', '/fixed-assets');
@@ -993,18 +1296,32 @@
                 document.getElementById('assetList').innerHTML = (a.data || []).map(r => `<option value="${esc(r.master_fixed_asset)}">${esc(r.description)}</option>`).join('');
             } catch (e) { toast(e.message, false); }
         }
-        // Satu form untuk parking baru dan Edit: saat editId terisi, simpan memakai PUT ke parking yang dipilih.
+        // Satu form untuk parking baru, Edit, dan Lihat (Read-Only)
         let assetEditId = '';
+        let assetViewMode = false;
         function resetAssetForm() {
             const f = document.getElementById('formAsset');
-            if (assetEditId) f.reference.value = '';
+            if (assetEditId || assetViewMode) f.reset();
             assetEditId = '';
+            assetViewMode = false;
             f.reference.readOnly = false;
-            document.getElementById('btnAssetSave').textContent = 'Simpan parking';
+            Array.from(f.elements).forEach(el => {
+                el.disabled = false;
+                el.style.backgroundColor = '';
+            });
+            document.getElementById('btnAssetSave').classList.remove('d-none');
+            document.getElementById('btnAssetSave').textContent = 'Simpan Parking';
             document.getElementById('btnAssetCancel').classList.add('d-none');
+            document.getElementById('btnAssetCancel').textContent = 'Batal';
+            const notice = document.getElementById('assetViewNotice');
+            if (notice) notice.classList.add('d-none');
         }
+        document.getElementById('btnAssetCloseView')?.addEventListener('click', resetAssetForm);
+        document.getElementById('btnAssetCancel').addEventListener('click', resetAssetForm);
+
         document.getElementById('formAsset').addEventListener('submit', async ev => {
             ev.preventDefault();
+            if (assetViewMode) return;
             const btn = document.getElementById('btnAssetSave'); btn.disabled = true;
             try {
                 const body = formJSON(ev.target, ['amount']);
@@ -1016,11 +1333,38 @@
             } catch (e) { toast(e.message, false); }
             finally { btn.disabled = false; }
         });
-        document.getElementById('btnAssetCancel').addEventListener('click', resetAssetForm);
+
         document.getElementById('tblAcq').addEventListener('click', async ev => {
-            const ap = ev.target.getAttribute('data-approve'), ed = ev.target.getAttribute('data-edit'), pr = ev.target.getAttribute('data-print');
+            const ap = ev.target.closest('[data-approve]')?.getAttribute('data-approve'),
+                  ed = ev.target.closest('[data-edit]')?.getAttribute('data-edit'),
+                  pr = ev.target.closest('[data-print]')?.getAttribute('data-print'),
+                  vw = ev.target.closest('[data-view]')?.getAttribute('data-view');
             try {
+                if (vw) {
+                    const r = (store.acq || []).find(x => x.id === vw); if (!r) return;
+                    const f = document.getElementById('formAsset');
+                    for (const k of ['reference', 'company_code', 'master_fixed_asset', 'fixed_asset', 'document_header_text', 'document_date', 'posting_date', 'asset_value_date', 'amount', 'currency', 'offsetting_account', 'item_text']) {
+                        if (f[k]) f[k].value = r[k] ?? '';
+                    }
+                    assetViewMode = true;
+                    assetEditId = '';
+                    Array.from(f.elements).forEach(el => {
+                        if (el.id !== 'btnAssetCancel') {
+                            el.disabled = true;
+                            el.style.backgroundColor = '#e9ecef';
+                        }
+                    });
+                    document.getElementById('btnAssetSave').classList.add('d-none');
+                    document.getElementById('btnAssetCancel').textContent = 'Tutup Pratinjau';
+                    document.getElementById('btnAssetCancel').classList.remove('d-none');
+                    document.getElementById('btnAssetCancel').disabled = false;
+                    const notice = document.getElementById('assetViewNotice');
+                    if (notice) notice.classList.remove('d-none');
+                    f.scrollIntoView({ behavior: 'smooth' });
+                    return;
+                }
                 if (ed) {
+                    resetAssetForm();
                     const r = (store.acq || []).find(x => x.id === ed); if (!r) return;
                     const f = document.getElementById('formAsset');
                     for (const k of ['reference', 'company_code', 'master_fixed_asset', 'fixed_asset', 'document_header_text', 'document_date', 'posting_date', 'asset_value_date', 'amount', 'currency', 'offsetting_account', 'item_text']) {
@@ -1028,7 +1372,9 @@
                     }
                     f.reference.readOnly = true;
                     assetEditId = ed;
+                    assetViewMode = false;
                     document.getElementById('btnAssetSave').textContent = 'Simpan perubahan';
+                    document.getElementById('btnAssetCancel').textContent = 'Batal';
                     document.getElementById('btnAssetCancel').classList.remove('d-none');
                     f.scrollIntoView({ behavior: 'smooth' });
                     return;

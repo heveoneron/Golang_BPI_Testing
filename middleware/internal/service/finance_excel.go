@@ -405,7 +405,7 @@ func ParseSupplierInvoiceFile(fileName string, data []byte) ([]model.SupplierInv
 		row.PaymentTerms = strings.ToUpper(get(r, "paymentterms"))
 		row.DocCategory = strings.ToUpper(get(r, "doccategory"))
 		row.EmployeeID = get(r, "employeeid")
-		row.EmployeeName = get(r, "employeename")
+		row.EmployeeName = firstNonEmpty(get(r, "employeename"), get(r, "fullname"))
 		if row.TaxCode == "" {
 			row.TaxCode = envOr("FIN_INVOICE_DEFAULT_TAX_CODE", "V0")
 		}
@@ -637,6 +637,17 @@ func BuildSupplierInvoices(rows []model.SupplierInvoiceRow) ([]SupplierInvoiceDr
 			errs = append(errs, model.UploadRowError{Row: h.RowNumber, Field: "GrossAmount",
 				Message: fmt.Sprintf("jumlah Amount %.2f melebihi GrossAmount %.2f untuk invoice %s", sum, h.GrossAmount, ref)})
 		}
+		purOrdRefs := []model.SAPSupplierInvoicePurOrdRefItem{{
+			SupplierInvoiceItem:         "1",
+			PurchaseOrder:               "0",
+			PurchaseOrderItem:           "10",
+			DocumentCurrency:            h.Currency,
+			SupplierInvoiceItemAmount:   "0",
+			QuantityInPurchaseOrderUnit: "0",
+			PurchaseOrderQuantityUnit:   "",
+			TaxCode:                     firstNonEmpty(h.TaxCode, envOr("FIN_INVOICE_DEFAULT_TAX_CODE", "V0")),
+			SupplierInvoiceItemText:     "",
+		}}
 		drafts = append(drafts, SupplierInvoiceDraft{
 			InvoiceRef: ref,
 			Rows:       g,
@@ -644,8 +655,8 @@ func BuildSupplierInvoices(rows []model.SupplierInvoiceRow) ([]SupplierInvoiceDr
 				CompanyCode:                   h.CompanyCode,
 				DocumentDate:                  sapDateTime(h.DocumentDate),
 				PostingDate:                   sapDateTime(h.PostingDate),
-				TaxDeterminationDate:          sapDateTime(h.DocumentDate),
-				SupplierInvoiceIDByInvcgParty: ref,
+				TaxDeterminationDate:          sapDateTime(h.PostingDate),
+				SupplierInvoiceIDByInvcgParty: firstNonEmpty(h.InvoicingParty, ref),
 				InvoicingParty:                h.InvoicingParty,
 				DocumentCurrency:              h.Currency,
 				InvoiceGrossAmount:            fmt.Sprintf("%.2f", h.GrossAmount),
@@ -655,6 +666,9 @@ func BuildSupplierInvoices(rows []model.SupplierInvoiceRow) ([]SupplierInvoiceDr
 				TaxIsCalculatedAutomatically:  hasTax,
 				PaymentTerms:                  firstNonEmpty(h.PaymentTerms, envOr("FIN_INVOICE_PAYMENT_TERMS", "NT15")),
 				DueCalculationBaseDate:        sapDateTime(h.DocumentDate),
+				AssignmentReference:           truncateRunes(h.EmployeeName, 50),
+				SupplierPostingLineItemText:   truncateRunes(h.ItemText, 50),
+				ToSuplrInvcItemPurOrdRef:      purOrdRefs,
 				ToSupplierInvoiceItemGLAcct:   items,
 			},
 		})
@@ -774,6 +788,11 @@ func (f *FinanceService) UploadSupplierInvoices(ctx context.Context, fileName, u
 
 // SupplierInvoiceView adalah ringkasan monitoring invoice hasil upload.
 type SupplierInvoiceView struct {
+	ID                   int64   `json:"id"`
+	BatchID              *int64  `json:"batch_id,omitempty"`
+	FileName             string  `json:"file_name"`
+	IsInTrackingQueue    bool    `json:"is_in_tracking_queue"`
+	TrackingStatus       string  `json:"tracking_status,omitempty"`
 	InvoiceRef           string  `json:"invoice_ref"`
 	DocCategory          string  `json:"doc_category"` // REIMBURSEMENT / BUSINESS_TRIP
 	EmployeeID           string  `json:"employee_id"`
@@ -793,12 +812,50 @@ type SupplierInvoiceView struct {
 	UpdatedAt            string  `json:"updated_at"`
 }
 
+// cleanSAPErrorMessage mengekstrak pesan error ramah manusia dari respons JSON mentah SAP Gateway/OData.
+func cleanSAPErrorMessage(msg string) string {
+	if msg == "" {
+		return ""
+	}
+	idx := strings.Index(msg, `{"error":`)
+	if idx == -1 {
+		idx = strings.Index(msg, `{"Error":`)
+	}
+	if idx != -1 {
+		var parsed struct {
+			Error struct {
+				Message struct {
+					Value string `json:"value"`
+				} `json:"message"`
+				Code string `json:"code"`
+			} `json:"error"`
+		}
+		if err := json.Unmarshal([]byte(msg[idx:]), &parsed); err == nil && parsed.Error.Message.Value != "" {
+			return parsed.Error.Message.Value
+		}
+	}
+	return msg
+}
+
 func (f *FinanceService) ListSupplierInvoices(ctx context.Context, batchID int64, limit int) ([]SupplierInvoiceView, error) {
 	reqs, err := f.PGRepo.ListReimbursementRequestsByBatch(ctx, batchID, limit)
-	if err == nil && len(reqs) > 0 {
+	if err != nil {
+		return nil, err
+	}
+	if len(reqs) > 0 {
 		out := make([]SupplierInvoiceView, 0, len(reqs))
 		for _, r := range reqs {
+			var cleanErr *string
+			if r.ErrorMessage != nil && *r.ErrorMessage != "" {
+				c := cleanSAPErrorMessage(*r.ErrorMessage)
+				cleanErr = &c
+			}
 			out = append(out, SupplierInvoiceView{
+				ID:                   r.ID,
+				BatchID:              r.BatchID,
+				FileName:             r.FileName,
+				IsInTrackingQueue:    r.IsInTracking,
+				TrackingStatus:       r.TrackingStatus,
 				InvoiceRef:           r.TransactionID,
 				DocCategory:          r.DocType,
 				EmployeeID:           r.EmployeeID,
@@ -814,11 +871,15 @@ func (f *FinanceService) ListSupplierInvoices(ctx context.Context, batchID int64
 				Currency:             r.Currency,
 				Status:               r.Status,
 				SAPDocumentNo:        r.SAPDocumentNo,
-				ErrorMessage:         r.ErrorMessage,
+				ErrorMessage:         cleanErr,
 				UpdatedAt:            r.UpdatedAt.Format(time.RFC3339),
 			})
 		}
 		return out, nil
+	}
+
+	if batchID > 0 {
+		return []SupplierInvoiceView{}, nil
 	}
 
 	docs, err := f.PGRepo.ListDocumentsByType(ctx, model.DocTypeSupplierInvoice, limit)
@@ -884,4 +945,186 @@ func (f *FinanceService) ListSupplierInvoices(ctx context.Context, batchID int64
 		})
 	}
 	return out, nil
+}
+
+func buildSupplierInvoiceDocument(req *model.ReimbursementRequest, source string) (model.Document, string, error) {
+	var row model.SupplierInvoiceRow
+	if req.RawData != "" {
+		_ = json.Unmarshal([]byte(req.RawData), &row)
+	}
+	if row.InvoiceRef == "" {
+		row.InvoiceRef = req.TransactionID
+	}
+	if row.InvoicingParty == "" {
+		row.InvoicingParty = req.EmployeeID
+	}
+	if row.CompanyCode == "" {
+		row.CompanyCode = DefaultCompanyCode()
+	}
+	if row.Currency == "" {
+		row.Currency = firstNonEmpty(req.Currency, "IDR")
+	}
+	if row.DocumentDate == "" {
+		row.DocumentDate = req.EffectiveDate
+	}
+	if row.PostingDate == "" {
+		row.PostingDate = req.PostingDate
+	}
+	if row.GrossAmount == 0 {
+		row.GrossAmount = req.GrossAmount
+	}
+	if row.Amount == 0 {
+		row.Amount = req.PaidAmount
+	}
+	if row.GLAccount == "" {
+		row.GLAccount = req.GLAccount
+	}
+	if row.CostCenter == "" {
+		row.CostCenter = req.CostCenter
+	}
+	if row.TaxCode == "" {
+		row.TaxCode = envOr("FIN_INVOICE_DEFAULT_TAX_CODE", "V0")
+	}
+	if row.ItemText == "" {
+		row.ItemText = req.DescriptionOrNotes
+	}
+	if row.AssignmentRef == "" {
+		row.AssignmentRef = req.BenefitOrDestination
+	}
+	if row.EmployeeID == "" {
+		row.EmployeeID = req.EmployeeID
+	}
+	if row.EmployeeName == "" {
+		row.EmployeeName = req.EmployeeName
+	}
+	if row.DocType == "" {
+		row.DocType = envOr("FIN_INVOICE_DOC_TYPE", "ZB")
+	}
+	if row.PaymentTerms == "" {
+		row.PaymentTerms = envOr("FIN_INVOICE_PAYMENT_TERMS", "Z014")
+	}
+
+	drafts, rowErrs := BuildSupplierInvoices([]model.SupplierInvoiceRow{row})
+	if len(rowErrs) > 0 {
+		return model.Document{}, "", fmt.Errorf("validasi gagal: %s", rowErrs[0].Message)
+	}
+	if len(drafts) == 0 {
+		return model.Document{}, "", fmt.Errorf("tidak ada payload invoice yang dapat dibentuk")
+	}
+	d := drafts[0]
+	raw, _ := json.Marshal(map[string]interface{}{"source": source, "file": req.FileName, "rows": d.Rows})
+	sap, _ := json.Marshal(d.Payload)
+	return model.Document{
+		DocType:    model.DocTypeSupplierInvoice,
+		DocumentNo: d.InvoiceRef,
+		RawPayload: raw,
+		SAPPayload: sap,
+	}, d.InvoiceRef, nil
+}
+
+// EnqueueSupplierInvoice mengambil satu baris pengajuan reimbursement berdasarkan ID dan memasukkannya ke antrean tracking documents.
+func (f *FinanceService) EnqueueSupplierInvoice(ctx context.Context, id int64) error {
+	req, err := f.PGRepo.GetReimbursementRequestByID(ctx, id)
+	if err != nil {
+		return fmt.Errorf("data pengajuan tidak ditemukan: %w", err)
+	}
+
+	doc, invoiceRef, err := buildSupplierInvoiceDocument(req, "re-enqueue")
+	if err != nil {
+		return err
+	}
+	if err := f.PGRepo.QueueDocument(ctx, doc); err != nil {
+		return err
+	}
+
+	_ = f.PGRepo.InsertIntegrationLog(ctx, "GRP-SUPPLIER_INVOICE-"+invoiceRef, "TALENTA/MEKARI", "MIDDLEWARE", model.DocTypeSupplierInvoice, invoiceRef, "RECEIVED", "",
+		fmt.Sprintf("Supplier invoice %s dimasukkan ke antrean tracking manual", invoiceRef))
+
+	if f.PGRepo.Pool != nil {
+		_, _ = f.PGRepo.Pool.Exec(ctx, `UPDATE reimbursement_requests SET status = 'QUEUED', error_message = NULL, updated_at = NOW() WHERE id = $1`, id)
+	}
+	return nil
+}
+
+// DeleteSupplierInvoice menghapus pengajuan reimbursement dan antrean trackingnya.
+func (f *FinanceService) DeleteSupplierInvoice(ctx context.Context, id int64) error {
+	return f.PGRepo.DeleteSingleReimbursementRequest(ctx, id)
+}
+
+// RetrySupplierInvoice mengirim ulang satu dokumen supplier invoice ke SAP secara langsung.
+func (f *FinanceService) RetrySupplierInvoice(ctx context.Context, id int64) (string, error) {
+	req, err := f.PGRepo.GetReimbursementRequestByID(ctx, id)
+	if err != nil {
+		return "", fmt.Errorf("data pengajuan tidak ditemukan: %w", err)
+	}
+
+	// 1. Pastikan dokumen ada di documents dengan payload terbaru dan status 'pending'
+	if f.PGRepo.Pool != nil {
+		var exists bool
+		_ = f.PGRepo.Pool.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM documents WHERE doc_type = $1 AND document_no = $2)`, model.DocTypeSupplierInvoice, req.TransactionID).Scan(&exists)
+		if !exists {
+			if err := f.EnqueueSupplierInvoice(ctx, id); err != nil {
+				return "", err
+			}
+		} else {
+			if doc, _, buildErr := buildSupplierInvoiceDocument(req, "retry"); buildErr == nil {
+				_, err = f.PGRepo.Pool.Exec(ctx, `
+					UPDATE documents
+					SET raw_payload = $3, sap_payload = $4, status = 'pending', error_message = NULL, retry_count = retry_count + 1, updated_at = NOW()
+					WHERE doc_type = $1 AND document_no = $2 AND status <> 'success'
+				`, model.DocTypeSupplierInvoice, req.TransactionID, doc.RawPayload, doc.SAPPayload)
+			} else {
+				_, err = f.PGRepo.Pool.Exec(ctx, `
+					UPDATE documents
+					SET status = 'pending', error_message = NULL, retry_count = retry_count + 1, updated_at = NOW()
+					WHERE doc_type = $1 AND document_no = $2 AND status <> 'success'
+				`, model.DocTypeSupplierInvoice, req.TransactionID)
+			}
+			if err != nil {
+				return "", fmt.Errorf("gagal mereset status antrean dokumen: %w", err)
+			}
+		}
+
+		// Update status reimbursement_requests jadi QUEUED
+		_, _ = f.PGRepo.Pool.Exec(ctx, `
+			UPDATE reimbursement_requests
+			SET status = 'QUEUED', error_message = NULL, updated_at = NOW()
+			WHERE id = $1
+		`, id)
+	}
+
+	// 2. Trigger push langsung ke SAP jika SyncSvc tersedia
+	if f.SyncSvc != nil {
+		f.SyncSvc.PushDocumentsToSAP(ctx)
+
+		// 3. Baca status terkini dokumen setelah push
+		if f.PGRepo.Pool != nil {
+			var status, errMsg, sapDocNo string
+			err := f.PGRepo.Pool.QueryRow(ctx, `
+				SELECT status, COALESCE(error_message, ''), COALESCE(sap_document_no, '')
+				FROM documents
+				WHERE doc_type = $1 AND document_no = $2
+			`, model.DocTypeSupplierInvoice, req.TransactionID).Scan(&status, &errMsg, &sapDocNo)
+			if err == nil {
+				if status == "success" {
+					_, _ = f.PGRepo.Pool.Exec(ctx, `
+						UPDATE reimbursement_requests
+						SET status = 'SUCCESS', sap_document_no = $1, error_message = NULL, updated_at = NOW()
+						WHERE id = $2
+					`, sapDocNo, id)
+					return sapDocNo, nil
+				} else if status == "error_data" || status == "error_conn" {
+					clean := cleanSAPErrorMessage(errMsg)
+					_, _ = f.PGRepo.Pool.Exec(ctx, `
+						UPDATE reimbursement_requests
+						SET status = 'FAILED', error_message = $1, updated_at = NOW()
+						WHERE id = $2
+					`, errMsg, id)
+					return "", errors.New(clean)
+				}
+			}
+		}
+	}
+
+	return "", nil
 }

@@ -895,6 +895,87 @@ func (c *FinanceController) DeleteUploadBatch(ctx *gin.Context) {
 	ctx.JSON(http.StatusOK, gin.H{"status": "success", "message": "Batch dan data terkait berhasil dihapus"})
 }
 
+// EnqueueSupplierInvoice godoc
+// @Summary      [RICEF 7] Masukkan satu baris invoice reimbursement ke antrean tracking
+// @Tags         Finance - Supplier Invoice
+// @Produce      json
+// @Param        id   path      int  true  "Reimbursement Request ID"
+// @Success      200  {object}  map[string]interface{}
+// @Router       /finance/supplier-invoices/{id}/enqueue [post]
+func (c *FinanceController) EnqueueSupplierInvoice(ctx *gin.Context) {
+	if !c.ready(ctx) {
+		return
+	}
+	id, err := strconv.ParseInt(ctx.Param("id"), 10, 64)
+	if err != nil || id <= 0 {
+		ctx.JSON(http.StatusBadRequest, gin.H{"error": "id pengajuan tidak valid"})
+		return
+	}
+	if err := c.Svc.EnqueueSupplierInvoice(ctx.Request.Context(), id); err != nil {
+		respondFinanceError(ctx, err)
+		return
+	}
+	ctx.JSON(http.StatusOK, gin.H{"status": "success", "message": "Supplier invoice berhasil dimasukkan ke antrean tracking"})
+}
+
+// DeleteSupplierInvoice godoc
+// @Summary      [RICEF 7] Hapus satu baris invoice reimbursement berserta antrean trackingnya
+// @Tags         Finance - Supplier Invoice
+// @Produce      json
+// @Param        id   path      int  true  "Reimbursement Request ID"
+// @Success      200  {object}  map[string]interface{}
+// @Router       /finance/supplier-invoices/{id} [delete]
+func (c *FinanceController) DeleteSupplierInvoice(ctx *gin.Context) {
+	if !c.ready(ctx) {
+		return
+	}
+	id, err := strconv.ParseInt(ctx.Param("id"), 10, 64)
+	if err != nil || id <= 0 {
+		ctx.JSON(http.StatusBadRequest, gin.H{"error": "id pengajuan tidak valid"})
+		return
+	}
+	if err := c.Svc.DeleteSupplierInvoice(ctx.Request.Context(), id); err != nil {
+		respondFinanceError(ctx, err)
+		return
+	}
+	ctx.JSON(http.StatusOK, gin.H{"status": "success", "message": "Supplier invoice berhasil dihapus"})
+}
+
+// RetrySupplierInvoice godoc
+// @Summary      [RICEF 7] Kirim ulang (retry) invoice reimbursement ke SAP secara langsung
+// @Tags         Finance - Supplier Invoice
+// @Produce      json
+// @Param        id   path      int  true  "Reimbursement Request ID"
+// @Success      200  {object}  map[string]interface{}
+// @Router       /finance/supplier-invoices/{id}/retry [post]
+func (c *FinanceController) RetrySupplierInvoice(ctx *gin.Context) {
+	if !c.ready(ctx) {
+		return
+	}
+	id, err := strconv.ParseInt(ctx.Param("id"), 10, 64)
+	if err != nil || id <= 0 {
+		ctx.JSON(http.StatusBadRequest, gin.H{"error": "id pengajuan tidak valid"})
+		return
+	}
+	sapDocNo, err := c.Svc.RetrySupplierInvoice(ctx.Request.Context(), id)
+	if err != nil {
+		ctx.JSON(http.StatusUnprocessableEntity, gin.H{
+			"status":  "error",
+			"message": err.Error(),
+		})
+		return
+	}
+	msg := "Dokumen supplier invoice berhasil diposting ke SAP"
+	if sapDocNo != "" {
+		msg += fmt.Sprintf(" (Nomor Dokumen: %s)", sapDocNo)
+	}
+	ctx.JSON(http.StatusOK, gin.H{
+		"status":          "success",
+		"message":         msg,
+		"sap_document_no": sapDocNo,
+	})
+}
+
 // ListMasterOffsettingAccounts godoc
 // @Summary      [RICEF 8] Master data offsetting account untuk lookup
 // @Tags         Finance - Asset
@@ -911,6 +992,68 @@ func (c *FinanceController) ListMasterOffsettingAccounts(ctx *gin.Context) {
 		return
 	}
 	ctx.JSON(http.StatusOK, gin.H{"status": "success", "data": items})
+}
+
+// CreateMasterOffsettingAccount godoc
+// @Summary      [RICEF 8] Tambah / update master data offsetting account
+// @Tags         Finance - Asset
+// @Accept       json
+// @Produce      json
+// @Router       /finance/assets/offsetting-accounts [post]
+func (c *FinanceController) CreateMasterOffsettingAccount(ctx *gin.Context) {
+	if !c.ready(ctx) {
+		return
+	}
+	var req model.MasterOffsettingAccount
+	if err := ctx.ShouldBindJSON(&req); err != nil {
+		ctx.JSON(http.StatusBadRequest, gin.H{"status": "error", "message": "payload tidak valid: " + err.Error()})
+		return
+	}
+	if err := c.Svc.PGRepo.CreateMasterOffsettingAccount(ctx.Request.Context(), req); err != nil {
+		respondFinanceError(ctx, err)
+		return
+	}
+	ctx.JSON(http.StatusOK, gin.H{"status": "success", "message": "akun offsetting berhasil disimpan"})
+}
+
+// UpdateMasterOffsettingAccount godoc
+// @Summary      [RICEF 8] Edit master data offsetting account
+// @Tags         Finance - Asset
+// @Accept       json
+// @Produce      json
+// @Router       /finance/assets/offsetting-accounts/{account_no} [put]
+func (c *FinanceController) UpdateMasterOffsettingAccount(ctx *gin.Context) {
+	if !c.ready(ctx) {
+		return
+	}
+	oldAcctNo := ctx.Param("account_no")
+	var req model.MasterOffsettingAccount
+	if err := ctx.ShouldBindJSON(&req); err != nil {
+		ctx.JSON(http.StatusBadRequest, gin.H{"status": "error", "message": "payload tidak valid: " + err.Error()})
+		return
+	}
+	if err := c.Svc.PGRepo.UpdateMasterOffsettingAccount(ctx.Request.Context(), oldAcctNo, req); err != nil {
+		respondFinanceError(ctx, err)
+		return
+	}
+	ctx.JSON(http.StatusOK, gin.H{"status": "success", "message": "akun offsetting berhasil diperbarui"})
+}
+
+// DeleteMasterOffsettingAccount godoc
+// @Summary      [RICEF 8] Hapus master data offsetting account
+// @Tags         Finance - Asset
+// @Produce      json
+// @Router       /finance/assets/offsetting-accounts/{account_no} [delete]
+func (c *FinanceController) DeleteMasterOffsettingAccount(ctx *gin.Context) {
+	if !c.ready(ctx) {
+		return
+	}
+	acctNo := ctx.Param("account_no")
+	if err := c.Svc.PGRepo.DeleteMasterOffsettingAccount(ctx.Request.Context(), acctNo); err != nil {
+		respondFinanceError(ctx, err)
+		return
+	}
+	ctx.JSON(http.StatusOK, gin.H{"status": "success", "message": "akun offsetting berhasil dihapus"})
 }
 
 // ListReimbursementMappings godoc
@@ -1004,6 +1147,43 @@ func (c *FinanceController) SaveReimbursementMapping(ctx *gin.Context) {
 		return
 	}
 	ctx.JSON(http.StatusOK, gin.H{"status": "success"})
+}
+
+// UpdateReimbursementMapping godoc
+// @Summary      [RICEF 7] Edit mapping kebijakan reimbursement berdasarkan ID
+// @Tags         Finance - Supplier Invoice
+// @Accept       json
+// @Produce      json
+// @Param        id       path  int                           true  "ID mapping"
+// @Param        payload  body  model.ReimbursementGLMapping  true  "Mapping"
+// @Success      200      {object}  map[string]interface{}
+// @Router       /finance/reimbursement-mappings/{id} [put]
+func (c *FinanceController) UpdateReimbursementMapping(ctx *gin.Context) {
+	if !c.ready(ctx) {
+		return
+	}
+	id, err := strconv.Atoi(ctx.Param("id"))
+	if err != nil {
+		ctx.JSON(http.StatusBadRequest, ErrorResponse{Error: "id tidak valid"})
+		return
+	}
+	m := model.ReimbursementGLMapping{IsActive: true}
+	if err := ctx.ShouldBindJSON(&m); err != nil {
+		ctx.JSON(http.StatusBadRequest, ErrorResponse{Error: err.Error()})
+		return
+	}
+	flag, ok := model.NormalizeCIPFlag(m.CIPFlag)
+	m.PolicyName, m.GLAccount, m.BudgetCode = strings.TrimSpace(m.PolicyName), strings.TrimSpace(m.GLAccount), strings.TrimSpace(m.BudgetCode)
+	if !ok || m.PolicyName == "" || m.GLAccount == "" || m.BudgetCode == "" {
+		respondFinanceError(ctx, &service.ValidationError{Messages: []string{"policy_name, cip_flag (CIP / Non CIP), gl_account, budget_code wajib diisi"}})
+		return
+	}
+	m.CIPFlag = flag
+	if err := c.Svc.PGRepo.UpdateReimbursementMapping(ctx.Request.Context(), id, m); err != nil {
+		respondFinanceError(ctx, err)
+		return
+	}
+	ctx.JSON(http.StatusOK, gin.H{"status": "success", "message": "mapping berhasil diperbarui"})
 }
 
 // DeleteReimbursementMapping godoc

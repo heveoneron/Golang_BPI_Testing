@@ -15,10 +15,12 @@ import (
 
 	"golang-bpi-testing/internal/client"
 	"golang-bpi-testing/internal/controller"
+	"golang-bpi-testing/internal/logger"
 	"golang-bpi-testing/internal/repository"
 	"golang-bpi-testing/internal/routes"
 	"golang-bpi-testing/internal/service"
 
+	"github.com/gin-gonic/gin"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/joho/godotenv"
 	_ "github.com/microsoft/go-mssqldb"
@@ -34,8 +36,17 @@ import (
 func main() {
 	_ = godotenv.Load()
 
+	if err := logger.Init(""); err != nil {
+		log.Printf("[WARN] Gagal inisialisasi file log (%v); output hanya ke console.", err)
+	} else {
+		defer logger.Close()
+		gin.DefaultWriter = logger.Writer()
+		gin.DefaultErrorWriter = logger.Writer()
+	}
+
 	log.Println("=====================================================")
 	log.Println("⚡ STARTING BPI MAXIMO TO SAP GROW MIDDLEWARE ENGINE ⚡")
+	log.Printf("[INFO] Direktori file log aktif: %s", logger.Dir())
 	log.Println("=====================================================")
 
 	ctx, cancel := context.WithCancel(context.Background())
@@ -76,12 +87,18 @@ func main() {
 	if sqlConnString != "" {
 		sqlDB, err = sql.Open("sqlserver", sqlConnString)
 		if err != nil {
-			log.Printf("[WARN] SQL Server tidak dapat terhubung: %v", err)
+			log.Printf("[ERROR] SQL Server DSN tidak valid / gagal dibuka: %v", err)
 		} else {
-			log.Println("[INFO] Terhubung ke SQL Server 2012 Maximo.")
+			pingCtx, pingCancel := context.WithTimeout(ctx, 3*time.Second)
+			if pingErr := sqlDB.PingContext(pingCtx); pingErr != nil {
+				log.Printf("[ERROR] SQL Server Maximo belum dapat dihubungi saat startup (%v). Pull Worker tetap jalan & akan retry otomatis tiap siklus.", pingErr)
+			} else {
+				log.Println("[INFO] Terhubung ke SQL Server Maximo (Ping OK).")
+			}
+			pingCancel()
 		}
 	} else {
-		log.Println("[INFO] SQL_CONN_STRING tidak diatur. Menggunakan Mock Mode untuk SQL Server.")
+		log.Println("[WARN] SQL_CONN_STRING tidak diatur. Menggunakan Mock Mode untuk SQL Server.")
 	}
 
 	// 3. Inisialisasi SAP Grow OData Client
@@ -98,6 +115,7 @@ func main() {
 	pgRepo := repository.NewPostgresRepository(pgPool)
 	syncSvc := service.NewSyncService(sqlRepo, pgRepo, sapClient)
 	finSvc := service.NewFinanceService(pgRepo, sapClient)
+	finSvc.SyncSvc = syncSvc
 	if sqlDB != nil {
 		finSvc.MaximoWriter = sqlRepo // tulis invoice/jurnal SAP ke dbo.mxinvoice
 		finSvc.InventoryReader = sqlRepo
@@ -106,7 +124,7 @@ func main() {
 	// 4b. Migrasi tabel & endpoint RICEF 1-9 (idempotent)
 	if pgRepo.Pool != nil {
 		if err := pgRepo.MigrateFinance(ctx); err != nil {
-			log.Printf("[WARN] Migrasi finance (RICEF 1-9) gagal: %v", err)
+			log.Printf("[ERROR] Migrasi finance (RICEF 1-9) gagal: %v", err)
 		} else {
 			log.Println("[INFO] Migrasi finance (RICEF 1-9) selesai.")
 		}
@@ -178,12 +196,19 @@ func startPullWorker(ctx context.Context, svc *service.SyncService, pgRepo *repo
 		}
 	}
 
-	initActive, _ := pgRepo.IsAutoPullActive(ctx)
+	initActive, initLimit := pgRepo.IsAutoPullActive(ctx)
 	statusStr := "AKTIF (ON)"
 	if !initActive {
 		statusStr = "NONAKTIF (OFF)"
 	}
-	log.Printf("[WORKER] Pull Worker aktif (Interval: %d Menit, Status Auto-Pull: %s)...", intervalMin, statusStr)
+	envPull := strings.TrimSpace(os.Getenv("AUTO_PULL_ENABLED"))
+	if envPull == "" {
+		envPull = strings.TrimSpace(os.Getenv("ENABLE_AUTO_PULL"))
+	}
+	sqlReady := svc != nil && svc.SQLRepo != nil && svc.SQLRepo.DB != nil
+	onlyTables := repository.ParseOnlyIfaceTables()
+	ignoreTables := repository.ParseIgnoredIfaceTables()
+	log.Printf("[WORKER] Pull Worker aktif (Interval: %d Menit, Status Auto-Pull: %s, ENV AUTO_PULL_ENABLED=%q, BatchLimit: %d, SQLServerConfigured: %v, OnlyTables: %v, IgnoreTables: %v)...", intervalMin, statusStr, envPull, initLimit, sqlReady, onlyTables, ignoreTables)
 
 	ticker := time.NewTicker(time.Duration(intervalMin) * time.Minute)
 	defer ticker.Stop()
@@ -194,6 +219,7 @@ func startPullWorker(ctx context.Context, svc *service.SyncService, pgRepo *repo
 			return
 		case <-ticker.C:
 			if pgRepo.Pool == nil {
+				log.Println("[WARN] [WORKER-PULL] PostgreSQL Staging Pool belum terhubung, siklus dilewati.")
 				continue
 			}
 
@@ -201,6 +227,10 @@ func startPullWorker(ctx context.Context, svc *service.SyncService, pgRepo *repo
 			isActive, dbLimit := pgRepo.IsAutoPullActive(ctx)
 			if !isActive {
 				log.Println("[WORKER-PULL] Auto get data dari Maximo sedang NONAKTIF / OFF (via .env atau Panel). Siklus penarikan otomatis dilewati.")
+				continue
+			}
+			if svc == nil || svc.SQLRepo == nil || svc.SQLRepo.DB == nil {
+				log.Println("[WARN] [WORKER-PULL] SQL Server Maximo tidak aktif (Mock Mode / SQL_CONN_STRING kosong), penarikan dilewati.")
 				continue
 			}
 
@@ -217,6 +247,8 @@ func startPullWorker(ctx context.Context, svc *service.SyncService, pgRepo *repo
 			pulled, transformed := svc.PullDataFromSQLServer(ctx, pullLimit)
 			if pulled > 0 {
 				log.Printf("[WORKER-PULL] Berhasil menarik %d record dari SQL Server (Transformed: %d).", pulled, transformed)
+			} else {
+				log.Println("[WORKER-PULL] Siklus cek antrean Maximo selesai: 0 record baru.")
 			}
 		}
 	}

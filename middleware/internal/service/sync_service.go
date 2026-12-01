@@ -56,7 +56,7 @@ func (s *SyncService) PullDataFromSQLServer(ctx context.Context, limit int) (int
 
 	records, err := s.SQLRepo.ExtractData(ctx, limit)
 	if err != nil {
-		log.Printf("[WARN] Pull SQL Server error: %v", err)
+		log.Printf("[ERROR] Pull SQL Server error: %v", err)
 		return 0, 0
 	}
 
@@ -72,6 +72,7 @@ func (s *SyncService) PullDataFromSQLServer(ctx context.Context, limit int) (int
 		}
 		if err := s.PGRepo.UpsertStagingDocument(ctx, doc); err == nil {
 			insertedCount++
+			log.Printf("[WORKER-PULL] Staged %s %s (TransID: %s, Table: %s)", rec.DocType, rec.DocumentNo, rec.TransID, rec.IfaceTbName)
 			_ = s.PGRepo.InsertIntegrationLog(ctx, fmt.Sprintf("GRP-%s-%s", rec.DocType, rec.DocumentNo), "MAXIMO", "MIDDLEWARE", rec.DocType, rec.DocumentNo, "RECEIVED", "", fmt.Sprintf("Data pulled from SQL Server (TransID: %s, Table: %s)", rec.TransID, rec.IfaceTbName))
 			if rec.TransID != "" && s.SQLRepo != nil {
 				_ = s.SQLRepo.MarkProcessed(ctx, rec.TransID, rec.IfaceTbName)
@@ -80,7 +81,7 @@ func (s *SyncService) PullDataFromSQLServer(ctx context.Context, limit int) (int
 				}
 			}
 		} else {
-			log.Printf("[WARN] Upsert staging gagal untuk %s %s: %v", rec.DocType, rec.DocumentNo, err)
+			log.Printf("[ERROR] Upsert staging gagal untuk %s %s: %v", rec.DocType, rec.DocumentNo, err)
 		}
 	}
 
@@ -95,7 +96,11 @@ func (s *SyncService) PullDataFromSQLServer(ctx context.Context, limit int) (int
 // 2. TRANSFORM DARI STAGING_DOCUMENTS KE DOCUMENTS (Tier 2 - ShoeTown Pattern)
 func (s *SyncService) TransformStagingToCore(ctx context.Context) int {
 	stagedDocs, err := s.PGRepo.GetPendingStagingDocuments(ctx, 50)
-	if err != nil || len(stagedDocs) == 0 {
+	if err != nil {
+		log.Printf("[ERROR] GetPendingStagingDocuments gagal: %v", err)
+		return 0
+	}
+	if len(stagedDocs) == 0 {
 		return 0
 	}
 
@@ -137,6 +142,9 @@ func (s *SyncService) TransformStagingToCore(ctx context.Context) int {
 			_ = s.PGRepo.MarkStagingProcessed(ctx, stage.ID, "PROCESSED", "-")
 			_ = s.PGRepo.InsertIntegrationLog(ctx, coreDoc.GroupID, "MIDDLEWARE", "MIDDLEWARE", coreDoc.DocType, coreDoc.DocumentNo, "TRANSFORMED", "", "Staging payload converted to SAP OData format")
 			transformedCount++
+		} else {
+			log.Printf("[ERROR] UpsertCoreDocument gagal untuk %s %s: %v", stage.DocType, stage.DocumentNo, err)
+			_ = s.PGRepo.MarkStagingProcessed(ctx, stage.ID, "FAILED", err.Error())
 		}
 	}
 	return transformedCount
@@ -149,7 +157,7 @@ func (s *SyncService) transformByDocType(ctx context.Context, docType string, ra
 		return s.transformPO(ctx, raw)
 	case "AXVENDOR", "VENDOR", "COMPANIES", "BP":
 		return s.transformVendor(ctx, raw)
-	case "GRN", "AXRECEIPT", "MATRECTRANS", "RECEIPT":
+	case "GRN", "AXRECEIPT", "MATRECTRANS", "RECEIPT", "AXSERVICERECEIPT", "SERVICERECEIPT":
 		return s.transformGRN(ctx, raw)
 	case "ITEM", "AXITEM", "PRODUCT":
 		return s.transformItem(ctx, raw)
@@ -1236,9 +1244,14 @@ func (s *SyncService) transformGRN(ctx context.Context, raw json.RawMessage) ([]
 			})
 		}
 
+		refDoc := strings.TrimSpace(maxReceipt.PackingSlipNum)
+		if refDoc == "" {
+			refDoc = strings.TrimSpace(maxReceipt.BPIGRNNumber)
+		}
+
 		sapPayload := model.SAPGrowMaterialDocumentPayload{
 			MaterialDocumentHeaderText: maxReceipt.BPIGRNNumber,
-			ReferenceDocument:          maxReceipt.PackingSlipNum,
+			ReferenceDocument:          refDoc,
 			GoodsMovementCode:          grnMoveCode,
 			VersionForPrintingSlip:     grnPrintVer,
 			DocumentDate:               docDateStr,
@@ -1276,9 +1289,14 @@ func (s *SyncService) transformGRN(ctx context.Context, raw json.RawMessage) ([]
 		})
 	}
 
+	refDoc := strings.TrimSpace(maxReceipt.PackingSlipNum)
+	if refDoc == "" {
+		refDoc = strings.TrimSpace(maxReceipt.BPIGRNNumber)
+	}
+
 	sapPayload := model.SAPGrowMaterialDocumentPayload{
 		MaterialDocumentHeaderText: maxReceipt.BPIGRNNumber,
-		ReferenceDocument:          maxReceipt.PackingSlipNum,
+		ReferenceDocument:          refDoc,
 		GoodsMovementCode:          grnMoveCode,
 		VersionForPrintingSlip:     grnPrintVer,
 		DocumentDate:               docDateStr,

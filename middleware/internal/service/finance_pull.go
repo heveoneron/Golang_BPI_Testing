@@ -250,10 +250,20 @@ func filterAndMapPaymentProposals(recs []map[string]interface{}) []model.Payment
 	if hasProposalFlag {
 		for _, m := range recs {
 			accDoc := strings.TrimSpace(str(m, f("ACCOUNTING_DOCUMENT")...))
+			if accDoc == "" {
+				accDoc = strings.TrimSpace(str(m, "AccountingDocument", "BELNR", "DocumentReferenceID", "SupplierInvoice"))
+			}
 			fiscalYear := strings.TrimSpace(str(m, f("FISCAL_YEAR")...))
+			if fiscalYear == "" || fiscalYear == "0000" {
+				if rd := parseODataDate(firstPresent(m, f("RUN_DATE")...)); rd != nil && len(*rd) >= 4 {
+					fiscalYear = (*rd)[:4]
+				} else {
+					fiscalYear = fmt.Sprintf("%d", time.Now().Year())
+				}
+			}
 			runID := strings.TrimSpace(str(m, f("RUN_ID")...))
 
-			if accDoc == "" || fiscalYear == "" || fiscalYear == "0000" {
+			if accDoc == "" {
 				continue
 			}
 
@@ -277,11 +287,21 @@ func filterAndMapPaymentProposals(recs []map[string]interface{}) []model.Payment
 	out := make([]model.PaymentProposal, 0, len(recs))
 	for _, m := range recs {
 		accDoc := strings.TrimSpace(str(m, f("ACCOUNTING_DOCUMENT")...))
+		if accDoc == "" {
+			accDoc = strings.TrimSpace(str(m, "AccountingDocument", "BELNR", "DocumentReferenceID", "SupplierInvoice"))
+		}
 		fiscalYear := strings.TrimSpace(str(m, f("FISCAL_YEAR")...))
+		if fiscalYear == "" || fiscalYear == "0000" {
+			if rd := parseODataDate(firstPresent(m, f("RUN_DATE")...)); rd != nil && len(*rd) >= 4 {
+				fiscalYear = (*rd)[:4]
+			} else {
+				fiscalYear = fmt.Sprintf("%d", time.Now().Year())
+			}
+		}
 		runID := strings.TrimSpace(str(m, f("RUN_ID")...))
 
 		if hasProposalFlag {
-			if accDoc == "" || fiscalYear == "" || fiscalYear == "0000" {
+			if accDoc == "" {
 				continue
 			}
 

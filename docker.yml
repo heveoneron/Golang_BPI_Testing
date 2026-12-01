@@ -74,13 +74,19 @@ services:
       SAP_PASS: ${SAP_PASS:-PowerofOne@123456789}
 
       # Konfigurasi Auto-Pull Background Poller (Maximo -> Staging)
-      AUTO_PULL_ENABLED: ${AUTO_PULL_ENABLED:-false}
+      AUTO_PULL_ENABLED: ${AUTO_PULL_ENABLED:-true}
       PULL_INTERVAL_MINUTES: ${PULL_INTERVAL_MINUTES:-3}
       PULL_BATCH_LIMIT: ${PULL_BATCH_LIMIT:-1}
+      PULL_ONLY_TABLES: ${PULL_ONLY_TABLES:-}
+      PULL_IGNORE_TABLES: ${PULL_IGNORE_TABLES:-}
+      SAP_PRODUCT_PLANTS: ${SAP_PRODUCT_PLANTS:-1000,2000}
+      LOG_DIR: /app/logs
 
       TZ: Asia/Jakarta
     ports:
       - "${MIDDLEWARE_PORT:-8085}:${MIDDLEWARE_PORT:-8085}"
+    volumes:
+      - ./logs/middleware:/app/logs
     extra_hosts:
       - "host.docker.internal:host-gateway"
     networks:
@@ -123,9 +129,12 @@ services:
       BACKUP_API_URL: http://middleware:${MIDDLEWARE_PORT:-8085}/api/backup
 
       AUTO_PULL_ENABLED: ${AUTO_PULL_ENABLED:-true}
+      LOG_DIR: /app/logs
       TZ: Asia/Jakarta
     ports:
       - "${PANEL_PORT:-8091}:${PANEL_PORT:-8091}"
+    volumes:
+      - ./logs/panel:/app/logs
     networks:
       - bpi-network
 

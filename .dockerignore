@@ -3,6 +3,7 @@
 .git
 .github
 *.log
+logs
 cookies.txt
 .env
 tmp

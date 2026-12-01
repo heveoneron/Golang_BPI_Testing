@@ -28,24 +28,25 @@ func NewMaterialConfigMappingRepository(db *gorm.DB) MaterialConfigMappingReposi
 		_ = db.Exec("ALTER TABLE material_config_mappings ADD COLUMN IF NOT EXISTS stock_adj_gl VARCHAR(50)").Error
 		_ = db.Exec("ALTER TABLE material_config_mappings ADD COLUMN IF NOT EXISTS cost_center VARCHAR(50)").Error
 
-		// Seed otomatis 7 Valuation Class (DJ-MM-ENH-ZME003) jika belum terisi di material_config_mappings
+		// Seed otomatis 8 Valuation Class (DJ-MM-ENH-ZME003) jika belum terisi atau masih nilai seed lama di material_config_mappings
 		type valSeed struct {
-			SAPVal, InvGL, GIGL, AdjGL, CC string
+			SAPVal, InvGL, GIGL, AdjGL, CC, OldInvGL string
 		}
 		seeds := []valSeed{
-			{"S001", "114001", "512033", "512033", "71098"},
-			{"S002", "114004", "512030", "512030", "71099"},
-			{"S003", "114009", "512031", "512031", "71099"},
-			{"S004", "114012", "512032", "512032", "71099"},
-			{"S006", "114006", "512034", "512034", "71099"},
-			{"S009", "114017", "512028", "512028", "71099"},
-			{"S011", "114016", "512023", "512023", "71099"},
+			{"S001", "114231", "523001", "523001", "71098", "114001"},
+			{"S002", "114242", "524002", "524002", "71099", "114004"},
+			{"S003", "114241", "524001", "524001", "71099", "114009"},
+			{"S004", "114243", "524003", "524003", "71099", "114012"},
+			{"S006", "114245", "524005", "524005", "71099", "114006"},
+			{"S007", "114211", "521001", "521001", "71099", ""},
+			{"S008", "114221", "522001", "522001", "71099", ""},
+			{"S011", "114244", "524004", "524004", "71099", "114016"},
 		}
 		for _, s := range seeds {
 			_ = db.Exec(`UPDATE material_config_mappings 
 				SET inventory_posting_gl = ?, goods_issue_gl = ?, stock_adj_gl = ?, cost_center = ? 
-				WHERE UPPER(sap_value) = ? AND (inventory_posting_gl IS NULL OR inventory_posting_gl = '')`,
-				s.InvGL, s.GIGL, s.AdjGL, s.CC, s.SAPVal).Error
+				WHERE UPPER(sap_value) = ? AND (inventory_posting_gl IS NULL OR inventory_posting_gl = '' OR (inventory_posting_gl = ? AND ? <> ''))`,
+				s.InvGL, s.GIGL, s.AdjGL, s.CC, s.SAPVal, s.OldInvGL, s.OldInvGL).Error
 		}
 	}
 	return &materialConfigMappingRepo{db: db}

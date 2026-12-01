@@ -2,16 +2,51 @@ package main
 
 import (
     "fmt"
+    "io"
+    "log"
     "middleware-panel/config"
     "middleware-panel/models"
     "middleware-panel/repository"
     "middleware-panel/routes"
     "os"
+    "path/filepath"
+    "strings"
+
+    "github.com/gin-gonic/gin"
 )
+
+func initPanelLogging() func() {
+    dir := strings.TrimSpace(os.Getenv("LOG_DIR"))
+    if dir == "" {
+        dir = "logs"
+    }
+    if err := os.MkdirAll(dir, 0o755); err != nil {
+        log.Printf("[WARN] Gagal membuat folder log %s: %v", dir, err)
+        return func() {}
+    }
+    appF, err := os.OpenFile(filepath.Join(dir, "app.log"), os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o644)
+    if err != nil {
+        return func() {}
+    }
+    errF, err := os.OpenFile(filepath.Join(dir, "error.log"), os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o644)
+    if err != nil {
+        _ = appF.Close()
+        return func() {}
+    }
+    log.SetOutput(io.MultiWriter(os.Stdout, appF))
+    gin.DefaultWriter = io.MultiWriter(os.Stdout, appF)
+    gin.DefaultErrorWriter = io.MultiWriter(os.Stderr, appF, errF)
+    return func() {
+        _ = appF.Close()
+        _ = errF.Close()
+    }
+}
 
 func main() {
     // 1. Inisialisasi Database
     config.ConnectDatabase()
+    cleanupLogs := initPanelLogging()
+    defer cleanupLogs()
     // Header X-API-Key ke Engine bila ENGINE_API_KEY diisi (.env dimuat oleh ConnectDatabase).
     config.InstallEngineAuth()
 

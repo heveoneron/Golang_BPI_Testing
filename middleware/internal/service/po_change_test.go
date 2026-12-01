@@ -12,6 +12,12 @@ import (
 	"golang-bpi-testing/internal/model"
 )
 
+type recordedCall struct {
+	Method string
+	Path   string
+	Body   map[string]interface{}
+}
+
 func TestExecutePOChangePipeline_CancelStatus_HitsSeq2Only(t *testing.T) {
 	hitSeq2 := false
 	hitOther := false
@@ -94,7 +100,7 @@ func TestExecutePOChangePipeline_CancelStatus_HitsSeq2Only(t *testing.T) {
 }
 
 func TestExecutePOChangePipeline_NormalChange_HitsAllSequences(t *testing.T) {
-	var hitPaths []string
+	var calls []recordedCall
 
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Header.Get("x-csrf-token") == "fetch" {
@@ -103,8 +109,16 @@ func TestExecutePOChangePipeline_NormalChange_HitsAllSequences(t *testing.T) {
 			return
 		}
 		path := r.URL.Path
-		if r.Method == "GET" && (strings.Contains(path, "PricingElement") || strings.Contains(path, "_PurOrdPricingElement")) {
-			// Mock response GET pricing document
+		if r.Method == "GET" && strings.HasSuffix(path, "/_PurchaseOrderItem") {
+			w.WriteHeader(http.StatusOK)
+			_ = json.NewEncoder(w).Encode(map[string]interface{}{
+				"value": []map[string]interface{}{
+					{"PurchaseOrder": "450005678", "PurchaseOrderItem": "00001", "IsCompletelyDelivered": false},
+				},
+			})
+			return
+		}
+		if r.Method == "GET" && strings.Contains(path, "_PurOrdPricingElement") {
 			w.WriteHeader(http.StatusOK)
 			_ = json.NewEncoder(w).Encode(map[string]interface{}{
 				"value": []map[string]interface{}{
@@ -113,8 +127,9 @@ func TestExecutePOChangePipeline_NormalChange_HitsAllSequences(t *testing.T) {
 						"PurchaseOrderItem":       "00001",
 						"PricingDocument":         "DOC12345",
 						"PricingDocumentItem":     "000001",
-						"PricingProcedureStep":    "080",
+						"PricingProcedureStep":    "060",
 						"PricingProcedureCounter": "001",
+						"ConditionType":           "PMP0",
 					},
 					{
 						"PurchaseOrder":           "450005678",
@@ -130,7 +145,9 @@ func TestExecutePOChangePipeline_NormalChange_HitsAllSequences(t *testing.T) {
 			return
 		}
 
-		hitPaths = append(hitPaths, path)
+		var body map[string]interface{}
+		_ = json.NewDecoder(r.Body).Decode(&body)
+		calls = append(calls, recordedCall{Method: r.Method, Path: path, Body: body})
 		w.WriteHeader(http.StatusOK)
 		_ = json.NewEncoder(w).Encode(map[string]interface{}{"PurchaseOrder": "450005678"})
 	}))
@@ -206,20 +223,36 @@ func TestExecutePOChangePipeline_NormalChange_HitsAllSequences(t *testing.T) {
 		t.Errorf("expected 450005678, got %s", docNo)
 	}
 
-	// Verifikasi ke-6 Sequence terpanggil:
-	// 1: PurchaseOrder('450005678')
-	// 2: PurchaseOrderItem(PurchaseOrder='450005678',PurchaseOrderItem='1')
-	// 3: PurOrderItemPricingElement(...PricingProcedureStep='080'...)
-	// 4: PurOrderItemPricingElement(...PricingProcedureStep='200'...)
-	// 5: PurchaseOrderItemNote(...)
-	// 6: PurchaseOrderAccountAssignment(...)
-	if len(hitPaths) < 6 {
-		t.Fatalf("Expected at least 6 PATCH calls, got %d: %+v", len(hitPaths), hitPaths)
+	// Urutan baru (7 call mutasi untuk 1 item ketika Note PATCH sukses):
+	// 0: PATCH PurchaseOrder('450005678') (Seq 1 Header)
+	// 1: DELETE PurOrderItemPricingElement(...,Step='200',...) (Seq 2 Delete DRG1)
+	// 2: PATCH PurchaseOrderItem(...,PurchaseOrderItem='1') (Seq 2 Item + NetPriceAmount)
+	// 3: PATCH PurOrderItemPricingElement(...,Step='060',...) (Seq 3 Harga)
+	// 4: POST PurchaseOrderItem/450005678/00001/_PurOrdPricingElement (Seq 4 Post DRG1)
+	// 5: PATCH PurchaseOrderItemNote(...) (Seq 5 Note)
+	// 6: PATCH PurchaseOrderAccountAssignment(...) (Seq 7 Cost Center)
+	if len(calls) != 7 {
+		t.Fatalf("Expected 7 mutation calls, got %d: %+v", len(calls), calls)
 	}
-	t.Logf("Successfully executed all 6 Sequences: %+v", hitPaths)
+	if calls[1].Method != "DELETE" || !strings.Contains(calls[1].Path, "PricingProcedureStep='200'") {
+		t.Errorf("Expected call[1] DELETE DRG1 step 200, got %+v", calls[1])
+	}
+	if calls[2].Method != "PATCH" || calls[2].Body["NetPriceAmount"] != float64(16000000) || calls[2].Body["InvoiceIsGoodsReceiptBased"] != true {
+		t.Errorf("Expected call[2] PATCH Item with NetPriceAmount=16000000 and InvoiceIsGoodsReceiptBased=true, got %+v", calls[2])
+	}
+	if calls[4].Method != "POST" || !strings.Contains(calls[4].Path, "PurchaseOrderItem/450005678/00001/_PurOrdPricingElement") {
+		t.Errorf("Expected call[4] POST _PurOrdPricingElement sheet URL, got %+v", calls[4])
+	}
+	if calls[4].Body["ConditionType"] != "DRG1" || calls[4].Body["ConditionRateAmount"] != float64(11) {
+		t.Errorf("Expected call[4] DRG1 rate 11, got %+v", calls[4].Body)
+	}
+	expectedSeq7Path := "PurchaseOrderAccountAssignment(PurchaseOrder='450005678',PurchaseOrderItem='1',AccountAssignmentNumber='1')"
+	if calls[6].Method != "PATCH" || !strings.Contains(calls[6].Path, expectedSeq7Path) {
+		t.Errorf("Expected call[6] Cost Center path %q, got %+v", expectedSeq7Path, calls[6])
+	}
 }
 
-func TestExecutePOChangePipeline_MultipleLines_HitsSeq2To6PerLine(t *testing.T) {
+func TestExecutePOChangePipeline_MultipleLines_HitsSeq2To7PerLine(t *testing.T) {
 	var hitPaths []string
 
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -229,41 +262,39 @@ func TestExecutePOChangePipeline_MultipleLines_HitsSeq2To6PerLine(t *testing.T) 
 			return
 		}
 		path := r.URL.Path
-		if r.Method == "GET" && (strings.Contains(path, "PricingElement") || strings.Contains(path, "_PurOrdPricingElement")) {
-			// Mock response GET pricing document
+		if r.Method == "GET" && strings.HasSuffix(path, "/_PurchaseOrderItem") {
+			w.WriteHeader(http.StatusOK)
+			_ = json.NewEncoder(w).Encode(map[string]interface{}{
+				"value": []map[string]interface{}{
+					{"PurchaseOrder": "450005678", "PurchaseOrderItem": "00001", "IsCompletelyDelivered": false},
+					{"PurchaseOrder": "450005678", "PurchaseOrderItem": "00002", "IsCompletelyDelivered": false},
+				},
+			})
+			return
+		}
+		if r.Method == "GET" && strings.Contains(path, "_PurOrdPricingElement") {
+			itemID := "00001"
+			docItem := "000001"
+			if strings.Contains(path, "/00002/") || strings.Contains(path, "'00002'") || strings.Contains(path, "'2'") {
+				itemID = "00002"
+				docItem = "000002"
+			}
 			w.WriteHeader(http.StatusOK)
 			_ = json.NewEncoder(w).Encode(map[string]interface{}{
 				"value": []map[string]interface{}{
 					{
 						"PurchaseOrder":           "450005678",
-						"PurchaseOrderItem":       "00001",
+						"PurchaseOrderItem":       itemID,
 						"PricingDocument":         "DOC12345",
-						"PricingDocumentItem":     "000001",
-						"PricingProcedureStep":    "080",
+						"PricingDocumentItem":     docItem,
+						"PricingProcedureStep":    "060",
 						"PricingProcedureCounter": "001",
 					},
 					{
 						"PurchaseOrder":           "450005678",
-						"PurchaseOrderItem":       "00001",
+						"PurchaseOrderItem":       itemID,
 						"PricingDocument":         "DOC12345",
-						"PricingDocumentItem":     "000001",
-						"PricingProcedureStep":    "200",
-						"PricingProcedureCounter": "001",
-						"ConditionType":           "DRG1",
-					},
-					{
-						"PurchaseOrder":           "450005678",
-						"PurchaseOrderItem":       "00002",
-						"PricingDocument":         "DOC12345",
-						"PricingDocumentItem":     "000002",
-						"PricingProcedureStep":    "080",
-						"PricingProcedureCounter": "001",
-					},
-					{
-						"PurchaseOrder":           "450005678",
-						"PurchaseOrderItem":       "00002",
-						"PricingDocument":         "DOC12345",
-						"PricingDocumentItem":     "000002",
+						"PricingDocumentItem":     docItem,
 						"PricingProcedureStep":    "200",
 						"PricingProcedureCounter": "001",
 						"ConditionType":           "DRG1",
@@ -273,7 +304,7 @@ func TestExecutePOChangePipeline_MultipleLines_HitsSeq2To6PerLine(t *testing.T) 
 			return
 		}
 
-		hitPaths = append(hitPaths, path)
+		hitPaths = append(hitPaths, r.Method+" "+path)
 		w.WriteHeader(http.StatusOK)
 		_ = json.NewEncoder(w).Encode(map[string]interface{}{"PurchaseOrder": "450005678"})
 	}))
@@ -297,7 +328,6 @@ func TestExecutePOChangePipeline_MultipleLines_HitsSeq2To6PerLine(t *testing.T) 
 		"REVISIONNUM": 1
 	}`)
 
-	// PO dengan 2 line item (Line 1 dan Line 2)
 	sapPayload := json.RawMessage(`{
 		"PurchaseOrder": "450005678",
 		"DocumentCurrency": "IDR",
@@ -363,9 +393,9 @@ func TestExecutePOChangePipeline_MultipleLines_HitsSeq2To6PerLine(t *testing.T) 
 		t.Errorf("expected 450005678, got %s", docNo)
 	}
 
-	// 1 Header + 5 Calls Line 1 + 5 Calls Line 2 = 11 Calls
-	if len(hitPaths) != 11 {
-		t.Fatalf("Expected 11 PATCH calls (1 Header + 5 for Line 1 + 5 for Line 2), got %d: %+v", len(hitPaths), hitPaths)
+	// 1 Header + 6 Calls Line 1 + 6 Calls Line 2 = 13 Calls
+	if len(hitPaths) != 13 {
+		t.Fatalf("Expected 13 calls (1 Header + 6 for Line 1 + 6 for Line 2), got %d: %+v", len(hitPaths), hitPaths)
 	}
 
 	var report POChangeExecutionReport
@@ -373,20 +403,288 @@ func TestExecutePOChangePipeline_MultipleLines_HitsSeq2To6PerLine(t *testing.T) 
 		t.Fatalf("Failed to unmarshal report: %v", err)
 	}
 
-	if len(report.Sequences) != 11 {
-		t.Fatalf("Expected 11 sequences in audit report, got %d", len(report.Sequences))
+	if len(report.Sequences) != 13 {
+		t.Fatalf("Expected 13 sequences in audit report, got %d", len(report.Sequences))
 	}
-
-	// Cek LineItem terisi dengan benar di audit
 	if report.Sequences[0].Sequence != 1 || report.Sequences[0].LineItem != "-" {
 		t.Errorf("Seq 1 mismatch: %+v", report.Sequences[0])
 	}
-	if report.Sequences[1].Sequence != 2 || report.Sequences[1].LineItem != "1" {
-		t.Errorf("Seq 2 Line 1 mismatch: %+v", report.Sequences[1])
+	if report.Sequences[1].Sequence != 2 || report.Sequences[1].Method != "DELETE" || report.Sequences[1].LineItem != "1" {
+		t.Errorf("Seq 2 Delete DRG1 Line 1 mismatch: %+v", report.Sequences[1])
 	}
-	if report.Sequences[6].Sequence != 2 || report.Sequences[6].LineItem != "2" {
-		t.Errorf("Seq 2 Line 2 mismatch: %+v", report.Sequences[6])
+	if report.Sequences[6].Sequence != 7 || report.Sequences[6].LineItem != "1" {
+		t.Errorf("Seq 7 Cost Center Line 1 mismatch: %+v", report.Sequences[6])
+	}
+	if report.Sequences[7].Sequence != 2 || report.Sequences[7].Method != "DELETE" || report.Sequences[7].LineItem != "2" {
+		t.Errorf("Seq 2 Delete DRG1 Line 2 mismatch: %+v", report.Sequences[7])
+	}
+}
+
+func TestExecutePOChangePipeline_NotePatchError_FallbacksToSeq6Post(t *testing.T) {
+	var calls []recordedCall
+
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("x-csrf-token") == "fetch" {
+			w.Header().Set("x-csrf-token", "dummy-csrf-token")
+			w.WriteHeader(http.StatusOK)
+			return
+		}
+		path := r.URL.Path
+		if r.Method == "GET" && strings.HasSuffix(path, "/_PurchaseOrderItem") {
+			w.WriteHeader(http.StatusOK)
+			_ = json.NewEncoder(w).Encode(map[string]interface{}{
+				"value": []map[string]interface{}{
+					{"PurchaseOrder": "450005678", "PurchaseOrderItem": "00001", "IsCompletelyDelivered": false},
+				},
+			})
+			return
+		}
+		if r.Method == "GET" && strings.Contains(path, "_PurOrdPricingElement") {
+			w.WriteHeader(http.StatusOK)
+			_ = json.NewEncoder(w).Encode(map[string]interface{}{
+				"value": []map[string]interface{}{
+					{
+						"PurchaseOrder":           "450005678",
+						"PurchaseOrderItem":       "00001",
+						"PricingDocument":         "DOC12345",
+						"PricingDocumentItem":     "000001",
+						"PricingProcedureStep":    "060",
+						"PricingProcedureCounter": "001",
+					},
+				},
+			})
+			return
+		}
+
+		var body map[string]interface{}
+		_ = json.NewDecoder(r.Body).Decode(&body)
+		calls = append(calls, recordedCall{Method: r.Method, Path: path, Body: body})
+
+		// Simulasikan Seq 5 PATCH Note gagal (error 404/400 -> lanjut ke Seq 6 POST)
+		if r.Method == "PATCH" && strings.Contains(path, "PurchaseOrderItemNote") {
+			w.WriteHeader(http.StatusNotFound)
+			_, _ = w.Write([]byte(`{"error":{"message":"Resource not found"}}`))
+			return
+		}
+
+		w.WriteHeader(http.StatusOK)
+		_ = json.NewEncoder(w).Encode(map[string]interface{}{"PurchaseOrder": "450005678"})
+	}))
+	defer server.Close()
+
+	sync := &SyncService{SAPClient: client.NewSAPClient(server.URL, "user", "pass")}
+	ep := &model.SAPEndpoint{
+		ServiceCode:  "PO",
+		BaseURL:      server.URL,
+		EndpointPath: "/sap/opu/odata4/sap/api_purchaseorder_2/srvd_a2x/sap/purchaseorder/0001/PurchaseOrder",
+		ODataVersion: "v4",
 	}
 
-	t.Logf("Success! Verified 11 calls across 2 lines. Total sequences: %d", len(report.Sequences))
+	doc := model.Document{
+		DocType:    "PO_CHANGE",
+		DocumentNo: "450005678",
+		RawPayload: json.RawMessage(`{"PONUM":"450005678","STATUS":"APPR","REVISIONNUM":1}`),
+		SAPPayload: json.RawMessage(`{
+			"PurchaseOrder": "450005678",
+			"DocumentCurrency": "IDR",
+			"_PurchaseOrderItem": [{
+				"PurchaseOrderItem": "1",
+				"Material": "92-00307",
+				"Plant": "2000",
+				"DocumentCurrency": "IDR",
+				"PurchaseOrderItemText": "Item Desc",
+				"PurchaseOrderQuantityUnit": "PCS",
+				"OrderPriceUnit": "PCS",
+				"OrderQuantity": 2,
+				"NetPriceAmount": 50000,
+				"_PurchaseOrderItemNote": [{"PlainLongText": "Barang Deskripsi Lengkap"}],
+				"_PurOrdAccountAssignment": [{"CostCenter": "51101101"}]
+			}]
+		}`),
+	}
+
+	code, _, reportJSON, err := sync.executePOChangePipeline(context.Background(), ep, doc)
+	if err != nil {
+		t.Fatalf("executePOChangePipeline failed: %v", err)
+	}
+	if code != http.StatusOK {
+		t.Errorf("expected 200, got %d", code)
+	}
+
+	foundSeq6Post := false
+	foundSeq4ZeroTax := false
+	for _, c := range calls {
+		if c.Method == "POST" && strings.Contains(c.Path, "PurchaseOrderItem/450005678/00001/_PurchaseOrderItemNote") {
+			foundSeq6Post = true
+			if c.Body["TextObjectType"] != "F01" || c.Body["Language"] != "EN" || c.Body["PlainLongText"] != "Barang Deskripsi Lengkap" {
+				t.Errorf("Unexpected Seq 6 Note POST payload: %+v", c.Body)
+			}
+		}
+		if c.Method == "POST" && strings.Contains(c.Path, "PurchaseOrderItem/450005678/00001/_PurOrdPricingElement") {
+			if c.Body["ConditionType"] == "DRG1" && c.Body["ConditionRateAmount"] == float64(0) {
+				foundSeq4ZeroTax = true
+			}
+		}
+	}
+	if !foundSeq6Post {
+		t.Errorf("Expected Seq 6 Create PO Item Note POST after Seq 5 PATCH error, got calls: %+v", calls)
+	}
+	if !foundSeq4ZeroTax {
+		t.Errorf("Expected Seq 4 POST DRG1 with ConditionRateAmount=0 when tax blank, got calls: %+v", calls)
+	}
+
+	var report POChangeExecutionReport
+	_ = json.Unmarshal([]byte(reportJSON), &report)
+	if report.Status != "SUCCESS" {
+		t.Errorf("Expected report Status SUCCESS, got %s", report.Status)
+	}
+}
+
+func TestExecutePOChangePipeline_AddAndCloseLineItems(t *testing.T) {
+	var calls []recordedCall
+
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("x-csrf-token") == "fetch" {
+			w.Header().Set("x-csrf-token", "dummy-csrf-token")
+			w.WriteHeader(http.StatusOK)
+			return
+		}
+		path := r.URL.Path
+		// Simulasikan SAP saat ini punya Line 1, 2, 3
+		if r.Method == "GET" && strings.HasSuffix(path, "/_PurchaseOrderItem") {
+			w.WriteHeader(http.StatusOK)
+			_ = json.NewEncoder(w).Encode(map[string]interface{}{
+				"value": []map[string]interface{}{
+					{"PurchaseOrder": "450005678", "PurchaseOrderItem": "1", "IsCompletelyDelivered": false},
+					{"PurchaseOrder": "450005678", "PurchaseOrderItem": "2", "IsCompletelyDelivered": false},
+					{"PurchaseOrder": "450005678", "PurchaseOrderItem": "3", "IsCompletelyDelivered": false},
+				},
+			})
+			return
+		}
+		if r.Method == "GET" && strings.Contains(path, "_PurOrdPricingElement") {
+			w.WriteHeader(http.StatusOK)
+			_ = json.NewEncoder(w).Encode(map[string]interface{}{
+				"value": []map[string]interface{}{
+					{
+						"PurchaseOrder":           "450005678",
+						"PurchaseOrderItem":       "00001",
+						"PricingDocument":         "DOC12345",
+						"PricingDocumentItem":     "000001",
+						"PricingProcedureStep":    "060",
+						"PricingProcedureCounter": "001",
+					},
+				},
+			})
+			return
+		}
+
+		var body map[string]interface{}
+		_ = json.NewDecoder(r.Body).Decode(&body)
+		calls = append(calls, recordedCall{Method: r.Method, Path: path, Body: body})
+		w.WriteHeader(http.StatusOK)
+		_ = json.NewEncoder(w).Encode(map[string]interface{}{"PurchaseOrder": "450005678"})
+	}))
+	defer server.Close()
+
+	sync := &SyncService{SAPClient: client.NewSAPClient(server.URL, "user", "pass")}
+	ep := &model.SAPEndpoint{
+		ServiceCode:  "PO",
+		BaseURL:      server.URL,
+		EndpointPath: "/sap/opu/odata4/sap/api_purchaseorder_2/srvd_a2x/sap/purchaseorder/0001/PurchaseOrder",
+		ODataVersion: "v4",
+	}
+
+	// Revisi baru Maximo memiliki Line 1, 3, 4 (Line 2 dihapus -> Close, Line 4 baru -> Add POST)
+	doc := model.Document{
+		DocType:    "PO_CHANGE",
+		DocumentNo: "450005678",
+		RawPayload: json.RawMessage(`{"PONUM":"450005678","STATUS":"APPR","REVISIONNUM":1}`),
+		SAPPayload: json.RawMessage(`{
+			"PurchaseOrder": "450005678",
+			"DocumentCurrency": "IDR",
+			"_PurchaseOrderItem": [
+				{
+					"PurchaseOrderItem": "1",
+					"Material": "92-00307",
+					"Plant": "2000",
+					"DocumentCurrency": "IDR",
+					"PurchaseOrderItemText": "Line 1 Existing",
+					"PurchaseOrderQuantityUnit": "LS",
+					"OrderPriceUnit": "LS",
+					"OrderQuantity": 1,
+					"NetPriceAmount": 1000000,
+					"_PurchaseOrderItemNote": [{"PlainLongText": "Note 1"}],
+					"_PurOrdAccountAssignment": [{"CostCenter": "10061"}]
+				},
+				{
+					"PurchaseOrderItem": "3",
+					"Material": "92-00309",
+					"Plant": "2000",
+					"DocumentCurrency": "IDR",
+					"PurchaseOrderItemText": "Line 3 Existing",
+					"PurchaseOrderQuantityUnit": "LS",
+					"OrderPriceUnit": "LS",
+					"OrderQuantity": 3,
+					"NetPriceAmount": 3000000,
+					"_PurchaseOrderItemNote": [{"PlainLongText": "Note 3"}],
+					"_PurOrdAccountAssignment": [{"CostCenter": "10061"}]
+				},
+				{
+					"PurchaseOrderItem": "4",
+					"Material": "92-00159",
+					"Plant": "2000",
+					"DocumentCurrency": "IDR",
+					"PurchaseOrderItemText": "Line 4 New",
+					"AccountAssignmentCategory": "K",
+					"PurchaseOrderQuantityUnit": "LS",
+					"OrderPriceUnit": "LS",
+					"OrderQuantity": 69,
+					"NetPriceAmount": 1234567,
+					"TaxCode": "V0",
+					"InvoiceIsGoodsReceiptBased": true,
+					"_PurchaseOrderItemNote": [{"PlainLongText": "gta 6 november 19"}],
+					"_PurOrdAccountAssignment": [{"CostCenter": "10061"}],
+					"_PurOrdPricingElement": [{"ConditionType": "DRG1", "ConditionRateAmount": 11, "ConditionRateRatioUnit": "%"}]
+				}
+			]
+		}`),
+	}
+
+	code, _, _, err := sync.executePOChangePipeline(context.Background(), ep, doc)
+	if err != nil {
+		t.Fatalf("executePOChangePipeline failed: %v", err)
+	}
+	if code != http.StatusOK {
+		t.Errorf("expected 200, got %d", code)
+	}
+
+	closedLine2 := false
+	addedLine4 := false
+	patchedLine4 := false
+	for _, c := range calls {
+		if c.Method == "PATCH" && strings.Contains(c.Path, "PurchaseOrderItem(PurchaseOrder='450005678',PurchaseOrderItem='2')") {
+			if delivered, ok := c.Body["IsCompletelyDelivered"].(bool); ok && delivered {
+				closedLine2 = true
+			}
+		}
+		if c.Method == "POST" && strings.HasSuffix(c.Path, "PurchaseOrder/450005678/_PurchaseOrderItem") {
+			if c.Body["PurchaseOrderItem"] == "4" && c.Body["Material"] == "92-00159" {
+				addedLine4 = true
+			}
+		}
+		if c.Method == "PATCH" && strings.Contains(c.Path, "PurchaseOrderItem='4'") {
+			patchedLine4 = true
+		}
+	}
+
+	if !closedLine2 {
+		t.Errorf("Expected Line 2 to be closed (IsCompletelyDelivered=true), calls: %+v", calls)
+	}
+	if !addedLine4 {
+		t.Errorf("Expected Line 4 to be added via POST PurchaseOrder/450005678/_PurchaseOrderItem, calls: %+v", calls)
+	}
+	if patchedLine4 {
+		t.Errorf("Line 4 baru di-POST, tidak seharusnya ikut di-PATCH ulang")
+	}
 }

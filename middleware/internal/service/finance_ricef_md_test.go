@@ -110,8 +110,8 @@ func TestDetermineJournalEntry_ReturnAndScope(t *testing.T) {
 	if err != nil || req.CompanyCode != "1000" || req.HeaderText != "Goods Return" {
 		t.Fatalf("return header wrong: %+v %v", req, err)
 	}
-	if req.Items[0].GLAccount != "114001" || req.Items[0].DebitCredit != "S" || req.Items[0].CostCenter != "" ||
-		req.Items[1].GLAccount != "512033" || req.Items[1].DebitCredit != "H" || req.Items[1].CostCenter != "71098" {
+	if req.Items[0].GLAccount != "114231" || req.Items[0].DebitCredit != "S" || req.Items[0].CostCenter != "" ||
+		req.Items[1].GLAccount != "523001" || req.Items[1].DebitCredit != "H" || req.Items[1].CostCenter != "71098" {
 		t.Fatalf("RETURN must reverse GI debit/credit: %+v", req.Items)
 	}
 	_, err = svc.DetermineJournalEntryFromGIOrAdj(t.Context(), model.GIOrAdjustmentInput{Reference: "GI-10", TransactionType: "GI", ItemNum: "X", ValuationClass: "3040", Quantity: 1, UnitCost: 5})

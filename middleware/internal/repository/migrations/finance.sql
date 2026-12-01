@@ -301,19 +301,25 @@ CREATE TABLE IF NOT EXISTS valuation_class_gl_mappings (
 );
 CREATE INDEX IF NOT EXISTS idx_val_class_gl ON valuation_class_gl_mappings(valuation_class);
 
--- Sinkronisasi kolom financial ke material_config_mappings untuk Panel UI
-ALTER TABLE material_config_mappings ADD COLUMN IF NOT EXISTS inventory_posting_gl VARCHAR(50);
-ALTER TABLE material_config_mappings ADD COLUMN IF NOT EXISTS goods_issue_gl VARCHAR(50);
-ALTER TABLE material_config_mappings ADD COLUMN IF NOT EXISTS stock_adj_gl VARCHAR(50);
-ALTER TABLE material_config_mappings ADD COLUMN IF NOT EXISTS cost_center VARCHAR(50);
+-- Sinkronisasi kolom financial ke material_config_mappings untuk Panel UI (aman jika tabel belum dibuat)
+DO $$
+BEGIN
+    IF to_regclass('public.material_config_mappings') IS NOT NULL THEN
+        ALTER TABLE material_config_mappings ADD COLUMN IF NOT EXISTS inventory_posting_gl VARCHAR(50);
+        ALTER TABLE material_config_mappings ADD COLUMN IF NOT EXISTS goods_issue_gl VARCHAR(50);
+        ALTER TABLE material_config_mappings ADD COLUMN IF NOT EXISTS stock_adj_gl VARCHAR(50);
+        ALTER TABLE material_config_mappings ADD COLUMN IF NOT EXISTS cost_center VARCHAR(50);
 
-UPDATE material_config_mappings SET inventory_posting_gl = '114001', goods_issue_gl = '512033', stock_adj_gl = '512033', cost_center = '71098' WHERE UPPER(sap_value) = 'S001' AND (inventory_posting_gl IS NULL OR inventory_posting_gl = '');
-UPDATE material_config_mappings SET inventory_posting_gl = '114004', goods_issue_gl = '512030', stock_adj_gl = '512030', cost_center = '71099' WHERE UPPER(sap_value) = 'S002' AND (inventory_posting_gl IS NULL OR inventory_posting_gl = '');
-UPDATE material_config_mappings SET inventory_posting_gl = '114009', goods_issue_gl = '512031', stock_adj_gl = '512031', cost_center = '71099' WHERE UPPER(sap_value) = 'S003' AND (inventory_posting_gl IS NULL OR inventory_posting_gl = '');
-UPDATE material_config_mappings SET inventory_posting_gl = '114012', goods_issue_gl = '512032', stock_adj_gl = '512032', cost_center = '71099' WHERE UPPER(sap_value) = 'S004' AND (inventory_posting_gl IS NULL OR inventory_posting_gl = '');
-UPDATE material_config_mappings SET inventory_posting_gl = '114006', goods_issue_gl = '512034', stock_adj_gl = '512034', cost_center = '71099' WHERE UPPER(sap_value) = 'S006' AND (inventory_posting_gl IS NULL OR inventory_posting_gl = '');
-UPDATE material_config_mappings SET inventory_posting_gl = '114017', goods_issue_gl = '512028', stock_adj_gl = '512028', cost_center = '71099' WHERE UPPER(sap_value) = 'S009' AND (inventory_posting_gl IS NULL OR inventory_posting_gl = '');
-UPDATE material_config_mappings SET inventory_posting_gl = '114016', goods_issue_gl = '512023', stock_adj_gl = '512023', cost_center = '71099' WHERE UPPER(sap_value) = 'S011' AND (inventory_posting_gl IS NULL OR inventory_posting_gl = '');
+        UPDATE material_config_mappings SET inventory_posting_gl = '114231', goods_issue_gl = '523001', stock_adj_gl = '523001', cost_center = '71098' WHERE UPPER(sap_value) = 'S001' AND (inventory_posting_gl IS NULL OR inventory_posting_gl = '' OR inventory_posting_gl = '114001');
+        UPDATE material_config_mappings SET inventory_posting_gl = '114242', goods_issue_gl = '524002', stock_adj_gl = '524002', cost_center = '71099' WHERE UPPER(sap_value) = 'S002' AND (inventory_posting_gl IS NULL OR inventory_posting_gl = '' OR inventory_posting_gl = '114004');
+        UPDATE material_config_mappings SET inventory_posting_gl = '114241', goods_issue_gl = '524001', stock_adj_gl = '524001', cost_center = '71099' WHERE UPPER(sap_value) = 'S003' AND (inventory_posting_gl IS NULL OR inventory_posting_gl = '' OR inventory_posting_gl = '114009');
+        UPDATE material_config_mappings SET inventory_posting_gl = '114243', goods_issue_gl = '524003', stock_adj_gl = '524003', cost_center = '71099' WHERE UPPER(sap_value) = 'S004' AND (inventory_posting_gl IS NULL OR inventory_posting_gl = '' OR inventory_posting_gl = '114012');
+        UPDATE material_config_mappings SET inventory_posting_gl = '114245', goods_issue_gl = '524005', stock_adj_gl = '524005', cost_center = '71099' WHERE UPPER(sap_value) = 'S006' AND (inventory_posting_gl IS NULL OR inventory_posting_gl = '' OR inventory_posting_gl = '114006');
+        UPDATE material_config_mappings SET inventory_posting_gl = '114211', goods_issue_gl = '521001', stock_adj_gl = '521001', cost_center = '71099' WHERE UPPER(sap_value) = 'S007' AND (inventory_posting_gl IS NULL OR inventory_posting_gl = '');
+        UPDATE material_config_mappings SET inventory_posting_gl = '114221', goods_issue_gl = '522001', stock_adj_gl = '522001', cost_center = '71099' WHERE UPPER(sap_value) = 'S008' AND (inventory_posting_gl IS NULL OR inventory_posting_gl = '');
+        UPDATE material_config_mappings SET inventory_posting_gl = '114244', goods_issue_gl = '524004', stock_adj_gl = '524004', cost_center = '71099' WHERE UPPER(sap_value) = 'S011' AND (inventory_posting_gl IS NULL OR inventory_posting_gl = '' OR inventory_posting_gl = '114016');
+    END IF;
+END $$;
 
 -- RICEF 9: AssetAdditionalDescription
 ALTER TABLE sap_fixed_assets ADD COLUMN IF NOT EXISTS additional_description VARCHAR(100);
@@ -346,24 +352,28 @@ INSERT INTO configs (key, value, description, updated_at) VALUES
 ('doc_type_bot_mapping', '{"NB": "WF_STANDARD_PO", "ZPRC": "WF_PROJECT_PO", "ZCTR": "WF_CONTRACT_PO"}', 'Mapping Document Type Maximo ke Workflow Definition ID', NOW())
 ON CONFLICT (key) DO NOTHING;
 
--- Sinkronisasi default value PRODUCT_PLANTS ke 1000, 2000
-UPDATE sap_default_values 
-SET value = '1000,2000', default_value = '1000,2000' 
-WHERE key = 'PRODUCT_PLANTS' AND (value = '5110,BTNG' OR value = '');
+-- Sinkronisasi default value PRODUCT_PLANTS & PO (aman jika sap_default_values belum dibuat)
+DO $$
+BEGIN
+    IF to_regclass('public.sap_default_values') IS NOT NULL THEN
+        UPDATE sap_default_values 
+        SET value = '1000,2000', default_value = '1000,2000' 
+        WHERE key = 'PRODUCT_PLANTS' AND (value = '5110,BTNG' OR value = '');
 
--- Sinkronisasi default value PO ke 1000, BPI, ZBPI
-UPDATE sap_default_values 
-SET value = '1000', default_value = '1000' 
-WHERE key = 'PO_COMPANY_CODE' AND (value = '5110' OR value = '' OR default_value = '5110');
+        UPDATE sap_default_values 
+        SET value = '1000', default_value = '1000' 
+        WHERE key = 'PO_COMPANY_CODE' AND (value = '5110' OR value = '' OR default_value = '5110');
 
-UPDATE sap_default_values 
-SET value = 'BPI', default_value = 'BPI' 
-WHERE key = 'PO_PURCHASING_ORG' AND (value = '5110' OR value = '' OR default_value = '5110');
+        UPDATE sap_default_values 
+        SET value = 'BPI', default_value = 'BPI' 
+        WHERE key = 'PO_PURCHASING_ORG' AND (value = '5110' OR value = '' OR default_value = '5110');
 
-UPDATE sap_default_values 
-SET value = 'ZBPI', default_value = 'ZBPI' 
-WHERE key IN ('PO_TYPE_DEFAULT', 'PO_TYPE_PREFIX_45', 'PO_TYPE_PREFIX_47') AND value IN ('ZPRC', 'ZCTR', 'NB', '');
+        UPDATE sap_default_values 
+        SET value = 'ZBPI', default_value = 'ZBPI' 
+        WHERE key IN ('PO_TYPE_DEFAULT', 'PO_TYPE_PREFIX_45', 'PO_TYPE_PREFIX_47') AND value IN ('ZPRC', 'ZCTR', 'NB', '');
 
-UPDATE sap_default_values 
-SET value = '1000', default_value = '1000' 
-WHERE key = 'PO_DEFAULT_PLANT' AND (value = '5110' OR value = '' OR default_value = '5110');
+        UPDATE sap_default_values 
+        SET value = '1000', default_value = '1000' 
+        WHERE key = 'PO_DEFAULT_PLANT' AND (value = '5110' OR value = '' OR default_value = '5110');
+    END IF;
+END $$;

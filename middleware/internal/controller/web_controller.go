@@ -5,12 +5,14 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"net/url"
 	"os"
 	"strconv"
 	"strings"
 	"time"
 
 	"golang-bpi-testing/internal/client"
+	"golang-bpi-testing/internal/logger"
 	"golang-bpi-testing/internal/model"
 	"golang-bpi-testing/internal/repository"
 	"golang-bpi-testing/internal/service"
@@ -1205,6 +1207,269 @@ func (c *WebController) GetSAPMaterialDocumentDetail(ctx *gin.Context) {
 		"sap_document_no": sapDocNo,
 		"raw_response":    respBody,
 		"error":           errMsg,
+	})
+}
+
+// DBConnectionInfo holds sanitized database connection metadata derived from ENV/defaults (passwords are never exposed).
+type DBConnectionInfo struct {
+	Name      string `json:"name"`
+	Driver    string `json:"driver"`
+	Host      string `json:"host"`
+	Port      string `json:"port"`
+	Database  string `json:"database"`
+	Username  string `json:"username"`
+	Params    string `json:"params,omitempty"`
+	MaskedDSN string `json:"masked_dsn"`
+	Source    string `json:"source"`
+	Status    string `json:"status"` // connected, disconnected, mock
+	Error     string `json:"error,omitempty"`
+}
+
+// SystemConnectionsResponse returns active database & environment targets of the Middleware Engine.
+type SystemConnectionsResponse struct {
+	EnginePort          string           `json:"engine_port"`
+	Postgres            DBConnectionInfo `json:"postgres"`
+	SQLServer           DBConnectionInfo `json:"sql_server"`
+	SAPBaseURL          string           `json:"sap_base_url"`
+	SAPUser             string           `json:"sap_user"`
+	SAPPlants           string           `json:"sap_product_plants"`
+	AutoPullEnabled     string           `json:"auto_pull_enabled"`
+	PullIntervalMinutes string           `json:"pull_interval_minutes"`
+	PullBatchLimit      string           `json:"pull_batch_limit"`
+	PullOnlyTables      []string         `json:"pull_only_tables"`
+	PullIgnoreTables    []string         `json:"pull_ignore_tables"`
+}
+
+// parseConnStringInfo extracts host/port/database/username and masks credentials cleanly,
+// including URLs whose passwords contain unescaped '@' characters (e.g. sqlserver://user:P@ss@host:1433?database=db).
+func parseConnStringInfo(name, driver, defaultScheme, raw, source string) DBConnectionInfo {
+	info := DBConnectionInfo{
+		Name:   name,
+		Driver: driver,
+		Source: source,
+	}
+	trimmed := strings.TrimSpace(raw)
+	if trimmed == "" {
+		return info
+	}
+
+	scheme := defaultScheme
+	rest := trimmed
+	if idx := strings.Index(trimmed, "://"); idx != -1 {
+		scheme = trimmed[:idx]
+		rest = trimmed[idx+3:]
+	} else if strings.Contains(trimmed, ";") && strings.Contains(trimmed, "=") {
+		// Key-value ADO/ODBC format: server=host,port;user id=u;password=p;database=db
+		var maskedParts []string
+		for _, part := range strings.Split(trimmed, ";") {
+			p := strings.TrimSpace(part)
+			if p == "" {
+				continue
+			}
+			kv := strings.SplitN(p, "=", 2)
+			if len(kv) != 2 {
+				maskedParts = append(maskedParts, p)
+				continue
+			}
+			k := strings.ToLower(strings.TrimSpace(kv[0]))
+			v := strings.TrimSpace(kv[1])
+			switch k {
+			case "server", "data source", "host":
+				hp := strings.ReplaceAll(v, ",", ":")
+				if h, pt, ok := strings.Cut(hp, ":"); ok {
+					info.Host = h
+					info.Port = pt
+				} else {
+					info.Host = hp
+				}
+				maskedParts = append(maskedParts, kv[0]+"="+v)
+			case "port":
+				info.Port = v
+				maskedParts = append(maskedParts, kv[0]+"="+v)
+			case "database", "initial catalog", "dbname":
+				info.Database = v
+				maskedParts = append(maskedParts, kv[0]+"="+v)
+			case "user", "user id", "uid":
+				info.Username = v
+				maskedParts = append(maskedParts, kv[0]+"="+v)
+			case "password", "pwd":
+				maskedParts = append(maskedParts, kv[0]+"=***")
+			default:
+				maskedParts = append(maskedParts, kv[0]+"="+v)
+			}
+		}
+		info.MaskedDSN = strings.Join(maskedParts, ";")
+		return info
+	}
+
+	authorityPath := rest
+	rawQuery := ""
+	if qIdx := strings.Index(rest, "?"); qIdx != -1 {
+		authorityPath = rest[:qIdx]
+		rawQuery = rest[qIdx+1:]
+	}
+
+	hostPath := authorityPath
+	if atIdx := strings.LastIndex(authorityPath, "@"); atIdx != -1 {
+		userInfo := authorityPath[:atIdx]
+		hostPath = authorityPath[atIdx+1:]
+		if colonIdx := strings.Index(userInfo, ":"); colonIdx != -1 {
+			info.Username = userInfo[:colonIdx]
+		} else {
+			info.Username = userInfo
+		}
+	}
+
+	hostPort := hostPath
+	if slashIdx := strings.Index(hostPath, "/"); slashIdx != -1 {
+		hostPort = hostPath[:slashIdx]
+		info.Database = strings.TrimPrefix(hostPath[slashIdx:], "/")
+	}
+
+	if h, pt, ok := strings.Cut(hostPort, ":"); ok {
+		info.Host = h
+		info.Port = pt
+	} else {
+		info.Host = hostPort
+	}
+
+	if rawQuery != "" {
+		info.Params = rawQuery
+		if qVals, err := url.ParseQuery(rawQuery); err == nil {
+			if db := qVals.Get("database"); db != "" && info.Database == "" {
+				info.Database = db
+			}
+		}
+	}
+
+	maskedAuth := ""
+	if info.Username != "" {
+		maskedAuth = info.Username + ":***@"
+	}
+	maskedPath := hostPort
+	if slashIdx := strings.Index(hostPath, "/"); slashIdx != -1 {
+		maskedPath += hostPath[slashIdx:]
+	}
+	info.MaskedDSN = scheme + "://" + maskedAuth + maskedPath
+	if rawQuery != "" {
+		info.MaskedDSN += "?" + rawQuery
+	}
+	return info
+}
+
+// GetSystemConnections godoc
+// @Summary      Informasi Koneksi Database & ENV Middleware Engine
+// @Description  Mengembalikan target database PostgreSQL, SQL Server Maximo, dan konfigurasi ENV aktif (password disensor)
+// @Tags         System
+// @Produce      json
+// @Success      200  {object}  SystemConnectionsResponse
+// @Router       /system/connections [get]
+func (c *WebController) GetSystemConnections(ctx *gin.Context) {
+	pingCtx, cancel := context.WithTimeout(ctx.Request.Context(), 2*time.Second)
+	defer cancel()
+
+	// 1. PostgreSQL Staging DB
+	pgRaw := strings.TrimSpace(os.Getenv("PG_CONN_STRING"))
+	pgSource := "ENV (PG_CONN_STRING)"
+	if pgRaw == "" {
+		pgRaw = "postgres://postgres:postgres123@localhost:5432/bpi_middleware_db?sslmode=disable"
+		pgSource = "Default (PG_CONN_STRING kosong)"
+	}
+	pgInfo := parseConnStringInfo("Engine PostgreSQL (Staging DB)", "PostgreSQL", "postgres", pgRaw, pgSource)
+	if c.PGRepo != nil && c.PGRepo.Pool != nil {
+		if err := c.PGRepo.Pool.Ping(pingCtx); err != nil {
+			pgInfo.Status = "disconnected"
+			pgInfo.Error = err.Error()
+		} else {
+			pgInfo.Status = "connected"
+		}
+	} else {
+		pgInfo.Status = "disconnected"
+		pgInfo.Error = "PostgreSQL pool is not initialized"
+	}
+
+	// 2. SQL Server Maximo DB
+	sqlRaw := strings.TrimSpace(os.Getenv("SQL_CONN_STRING"))
+	sqlInfo := DBConnectionInfo{
+		Name:   "Maximo SQL Server",
+		Driver: "SQL Server",
+	}
+	if sqlRaw == "" {
+		sqlInfo.Source = "Mock Mode (SQL_CONN_STRING kosong)"
+		sqlInfo.Status = "mock"
+		sqlInfo.MaskedDSN = "(Mock Mode)"
+	} else {
+		sqlInfo = parseConnStringInfo("Maximo SQL Server", "SQL Server", "sqlserver", sqlRaw, "ENV (SQL_CONN_STRING)")
+		if c.SyncSvc != nil && c.SyncSvc.SQLRepo != nil && c.SyncSvc.SQLRepo.DB != nil {
+			if err := c.SyncSvc.SQLRepo.DB.PingContext(pingCtx); err != nil {
+				sqlInfo.Status = "disconnected"
+				sqlInfo.Error = err.Error()
+			} else {
+				sqlInfo.Status = "connected"
+			}
+		} else {
+			sqlInfo.Status = "disconnected"
+			sqlInfo.Error = "SQL Server DB handle is not initialized"
+		}
+	}
+
+	enginePort := strings.TrimSpace(os.Getenv("APP_PORT"))
+	if enginePort == "" {
+		enginePort = "8085"
+	}
+	sapBaseURL := strings.TrimSpace(os.Getenv("SAP_BASE_URL"))
+	if sapBaseURL == "" {
+		sapBaseURL = "MOCK"
+	}
+	autoPull := strings.TrimSpace(os.Getenv("AUTO_PULL_ENABLED"))
+	if autoPull == "" {
+		autoPull = strings.TrimSpace(os.Getenv("ENABLE_AUTO_PULL"))
+	}
+	if autoPull == "" {
+		autoPull = "true (default)"
+	}
+
+	ctx.JSON(http.StatusOK, SystemConnectionsResponse{
+		EnginePort:          enginePort,
+		Postgres:            pgInfo,
+		SQLServer:           sqlInfo,
+		SAPBaseURL:          sapBaseURL,
+		SAPUser:             strings.TrimSpace(os.Getenv("SAP_USER")),
+		SAPPlants:           strings.TrimSpace(os.Getenv("SAP_PRODUCT_PLANTS")),
+		AutoPullEnabled:     autoPull,
+		PullIntervalMinutes: strings.TrimSpace(os.Getenv("PULL_INTERVAL_MINUTES")),
+		PullBatchLimit:      strings.TrimSpace(os.Getenv("PULL_BATCH_LIMIT")),
+		PullOnlyTables:      repository.ParseOnlyIfaceTables(),
+		PullIgnoreTables:    repository.ParseIgnoredIfaceTables(),
+	})
+}
+
+// GetSystemLogs godoc
+// @Summary      Membaca Trailing Log File Middleware Engine (error.log / scheduler.log / app.log)
+// @Description  Mengembalikan baris log terbaru dari file error.log, scheduler.log, atau app.log pada direktori LOG_DIR
+// @Tags         System
+// @Produce      json
+// @Param        type   query     string  false  "Jenis log: error (default), scheduler, app"
+// @Param        lines  query     int     false  "Jumlah baris terakhir (default 200, max 1000)"
+// @Success      200  {object}  map[string]interface{}
+// @Failure      400  {object}  ErrorResponse
+// @Router       /system/logs [get]
+func (c *WebController) GetSystemLogs(ctx *gin.Context) {
+	logType := ctx.DefaultQuery("type", "error")
+	linesCount, _ := strconv.Atoi(ctx.DefaultQuery("lines", "200"))
+
+	lines, filePath, err := logger.ReadTailLines(logType, linesCount)
+	if err != nil {
+		ctx.JSON(http.StatusBadRequest, ErrorResponse{Error: err.Error()})
+		return
+	}
+
+	ctx.JSON(http.StatusOK, gin.H{
+		"status":    "success",
+		"type":      logType,
+		"file_path": filePath,
+		"count":     len(lines),
+		"lines":     lines,
 	})
 }
 

@@ -764,6 +764,72 @@ func TestSyncService_TransformGRN_Return(t *testing.T) {
 	}
 }
 
+func TestSyncService_TransformGRN_ServiceReceipt_Image7(t *testing.T) {
+	svc := &SyncService{}
+
+	// Sesuai data live axservicereceipt di Gambar 6 & Gambar 7
+	serviceReceiptJSON := []byte(`{
+		"BPIGRNUMBER": "3090/2024",
+		"PACKINGSLIPNUM": "3090/2024",
+		"ISSUETYPE": "RECEIPT",
+		"PONUM": "4500009360",
+		"ACTUALDATE": "2024-03-07",
+		"STATUS": "COMP",
+		"SITEID": "BTNG",
+		"LINES": [
+			{
+				"POLINENUM": 1,
+				"ITEMNUM": "92-00084",
+				"QTY": 3900000.0,
+				"RECEIPTREF": "3217",
+				"MATRECTRANSID": 3302,
+				"PONUM": "4500009360",
+				"SITEID": "BTNG"
+			}
+		]
+	}`)
+
+	sapPayloadBytes, err := svc.transformGRN(context.Background(), serviceReceiptJSON)
+	if err != nil {
+		t.Fatalf("unexpected transformGRN error: %v", err)
+	}
+
+	var sapMatDoc model.SAPGrowMaterialDocumentPayload
+	if err := json.Unmarshal(sapPayloadBytes, &sapMatDoc); err != nil {
+		t.Fatalf("failed to unmarshal transformed SAP Material Document: %v", err)
+	}
+
+	if sapMatDoc.MaterialDocumentHeaderText != "3090/2024" {
+		t.Errorf("expected MaterialDocumentHeaderText '3090/2024', got %q", sapMatDoc.MaterialDocumentHeaderText)
+	}
+	if sapMatDoc.ReferenceDocument != "3090/2024" {
+		t.Errorf("expected ReferenceDocument '3090/2024' (samain sama grnnumber), got %q", sapMatDoc.ReferenceDocument)
+	}
+	if len(sapMatDoc.ToMaterialDocumentItem) != 1 {
+		t.Fatalf("expected 1 line item, got %d", len(sapMatDoc.ToMaterialDocumentItem))
+	}
+
+	it := sapMatDoc.ToMaterialDocumentItem[0]
+	if it.PurchaseOrder != "450009360" { // Konversi prefix 45: 4500009360 -> 450009360
+		t.Errorf("expected PurchaseOrder '450009360', got %q", it.PurchaseOrder)
+	}
+	if it.PurchaseOrderItem != "1" {
+		t.Errorf("expected PurchaseOrderItem '1', got %q", it.PurchaseOrderItem)
+	}
+	if it.Material != "92-00084" {
+		t.Errorf("expected Material '92-00084', got %q", it.Material)
+	}
+	if it.GoodsMovementType != "101" {
+		t.Errorf("expected GoodsMovementType '101', got %q", it.GoodsMovementType)
+	}
+	if it.QuantityInEntryUnit != "3900000" {
+		t.Errorf("expected QuantityInEntryUnit '3900000', got %q", it.QuantityInEntryUnit)
+	}
+	if it.Plant != "2000" { // BTNG -> 2000
+		t.Errorf("expected Plant '2000', got %q", it.Plant)
+	}
+}
+
 func TestSyncService_TransformGRN_VoidReturn(t *testing.T) {
 	svc := &SyncService{}
 

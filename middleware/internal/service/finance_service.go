@@ -39,6 +39,7 @@ func newValidation(msgs ...string) error {
 type FinanceService struct {
 	PGRepo    *repository.PostgresRepository
 	SAPClient *client.SAPClient
+	SyncSvc   *SyncService
 	// MaximoWriter menulis ke dbo.mxinvoice (nil bila SQL Server Maximo tidak dikonfigurasi).
 	MaximoWriter MaximoInvoiceWriter
 	// InventoryReader membaca staging Maximo [axinvissue]/[axinvtrans] untuk RICEF 2.

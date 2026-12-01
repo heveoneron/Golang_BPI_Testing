@@ -153,3 +153,120 @@ func TestReadLegacyXLS_BinaryRejected(t *testing.T) {
 		t.Fatal("BIFF harus ditolak dengan pesan jelas")
 	}
 }
+
+func TestNormalizeTalenta_SameEmployeeNotSummed_And_V1Mappings(t *testing.T) {
+	// Gambar 2: 2 transaksi Reimbursement dengan Employee ID sama TIDAK boleh di-SUM; masing-masing pakai Total Reimbursement Paid Amount sendiri.
+	reimbCSV := "Transaction ID,Employee ID,Full Name,Reimbursement Policy Name,Reimbursement Effective Date,Total Reimbursement Paid Amount,Reimbursement Notes,Paid Amount 1,Final Status\n" +
+		"TX-001,EMP100,Budi,Medical Claim - Outpatient,2026-11-01,250000,Klinik A,250000,Approved\n" +
+		"TX-002,EMP100,Budi,Maternity,2026-11-02,750000,RS B,750000,Approved\n"
+	rows, errs, err := ParseSupplierInvoiceFile("reimb.csv", []byte(reimbCSV))
+	if err != nil || len(errs) > 0 || len(rows) != 2 {
+		t.Fatalf("parse reimb failed: len=%d errs=%+v err=%v", len(rows), errs, err)
+	}
+	drafts, grpErrs := BuildSupplierInvoices(rows)
+	if len(grpErrs) > 0 || len(drafts) != 2 {
+		t.Fatalf("build reimb drafts failed: len=%d errs=%+v", len(drafts), grpErrs)
+	}
+	if drafts[0].Payload.InvoiceGrossAmount != "250000.00" || drafts[0].Payload.ToSupplierInvoiceItemGLAcct[0].SupplierInvoiceItemAmount != "250000.00" {
+		t.Fatalf("TX-001 amount must not be summed: %+v", drafts[0].Payload)
+	}
+	if drafts[1].Payload.InvoiceGrossAmount != "750000.00" || drafts[1].Payload.ToSupplierInvoiceItemGLAcct[0].SupplierInvoiceItemAmount != "750000.00" {
+		t.Fatalf("TX-002 amount must not be summed: %+v", drafts[1].Payload)
+	}
+
+	// Gambar 3: 2 transaksi Business Trip dengan Requested By sama TIDAK boleh di-SUM; masing-masing pakai Approved Expense Amount sendiri.
+	btCSV := "Trip ID,Requested By,Trip Type,Destination,Approval Request Date,Approved Expense Amount,Trip Status\n" +
+		"BT-001,EMP100,Domestic,Semarang,2026-11-01,300000,Approved\n" +
+		"BT-002,EMP100,International,Singapore,2026-11-02,1200000,Approved\n"
+	btRows, btErrs, err := ParseSupplierInvoiceFile("bt.csv", []byte(btCSV))
+	if err != nil || len(btErrs) > 0 || len(btRows) != 2 {
+		t.Fatalf("parse bt failed: len=%d errs=%+v err=%v", len(btRows), btErrs, err)
+	}
+	btDrafts, btGrpErrs := BuildSupplierInvoices(btRows)
+	if len(btGrpErrs) > 0 || len(btDrafts) != 2 {
+		t.Fatalf("build bt drafts failed: len=%d errs=%+v", len(btDrafts), btGrpErrs)
+	}
+	if btDrafts[0].Payload.InvoiceGrossAmount != "300000.00" || btDrafts[0].Payload.ToSupplierInvoiceItemGLAcct[0].SupplierInvoiceItemAmount != "300000.00" {
+		t.Fatalf("BT-001 amount must not be summed: %+v", btDrafts[0].Payload)
+	}
+	if btDrafts[1].Payload.InvoiceGrossAmount != "1200000.00" || btDrafts[1].Payload.ToSupplierInvoiceItemGLAcct[0].SupplierInvoiceItemAmount != "1200000.00" {
+		t.Fatalf("BT-002 amount must not be summed: %+v", btDrafts[1].Payload)
+	}
+
+	// Verifikasi struktur to_SuplrInvcItemPurOrdRef + header AssignmentReference & SupplierPostingLineItemText untuk Reimb & BT
+	btWithNameCSV := "Trip ID,Requested By,Trip Type,Destination,Approval Request Date,Approved Expense Amount,Trip Status\n" +
+		"BT-003,ADI YUSUF - 22020,Domestic,Yogyakarta,2026-11-18,600000,Approved\n"
+	btNameRows, btNameErrs, err := ParseSupplierInvoiceFile("bt_name.csv", []byte(btWithNameCSV))
+	if err != nil || len(btNameErrs) > 0 || len(btNameRows) != 1 {
+		t.Fatalf("parse bt_name failed: %+v %v", btNameErrs, err)
+	}
+	btNameDrafts, btNameGrpErrs := BuildSupplierInvoices(btNameRows)
+	if len(btNameGrpErrs) > 0 || len(btNameDrafts) != 1 {
+		t.Fatalf("build bt_name failed: %+v", btNameGrpErrs)
+	}
+
+	for _, tc := range []struct {
+		name       string
+		d          SupplierInvoiceDraft
+		party      string
+		assignHdr  string
+		lineText   string
+	}{
+		{"REIMB", drafts[0], "EMP100", "Budi", "Klinik A"},
+		{"BT", btNameDrafts[0], "22020", "ADI YUSUF", "Reimbursement Yogyakarta"},
+	} {
+		p := tc.d.Payload
+		if p.SupplierInvoiceIDByInvcgParty != tc.party || p.InvoicingParty != tc.party {
+			t.Errorf("%s: SupplierInvoiceIDByInvcgParty=%q InvoicingParty=%q, want %q", tc.name, p.SupplierInvoiceIDByInvcgParty, p.InvoicingParty, tc.party)
+		}
+		if p.TaxDeterminationDate != p.PostingDate {
+			t.Errorf("%s: TaxDeterminationDate=%q != PostingDate=%q", tc.name, p.TaxDeterminationDate, p.PostingDate)
+		}
+		if p.AssignmentReference != tc.assignHdr || p.SupplierPostingLineItemText != tc.lineText {
+			t.Errorf("%s: header AssignmentReference=%q SupplierPostingLineItemText=%q, want (%q, %q)", tc.name, p.AssignmentReference, p.SupplierPostingLineItemText, tc.assignHdr, tc.lineText)
+		}
+		if len(p.ToSuplrInvcItemPurOrdRef) != 1 {
+			t.Fatalf("%s: expected 1 to_SuplrInvcItemPurOrdRef item, got %d", tc.name, len(p.ToSuplrInvcItemPurOrdRef))
+		}
+		po := p.ToSuplrInvcItemPurOrdRef[0]
+		if po.SupplierInvoiceItem != "1" || po.PurchaseOrder != "0" || po.PurchaseOrderItem != "10" ||
+			po.DocumentCurrency != "IDR" || po.SupplierInvoiceItemAmount != "0" ||
+			po.QuantityInPurchaseOrderUnit != "0" || po.PurchaseOrderQuantityUnit != "" ||
+			po.TaxCode != "V0" || po.SupplierInvoiceItemText != "" {
+			t.Errorf("%s: unexpected to_SuplrInvcItemPurOrdRef %+v", tc.name, po)
+		}
+		if len(p.ToSupplierInvoiceItemGLAcct) != 1 || p.ToSupplierInvoiceItemGLAcct[0].SupplierInvoiceItemText != tc.lineText {
+			t.Errorf("%s: expected GL item text %q, got %+v", tc.name, tc.lineText, p.ToSupplierInvoiceItemGLAcct)
+		}
+	}
+	if drafts[0].Payload.ToSupplierInvoiceItemGLAcct[0].AssignmentReference != "" {
+		t.Errorf("REIMB: expected blank AssignmentReference when Benefit Name 1 empty, got %q", drafts[0].Payload.ToSupplierInvoiceItemGLAcct[0].AssignmentReference)
+	}
+
+	// Gambar 4: Verifikasi MainAccount Mapping Rmb & BT new V1.0
+	wantV1 := map[string][2]string{
+		"Medical Claim - Outpatient|CIP":     {"515018", "10081"},
+		"Medical Claim - Outpatient|NON_CIP": {"615018", "10081"},
+		"Club Membership|CIP":                {"615019", "10131"},
+		"Bantuan Dukacita|NON_CIP":           {"615019", "10131"},
+		"Domestic|CIP":                       {"515027", "19031"},
+		"Domestic|NON_CIP":                   {"615027", "19031"},
+		"International|CIP":                  {"515027", "19031"},
+		"International|NON_CIP":              {"615027", "19031"},
+	}
+	for k, want := range wantV1 {
+		parts := strings.SplitN(k, "|", 2)
+		found := false
+		for _, m := range repository.DefaultReimbursementMappings {
+			if m.PolicyName == parts[0] && m.CIPFlag == parts[1] {
+				found = true
+				if m.GLAccount != want[0] || m.BudgetCode != want[1] {
+					t.Errorf("mapping %s = (%s,%s), want (%s,%s)", k, m.GLAccount, m.BudgetCode, want[0], want[1])
+				}
+			}
+		}
+		if !found {
+			t.Errorf("missing V1 mapping %s", k)
+		}
+	}
+}

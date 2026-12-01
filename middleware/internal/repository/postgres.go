@@ -744,7 +744,7 @@ func (r *PostgresRepository) GetTableAPIMapping(ctx context.Context, sourceTable
 		   OR (UPPER(source_table) = 'PO' AND $1 IN ('PO', 'AXMXPO', 'MXPO', 'PO_CHANGE'))
 		   OR (UPPER(source_table) = 'ITEM' AND $1 IN ('ITEM', 'AXITEM'))
 		   OR (UPPER(source_table) = 'COMPANIES' AND $1 IN ('COMPANIES', 'VENDOR', 'AXVENDOR', 'BP'))
-		   OR (UPPER(source_table) = 'MATRECTRANS' AND $1 IN ('MATRECTRANS', 'RECEIPT', 'AXRECEIPT', 'GRN'))
+		   OR (UPPER(source_table) = 'MATRECTRANS' AND $1 IN ('MATRECTRANS', 'RECEIPT', 'AXRECEIPT', 'AXSERVICERECEIPT', 'SERVICERECEIPT', 'GRN'))
 		   OR (UPPER(source_table) = 'PR' AND $1 IN ('PR', 'AXPR'))
 		   OR (UPPER(source_table) = 'AXUOM' AND $1 IN ('AXUOM', 'UOM'))
 		LIMIT 1

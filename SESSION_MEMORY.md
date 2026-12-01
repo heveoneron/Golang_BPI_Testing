@@ -559,6 +559,142 @@ Dokumen ini adalah ringkasan status, arsitektur, progres implementasi terakhir, 
     - Validasi panjang input: `reference` max 18 karakter (`AssignmentReference`), `item_text` max 50 karakter (`DocumentItemText`), dan `document_header_text` max 100 karakter.
     - Master Data Offsetting Account (`master_offsetting_accounts`) dengan data awal `121112` (`Construction in Progress - CIP`) dan lookup dropdown datalist pada Web Panel.
 
+### X. Penyempurnaan Sequence 6 PO Change, Accounting Doc Payment Proposal, GRN Service Receipt, UI Aset POSTED Read-Only & Master Offsetting, dan Reimbursement Sync Tracking
+1. **Change PO Sequence 6 (Cost Center Update Path - Gambar 1)**:
+   - Path OData v4 disesuaikan dengan format entity set SAP S/4HANA yang tepat:
+     `%s/PurchaseOrderAccountAssignment(PurchaseOrder='%s',PurchaseOrderItem='%s',AccountAssignmentNumber='%s')`.
+   - Menggunakan format unpadded item (`'1'`) dan fallback `AccountAssignmentNumber = '1'`.
+   - Menghapus format path navigasi lama yang menyebabkan error.
+   - Unit test `TestExecutePOChangePipeline` diperbarui $\rightarrow$ **100% PASS**.
+
+2. **RICEF 5: Accounting Document Payment Proposal & Perapihan Tabel (Gambar 2)**:
+   - Mengambil `AccountingDocument` dari detail SAP CDS view (`AccountingDocument`, `BELNR`, atau `DocumentReferenceID`) seperti dokumen `1900000014` dan `5100000006`.
+   - Perbaikan filtering OData CDS: jika field `FiscalYear` tidak dikembalikan SAP CDS view, otomatis di-derive dari `PaymentRunDate` atau tahun berjalan sehingga proposal tidak terfilter keluar.
+   - Tampilan tabel Payment Proposal dirapikan: nama rekanan diambil dari `OrganizationBPName1`, format font monospace rapi untuk nomor rekening dan dokumen bayar, penambahan badge status Accounting Doc, serta alignment kolom yang proporsional.
+
+3. **Purchasing: Dukungan GRN Jasa dari Tabel Maximo `[dbo].[axservicereceipt]` (Gambar 5, 6, 7)**:
+   - Dukungan dinamis pada sinkronisasi GRN untuk membaca tabel Maximo penerimaan jasa `axservicereceipt`.
+   - Mapping skema tabel:
+     - `grnnumber` $\rightarrow$ `BPIGRNNUMBER` dan `PACKINGSLIPNUM`
+     - `quantity` $\rightarrow$ `QTY`
+     - Konversi nomor PO Maximo ke SAP (prefix 45 dan 47)
+     - Movement Type: `RECEIPT` = 101, `RETURN` = 122, `CANCEL`/`VOIDRECEIPT` = 102
+   - Menambahkan unit test `TestSyncService_TransformGRN_ServiceReceipt_Image7` $\rightarrow$ **100% PASS**.
+
+4. **RICEF 8/9: Responsive Parking Aset, Mode Lihat POSTED (Read-Only), & Master Data Offsetting Account (Gambar 3)**:
+   - Form Parking Aset dibuat responsive menggunakan grid modern Bootstrap (`row g-3`).
+   - Dokumen berstatus `POSTED` dilengkapi tombol baru **"Lihat"** (`data-view`):
+     - Form diisi dengan data dokumen tersebut.
+     - Seluruh input form dinonaktifkan (`disabled = true`) dan diberi warna latar abu-abu (`#e9ecef`) agar tidak bisa diedit.
+     - Muncul banner peringatan bahwa dokumen dalam mode hanya baca (Read-Only).
+     - Tombol "Simpan" disembunyikan dan digantikan dengan tombol "Tutup Pratinjau".
+   - **Menu / Kartu Master Data Offsetting Account**:
+     - Ditambahkan kartu pengelolaan Master Data Offsetting Account di Tab Aset dengan form tambah akun (Nomor Akun & Deskripsi) serta tabel daftar akun lengkap dengan tombol hapus.
+     - Backend API CRUD: `GET /assets/offsetting-accounts`, `POST /assets/offsetting-accounts`, dan `DELETE /assets/offsetting-accounts/:account_no`.
+
+5. **RICEF 7: Reimbursement Sumber File, Tombol "Lihat Data", & Sinkronisasi Tracking (Gambar 4)**:
+   - Ditambahkan kolom **File Sumber** pada tabel "Daftar Pengajuan Supplier Invoice" agar jelas dari file Excel mana transaksi tersebut berasal.
+   - Pada tabel "Riwayat upload", ditambahkan tombol **"Lihat Data"** yang memfilter tabel atas sesuai batch ID tersebut dan auto-scroll ke tabel invoice.
+   - Sinkronisasi antrean tracking dokumen (`documents`):
+     - Kolom **Status Antrean** menampilkan badge apakah data sudah berada di antrean tracking (`QUEUED`, `SENT`, `FAILED`) atau `Belum di Antrean`.
+     - Tombol aksi **"Post ke Antrean"** (`POST /api/finance/supplier-invoices/:id/enqueue`) untuk memasukkan kembali invoice individual yang belum di antrean.
+     - Tombol aksi **"Hapus"** (`DELETE /api/finance/supplier-invoices/:id`) untuk menghapus transaksi individual secara bersih.
+
+6. **Fix: PostgreSQL JSONB Coalesce Error & Global Scope JS `loadInvoice` (Gambar Upload User)**:
+   - **PostgreSQL JSONB Casting**: Pada query `ListReimbursementRequestsByBatch` dan `GetReimbursementRequestByID` di `finance_repo.go`, fungsi `COALESCE(r.raw_data, '')` menyebabkan error PostgreSQL `SQLSTATE 22P02: invalid input syntax for type json` karena Postgres mencoba meng-cast string kosong `''` ke tipe JSONB. Diperbaiki menjadi `COALESCE(r.raw_data::text, '')`.
+   - **Expose Window Scope**: Fungsi `loadInvoice` di `finance.html` kini diekspos ke objek `window.loadInvoice` sehingga tombol `onclick="window.loadInvoice('')"` ("Tampilkan Semua Data") tidak lagi menghasilkan `Uncaught ReferenceError: loadInvoice is not defined`.
+   - **Banner Nama File Interaktif**: Banner filter batch kini menampilkan nama file yang sedang difilter (misal: *Form Template Bussiness Trip BT1008.xlsx (Batch #4)*).
+   - Pengujian live DB query membuktikan data batch 4 (2 record) dan seluruh batch (8 record) tampil normal tanpa error.
+
+7. **Tombol "Retry" Dokumen Error & Tampilan Pesan Error SAP (Gambar Permintaan User)**:
+   - **Tombol Retry di Kolom Aksi**: Dokumen dengan status antrean `error_data`, `error_conn`, `failed`, atau `blocked` kini memiliki tombol kuning **"Retry"** dengan icon putar (`bi bi-arrow-repeat`).
+   - **Feedback Interaktif**: Saat diklik, tombol berubah menjadi spinner *"Mengirim..."*, mengirim request ke `POST /api/finance/supplier-invoices/:id/retry`, dan memunculkan toast alert hasil pengiriman.
+   - **Eksekusi Langsung ke SAP**: Endpoint backend `RetrySupplierInvoice` mereset status dokumen ke `'pending'`, memicu `PushDocumentsToSAP(ctx)` secara langsung, dan menyinkronkan status hasil posting (`SUCCESS` atau `FAILED`) ke tabel `reimbursement_requests` dan `documents`.
+   - **Pembersihan Pesan Error SAP**: Menambahkan helper `cleanSAPErrorMessage` yang mem-parsing JSON error OData SAP (seperti `Cost center A000/19031 does not exist...` atau `Vendor 182258 is not defined in company code 1000`) agar tampil bersih dan mudah dibaca di kolom *Pesan / Info* tabel monitoring.
+
+8. **One-Time Seed (`seed_history`), Update Mapping V1.0 (Tab 7), Edit Master Data Offsetting & Kebijakan, serta Rule Amount Tanpa SUM per Employee**:
+   - **Fix Data Terhapus Muncul Lagi Saat Restart**:
+     - Tabel `seed_history` ditambahkan di `enhancement.sql`; `seedReimbursementMappings` (`reimbursement_gl_mappings_v1_0_new`) dan `seedOffsettingAccounts` (`offsetting_accounts_v1`) kini hanya berjalan **sekali**. Data yang dihapus/diubah user di DB tidak lagi di-insert ulang saat aplikasi restart.
+   - **CRUD Edit Penuh di DB & Panel**:
+     - Ditambahkan endpoint `PUT /reimbursement-mappings/:id` (`UpdateReimbursementMapping`) dan `PUT /assets/offsetting-accounts/:account_no` (`UpdateMasterOffsettingAccount`), beserta tombol **Edit** dan **Batal** di UI `finance.html` untuk kedua tabel (`tblReimbMap` dan `tblOffsetting`).
+   - **Update Mapping Kebijakan -> GL & Budget Code V1.0 (`MainAccount Mapping Rmb & BT new V1.0.xlsx`)**:
+     - Memperbarui `DefaultReimbursementMappings` dan data DB: Medical/Maternity/Glasses `CIP = 515018`, `NON_CIP = 615018` (`10081`); Club Membership/Bantuan `CIP/NON_CIP = 615019` (`10131`); Domestic/International `CIP = 515027`, `NON_CIP = 615027` (`19031`).
+   - **Reimbursement & Business Trip Amount (Gambar 2 & 3)**:
+     - Menghapus kondisi `IF Employee nya sama Amount nya di SUM` untuk `InvoiceGrossAmount` dan `SupplierInvoiceItemAmount`: setiap transaksi memakai `Total Reimbursement Paid Amount` (Reimbursement) / `Approved Expense Amount` (Business Trip) masing-masing tanpa di-SUM lintas Employee/Requested By.
+
+9. **Update Pipeline Change PO (`po_change.go` & `po_change_test.go`) Sesuai Sheet `Change PO` Baru**:
+   - **Deteksi Perubahan Line Item via Live SAP**: Menambahkan `fetchExistingSAPPOItems` & `classifyPOChangeItems` yang mengambil item PO aktif dari SAP (`GET /PurchaseOrder('{PO}')/_PurchaseOrderItem`, dengan fallback ke dokumen `PO` di PostgreSQL) untuk memisahkan item baru (**Nambah Line Item `POST /PurchaseOrder/{PO}/_PurchaseOrderItem`**), item yang dihapus (**Close Line Item `PATCH` `IsCompletelyDelivered: true`**), dan item existing untuk di-update.
+   - **Pipeline Sequence 1 s/d 7**:
+     - **Seq 1**: Change PO Header (`PATCH /PurchaseOrder('{PO}')`).
+     - **Seq 2a (New Step)**: `Delete DRG1` (`DELETE /PurOrderItemPricingElement(...,PricingProcedureStep='200',...)`) sebelum item update (jika `DRG1` ada di SAP; skip jika belum ada) untuk mencegah error SAP `06/218`.
+     - **Seq 2b**: `Change PO Item` (`PATCH /PurchaseOrderItem(...)`) kini menyertakan `"NetPriceAmount"` pada payload.
+     - **Seq 3**: `Change PO Harga` (`PATCH /PurOrderItemPricingElement(...,PricingProcedureStep='060'/'080',...)`) dengan URL GET pricing element yang memprioritaskan format sheet `/PurchaseOrderItem/{PO}/{Item}/_PurOrdPricingElement`.
+     - **Seq 4 (New Step)**: `Post DRG1` (`POST /PurchaseOrderItem/{PO}/{Item}/_PurOrdPricingElement`) untuk semua item (tarif `0` jika pajak kosong, konsisten dengan PO create awal).
+     - **Seq 5 & 6**: `Change PO Item Note` (`PATCH`) -> jika error (tidak hanya 404), lanjut ke Seq 6 `Create PO Item Note` (`POST /PurchaseOrderItem/{PO}/{Item}/_PurchaseOrderItemNote`).
+     - **Seq 7**: `Change PO Cost Center` (`PATCH /PurchaseOrderAccountAssignment(...)`).
+   - **Verifikasi**: `go test -v ./internal/service -run TestExecutePOChangePipeline` (5 test PASS) dan `go build ./...` (PASS).
+
+10. **Perbaikan Payload SAP `A_SupplierInvoice` (Business Trip & Reimbursement)**:
+   - **Penambahan `to_SuplrInvcItemPurOrdRef` (`finance.go`, `finance_excel.go`)**: Menambahkan `SAPSupplierInvoicePurOrdRefItem` ke `SAPSupplierInvoicePayload` dengan hardcode `SupplierInvoiceItem="1"`, `PurchaseOrder="0"`, `PurchaseOrderItem="10"`, `DocumentCurrency="IDR"`, `SupplierInvoiceItemAmount="0"`, `QuantityInPurchaseOrderUnit="0"`, `PurchaseOrderQuantityUnit=""`, `TaxCode="V0"`, dan `SupplierInvoiceItemText` (BT: `Request Type + Destination`; Reimb: `Reimbursement Notes`).
+   - **Penyelarasan Header & Item Mapping**:
+     - `TaxDeterminationDate` kini memakai `PostingDate` (sebelumnya `DocumentDate`).
+     - `SupplierInvoiceIDByInvcgParty` kini memakai `InvoicingParty` (kode vendor/Employee ID) sesuai sheet mapping.
+     - Prioritas `Reimbursement Notes` di atas `Benefit Name 1` untuk `SupplierInvoiceItemText` serta `AssignmentReference` blank jika `Benefit Name 1` kosong (`finance_talenta.go`).
+     - `RetrySupplierInvoice` dan `EnqueueSupplierInvoice` kini memakai helper `buildSupplierInvoiceDocument` agar dokumen antrean/retry juga memperbarui `sap_payload`.
+   - **Verifikasi**: `go test -v ./internal/service -run "TestNormalizeTalenta|TestParseAndBuildSupplierInvoices|TestSupplierInvoicePayload_MatchesBPITemplate|TestBuildSupplierInvoices"` (8 test PASS) dan `go build ./...` (PASS).
+
+11. **Penambahan Header `AssignmentReference` & `SupplierPostingLineItemText` pada Payload SAP `A_SupplierInvoice`**:
+   - **Header Baru (`finance.go`, `finance_excel.go`)**:
+     - Menambahkan `"AssignmentReference"` di header dari `EmployeeName` (`Full Name` pada Reimbursement, nama dari `Requested By` pada Business Trip) dengan batas sementara 50 karakter untuk uji posting SAP.
+     - Menambahkan `"SupplierPostingLineItemText"` di header dari `ItemText` (`Reimbursement Notes` pada Reimbursement, `Request Type + Destination` pada Business Trip, maks. 50 karakter).
+     - Mengosongkan `to_SuplrInvcItemPurOrdRef[0].SupplierInvoiceItemText` menjadi `""`, sementara `to_SupplierInvoiceItemGLAcct[0].SupplierInvoiceItemText` tetap terisi.
+     - Menambahkan fallback kolom `fullname` saat parsing CSV (`ParseSupplierInvoiceFile`).
+   - **Verifikasi**: `go test -v ./internal/service -run "TestNormalizeTalenta|TestParseAndBuildSupplierInvoices|TestSupplierInvoicePayload_MatchesBPITemplate|TestBuildSupplierInvoices"` (8 test PASS) dan `go build ./...` (PASS).
+
+12. **Penambahan `InvoiceIsGoodsReceiptBased` pada Step 2 Change PO (`po_change.go`)**:
+   - Menambahkan `"InvoiceIsGoodsReceiptBased": true` ke payload `PATCH /PurchaseOrderItem(...)` pada Sequence 2 `executePOItemChangeSequences`.
+   - Memperbarui assertion di `TestExecutePOChangePipeline_NormalChange_HitsAllSequences` (`po_change_test.go`).
+
+13. **Pembaruan Mapping Valuation Class GL & Cost Center (DJ-MM-ENH-ZME003)**:
+   - Memperbarui 8 baris mapping (`S001`, `S002`, `S003`, `S004`, `S006`, `S007`, `S008`, `S011`) sesuai spesifikasi terbaru di [schema.sql](middleware/database/schema.sql), [finance.sql](middleware/internal/repository/migrations/finance.sql), [finance_mapping_repo.go](middleware/internal/repository/finance_mapping_repo.go), dan [material_config_mapping_repo.go](middleware-panel/repository/material_config_mapping_repo.go).
+   - Memastikan baris seed lama (`114001`–`114016`) otomatis termigrasi tanpa menimpa edit manual, serta memindahkan `UPDATE` di `schema.sql` ke setelah `INSERT` seed awal.
+   - Memperbarui dan menjalankan test `TestDetermineJournalEntry*` (`6/6 PASS`) serta `go build ./...` pada `middleware` & `middleware-panel` (`EXIT 0`).
+
+14. **Tampilan Koneksi Database & ENV Aktif di Menu System (`/config`)**:
+   - Menambahkan endpoint `GET /api/v1/system/connections` (`GetSystemConnections` & helper `parseConnStringInfo`) pada [web_controller.go](middleware/internal/controller/web_controller.go) dan [router.go](middleware/internal/routes/router.go) untuk mengembalikan info koneksi PostgreSQL (`PG_CONN_STRING`), Maximo SQL Server (`SQL_CONN_STRING`), dan ENV SAP Engine (password disensor, support karakter `@` pada password DSN) beserta status ping live.
+   - Memperbarui [app_config_controller.go](middleware-panel/controllers/app_config_controller.go) (`collectSystemEnvView`) dan [config.html](middleware-panel/templates/config.html) untuk menampilkan card **Active Database & Environment Connections (.env)** di bagian atas halaman System (`Web Panel PostgreSQL`, `Engine PostgreSQL`, `Maximo SQL Server`, `Middleware Engine API`, dan `SAP ENV`).
+   - Menambahkan unit test `TestParseConnStringInfo_HandlesAtInPasswordAndPostgres` dan `TestWebController_GetSystemConnections_ReadsEnvAndMasksPassword` di [web_controller_test.go](middleware/internal/controller/web_controller_test.go).
+   - **Verifikasi**: `middleware` (`controller` + `routes` test & `go build ./...` PASS) dan `middleware-panel` (`TestTemplates`, `controllers`, `repository` test & `go build ./...` PASS).
+
+15. **Perbaikan Diagnostik Scheduler & Penambahan File Error/Scheduler Log**:
+   - Mengidentifikasi penyebab utama scheduler mati saat deploy Docker: `AUTO_PULL_ENABLED` default `false` di [docker-compose.yml](docker-compose.yml) & [.env.example](.env.example) (yang menjadi Hard Kill di `IsAutoPullActive`), plus `sql.Open` di [main.go](middleware/cmd/server/main.go) tidak mem-ping SQL Server saat startup dan `startPullWorker` diam saat `0 record`.
+   - Menambahkan package [logger.go](middleware/internal/logger/logger.go) (rotasi 10 MB) yang menulis `app.log`, `error.log`, dan `scheduler.log` ke `LOG_DIR` (`/app/logs` di Docker), serta logging file di [middleware-panel/main.go](middleware-panel/main.go).
+   - Menambahkan `PingContext` SQL Server saat startup + log siklus di `startPullWorker` (`main.go`) & `[ERROR]` pada `PullDataFromSQLServer` (`sync_service.go`), serta endpoint `GET /api/v1/system/logs?type=error|scheduler|app` (`web_controller.go`, `router.go`).
+   - Memperbarui [docker-compose.yml](docker-compose.yml), [docker.yml](docker.yml), [.env.example](.env.example), dan `.dockerignore` (`AUTO_PULL_ENABLED=true`, mount `./logs/middleware:/app/logs` & `./logs/panel:/app/logs`).
+   - **Verifikasi**: `middleware` (`logger`, `controller`, `routes` test & `go build ./...` PASS) dan `middleware-panel` (`TestTemplates`, `controllers`, `repository` test & `go build ./...` PASS).
+
+16. **Perbaikan Error `Invalid column name 'bpicoa'` di SQL Server & Logging Transform (`sqlserver.go`, `sync_service.go`)**:
+   - Menambahkan `getTableColumns`, `buildExtractPOQuery`, dan `buildExtractPRQuery` di [sqlserver.go](middleware/internal/repository/sqlserver.go) menggunakan `INFORMATION_SCHEMA.COLUMNS` agar kolom opsional (`bpicoa` / fallback `gldebitacct`, `bpibudgetcode`, `bpidepartment`, dll) tidak melempar `Invalid column name` pada database `maxIntegration`.
+   - Menambahkan log `[WORKER-PULL] Staged ...` dan log `[ERROR]` bila `GetPendingStagingDocuments` atau `UpsertCoreDocument` gagal di [sync_service.go](middleware/internal/service/sync_service.go).
+   - Menambahkan unit test `TestBuildExtractPOQuery_HandlesMissingBPICOA` di [sqlserver_test.go](middleware/internal/repository/sqlserver_test.go) (`PASS`) dan `go build ./...` (`EXIT 0`).
+
+17. **Parameter Filter `PULL_IGNORE_TABLES` untuk `mxout_inter_trans.ifacetbname`**:
+   - Menambahkan `ParseIgnoredIfaceTables()` & `buildMxoutQueueQuery` di [sqlserver.go](middleware/internal/repository/sqlserver.go) agar baris dengan `ifacetbname` yang masuk daftar `PULL_IGNORE_TABLES` (dipisah koma, case-insensitive) langsung di-skip di SQL (`NOT IN (...)`) dan loop Go.
+   - Menampilkan `PULL_IGNORE_TABLES` di log startup `startPullWorker` ([main.go](middleware/cmd/server/main.go)), response `/api/v1/system/connections` ([web_controller.go](middleware/internal/controller/web_controller.go)), serta halaman **System** Panel ([app_config_controller.go](middleware-panel/controllers/app_config_controller.go), [config.html](middleware-panel/templates/config.html)).
+   - Menambahkan `PULL_IGNORE_TABLES` di [docker-compose.yml](docker-compose.yml), [docker.yml](docker.yml), [.env.example](.env.example), dan `middleware/.env`.
+   - **Verifikasi**: `TestExtractDataOnlyValidDetails` (live SQL Server `1195817` PO `4600000228` PASS), `TestBuildMxoutQueueQuery_AndParseIgnoredIfaceTables` (PASS), `middleware` & `middleware-panel` tests + `go build ./...` (`EXIT 0`).
+
+18. **Perbaikan Error `column "is_sent" of relation "documents" does not exist` pada DB Volume Existing**:
+   - Memastikan `MigrateFinance` di [finance_repo.go](middleware/internal/repository/finance_repo.go) menjalankan `EnsureDefaultValues` + `ALTER TABLE documents ADD COLUMN IF NOT EXISTS is_sent / is_processing / sent_at / idempotency_key` terlebih dahulu dan tidak membatalkan `enhancementMigrationSQL` bila `financeMigrationSQL` bermasalah.
+   - Menambahkan guard `to_regclass('public.material_config_mappings')` & `to_regclass('public.sap_default_values')` pada blok `ALTER/UPDATE` di [finance.sql](middleware/internal/repository/migrations/finance.sql), serta menaikkan level log gagal migrasi menjadi `[ERROR]` di [main.go](middleware/cmd/server/main.go).
+   - **Verifikasi**: `./internal/repository/...` (`PASS`) dan `go build ./...` (`EXIT 0`).
+
+19. **Parameter Whitelist `PULL_ONLY_TABLES` untuk `mxout_inter_trans.ifacetbname`**:
+   - Menambahkan `ParseOnlyIfaceTables()`, helper `parseTableListEnv` & `appendInClause`, serta filter `IN (...)` di `buildMxoutQueueQuery` dan guard di `ExtractData` ([sqlserver.go](middleware/internal/repository/sqlserver.go)); `PULL_IGNORE_TABLES` tetap didukung bila diisi.
+   - Menampilkan `OnlyTables` / `PullOnlyTables` di log startup `Pull Worker` ([main.go](middleware/cmd/server/main.go)), `/api/v1/system/connections` ([web_controller.go](middleware/internal/controller/web_controller.go)), serta halaman **System** Panel ([app_config_controller.go](middleware-panel/controllers/app_config_controller.go), [config.html](middleware-panel/templates/config.html)).
+   - Menambahkan `PULL_ONLY_TABLES` di [docker-compose.yml](docker-compose.yml), [docker.yml](docker.yml), [.env.example](.env.example), dan `middleware/.env`.
+   - **Verifikasi**: `middleware` (`repository`, `controller` tests & `go build ./...` PASS) dan `middleware-panel` (`TestTemplates`, `controllers` test & `go build ./...` PASS).
+
 ---
 
 ## 4. Status Verifikasi & Testing

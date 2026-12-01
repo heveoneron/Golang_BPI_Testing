@@ -69,6 +69,15 @@ ALTER TABLE sap_payment_proposals ADD COLUMN IF NOT EXISTS is_generated_bri BOOL
 ALTER TABLE sap_payment_proposals ADD COLUMN IF NOT EXISTS generated_bri_at TIMESTAMP WITH TIME ZONE;
 ALTER TABLE sap_payment_proposals ADD COLUMN IF NOT EXISTS accounting_document VARCHAR(50);
 CREATE INDEX IF NOT EXISTS idx_payment_acct_doc ON sap_payment_proposals(accounting_document);
+UPDATE sap_payment_proposals 
+SET accounting_document = COALESCE(NULLIF(accounting_document, ''), raw->>'AccountingDocument', raw->>'DocumentReferenceID', raw->>'BELNR', '') 
+WHERE (accounting_document IS NULL OR accounting_document = '') AND raw IS NOT NULL;
+
+-- ===================== Seed History (one-time seed tracking agar data yang dihapus dari Panel tidak muncul lagi saat restart) =====================
+CREATE TABLE IF NOT EXISTS seed_history (
+    seed_key   VARCHAR(100) PRIMARY KEY,
+    applied_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+);
 
 -- ===================== RICEF 8: Asset Acquisition Header Text & Offsetting Account Master =====================
 ALTER TABLE asset_acquisitions ADD COLUMN IF NOT EXISTS document_header_text VARCHAR(100);
@@ -79,9 +88,5 @@ CREATE TABLE IF NOT EXISTS master_offsetting_accounts (
     is_active BOOLEAN NOT NULL DEFAULT TRUE,
     created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
 );
-
-INSERT INTO master_offsetting_accounts (account_no, description, is_active)
-VALUES ('121112', 'Construction in Progress (CIP)', TRUE)
-ON CONFLICT (account_no) DO NOTHING;
 
 

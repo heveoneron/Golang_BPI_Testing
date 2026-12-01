@@ -44,14 +44,32 @@ func (r *PostgresRepository) MigrateFinance(ctx context.Context) error {
 	if r.Pool == nil {
 		return nil
 	}
+	var errs []string
 	if err := r.EnsureSAPEndpointsTable(ctx); err != nil {
-		return fmt.Errorf("ensure sap_endpoints: %w", err)
+		errs = append(errs, fmt.Sprintf("ensure sap_endpoints: %v", err))
+	}
+	if err := r.EnsureDefaultValues(ctx); err != nil {
+		errs = append(errs, fmt.Sprintf("ensure default values: %v", err))
+	}
+	// Pastikan kolom idempotency pada documents selalu tersedia lebih dulu walau migrasi lain bermasalah.
+	for _, ddl := range []string{
+		`ALTER TABLE documents ADD COLUMN IF NOT EXISTS is_sent BOOLEAN NOT NULL DEFAULT FALSE`,
+		`ALTER TABLE documents ADD COLUMN IF NOT EXISTS is_processing BOOLEAN NOT NULL DEFAULT FALSE`,
+		`ALTER TABLE documents ADD COLUMN IF NOT EXISTS sent_at TIMESTAMP WITH TIME ZONE`,
+		`ALTER TABLE documents ADD COLUMN IF NOT EXISTS idempotency_key VARCHAR(255) GENERATED ALWAYS AS (doc_type || ':' || document_no || ':' || COALESCE(flow_type, 'forward')) STORED`,
+	} {
+		if _, err := r.Pool.Exec(ctx, ddl); err != nil {
+			errs = append(errs, fmt.Sprintf("ensure documents column (%s): %v", ddl, err))
+		}
 	}
 	if _, err := r.Pool.Exec(ctx, financeMigrationSQL); err != nil {
-		return fmt.Errorf("finance migration: %w", err)
+		errs = append(errs, fmt.Sprintf("finance migration: %v", err))
 	}
 	if _, err := r.Pool.Exec(ctx, enhancementMigrationSQL); err != nil {
-		return fmt.Errorf("enhancement migration: %w", err)
+		errs = append(errs, fmt.Sprintf("enhancement migration: %v", err))
+	}
+	if len(errs) > 0 {
+		log.Printf("[ERROR] Peringatan migrasi finance/enhancement: %s", strings.Join(errs, " | "))
 	}
 
 	baseURL := strings.TrimSpace(os.Getenv("SAP_BASE_URL"))
@@ -88,6 +106,9 @@ func (r *PostgresRepository) MigrateFinance(ctx context.Context) error {
 	}
 	if err := r.seedReimbursementMappings(ctx); err != nil {
 		return fmt.Errorf("seed reimbursement mapping: %w", err)
+	}
+	if err := r.seedOffsettingAccounts(ctx); err != nil {
+		return fmt.Errorf("seed offsetting accounts: %w", err)
 	}
 	if err := r.EnsureDefaultValues(ctx); err != nil {
 		return fmt.Errorf("seed default values: %w", err)
@@ -819,11 +840,11 @@ func (r *PostgresRepository) ListPaymentProposals(ctx context.Context, search st
 	}
 	rows, err := r.Pool.Query(ctx, `
 		SELECT record_key, COALESCE(payment_run_id, ''), TO_CHAR(payment_run_date, 'YYYY-MM-DD'), COALESCE(company_code, ''),
-		       COALESCE(supplier, ''), COALESCE(payment_document, ''), COALESCE(accounting_document, ''), COALESCE(amount, 0)::float8, COALESCE(currency, ''),
+		       COALESCE(supplier, ''), COALESCE(payment_document, ''), COALESCE(NULLIF(accounting_document, ''), raw->>'AccountingDocument', raw->>'DocumentReferenceID', raw->>'BELNR', ''), COALESCE(amount, 0)::float8, COALESCE(currency, ''),
 		       COALESCE(is_generated_btmu, FALSE), generated_btmu_at, COALESCE(is_generated_bri, FALSE), generated_bri_at,
 		       raw, synced_at
 		FROM sap_payment_proposals
-		WHERE ($1 = '' OR payment_run_id ILIKE '%' || $1 || '%' OR supplier ILIKE '%' || $1 || '%' OR payment_document ILIKE '%' || $1 || '%' OR accounting_document ILIKE '%' || $1 || '%' OR company_code ILIKE '%' || $1 || '%')
+		WHERE ($1 = '' OR payment_run_id ILIKE '%' || $1 || '%' OR supplier ILIKE '%' || $1 || '%' OR payment_document ILIKE '%' || $1 || '%' OR accounting_document ILIKE '%' || $1 || '%' OR company_code ILIKE '%' || $1 || '%' OR (raw->>'AccountingDocument') ILIKE '%' || $1 || '%')
 		ORDER BY payment_run_date DESC NULLS LAST, payment_run_id DESC
 		LIMIT $2
 	`, search, limit)
@@ -852,7 +873,7 @@ func (r *PostgresRepository) ListPaymentProposalsByKeys(ctx context.Context, key
 	}
 	rows, err := r.Pool.Query(ctx, `
 		SELECT record_key, COALESCE(payment_run_id, ''), TO_CHAR(payment_run_date, 'YYYY-MM-DD'), COALESCE(company_code, ''),
-		       COALESCE(supplier, ''), COALESCE(payment_document, ''), COALESCE(accounting_document, ''), COALESCE(amount, 0)::float8, COALESCE(currency, ''),
+		       COALESCE(supplier, ''), COALESCE(payment_document, ''), COALESCE(NULLIF(accounting_document, ''), raw->>'AccountingDocument', raw->>'DocumentReferenceID', raw->>'BELNR', ''), COALESCE(amount, 0)::float8, COALESCE(currency, ''),
 		       COALESCE(is_generated_btmu, FALSE), generated_btmu_at, COALESCE(is_generated_bri, FALSE), generated_bri_at,
 		       raw, synced_at
 		FROM sap_payment_proposals
@@ -1037,6 +1058,84 @@ func (r *PostgresRepository) ListMasterOffsettingAccounts(ctx context.Context) (
 		out = append(out, a)
 	}
 	return out, rows.Err()
+}
+
+// seedOffsettingAccounts mengisi akun default 121112 hanya sekali bila tabel masih kosong & belum pernah di-seed,
+// sehingga akun yang dihapus pengguna dari Web Panel tidak muncul kembali saat server di-restart.
+func (r *PostgresRepository) seedOffsettingAccounts(ctx context.Context) error {
+	const seedKey = "offsetting_accounts_v1"
+	var applied bool
+	if err := r.Pool.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM seed_history WHERE seed_key = $1)`, seedKey).Scan(&applied); err == nil && applied {
+		return nil
+	}
+	var count int
+	if err := r.Pool.QueryRow(ctx, `SELECT COUNT(*) FROM master_offsetting_accounts`).Scan(&count); err == nil && count == 0 {
+		if _, err := r.Pool.Exec(ctx, `
+			INSERT INTO master_offsetting_accounts (account_no, description, is_active)
+			VALUES ('121112', 'Construction in Progress (CIP)', TRUE)
+			ON CONFLICT (account_no) DO NOTHING
+		`); err != nil {
+			return err
+		}
+	}
+	_, err := r.Pool.Exec(ctx, `INSERT INTO seed_history (seed_key) VALUES ($1) ON CONFLICT (seed_key) DO NOTHING`, seedKey)
+	return err
+}
+
+// CreateMasterOffsettingAccount menyimpan atau memperbarui akun offsetting.
+func (r *PostgresRepository) CreateMasterOffsettingAccount(ctx context.Context, acct model.MasterOffsettingAccount) error {
+	if r.Pool == nil {
+		return fmt.Errorf("postgres pool not available")
+	}
+	acct.AccountNo = strings.TrimSpace(acct.AccountNo)
+	acct.Description = strings.TrimSpace(acct.Description)
+	if acct.AccountNo == "" || acct.Description == "" {
+		return fmt.Errorf("nomor akun dan deskripsi wajib diisi")
+	}
+	_, err := r.Pool.Exec(ctx, `
+		INSERT INTO master_offsetting_accounts (account_no, description, is_active, created_at)
+		VALUES ($1, $2, TRUE, NOW())
+		ON CONFLICT (account_no) DO UPDATE SET description = EXCLUDED.description, is_active = TRUE
+	`, acct.AccountNo, acct.Description)
+	return err
+}
+
+// UpdateMasterOffsettingAccount memperbarui nomor akun dan/atau deskripsi master data offsetting account di database.
+func (r *PostgresRepository) UpdateMasterOffsettingAccount(ctx context.Context, oldAccountNo string, acct model.MasterOffsettingAccount) error {
+	if r.Pool == nil {
+		return fmt.Errorf("postgres pool not available")
+	}
+	oldAccountNo = strings.TrimSpace(oldAccountNo)
+	acct.AccountNo = strings.TrimSpace(acct.AccountNo)
+	acct.Description = strings.TrimSpace(acct.Description)
+	if oldAccountNo == "" || acct.AccountNo == "" || acct.Description == "" {
+		return fmt.Errorf("nomor akun dan deskripsi wajib diisi")
+	}
+	tag, err := r.Pool.Exec(ctx, `
+		UPDATE master_offsetting_accounts
+		SET account_no = $1, description = $2, is_active = TRUE
+		WHERE account_no = $3
+	`, acct.AccountNo, acct.Description, oldAccountNo)
+	if err == nil && tag.RowsAffected() == 0 {
+		return ErrNotFound
+	}
+	return err
+}
+
+// DeleteMasterOffsettingAccount menghapus akun offsetting.
+func (r *PostgresRepository) DeleteMasterOffsettingAccount(ctx context.Context, accountNo string) error {
+	if r.Pool == nil {
+		return fmt.Errorf("postgres pool not available")
+	}
+	accountNo = strings.TrimSpace(accountNo)
+	if accountNo == "" {
+		return fmt.Errorf("nomor akun tidak boleh kosong")
+	}
+	tag, err := r.Pool.Exec(ctx, `DELETE FROM master_offsetting_accounts WHERE account_no = $1`, accountNo)
+	if err == nil && tag.RowsAffected() == 0 {
+		return ErrNotFound
+	}
+	return err
 }
 
 func (r *PostgresRepository) GetAssetAcquisition(ctx context.Context, id uuid.UUID) (*model.AssetAcquisition, error) {
@@ -1338,17 +1437,23 @@ func (r *PostgresRepository) ListReimbursementRequestsByBatch(ctx context.Contex
 		limit = 200
 	}
 	query := `
-		SELECT id, batch_id, doc_type, transaction_id, employee_id, employee_name,
-		       policy_or_trip_type, benefit_or_destination, description_or_notes,
-		       COALESCE(to_char(effective_date, 'YYYY-MM-DD'), ''),
-		       COALESCE(to_char(posting_date, 'YYYY-MM-DD'), ''),
-		       currency, gross_amount::float8, paid_amount::float8,
-		       COALESCE(cip_flag, ''), COALESCE(gl_account, ''), COALESCE(cost_center, ''),
-		       status, sap_document_no, error_message,
-		       created_at, updated_at
-		FROM reimbursement_requests
-		WHERE ($1 = 0 OR batch_id = $1)
-		ORDER BY id DESC
+		SELECT r.id, r.batch_id, r.doc_type, r.transaction_id, r.employee_id, r.employee_name,
+		       r.policy_or_trip_type, r.benefit_or_destination, r.description_or_notes,
+		       COALESCE(to_char(r.effective_date, 'YYYY-MM-DD'), ''),
+		       COALESCE(to_char(r.posting_date, 'YYYY-MM-DD'), ''),
+		       r.currency, r.gross_amount::float8, r.paid_amount::float8,
+		       COALESCE(r.cip_flag, ''), COALESCE(r.gl_account, ''), COALESCE(r.cost_center, ''),
+		       r.status, COALESCE(NULLIF(r.sap_document_no, ''), d.sap_document_no, ''), COALESCE(NULLIF(d.error_message, ''), r.error_message, ''),
+		       COALESCE(r.raw_data::text, ''),
+		       COALESCE(b.file_name, ''),
+		       (d.document_no IS NOT NULL) AS is_in_tracking,
+		       COALESCE(d.status, '') AS tracking_status,
+		       r.created_at, r.updated_at
+		FROM reimbursement_requests r
+		LEFT JOIN excel_upload_batches b ON b.id = r.batch_id
+		LEFT JOIN documents d ON d.doc_type = 'SUPPLIER_INVOICE' AND d.document_no = r.transaction_id
+		WHERE ($1 = 0 OR r.batch_id = $1)
+		ORDER BY r.id DESC
 		LIMIT $2
 	`
 	rows, err := r.Pool.Query(ctx, query, batchID, limit)
@@ -1364,6 +1469,7 @@ func (r *PostgresRepository) ListReimbursementRequestsByBatch(ctx context.Contex
 			&req.PolicyOrTripType, &req.BenefitOrDestination, &req.DescriptionOrNotes,
 			&req.EffectiveDate, &req.PostingDate, &req.Currency, &req.GrossAmount, &req.PaidAmount,
 			&req.CIPFlag, &req.GLAccount, &req.CostCenter, &req.Status, &req.SAPDocumentNo, &req.ErrorMessage,
+			&req.RawData, &req.FileName, &req.IsInTracking, &req.TrackingStatus,
 			&req.CreatedAt, &req.UpdatedAt,
 		); err != nil {
 			return nil, err
@@ -1371,6 +1477,60 @@ func (r *PostgresRepository) ListReimbursementRequestsByBatch(ctx context.Contex
 		out = append(out, req)
 	}
 	return out, rows.Err()
+}
+
+// GetReimbursementRequestByID mengambil satu baris pengajuan reimbursement berdasarkan ID.
+func (r *PostgresRepository) GetReimbursementRequestByID(ctx context.Context, id int64) (*model.ReimbursementRequest, error) {
+	if r.Pool == nil {
+		return nil, fmt.Errorf("postgres pool not available")
+	}
+	row := r.Pool.QueryRow(ctx, `
+		SELECT r.id, r.batch_id, r.doc_type, r.transaction_id, r.employee_id, r.employee_name,
+		       r.policy_or_trip_type, r.benefit_or_destination, r.description_or_notes,
+		       COALESCE(to_char(r.effective_date, 'YYYY-MM-DD'), ''),
+		       COALESCE(to_char(r.posting_date, 'YYYY-MM-DD'), ''),
+		       r.currency, r.gross_amount::float8, r.paid_amount::float8,
+		       COALESCE(r.cip_flag, ''), COALESCE(r.gl_account, ''), COALESCE(r.cost_center, ''),
+		       r.status, COALESCE(NULLIF(r.sap_document_no, ''), d.sap_document_no, ''), COALESCE(NULLIF(d.error_message, ''), r.error_message, ''),
+		       COALESCE(r.raw_data::text, ''),
+		       COALESCE(b.file_name, ''),
+		       (d.document_no IS NOT NULL) AS is_in_tracking,
+		       COALESCE(d.status, '') AS tracking_status,
+		       r.created_at, r.updated_at
+		FROM reimbursement_requests r
+		LEFT JOIN excel_upload_batches b ON b.id = r.batch_id
+		LEFT JOIN documents d ON d.doc_type = 'SUPPLIER_INVOICE' AND d.document_no = r.transaction_id
+		WHERE r.id = $1
+	`, id)
+	var req model.ReimbursementRequest
+	if err := row.Scan(
+		&req.ID, &req.BatchID, &req.DocType, &req.TransactionID, &req.EmployeeID, &req.EmployeeName,
+		&req.PolicyOrTripType, &req.BenefitOrDestination, &req.DescriptionOrNotes,
+		&req.EffectiveDate, &req.PostingDate, &req.Currency, &req.GrossAmount, &req.PaidAmount,
+		&req.CIPFlag, &req.GLAccount, &req.CostCenter, &req.Status, &req.SAPDocumentNo, &req.ErrorMessage,
+		&req.RawData, &req.FileName, &req.IsInTracking, &req.TrackingStatus,
+		&req.CreatedAt, &req.UpdatedAt,
+	); err != nil {
+		return nil, err
+	}
+	return &req, nil
+}
+
+// DeleteSingleReimbursementRequest menghapus satu pengajuan invoice dan antrean dokumennya jika ada.
+func (r *PostgresRepository) DeleteSingleReimbursementRequest(ctx context.Context, id int64) error {
+	if r.Pool == nil {
+		return fmt.Errorf("postgres pool not available")
+	}
+	var txID string
+	_ = r.Pool.QueryRow(ctx, `SELECT transaction_id FROM reimbursement_requests WHERE id = $1`, id).Scan(&txID)
+	_, err := r.Pool.Exec(ctx, `DELETE FROM reimbursement_requests WHERE id = $1`, id)
+	if err != nil {
+		return err
+	}
+	if txID != "" {
+		_, _ = r.Pool.Exec(ctx, `DELETE FROM documents WHERE doc_type = $1 AND document_no = $2`, model.DocTypeSupplierInvoice, txID)
+	}
+	return nil
 }
 
 // DeleteUploadBatch menghapus riwayat upload batch, seluruh baris reimbursement_requests, dan antrean documents terkait.

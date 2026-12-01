@@ -558,12 +558,14 @@ func keySet(t *testing.T, v interface{}, prefix string, out map[string]bool) {
 }
 
 // TestSupplierInvoicePayload_MatchesBPITemplate membandingkan struktur payload dengan
-// "BPI - Payload API BT & Reimbursement.txt" (bagian GL; referensi PO tidak dipakai untuk reimbursement).
+// template mapping Excel BT & Reimbursement (to_SuplrInvcItemPurOrdRef + to_SupplierInvoiceItemGLAcct).
 func TestSupplierInvoicePayload_MatchesBPITemplate(t *testing.T) {
-	template := `{"CompanyCode":"5110","DocumentDate":"2026-10-28T00:00","PostingDate":"2026-10-28T00:00","TaxDeterminationDate":"2026-10-28T00:00",
+	template := `{"CompanyCode":"5110","DocumentDate":"2026-10-28T00:00","PostingDate":"2026-10-29T00:00","TaxDeterminationDate":"2026-10-29T00:00",
 		"SupplierInvoiceIDByInvcgParty":"VND-5072","InvoicingParty":"VND-5072","DocumentCurrency":"USD","InvoiceGrossAmount":"5520.00",
 		"DocumentHeaderText":"PO Invoice + GL Cost","SupplierInvoiceStatus":"A","TaxIsCalculatedAutomatically":false,"PaymentTerms":"NT15",
-		"DueCalculationBaseDate":"2026-10-28T00:00",
+		"DueCalculationBaseDate":"2026-10-28T00:00","AssignmentReference":"TEST 1","SupplierPostingLineItemText":"Additional GL Cost",
+		"to_SuplrInvcItemPurOrdRef":[{"SupplierInvoiceItem":"1","PurchaseOrder":"0","PurchaseOrderItem":"10","DocumentCurrency":"USD",
+		"SupplierInvoiceItemAmount":"0","QuantityInPurchaseOrderUnit":"0","PurchaseOrderQuantityUnit":"","TaxCode":"V0","SupplierInvoiceItemText":""}],
 		"to_SupplierInvoiceItemGLAcct":[{"SupplierInvoiceItem":"1","DocumentCurrency":"USD","SupplierInvoiceItemAmount":"5520.00","DebitCreditCode":"S",
 		"GLAccount":"61003000","CostCenter":"51101101","TaxCode":"V0","SupplierInvoiceItemText":"Additional GL Cost","AssignmentReference":"TEST"}]}`
 	var tmpl interface{}
@@ -571,8 +573,8 @@ func TestSupplierInvoicePayload_MatchesBPITemplate(t *testing.T) {
 		t.Fatal(err)
 	}
 	drafts, errs := BuildSupplierInvoices([]model.SupplierInvoiceRow{{
-		RowNumber: 2, InvoiceRef: "VND-5072", CompanyCode: "5110", DocumentDate: "2026-10-28", PostingDate: "2026-10-28",
-		InvoicingParty: "VND-5072", Currency: "USD", GrossAmount: 5520, HeaderText: "PO Invoice + GL Cost",
+		RowNumber: 2, InvoiceRef: "TX-5072", CompanyCode: "5110", DocumentDate: "2026-10-28", PostingDate: "2026-10-29",
+		InvoicingParty: "VND-5072", EmployeeName: "TEST 1", Currency: "USD", GrossAmount: 5520, HeaderText: "PO Invoice + GL Cost",
 		GLAccount: "61003000", CostCenter: "51101101", Amount: 5520, TaxCode: "V0", ItemText: "Additional GL Cost", AssignmentRef: "TEST",
 	}})
 	if len(errs) > 0 {
@@ -774,8 +776,8 @@ func TestDetermineJournalEntry_GoodsIssue(t *testing.T) {
 
 	// Baris 1: Inventory Posting, Kredit (H), tanpa Cost Center
 	it1 := req.Items[0]
-	if it1.GLAccount != "114001" || it1.DebitCredit != "H" || it1.CostCenter != "" {
-		t.Errorf("Baris 1 salah (harus 114001/H tanpa CC): %+v", it1)
+	if it1.GLAccount != "114231" || it1.DebitCredit != "H" || it1.CostCenter != "" {
+		t.Errorf("Baris 1 salah (harus 114231/H tanpa CC): %+v", it1)
 	}
 	if it1.Amount != 1000000 {
 		t.Errorf("expected amount 1000000, got %f", it1.Amount)
@@ -783,8 +785,8 @@ func TestDetermineJournalEntry_GoodsIssue(t *testing.T) {
 
 	// Baris 2: Goods Issue, Debit (S), dengan Cost Center 71098
 	it2 := req.Items[1]
-	if it2.GLAccount != "512033" || it2.DebitCredit != "S" || it2.CostCenter != "71098" {
-		t.Errorf("Baris 2 salah (harus 512033/S CC 71098): %+v", it2)
+	if it2.GLAccount != "523001" || it2.DebitCredit != "S" || it2.CostCenter != "71098" {
+		t.Errorf("Baris 2 salah (harus 523001/S CC 71098): %+v", it2)
 	}
 
 	// Cek envelope SOAP XML
@@ -827,13 +829,13 @@ func TestDetermineJournalEntry_StockAdjustment_Positive(t *testing.T) {
 
 	// Qty Positif: Inventory Posting Debit (S) tanpa CC, Stock Adj Kredit (H) dengan CC 71099
 	it1 := req.Items[0]
-	if it1.GLAccount != "114004" || it1.DebitCredit != "S" || it1.CostCenter != "" {
-		t.Errorf("Baris 1 salah (Inventory harus 114004/S tanpa CC): %+v", it1)
+	if it1.GLAccount != "114242" || it1.DebitCredit != "S" || it1.CostCenter != "" {
+		t.Errorf("Baris 1 salah (Inventory harus 114242/S tanpa CC): %+v", it1)
 	}
 
 	it2 := req.Items[1]
-	if it2.GLAccount != "512030" || it2.DebitCredit != "H" || it2.CostCenter != "71099" {
-		t.Errorf("Baris 2 salah (Stock Adj harus 512030/H CC 71099): %+v", it2)
+	if it2.GLAccount != "524002" || it2.DebitCredit != "H" || it2.CostCenter != "71099" {
+		t.Errorf("Baris 2 salah (Stock Adj harus 524002/H CC 71099): %+v", it2)
 	}
 }
 
@@ -861,13 +863,13 @@ func TestDetermineJournalEntry_StockAdjustment_Negative(t *testing.T) {
 
 	// Qty Negatif: Inventory Posting Kredit (H) tanpa CC, Stock Adj Debit (S) dengan CC 71099
 	it1 := req.Items[0]
-	if it1.GLAccount != "114009" || it1.DebitCredit != "H" || it1.CostCenter != "" {
-		t.Errorf("Baris 1 salah (Inventory harus 114009/H tanpa CC): %+v", it1)
+	if it1.GLAccount != "114241" || it1.DebitCredit != "H" || it1.CostCenter != "" {
+		t.Errorf("Baris 1 salah (Inventory harus 114241/H tanpa CC): %+v", it1)
 	}
 
 	it2 := req.Items[1]
-	if it2.GLAccount != "512031" || it2.DebitCredit != "S" || it2.CostCenter != "71099" {
-		t.Errorf("Baris 2 salah (Stock Adj harus 512031/S CC 71099): %+v", it2)
+	if it2.GLAccount != "524001" || it2.DebitCredit != "S" || it2.CostCenter != "71099" {
+		t.Errorf("Baris 2 salah (Stock Adj harus 524001/S CC 71099): %+v", it2)
 	}
 	if it1.Amount != 450000 || it2.Amount != 450000 {
 		t.Errorf("Amounts wrong: it1=%f, it2=%f", it1.Amount, it2.Amount)
@@ -876,7 +878,7 @@ func TestDetermineJournalEntry_StockAdjustment_Negative(t *testing.T) {
 
 func TestDetermineJournalEntry_AllValuationClasses_Invariant(t *testing.T) {
 	svc := &FinanceService{}
-	valClasses := []string{"S001", "S002", "S003", "S004", "S006", "S009", "S011"}
+	valClasses := []string{"S001", "S002", "S003", "S004", "S006", "S007", "S008", "S011"}
 
 	for _, vc := range valClasses {
 		// Test Goods Issue

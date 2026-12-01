@@ -166,7 +166,7 @@ func NormalizeTalentaTable(table [][]string, today time.Time) ([][]string, bool)
 			docDate := talentaDate(get(r, "reimbursementeffectivedate", "effectivedate", "date"))
 			notes := firstNonEmpty(get(r, "reimbursementnotes", "notes"), policy)
 			benefit1 := get(r, "reimbursementbenefitname1", "benefitname1")
-			assignmentRef := firstNonEmpty(benefit1, policy)
+			assignmentRef := benefit1
 			var lines [][2]string
 			sum := 0.0
 			for n := 1; n <= 7; n++ {
@@ -177,14 +177,17 @@ func NormalizeTalentaTable(table [][]string, today time.Time) ([][]string, bool)
 				}
 				sum += amt
 				bName := get(r, "benefitname"+s, "reimbursementbenefitname"+s)
-				lines = append(lines, [2]string{fmtAmount(amt), firstNonEmpty(get(r, "description"+s, "reimbursementdescription"+s), bName, notes)})
+				lines = append(lines, [2]string{fmtAmount(amt), firstNonEmpty(get(r, "description"+s, "reimbursementdescription"+s), notes, bName)})
 			}
 			gross := talentaAmount(get(r, "totalreimbursementpaidamount", "totalpaidamount"))
 			if gross <= 0 {
 				gross = sum
 			}
+			// Gambar 2: InvoiceGrossAmount dan SupplierInvoiceItemAmount memakai Total Reimbursement Paid Amount per transaksi (tanpa SUM per Employee).
 			if len(lines) == 0 && gross > 0 {
 				lines = append(lines, [2]string{fmtAmount(gross), notes})
+			} else if len(lines) == 1 && gross > 0 && round2(sum) != round2(gross) {
+				lines[0][0] = fmtAmount(gross)
 			}
 			for _, l := range lines {
 				out = append(out, line(ref, docDate, fmtAmount(gross), ref, policy, l[0], l[1], assignmentRef, "REIMBURSEMENT", empID, empName, vendor))
