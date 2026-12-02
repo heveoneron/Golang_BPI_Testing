@@ -94,7 +94,7 @@ body {
 
 /* Scroll di dalam tabel, bukan scroll browser. ui-kit.js memberi kelas .ux-scroll pada pembungkus
    tabel di halaman dan menghitung max-height dari sisa tinggi layar; header kolom tetap terlihat. */
-.ux-scroll { overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent; }
+.ux-scroll { overflow: auto; scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent; }
 .ux-scroll > table > thead > tr > th,
 .ux-scroll > table > thead > tr > td { position: sticky; top: 0; z-index: 2; background-color: var(--surface-2); border-bottom: 0; box-shadow: inset 0 -1px 0 var(--line); }
 .ux-scroll.ux-scrolled > table > thead > tr > th { box-shadow: inset 0 -1px 0 var(--line), 0 6px 8px -6px rgba(15, 23, 42, .2); }
