@@ -9,7 +9,6 @@ import (
 	"time"
 
 	"golang-bpi-testing/internal/model"
-	"strconv"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -165,6 +164,12 @@ const staleProcessingMessage = "Status pengiriman tidak pasti: worker berhenti s
 // TIDAK dikirim ulang otomatis (SAP mungkin sudah membuat dokumennya); statusnya diubah ke error_data agar
 // dicek manual dari Panel.
 func (r *PostgresRepository) FetchAndLockPendingDocuments(ctx context.Context, limit int) ([]model.Document, error) {
+	return r.FetchAndLockPendingDocumentsFiltered(ctx, limit, nil, nil)
+}
+
+// FetchAndLockPendingDocumentsFiltered sama dengan FetchAndLockPendingDocuments tetapi dibatasi tipe dokumen:
+// onlyTypes (nil = semua) dan excludeTypes (nil = tidak ada) — dipakai scheduler per modul.
+func (r *PostgresRepository) FetchAndLockPendingDocumentsFiltered(ctx context.Context, limit int, onlyTypes, excludeTypes []string) ([]model.Document, error) {
 	if _, err := r.Pool.Exec(ctx, `
 		UPDATE documents SET status = 'error_data', is_processing = FALSE, error_message = $1, updated_at = NOW()
 		WHERE status = 'processing' AND is_sent = FALSE AND last_attempt_at < NOW() - INTERVAL '10 minutes'`,
@@ -181,13 +186,15 @@ func (r *PostgresRepository) FetchAndLockPendingDocuments(ctx context.Context, l
 			       OR (status = 'error_conn' AND retry_count < 5)
 			       -- 'skipped' (mapping/endpoint nonaktif) dicoba lagi setelah 10 menit.
 			       OR (status = 'skipped' AND last_attempt_at < NOW() - INTERVAL '10 minutes'))
+			  AND ($2::text[] IS NULL OR UPPER(doc_type) = ANY($2::text[]))
+			  AND ($3::text[] IS NULL OR NOT (UPPER(doc_type) = ANY($3::text[])))
 			ORDER BY created_at ASC
 			FOR UPDATE SKIP LOCKED
 			LIMIT $1
 		)
 		RETURNING id, doc_type, document_no, flow_type, group_id, raw_payload, sap_payload, status, retry_count
 	`
-	rows, err := r.Pool.Query(ctx, query, limit)
+	rows, err := r.Pool.Query(ctx, query, limit, onlyTypes, excludeTypes)
 	if err != nil {
 		return nil, err
 	}
@@ -759,100 +766,6 @@ func (r *PostgresRepository) GetTableAPIMapping(ctx context.Context, sourceTable
 }
 
 // 10. Exchange Rate Operations
-func (r *PostgresRepository) SaveExchangeRates(ctx context.Context, payload *model.MaximoExchangeRatePayload, rawJSON []byte) (int, error) {
-	if r.Pool == nil {
-		return 0, fmt.Errorf("postgres pool not available")
-	}
-
-	saved := 0
-	for _, rate := range payload.Rates {
-		ratePerUnitFloat, _ := strconv.ParseFloat(rate.RatePerUnit, 64)
-		if ratePerUnitFloat == 0 && rate.Unit > 0 {
-			ratePerUnitFloat = rate.Rate / float64(rate.Unit)
-		}
-
-		var validFrom interface{} = nil
-		if payload.Period.ValidFrom != "" {
-			validFrom = payload.Period.ValidFrom
-		}
-		var validTo interface{} = nil
-		if payload.Period.ValidTo != "" {
-			validTo = payload.Period.ValidTo
-		}
-
-		_, err := r.Pool.Exec(ctx, `
-			INSERT INTO exchange_rates (
-				event, source, kmk_number, valid_from, valid_to, document_url,
-				currency_code, currency_name, rate, unit, rate_per_unit, change, raw_payload, created_at
-			) VALUES (
-				$1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, NOW()
-			)
-		`,
-			payload.Event,
-			payload.Source,
-			payload.Period.KMKNumber,
-			validFrom,
-			validTo,
-			payload.Period.DocumentURL,
-			rate.CurrencyCode,
-			rate.CurrencyName,
-			rate.Rate,
-			rate.Unit,
-			ratePerUnitFloat,
-			rate.Change,
-			rawJSON,
-		)
-		if err != nil {
-			return saved, fmt.Errorf("failed inserting exchange rate %s: %w", rate.CurrencyCode, err)
-		}
-		saved++
-	}
-
-	// Insert audit trail log ke integration_logs
-	meta := fmt.Sprintf(`{"kmk_number":"%s","rates_count":%d,"source":"%s"}`, payload.Period.KMKNumber, len(payload.Rates), payload.Source)
-	_ = r.InsertIntegrationLog(ctx, uuid.New().String(), "MAXIMO", "POSTGRESQL", "EXCHANGE_RATE", payload.Period.KMKNumber, "SUCCESS", "", meta)
-
-	return saved, nil
-}
-
-func (r *PostgresRepository) GetExchangeRates(ctx context.Context, limit int) ([]model.ExchangeRateRecord, error) {
-	if r.Pool == nil {
-		return nil, fmt.Errorf("postgres pool not available")
-	}
-	if limit <= 0 {
-		limit = 100
-	}
-
-	rows, err := r.Pool.Query(ctx, `
-		SELECT id, COALESCE(event, ''), COALESCE(source, ''), COALESCE(kmk_number, ''),
-		       COALESCE(TO_CHAR(valid_from, 'YYYY-MM-DD'), ''),
-		       COALESCE(TO_CHAR(valid_to, 'YYYY-MM-DD'), ''),
-		       COALESCE(document_url, ''), currency_code, COALESCE(currency_name, ''),
-		       rate, COALESCE(unit, 1), COALESCE(rate_per_unit, 0), change, created_at
-		FROM exchange_rates
-		ORDER BY id DESC
-		LIMIT $1
-	`, limit)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-
-	var records []model.ExchangeRateRecord
-	for rows.Next() {
-		var rec model.ExchangeRateRecord
-		if err := rows.Scan(
-			&rec.ID, &rec.Event, &rec.Source, &rec.KMKNumber,
-			&rec.ValidFrom, &rec.ValidTo, &rec.DocumentURL,
-			&rec.CurrencyCode, &rec.CurrencyName, &rec.Rate,
-			&rec.Unit, &rec.RatePerUnit, &rec.Change, &rec.CreatedAt,
-		); err == nil {
-			records = append(records, rec)
-		}
-	}
-	return records, nil
-}
-
 // 11. UOM Mapping Operations
 func (r *PostgresRepository) GetUOMMappings(ctx context.Context) ([]model.UOMMapping, error) {
 	if r.Pool == nil {

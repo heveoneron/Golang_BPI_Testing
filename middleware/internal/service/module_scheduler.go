@@ -1,0 +1,426 @@
+package service
+
+import (
+	"context"
+	"fmt"
+	"log"
+	"os"
+	"strconv"
+	"strings"
+	"sync"
+	"time"
+
+	"golang-bpi-testing/internal/model"
+	"golang-bpi-testing/internal/repository"
+)
+
+// ===================== Scheduler per modul integrasi =====================
+//
+// Menggantikan worker env lama (FIN_PULL_*, FIN_INV_*, FIN_MAXIMO_EXPORT_ENABLED, push worker 1 menit).
+// Env lama hanya dipakai sebagai nilai awal saat baris modul pertama kali dibuat; setelah itu diatur dari Panel.
+// Penarikan staging Maximo (Auto Get Data from Maximo) tetap diatur di bagian atas halaman Scheduler.
+
+const (
+	ModeAuto   = "AUTO"
+	ModeManual = "MANUAL"
+)
+
+// ModuleDef mendefinisikan satu modul integrasi yang bisa dijadwalkan.
+type ModuleDef struct {
+	Code            string   `json:"-"` // kode tampil lewat ModuleSchedule.Code
+	Name            string   `json:"name"`
+	RICEF           string   `json:"ricef,omitempty"`
+	Direction       string   `json:"direction"`
+	Description     string   `json:"description"`
+	Group           string   `json:"group"`               // push / pull / export
+	DocTypes        []string `json:"doc_types,omitempty"` // modul push: tipe dokumen di tabel documents
+	DefaultMode     string   `json:"-"`
+	DefaultInterval int      `json:"-"`
+}
+
+// ModuleStatus adalah definisi + pengaturan + status untuk ditampilkan di Panel.
+type ModuleStatus struct {
+	ModuleDef
+	repository.ModuleSchedule
+	Running   bool       `json:"running"`
+	NextRunAt *time.Time `json:"next_run_at,omitempty"`
+	Pending   int        `json:"pending,omitempty"` // modul push: jumlah dokumen menunggu kirim
+}
+
+func envBool(key string, def bool) bool {
+	v := strings.TrimSpace(os.Getenv(key))
+	if v == "" {
+		return def
+	}
+	return strings.EqualFold(v, "true") || v == "1" || strings.EqualFold(v, "on") || strings.EqualFold(v, "yes")
+}
+
+func envInt(key string, def int) int {
+	if v, err := strconv.Atoi(os.Getenv(key)); err == nil && v > 0 {
+		return v
+	}
+	return def
+}
+
+func modeOf(auto bool) string {
+	if auto {
+		return ModeAuto
+	}
+	return ModeManual
+}
+
+// ModuleDefs mengembalikan daftar modul (urutan tampilan). Nilai default diambil dari env lama.
+func ModuleDefs() []ModuleDef {
+	finPull := modeOf(envBool("FIN_PULL_ENABLED", true))
+	finPullEvery := envInt("FIN_PULL_INTERVAL_MINUTES", 60)
+	return []ModuleDef{
+		// Middleware -> SAP (kirim antrean dokumen)
+		{Code: "PUSH_PO", Name: "Purchase Order", Direction: "Maximo → SAP", Group: "push",
+			Description: "Kirim PO & perubahan PO ke SAP", DocTypes: []string{"PO", "AXMXPO", "PR", "PO_CHANGE", "PO_CHANGE_SEQUENTIAL"},
+			DefaultMode: ModeAuto, DefaultInterval: 1},
+		{Code: "PUSH_GRN", Name: "Goods Receipt", Direction: "Maximo → SAP", Group: "push",
+			Description: "Kirim GRN / service receipt / pembatalan GR ke SAP",
+			DocTypes:    []string{"GRN", "AXRECEIPT", "MATRECTRANS", "RECEIPT", "AXSERVICERECEIPT", "SERVICERECEIPT"},
+			DefaultMode: ModeAuto, DefaultInterval: 1},
+		{Code: "PUSH_PRODUCT", Name: "Product / Item", Direction: "Maximo → SAP", Group: "push",
+			Description: "Kirim master material ke SAP", DocTypes: []string{"PRODUCT", "ITEM", "AXITEM"},
+			DefaultMode: ModeAuto, DefaultInterval: 1},
+		{Code: "PUSH_BP", Name: "Business Partner", Direction: "Maximo → SAP", Group: "push",
+			Description: "Kirim vendor (BP) ke SAP", DocTypes: []string{"BP", "AXVENDOR", "VENDOR", "COMPANIES"},
+			DefaultMode: ModeAuto, DefaultInterval: 1},
+		{Code: "PUSH_BUDGET", Name: "Budget", RICEF: "RICEF 1", Direction: "Maximo → SAP", Group: "push",
+			Description: "Kirim penambahan/transfer budget ke SAP", DocTypes: []string{"BUDGET", "AXMXBUDGET"},
+			DefaultMode: ModeAuto, DefaultInterval: 1},
+		{Code: "PUSH_JOURNAL", Name: "Jurnal Inventory", RICEF: "RICEF 2", Direction: "Maximo → SAP", Group: "push",
+			Description: "Kirim jurnal goods issue & stock adjustment ke SAP", DocTypes: []string{"JOURNAL_GI", "JOURNAL_ADJ"},
+			DefaultMode: ModeAuto, DefaultInterval: 1},
+		{Code: "PUSH_KMK", Name: "Kurs KMK", RICEF: "RICEF 6", Direction: "Middleware → SAP", Group: "push",
+			Description: "Kirim kurs KMK (bulk $batch) ke SAP", DocTypes: []string{"EXCHANGE_RATE"},
+			DefaultMode: ModeAuto, DefaultInterval: 1},
+		{Code: "PUSH_REIMBURSEMENT", Name: "Reimbursement", RICEF: "RICEF 7", Direction: "Middleware → SAP", Group: "push",
+			Description: "Kirim supplier invoice reimbursement ke SAP", DocTypes: []string{"SUPPLIER_INVOICE"},
+			DefaultMode: ModeAuto, DefaultInterval: 1},
+		{Code: "PUSH_ASSET_ACQ", Name: "Perolehan Aset", RICEF: "RICEF 8", Direction: "Middleware → SAP", Group: "push",
+			Description: "Kirim perolehan aset (setelah approve) ke SAP", DocTypes: []string{"ASSET_ACQ"},
+			DefaultMode: ModeAuto, DefaultInterval: 1},
+
+		// Maximo -> Middleware (baca staging lalu antre)
+		{Code: "INVENTORY_JOURNAL", Name: "Baca GI & Stock Adj Maximo", RICEF: "RICEF 2", Direction: "Maximo → Middleware", Group: "pull",
+			Description: "Baca staging [axinvissue]/[axinvtrans] lalu antre jurnal (dikirim oleh modul Jurnal Inventory)",
+			DefaultMode: modeOf(envBool("FIN_INV_PULL_ENABLED", false)), DefaultInterval: envInt("FIN_INV_PULL_INTERVAL_MINUTES", 15)},
+
+		// SAP -> Middleware
+		{Code: "GL_PULL", Name: "Tarik G/L Line Item", RICEF: "RICEF 3/4", Direction: "SAP → Middleware", Group: "pull",
+			Description: "Tarik GLAccountLineItem untuk tipe dokumen aktif di Master Tipe Dokumen G/L",
+			DefaultMode: finPull, DefaultInterval: finPullEvery},
+		{Code: "PAYMENT_PULL", Name: "Tarik Payment Proposal", RICEF: "RICEF 5", Direction: "SAP → Middleware", Group: "pull",
+			Description: "Tarik payment proposal dari SAP", DefaultMode: finPull, DefaultInterval: finPullEvery},
+		{Code: "ASSET_PULL", Name: "Tarik Fixed Asset", RICEF: "RICEF 9", Direction: "SAP → Middleware", Group: "pull",
+			Description: "Tarik master aset tetap dari SAP", DefaultMode: finPull, DefaultInterval: finPullEvery},
+
+		// Middleware -> Maximo
+		{Code: "MAXIMO_EXPORT", Name: "Kirim G/L ke Maximo", RICEF: "RICEF 3/4", Direction: "Middleware → Maximo", Group: "export",
+			Description: "Tulis G/L line item (tipe dokumen yang dicentang Ke Maximo) ke mxinvoice Maximo",
+			DefaultMode: modeOf(envBool("FIN_MAXIMO_EXPORT_ENABLED", false)), DefaultInterval: finPullEvery},
+	}
+}
+
+// ModuleScheduler menjalankan modul AUTO sesuai interval dan modul apa pun saat dipicu manual.
+type ModuleScheduler struct {
+	Repo *repository.PostgresRepository
+	Sync *SyncService
+	Fin  *FinanceService
+
+	defs    []ModuleDef
+	byCode  map[string]ModuleDef
+	mu      sync.Mutex
+	running map[string]bool
+	started time.Time
+}
+
+func NewModuleScheduler(repo *repository.PostgresRepository, syncSvc *SyncService, fin *FinanceService) *ModuleScheduler {
+	defs := ModuleDefs()
+	by := map[string]ModuleDef{}
+	for _, d := range defs {
+		by[d.Code] = d
+	}
+	return &ModuleScheduler{Repo: repo, Sync: syncSvc, Fin: fin, defs: defs, byCode: by, running: map[string]bool{}, started: time.Now()}
+}
+
+// Migrate membuat tabel & baris default modul.
+func (s *ModuleScheduler) Migrate(ctx context.Context) error {
+	var defaults []repository.ModuleSchedule
+	for _, d := range s.defs {
+		defaults = append(defaults, repository.ModuleSchedule{Code: d.Code, Mode: d.DefaultMode, IntervalMinutes: d.DefaultInterval})
+	}
+	return s.Repo.EnsureModuleSchedules(ctx, defaults)
+}
+
+// pushModuleTypes mengembalikan seluruh tipe dokumen yang dimiliki modul push (huruf besar).
+func (s *ModuleScheduler) pushModuleTypes() []string {
+	var out []string
+	for _, d := range s.defs {
+		for _, t := range d.DocTypes {
+			out = append(out, strings.ToUpper(t))
+		}
+	}
+	return out
+}
+
+func (s *ModuleScheduler) tryLock(code string) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.running[code] {
+		return false
+	}
+	s.running[code] = true
+	return true
+}
+
+func (s *ModuleScheduler) unlock(code string) {
+	s.mu.Lock()
+	delete(s.running, code)
+	s.mu.Unlock()
+}
+
+func (s *ModuleScheduler) isRunning(code string) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.running[code]
+}
+
+// nextRun: AUTO = terakhir jalan (atau waktu Engine start) + interval.
+func (s *ModuleScheduler) nextRun(m repository.ModuleSchedule) *time.Time {
+	if m.Mode != ModeAuto {
+		return nil
+	}
+	base := s.started
+	if m.LastRunAt != nil && m.LastRunAt.After(base) {
+		base = *m.LastRunAt
+	}
+	t := base.Add(time.Duration(m.IntervalMinutes) * time.Minute)
+	return &t
+}
+
+// List mengembalikan status semua modul untuk Panel.
+func (s *ModuleScheduler) List(ctx context.Context) ([]ModuleStatus, error) {
+	settings, err := s.Repo.ListModuleSchedules(ctx)
+	if err != nil {
+		return nil, err
+	}
+	pending := map[string]int{}
+	if s.Repo.Pool != nil {
+		rows, err := s.Repo.Pool.Query(ctx, `
+			SELECT UPPER(doc_type), COUNT(*) FROM documents
+			WHERE is_sent = FALSE AND (status = 'pending' OR (status = 'error_conn' AND retry_count < 5) OR status = 'skipped')
+			GROUP BY 1`)
+		if err == nil {
+			for rows.Next() {
+				var t string
+				var n int
+				if rows.Scan(&t, &n) == nil {
+					pending[t] = n
+				}
+			}
+			rows.Close()
+		}
+	}
+	out := make([]ModuleStatus, 0, len(s.defs))
+	for _, d := range s.defs {
+		m, ok := settings[d.Code]
+		if !ok {
+			m = repository.ModuleSchedule{Code: d.Code, Mode: d.DefaultMode, IntervalMinutes: d.DefaultInterval}
+		}
+		st := ModuleStatus{ModuleDef: d, ModuleSchedule: m, Running: s.isRunning(d.Code), NextRunAt: s.nextRun(m)}
+		for _, t := range d.DocTypes {
+			st.Pending += pending[strings.ToUpper(t)]
+		}
+		out = append(out, st)
+	}
+	return out, nil
+}
+
+// ModuleName mengembalikan nama tampilan modul (atau kodenya bila tidak dikenal).
+func (s *ModuleScheduler) ModuleName(code string) string {
+	if d, ok := s.byCode[strings.ToUpper(strings.TrimSpace(code))]; ok {
+		return d.Name
+	}
+	return code
+}
+
+// Update mengubah mode/interval satu modul.
+func (s *ModuleScheduler) Update(ctx context.Context, code, mode string, interval int, by string) (repository.ModuleSchedule, error) {
+	code = strings.ToUpper(strings.TrimSpace(code))
+	if _, ok := s.byCode[code]; !ok {
+		return repository.ModuleSchedule{}, repository.ErrNotFound
+	}
+	mode = strings.ToUpper(strings.TrimSpace(mode))
+	var errs []string
+	if mode != ModeAuto && mode != ModeManual {
+		errs = append(errs, "mode wajib AUTO (otomatis) atau MANUAL")
+	}
+	if interval < 1 || interval > 10080 {
+		errs = append(errs, "interval wajib 1 - 10080 menit (maks. 7 hari)")
+	}
+	if len(errs) > 0 {
+		return repository.ModuleSchedule{}, &ValidationError{Messages: errs}
+	}
+	return s.Repo.UpdateModuleSchedule(ctx, code, mode, interval, by)
+}
+
+// RunNow menjalankan satu modul sekarang (dipicu dari Panel), terlepas dari mode-nya.
+func (s *ModuleScheduler) RunNow(ctx context.Context, code, by string) (string, error) {
+	code = strings.ToUpper(strings.TrimSpace(code))
+	def, ok := s.byCode[code]
+	if !ok {
+		return "", repository.ErrNotFound
+	}
+	if !s.tryLock(code) {
+		return "", &ValidationError{Messages: []string{fmt.Sprintf("modul %s sedang berjalan, tunggu sampai selesai", def.Name)}}
+	}
+	defer s.unlock(code)
+	trigger := "MANUAL"
+	if by != "" {
+		log.Printf("[SCHEDULER] Modul %s dijalankan manual oleh %s", code, by)
+	}
+	return s.execute(ctx, def, trigger)
+}
+
+// execute menjalankan modul dan mencatat hasilnya. Pemanggil wajib sudah memegang lock modul.
+func (s *ModuleScheduler) execute(ctx context.Context, def ModuleDef, trigger string) (string, error) {
+	start := time.Now()
+	msg, err := s.run(ctx, def)
+	status := "OK"
+	if err != nil {
+		status = "ERROR"
+		msg = err.Error()
+	}
+	if recErr := s.Repo.RecordModuleRun(context.Background(), def.Code, start, trigger, status, msg); recErr != nil {
+		log.Printf("[WARN] [SCHEDULER] Simpan status modul %s gagal: %v", def.Code, recErr)
+	}
+	if err != nil {
+		log.Printf("[SCHEDULER] Modul %s (%s) gagal: %v", def.Code, trigger, err)
+	} else if msg != "" && !strings.HasPrefix(msg, "0 ") {
+		log.Printf("[SCHEDULER] Modul %s (%s): %s", def.Code, trigger, msg)
+	}
+	return msg, err
+}
+
+func upperAll(in []string) []string {
+	out := make([]string, len(in))
+	for i, v := range in {
+		out[i] = strings.ToUpper(strings.TrimSpace(v))
+	}
+	return out
+}
+
+func syncMsg(r model.SyncResult) (string, error) {
+	if r.Error != "" {
+		return "", fmt.Errorf("%s", r.Error)
+	}
+	return fmt.Sprintf("%d record disimpan (%d diambil, %d halaman)", r.Upserted, r.Fetched, r.Pages), nil
+}
+
+func (s *ModuleScheduler) run(ctx context.Context, def ModuleDef) (string, error) {
+	if def.Group == "push" {
+		if s.Sync == nil {
+			return "", fmt.Errorf("service push belum siap")
+		}
+		total := 0
+		for round := 0; round < 10; round++ { // maks. 200 dokumen per eksekusi
+			n := s.Sync.PushDocumentsToSAPFiltered(ctx, upperAll(def.DocTypes), nil)
+			total += n
+			if n == 0 || ctx.Err() != nil {
+				break
+			}
+		}
+		return fmt.Sprintf("%d dokumen terkirim ke SAP", total), nil
+	}
+	if s.Fin == nil {
+		return "", fmt.Errorf("service finance belum siap")
+	}
+	switch def.Code {
+	case "GL_PULL":
+		return syncMsg(s.Fin.SyncGLLineItems(ctx, GLSyncOptions{}))
+	case "PAYMENT_PULL":
+		return syncMsg(s.Fin.SyncPaymentProposals(ctx, ""))
+	case "ASSET_PULL":
+		return syncMsg(s.Fin.SyncFixedAssets(ctx, ""))
+	case "MAXIMO_EXPORT":
+		res, err := s.Fin.ExportToMaximo(ctx, MaximoExportOptions{Limit: 100})
+		if err != nil {
+			return "", err
+		}
+		msg := fmt.Sprintf("%d sukses, %d gagal ditulis ke Maximo", res.Exported, res.Failed)
+		if res.Failed > 0 && len(res.Errors) > 0 {
+			return "", fmt.Errorf("%s: %s", msg, strings.Join(res.Errors, "; "))
+		}
+		return msg, nil
+	case "INVENTORY_JOURNAL":
+		if s.Fin.InventoryReader == nil {
+			return "", fmt.Errorf("SQL Server Maximo tidak tersedia (SQL_CONN_STRING kosong / mock)")
+		}
+		lookback := envInt("FIN_INV_LOOKBACK_DAYS", 7)
+		res := s.Fin.SyncInventoryJournals(ctx, s.Fin.InventoryReader, time.Now().AddDate(0, 0, -lookback), 500)
+		msg := fmt.Sprintf("%d dibaca, %d diantre, %d dilewati, %d gagal", res.Fetched, res.Queued, res.Skipped, res.Failed)
+		if res.Failed > 0 && len(res.Errors) > 0 {
+			return "", fmt.Errorf("%s: %s", msg, strings.Join(res.Errors, "; "))
+		}
+		return msg, nil
+	}
+	return "", fmt.Errorf("modul %s belum punya eksekutor", def.Code)
+}
+
+// Start menjalankan loop scheduler (cek tiap menit) sampai ctx selesai.
+// Dokumen yang tipenya tidak dimiliki modul mana pun tetap dikirim otomatis tiap menit seperti sebelumnya.
+func (s *ModuleScheduler) Start(ctx context.Context, wg *sync.WaitGroup) {
+	defer wg.Done()
+	log.Printf("[WORKER] Scheduler per modul aktif (%d modul, cek tiap 1 menit). Atur mode di Panel > Scheduler.", len(s.defs))
+	ticker := time.NewTicker(time.Minute)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+			s.tick(ctx)
+		}
+	}
+}
+
+func (s *ModuleScheduler) tick(ctx context.Context) {
+	if s.Repo == nil || s.Repo.Pool == nil {
+		return
+	}
+	settings, err := s.Repo.ListModuleSchedules(ctx)
+	if err != nil {
+		log.Printf("[WARN] [SCHEDULER] Baca pengaturan modul gagal: %v", err)
+		return
+	}
+	now := time.Now()
+	for _, d := range s.defs {
+		m, ok := settings[d.Code]
+		if !ok || m.Mode != ModeAuto {
+			continue
+		}
+		if next := s.nextRun(m); next == nil || now.Before(next.Add(-5*time.Second)) {
+			continue
+		}
+		if !s.tryLock(d.Code) {
+			continue
+		}
+		go func(def ModuleDef) {
+			defer s.unlock(def.Code)
+			_, _ = s.execute(ctx, def, "AUTO")
+		}(d)
+	}
+	// Tipe dokumen di luar modul (mis. tipe baru) tetap dikirim otomatis.
+	if s.Sync != nil && s.tryLock("_OTHER_PUSH") {
+		go func() {
+			defer s.unlock("_OTHER_PUSH")
+			if n := s.Sync.PushDocumentsToSAPFiltered(ctx, nil, s.pushModuleTypes()); n > 0 {
+				log.Printf("[SCHEDULER] %d dokumen (tipe di luar modul) terkirim ke SAP.", n)
+			}
+		}()
+	}
+}

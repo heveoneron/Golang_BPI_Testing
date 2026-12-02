@@ -131,26 +131,34 @@ func main() {
 	}
 
 	// 5. Jalankan Background Worker (Pull Maximo, Push SAP, Finance Pull SAP)
+	// Push ke SAP, tarik finance dari SAP, jurnal inventory & tulis ke Maximo diatur per modul
+	// (mode AUTO/MANUAL + interval) dari Panel > Scheduler; env lama hanya jadi nilai awal.
+	modSched := service.NewModuleScheduler(pgRepo, syncSvc, finSvc)
+	if err := modSched.Migrate(ctx); err != nil {
+		log.Printf("[WARN] Migrasi scheduler per modul gagal: %v", err)
+	}
 	var wg sync.WaitGroup
-	wg.Add(4)
+	wg.Add(2)
 	go startPullWorker(ctx, syncSvc, pgRepo, &wg)
-	go startPushWorker(ctx, syncSvc, &wg)
-	go startFinancePullWorker(ctx, finSvc, pgRepo, &wg)
-	go startInventoryJournalWorker(ctx, finSvc, &wg)
+	go modSched.Start(ctx, &wg)
 
 	// 6. Jalankan HTTP API Server
 	webCtrl := controller.NewWebController(pgRepo, syncSvc)
 	if !strings.EqualFold(os.Getenv("FIN_EXRATE_AUTO_PUSH"), "false") {
-		webCtrl.OnExchangeRatesSaved = func(reqCtx context.Context, kmk string) {
-			if res, err := finSvc.QueueExchangeRates(reqCtx, kmk); err != nil {
-				log.Printf("[WARN] Antre kurs KMK %s ke SAP gagal: %v", kmk, err)
+		webCtrl.OnExchangeRatesSaved = func(reqCtx context.Context, headerID int64) (*service.ExchangeRateQueueResult, error) {
+			res, err := finSvc.QueueExchangeRateReceipt(reqCtx, headerID)
+			if err != nil {
+				log.Printf("[WARN] Antre kiriman kurs #%d ke SAP gagal: %v", headerID, err)
 			} else {
-				log.Printf("[INFO] Kurs KMK %s diantre ke SAP: %d baru, %d sudah terkirim", kmk, len(res.Queued), len(res.Skipped))
+				log.Printf("[INFO] Kiriman kurs #%d diantre ke SAP: %v (dilewati: %v)", headerID, res.Queued, res.SkippedCurrencies)
 			}
+			return res, err
 		}
 	}
 	router := routes.SetupRouter(webCtrl)
-	routes.RegisterFinanceRoutes(router, controller.NewFinanceController(finSvc))
+	finCtrl := controller.NewFinanceController(finSvc)
+	finCtrl.Scheduler = modSched
+	routes.RegisterFinanceRoutes(router, finCtrl)
 
 	appPort := os.Getenv("APP_PORT")
 	if appPort == "" {
@@ -254,89 +262,5 @@ func startPullWorker(ctx context.Context, svc *service.SyncService, pgRepo *repo
 	}
 }
 
-// Background Worker 4: RICEF 2 — baca GI & Stock Adj dari Maximo lalu antre Journal Entry SOAP ke SAP.
-func startInventoryJournalWorker(ctx context.Context, svc *service.FinanceService, wg *sync.WaitGroup) {
-	defer wg.Done()
-	if !strings.EqualFold(os.Getenv("FIN_INV_PULL_ENABLED"), "true") || svc.InventoryReader == nil {
-		log.Println("[WORKER] Inventory Journal Worker NONAKTIF (FIN_INV_PULL_ENABLED!=true atau SQL Server tidak tersedia).")
-		return
-	}
-	intervalMin, lookback := 15, 7
-	if v, err := strconv.Atoi(os.Getenv("FIN_INV_PULL_INTERVAL_MINUTES")); err == nil && v > 0 {
-		intervalMin = v
-	}
-	if v, err := strconv.Atoi(os.Getenv("FIN_INV_LOOKBACK_DAYS")); err == nil && v > 0 {
-		lookback = v
-	}
-	log.Printf("[WORKER] Inventory Journal Worker aktif (Interval: %d Menit, Lookback: %d hari)...", intervalMin, lookback)
-	ticker := time.NewTicker(time.Duration(intervalMin) * time.Minute)
-	defer ticker.Stop()
-	for {
-		select {
-		case <-ctx.Done():
-			return
-		case <-ticker.C:
-			res := svc.SyncInventoryJournals(ctx, svc.InventoryReader, time.Now().AddDate(0, 0, -lookback), 500)
-			if res.Queued+res.Failed > 0 || len(res.Errors) > 0 {
-				log.Printf("[WORKER-INVENTORY] fetched=%d queued=%d skipped=%d failed=%d errors=%v", res.Fetched, res.Queued, res.Skipped, res.Failed, res.Errors)
-			}
-		}
-	}
-}
 
-// Background Worker 3: Tarik data finance dari SAP (RICEF 3/4 GL, 5 Payment Proposal, 9 Fixed Asset)
-func startFinancePullWorker(ctx context.Context, svc *service.FinanceService, pgRepo *repository.PostgresRepository, wg *sync.WaitGroup) {
-	defer wg.Done()
-	if strings.EqualFold(os.Getenv("FIN_PULL_ENABLED"), "false") {
-		log.Println("[WORKER] Finance Pull Worker NONAKTIF (FIN_PULL_ENABLED=false).")
-		return
-	}
-	intervalMin := 60
-	if v, err := strconv.Atoi(os.Getenv("FIN_PULL_INTERVAL_MINUTES")); err == nil && v > 0 {
-		intervalMin = v
-	}
-	log.Printf("[WORKER] Finance Pull Worker aktif (Interval: %d Menit)...", intervalMin)
-	ticker := time.NewTicker(time.Duration(intervalMin) * time.Minute)
-	defer ticker.Stop()
 
-	for {
-		select {
-		case <-ctx.Done():
-			return
-		case <-ticker.C:
-			if pgRepo.Pool == nil {
-				continue
-			}
-			svc.SyncAll(ctx)
-			// SAP -> Maximo (dari GL line item yang baru ditarik SyncAll): hanya bila diaktifkan eksplisit
-			// karena menulis ke database Maximo.
-			if strings.EqualFold(os.Getenv("FIN_MAXIMO_EXPORT_ENABLED"), "true") {
-				if res, err := svc.ExportToMaximo(ctx, service.MaximoExportOptions{Limit: 100}); err != nil {
-					log.Printf("[WORKER-FINANCE] Tulis ke Maximo gagal: %v", err)
-				} else if res.Exported+res.Failed > 0 {
-					log.Printf("[WORKER-FINANCE] Tulis ke Maximo: %d sukses, %d gagal", res.Exported, res.Failed)
-				}
-			}
-		}
-	}
-}
-
-// Background Worker 2: Push Core Documents ke SAP Grow
-func startPushWorker(ctx context.Context, svc *service.SyncService, wg *sync.WaitGroup) {
-	defer wg.Done()
-	log.Println("[WORKER] Push Worker aktif (Interval 1 Menit)...")
-	ticker := time.NewTicker(1 * time.Minute)
-	defer ticker.Stop()
-
-	for {
-		select {
-		case <-ctx.Done():
-			return
-		case <-ticker.C:
-			pushed := svc.PushDocumentsToSAP(ctx)
-			if pushed > 0 {
-				log.Printf("[WORKER-PUSH] Berhasil mengirimkan %d dokumen ke SAP Grow.", pushed)
-			}
-		}
-	}
-}

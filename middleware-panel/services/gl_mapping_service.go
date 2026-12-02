@@ -42,5 +42,9 @@ func (s *glMappingService) SaveMapping(req models.MaterialGLMapping) error {
 }
 
 func (s *glMappingService) DeleteMapping(id uint) error {
+	// Master yang sudah dipakai dokumen/transaksi tidak boleh dihapus.
+	if err := CheckMaterialGLUsage(id); err != nil {
+		return err
+	}
 	return s.repo.Delete(id)
 }

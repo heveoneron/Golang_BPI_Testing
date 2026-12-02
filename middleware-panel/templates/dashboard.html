@@ -1342,7 +1342,7 @@
                         </div>
 
                         <div style="flex: 1 1 auto; min-width: 140px; max-width: 190px;">
-                            <select name="status" id="statusSelect" class="form-select w-100">
+                            <select name="status" id="statusSelect" data-no-lookup class="form-select w-100">
                                 <option value=""></option>
                                 <option value="success" {{ if eq .status "success" }}selected{{ end }}>Success</option>
                                 <option value="error" {{ if eq .status "error" }}selected{{ end }}>All Error / Failed
@@ -1361,7 +1361,7 @@
                         </div>
 
                         <div style="flex: 1 1 auto; min-width: 140px; max-width: 220px;">
-                            <select name="doc_type" id="docTypeSelect" class="form-select w-100">
+                            <select name="doc_type" id="docTypeSelect" data-no-lookup class="form-select w-100">
                                 <option value=""></option>
                                 {{ range .docTypeOptions }}
                                 <option value="{{ . }}" {{ if eq $.docType . }}selected{{ end }}>{{ . }}</option>
@@ -1624,7 +1624,7 @@
                 <div class="pagination-info">Showing <b class="text-dark">{{ .startIndex }}â€“{{ .endIndex }}</b> of <b
                         class="text-dark">{{ .totalData }}</b> records</div>
                 <div class="pagination-actions">
-                    <select id="limitSelect" class="form-select">
+                    <select id="limitSelect" data-no-lookup class="form-select">
                         <option value="20" {{ if eq .limit 20 }}selected{{ end }}>20 per page</option>
                         <option value="50" {{ if eq .limit 50 }}selected{{ end }}>50 per page</option>
                         <option value="100" {{ if eq .limit 100 }}selected{{ end }}>100 per page</option>

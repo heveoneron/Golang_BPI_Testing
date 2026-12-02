@@ -59,6 +59,10 @@ func identityFields(path string) []string {
 		return []string{"by"}
 	case path == "/budget/supplement" || path == "/budget/transfer":
 		return []string{"requested_by"}
+	case strings.HasPrefix(path, "/scheduler/modules/"):
+		return []string{"updated_by"}
+	case path == "/gl-document-types":
+		return []string{"updated_by"}
 	}
 	return nil
 }
@@ -66,7 +70,15 @@ func identityFields(path string) []string {
 // Proxy meneruskan request ke Engine. Identitas pengguna (parked_by, by, requested_by,
 // uploaded_by) selalu ditimpa dengan username sesi agar tidak bisa dipalsukan dari browser.
 func (c *FinanceController) Proxy(ctx *gin.Context) {
-	path := "/" + strings.TrimLeft(ctx.Param("path"), "/")
+	c.proxyPath(ctx, "/"+strings.TrimLeft(ctx.Param("path"), "/"))
+}
+
+// SchedulerModulesProxy meneruskan /api/scheduler/modules/* (menu Scheduler) ke Engine /finance/scheduler/modules/*.
+func (c *FinanceController) SchedulerModulesProxy(ctx *gin.Context) {
+	c.proxyPath(ctx, strings.TrimRight("/scheduler/modules/"+strings.TrimLeft(ctx.Param("path"), "/"), "/"))
+}
+
+func (c *FinanceController) proxyPath(ctx *gin.Context, path string) {
 	if strings.Contains(path, "..") {
 		ctx.JSON(http.StatusBadRequest, gin.H{"error": "path tidak valid"})
 		return

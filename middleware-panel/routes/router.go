@@ -335,6 +335,8 @@ func SetupRouter(db *gorm.DB) *gin.Engine {
 	financeController := controllers.NewFinanceController()
 	r.GET("/finance", requireMenuGuard("finance"), financeController.ShowPage)
 	r.Any("/api/finance/*path", requireMenuGuard("finance"), financeController.Proxy)
+	r.Any("/api/scheduler/modules/*path", requireMenuGuard("scheduler"), financeController.SchedulerModulesProxy)
+	r.GET("/api/scheduler/modules", requireMenuGuard("scheduler"), financeController.SchedulerModulesProxy)
 
 	// User Access Management (menu: users)
 	r.GET("/users", requireMenuGuard("users"), userController.ShowUsers)

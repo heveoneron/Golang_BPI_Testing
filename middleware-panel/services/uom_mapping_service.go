@@ -38,5 +38,9 @@ func (s *uomMappingService) ToggleActive(id uint) error {
 }
 
 func (s *uomMappingService) DeleteMapping(id uint) error {
+	// Master yang sudah dipakai dokumen/transaksi tidak boleh dihapus.
+	if err := CheckUOMUsage(id); err != nil {
+		return err
+	}
 	return s.repo.Delete(id)
 }

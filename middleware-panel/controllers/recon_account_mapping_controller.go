@@ -135,7 +135,7 @@ func (c *ReconAccountMappingController) HandleDelete(ctx *gin.Context) {
 	}
 
 	if err := c.svc.DeleteMapping(uint(id)); err != nil {
-		ctx.JSON(http.StatusInternalServerError, gin.H{"status": "error", "message": err.Error()})
+		ctx.JSON(deleteErrorStatus(err), gin.H{"status": "error", "message": err.Error()})
 		return
 	}
 

@@ -34,6 +34,10 @@ func (s *vendorMasterService) SaveVendor(vm *models.VendorMaster) error {
 }
 
 func (s *vendorMasterService) DeleteVendor(code string) error {
+	// Master yang sudah dipakai dokumen/transaksi tidak boleh dihapus.
+	if err := CheckVendorUsage(code); err != nil {
+		return err
+	}
 	return s.repo.Delete(code)
 }
 

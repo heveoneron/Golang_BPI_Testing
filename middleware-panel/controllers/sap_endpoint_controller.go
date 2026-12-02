@@ -193,7 +193,7 @@ func (c *SAPEndpointController) HandleDeleteEndpoint(ctx *gin.Context) {
 	}
 
 	if err := c.svc.DeleteEndpoint(code); err != nil {
-		ctx.JSON(http.StatusInternalServerError, gin.H{"status": "error", "message": "Gagal menghapus endpoint: " + err.Error()})
+		ctx.JSON(deleteErrorStatus(err), gin.H{"status": "error", "message": "Gagal menghapus endpoint: " + err.Error()})
 		return
 	}
 

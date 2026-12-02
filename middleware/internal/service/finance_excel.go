@@ -1382,3 +1382,16 @@ func (f *FinanceService) RetrySupplierInvoice(ctx context.Context, id int64) (st
 
 	return "", nil
 }
+
+// SupplierInvoiceTemplateXLSX membuat template upload reimbursement & business trip (.xlsx)
+// dengan kolom standar dan contoh baris bertanggal hari ini.
+func SupplierInvoiceTemplateXLSX(now time.Time) ([]byte, error) {
+	headers := []string{"InvoiceRef", "CompanyCode", "DocumentDate", "PostingDate", "InvoicingParty", "Currency", "GrossAmount", "HeaderText", "PaymentTerms", "PolicyName", "CIP", "CostCenter", "Amount", "TaxCode", "ItemText", "AssignmentRef"}
+	d := now.Format("2006-01-02")
+	rows := [][]interface{}{
+		{"BT-2026-001", "5110", d, d, "VND-5072", "IDR", 1500000.0, "Perjalanan dinas", "NT15", "Domestic", "", "51101101", 1000000.0, "V0", "Tiket pesawat", "BT-2026-001"},
+		{"BT-2026-001", "5110", d, d, "VND-5072", "IDR", 1500000.0, "Perjalanan dinas", "NT15", "Domestic", "", "51101101", 500000.0, "V0", "Uang harian", "BT-2026-001"},
+		{"MED-2026-001", "5110", d, d, "VND-5072", "IDR", 350000.0, "Rawat jalan", "NT15", "Medical Claim - Outpatient", "", "51101101", 350000.0, "V0", "Klinik", "MED-2026-001"},
+	}
+	return buildMinimalXLSX("Reimbursement", headers, rows)
+}

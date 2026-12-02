@@ -38,5 +38,9 @@ func (s *reconAccountMappingService) ToggleActive(id uint) error {
 }
 
 func (s *reconAccountMappingService) DeleteMapping(id uint) error {
+	// Master yang sudah dipakai dokumen/transaksi tidak boleh dihapus.
+	if err := CheckReconAccountUsage(id); err != nil {
+		return err
+	}
 	return s.repo.Delete(id)
 }

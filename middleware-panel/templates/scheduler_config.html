@@ -425,7 +425,34 @@
                     </div>
                 </form>
             </div>
-            
+
+            <!-- ===== Jadwal per modul integrasi (Engine: integration_module_schedules) ===== -->
+            <div class="main-card mt-4" id="moduleSchedCard">
+                <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
+                    <div>
+                        <h5 class="fw-bold mb-1"><i class="bi bi-diagram-3 text-primary me-2"></i>Jadwal per Modul Integrasi</h5>
+                        <div class="text-muted small">Atur tiap modul: <b>Otomatis</b> dijalankan scheduler sesuai interval, <b>Manual</b> hanya berjalan saat tombol <i class="bi bi-play-fill"></i> Jalankan ditekan. Dokumen modul manual tetap menunggu di antrean sampai dijalankan.</div>
+                    </div>
+                    <button type="button" class="btn btn-outline-secondary btn-sm" id="btnModRefresh"><i class="bi bi-arrow-clockwise me-1"></i>Refresh</button>
+                </div>
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0" style="font-size: 13px;">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Modul</th>
+                                <th>Arah</th>
+                                <th style="min-width: 150px;">Mode</th>
+                                <th style="min-width: 110px;">Interval (menit)</th>
+                                <th style="min-width: 220px;">Terakhir jalan</th>
+                                <th>Berikutnya</th>
+                                <th class="text-end" style="min-width: 170px;">Aksi</th>
+                            </tr>
+                        </thead>
+                        <tbody id="modSchedBody"><tr><td colspan="7" class="text-center text-muted py-4">Memuat...</td></tr></tbody>
+                    </table>
+                </div>
+                <div class="small text-muted mt-2"><i class="bi bi-info-circle me-1"></i>Penarikan staging Maximo diatur di bagian <b>Auto Get Data from Maximo</b> di atas. Tipe dokumen baru yang belum masuk modul mana pun tetap dikirim otomatis tiap menit.</div>
+            </div>
         </div>
     </div>
 
@@ -815,5 +842,90 @@
                 </div>
             </div>
     </div>
+    <script>
+        // ---------- Jadwal per modul integrasi ----------
+        (function () {
+            const body = document.getElementById('modSchedBody');
+            const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+            const fmt = v => v ? new Date(v).toLocaleString('id-ID', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) : '-';
+            const groupName = { push: 'Kirim ke SAP', pull: 'Tarik / baca data', export: 'Kirim ke Maximo' };
+            let modules = [];
+
+            async function call(method, path, payload) {
+                const res = await fetch('/api/scheduler/modules' + path, {
+                    method, headers: payload ? { 'Content-Type': 'application/json' } : {},
+                    body: payload ? JSON.stringify(payload) : undefined
+                });
+                let data = {};
+                try { data = await res.json(); } catch (e) { }
+                if (!res.ok) throw new Error((data.details && data.details.join('; ')) || data.error || data.message || ('HTTP ' + res.status));
+                return data;
+            }
+
+            function row(m) {
+                const last = m.last_run_at
+                    ? `<div>${fmt(m.last_run_at)} <span class="badge ${m.last_status === 'OK' ? 'bg-success-subtle text-success-emphasis' : 'bg-danger-subtle text-danger-emphasis'}">${esc(m.last_status)}</span> <span class="text-muted">(${m.last_trigger === 'MANUAL' ? 'manual' : 'otomatis'})</span></div>`
+                      + (m.last_message ? `<div class="small ${m.last_status === 'OK' ? 'text-muted' : 'text-danger'}" ${m.last_status === 'OK' ? '' : 'data-ux-error'}>${esc(m.last_message)}</div>` : '')
+                    : '<span class="text-muted">Belum pernah</span>';
+                const next = m.running ? '<span class="badge bg-primary-subtle text-primary-emphasis"><span class="spinner-border spinner-border-sm me-1" style="width:.7rem;height:.7rem"></span>Berjalan</span>'
+                    : (m.mode === 'AUTO' && m.next_run_at ? fmt(m.next_run_at) : '<span class="text-muted">Saat dijalankan</span>');
+                const pending = m.group === 'push' ? `<div class="small mt-1"><span class="badge ${m.pending ? 'bg-warning-subtle text-warning-emphasis' : 'bg-light text-secondary border'}">${m.pending || 0} dokumen antre</span></div>` : '';
+                return `<tr data-code="${esc(m.code)}">
+                    <td><div class="fw-semibold">${esc(m.name)} ${m.ricef ? `<span class="badge bg-light text-secondary border">${esc(m.ricef)}</span>` : ''}</div>
+                        <div class="small text-muted">${esc(m.description)}</div>${pending}</td>
+                    <td class="text-nowrap small">${esc(m.direction)}</td>
+                    <td><select class="form-select form-select-sm" data-f="mode">
+                        <option value="AUTO" ${m.mode === 'AUTO' ? 'selected' : ''}>Otomatis</option>
+                        <option value="MANUAL" ${m.mode === 'MANUAL' ? 'selected' : ''}>Manual</option></select></td>
+                    <td><input type="number" class="form-control form-control-sm" data-f="interval" min="1" max="10080" value="${esc(m.interval_minutes)}"></td>
+                    <td>${last}</td>
+                    <td class="small text-nowrap">${next}</td>
+                    <td class="text-end text-nowrap">
+                        <button type="button" class="btn btn-primary btn-sm" data-act="save"><i class="bi bi-save me-1"></i>Simpan</button>
+                        <button type="button" class="btn btn-outline-success btn-sm" data-act="run" ${m.running ? 'disabled' : ''}><i class="bi bi-play-fill me-1"></i>Jalankan</button>
+                    </td></tr>`;
+            }
+
+            async function load() {
+                try {
+                    const d = await call('GET', '');
+                    modules = d.data || [];
+                    let html = '', g = null;
+                    modules.forEach(m => {
+                        if (m.group !== g) { g = m.group; html += `<tr class="table-light"><td colspan="7" class="fw-bold small text-uppercase text-secondary">${esc(groupName[g] || g)}</td></tr>`; }
+                        html += row(m);
+                    });
+                    body.innerHTML = html || '<tr><td colspan="7" class="text-center text-muted py-4">Belum ada modul</td></tr>';
+                } catch (e) {
+                    body.innerHTML = `<tr><td colspan="7" class="text-danger py-3">Gagal memuat modul: ${esc(e.message)}</td></tr>`;
+                }
+            }
+
+            body.addEventListener('click', async ev => {
+                const btn = ev.target.closest('[data-act]');
+                if (!btn) return;
+                const tr = btn.closest('tr'), code = tr.dataset.code;
+                const m = modules.find(x => x.code === code) || { name: code };
+                if (btn.dataset.act === 'save') {
+                    const payload = { mode: tr.querySelector('[data-f="mode"]').value, interval_minutes: parseInt(tr.querySelector('[data-f="interval"]').value, 10) || 0 };
+                    btn.disabled = true;
+                    try { const r = await call('PUT', '/' + encodeURIComponent(code), payload); showToast(esc(r.message), 'success'); load(); }
+                    catch (e) { showToast(esc(e.message), 'danger'); }
+                    finally { btn.disabled = false; }
+                } else {
+                    const target = m.group === 'push' ? 'mengirim dokumen antrean ke SAP' : (m.group === 'export' ? 'menulis data ke Maximo' : 'menarik/membaca data');
+                    if (!confirm(`Jalankan modul "${m.name}" sekarang? Ini akan ${target}.`)) return;
+                    btn.disabled = true;
+                    btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Berjalan';
+                    try { const r = await call('POST', '/' + encodeURIComponent(code) + '/run', {}); showToast(esc(m.name + ': ' + r.message), 'success'); }
+                    catch (e) { showToast(esc(m.name + ': ' + e.message), 'danger'); }
+                    finally { load(); }
+                }
+            });
+            document.getElementById('btnModRefresh').addEventListener('click', load);
+            load();
+            setInterval(() => { if (!document.hidden && !body.contains(document.activeElement)) load(); }, 30000);
+        })();
+    </script>
 </body>
 </html>

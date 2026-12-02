@@ -261,26 +261,74 @@ SET target_service_code = EXCLUDED.target_service_code,
     updated_at = NOW();
 
 -- 10. TABEL EXCHANGE RATES (KURS PAJAK)
-CREATE TABLE IF NOT EXISTS exchange_rates (
-    id BIGSERIAL PRIMARY KEY,
-    event VARCHAR(50),
-    source VARCHAR(50),
-    kmk_number VARCHAR(100),
-    valid_from DATE,
-    valid_to DATE,
-    document_url TEXT,
-    currency_code VARCHAR(10) NOT NULL,
-    currency_name VARCHAR(100),
-    rate NUMERIC(18, 4) NOT NULL,
-    unit INT DEFAULT 1,
-    rate_per_unit NUMERIC(18, 6),
-    change NUMERIC(18, 4),
-    raw_payload JSONB,
-    created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+-- Kurs KMK (RICEF 6): header kiriman → log per rate → transaksi yang sudah dikonfirmasi SAP (log_id = rate asal).
+-- Tabel lama exchange_rates sudah tidak dipakai (dihapus oleh migrasi engine).
+CREATE TABLE IF NOT EXISTS exchange_rate_log_headers (
+    id            BIGSERIAL PRIMARY KEY,
+    receipt_no    VARCHAR(40) NOT NULL UNIQUE,
+    event         VARCHAR(50),
+    source        VARCHAR(50),
+    sent_at       VARCHAR(50),
+    kmk_number    VARCHAR(100) NOT NULL,
+    valid_from    DATE,
+    valid_to      DATE,
+    document_url  TEXT,
+    payload_hash  VARCHAR(64) NOT NULL,
+    is_duplicate  BOOLEAN NOT NULL DEFAULT FALSE,
+    duplicate_of  BIGINT REFERENCES exchange_rate_log_headers(id),
+    received_via  VARCHAR(20) NOT NULL DEFAULT 'WEBHOOK',
+    received_by   VARCHAR(100),
+    raw_payload   JSONB,
+    received_at   TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW()
 );
+CREATE INDEX IF NOT EXISTS idx_exr_headers_kmk ON exchange_rate_log_headers(kmk_number);
+CREATE INDEX IF NOT EXISTS idx_exr_headers_hash ON exchange_rate_log_headers(payload_hash);
 
-CREATE INDEX IF NOT EXISTS idx_exchange_rates_curr ON exchange_rates(currency_code);
-CREATE INDEX IF NOT EXISTS idx_exchange_rates_kmk ON exchange_rates(kmk_number);
+CREATE TABLE IF NOT EXISTS exchange_rate_logs (
+    id             BIGSERIAL PRIMARY KEY,
+    header_id      BIGINT NOT NULL REFERENCES exchange_rate_log_headers(id) ON DELETE CASCADE,
+    currency_code  VARCHAR(10) NOT NULL,
+    currency_name  VARCHAR(100),
+    rate           NUMERIC(18, 4) NOT NULL,
+    unit           INT NOT NULL DEFAULT 1,
+    rate_per_unit  NUMERIC(18, 6),
+    change         NUMERIC(18, 4),
+    status         VARCHAR(20) NOT NULL DEFAULT 'RECEIVED',
+    document_no    VARCHAR(50),
+    attempts       INT NOT NULL DEFAULT 0,
+    error_message  TEXT,
+    created_at     TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW(),
+    updated_at     TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW(),
+    UNIQUE (header_id, currency_code)
+);
+CREATE INDEX IF NOT EXISTS idx_exr_logs_status ON exchange_rate_logs(status);
+CREATE INDEX IF NOT EXISTS idx_exr_logs_document ON exchange_rate_logs(document_no);
+
+CREATE TABLE IF NOT EXISTS exchange_rate_transactions (
+    id                  BIGSERIAL PRIMARY KEY,
+    log_id              BIGINT NOT NULL REFERENCES exchange_rate_logs(id) ON DELETE CASCADE,
+    header_id           BIGINT NOT NULL REFERENCES exchange_rate_log_headers(id) ON DELETE CASCADE,
+    kmk_number          VARCHAR(100) NOT NULL,
+    valid_from          DATE,
+    valid_to            DATE,
+    currency_code       VARCHAR(10) NOT NULL,
+    source_currency     VARCHAR(10) NOT NULL,
+    target_currency     VARCHAR(10) NOT NULL,
+    exchange_rate_type  VARCHAR(5),
+    quotation           VARCHAR(2),
+    effective_date      DATE,
+    kmk_rate            NUMERIC(18, 4) NOT NULL,
+    kmk_unit            INT NOT NULL DEFAULT 1,
+    kmk_rate_per_unit   NUMERIC(18, 6),
+    sap_rate            NUMERIC(18, 5) NOT NULL,
+    is_reverse          BOOLEAN NOT NULL DEFAULT FALSE,
+    document_no         VARCHAR(50) NOT NULL,
+    sap_document_no     TEXT,
+    posted_at           TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW(),
+    UNIQUE (log_id, is_reverse)
+);
+CREATE INDEX IF NOT EXISTS idx_exr_trans_kmk ON exchange_rate_transactions(kmk_number);
+CREATE INDEX IF NOT EXISTS idx_exr_trans_ccy ON exchange_rate_transactions(currency_code, effective_date);
 
 -- 11. TABEL UOM MAPPINGS (SATUAN UKURAN)
 CREATE TABLE IF NOT EXISTS uom_mappings (

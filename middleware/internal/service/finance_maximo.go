@@ -326,7 +326,12 @@ func (f *FinanceService) ExportToMaximo(ctx context.Context, o MaximoExportOptio
 		}
 		filterKeys := append([]string{}, o.DocKeys...)
 		filterKeys = append(filterKeys, o.DocNumbers...)
-		order, docs, err := f.PGRepo.ListGLDocumentsForExport(ctx, src.sourceType, DocTypesFor(src.category), o.Limit, o.Replace, filterKeys...)
+		docTypes := f.GLDocTypes(ctx, src.category, "export")
+		if len(docTypes) == 0 {
+			// Daftar kosong berarti "semua tipe" di repository; kategori tanpa tipe ekspor dilewati.
+			continue
+		}
+		order, docs, err := f.PGRepo.ListGLDocumentsForExport(ctx, src.sourceType, docTypes, o.Limit, o.Replace, filterKeys...)
 		if err != nil {
 			return nil, err
 		}

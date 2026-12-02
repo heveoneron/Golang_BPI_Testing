@@ -125,6 +125,9 @@ func (r *PostgresRepository) DeleteReimbursementMapping(ctx context.Context, id 
 	if r.Pool == nil {
 		return fmt.Errorf("postgres pool not available")
 	}
+	if err := r.reimbursementMappingUsage(ctx, id); err != nil {
+		return err
+	}
 	tag, err := r.Pool.Exec(ctx, `DELETE FROM reimbursement_gl_mappings WHERE id = $1`, id)
 	if err == nil && tag.RowsAffected() == 0 {
 		return ErrNotFound
@@ -256,6 +259,9 @@ func (r *PostgresRepository) UpsertEmployeeVendors(ctx context.Context, items []
 func (r *PostgresRepository) DeleteEmployeeVendor(ctx context.Context, vendorCode string) error {
 	if r.Pool == nil {
 		return fmt.Errorf("postgres pool not available")
+	}
+	if err := r.employeeVendorUsage(ctx, vendorCode); err != nil {
+		return err
 	}
 	tag, err := r.Pool.Exec(ctx, `DELETE FROM employee_vendor_mappings WHERE vendor_code = $1`, vendorCode)
 	if err == nil && tag.RowsAffected() == 0 {

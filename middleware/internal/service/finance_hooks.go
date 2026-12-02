@@ -121,22 +121,36 @@ func validateODataBatchResponse(docNo string, statusCode int, batchReq *model.SA
 		return statusCode, fmt.Sprintf("%s (%d kurs)", docNo, len(batchReq.Requests)), respBody, nil
 	}
 
-	var failures []string
+	// Ringkas per item: alasan penolakan SAP dibaca dari body error; item 424 (tidak diproses karena
+	// bergantung pada item yang gagal) dikelompokkan agar pesan tetap pendek dan mudah dibaca.
+	var failures, notProcessed []string
+	firstStatus := 0
 	for _, sub := range parsed.Responses {
-		if sub.Status < 200 || sub.Status >= 300 {
-			label := pairByID[sub.ID]
-			if label == "" {
-				label = "ID " + sub.ID
-			}
-			msg := strings.TrimSpace(string(sub.Body))
-			if len(msg) > 220 {
-				msg = msg[:220] + "..."
-			}
-			failures = append(failures, fmt.Sprintf("[%s HTTP %d: %s]", label, sub.Status, msg))
+		if sub.Status >= 200 && sub.Status < 300 {
+			continue
 		}
+		if firstStatus == 0 {
+			firstStatus = sub.Status
+		}
+		label := pairByID[sub.ID]
+		if label == "" {
+			label = "ID " + sub.ID
+		}
+		if sub.Status == 424 {
+			notProcessed = append(notProcessed, label)
+			continue
+		}
+		failures = append(failures, fmt.Sprintf("%s: %s", label, client.FriendlySAPError(sub.Status, string(sub.Body))))
 	}
-	if len(failures) > 0 {
-		return httpStatusBadRequestOr(parsed.Responses[0].Status), "", respBody, fmt.Errorf("SAP $batch gagal (%d/%d item error): %s", len(failures), len(parsed.Responses), strings.Join(failures, "; "))
+	if len(failures) > 0 || len(notProcessed) > 0 {
+		msg := fmt.Sprintf("SAP menolak %d dari %d kurs", len(failures), len(parsed.Responses))
+		if len(failures) > 0 {
+			msg += " — " + strings.Join(failures, "; ")
+		}
+		if len(notProcessed) > 0 {
+			msg = strings.TrimRight(msg, ". ") + fmt.Sprintf(". %d kurs lain tidak diproses karena bergantung pada kurs yang gagal (%s)", len(notProcessed), strings.Join(notProcessed, ", "))
+		}
+		return httpStatusBadRequestOr(firstStatus), "", respBody, fmt.Errorf("%s", msg)
 	}
 
 	return statusCode, fmt.Sprintf("%s (%d/%d kurs OK)", docNo, len(parsed.Responses), len(batchReq.Requests)), respBody, nil
@@ -176,6 +190,17 @@ func (s *SyncService) afterPushSuccess(ctx context.Context, doc model.Document, 
 		if err := s.PGRepo.UpdateAssetAcquisitionResult(ctx, doc.DocumentNo, "POSTED", sapDocNo, ""); err != nil {
 			log.Printf("[WARN] Update status aset %s gagal: %v", doc.DocumentNo, err)
 		}
+	case model.DocTypeExchangeRate:
+		var raw struct {
+			Items []model.ExchangeRateBatchItem `json:"items"`
+		}
+		_ = json.Unmarshal(doc.RawPayload, &raw)
+		n, err := s.PGRepo.MarkExchangeRateDocumentSent(ctx, doc.DocumentNo, sapDocNo, raw.Items)
+		if err != nil {
+			log.Printf("[WARN] Simpan transaksi kurs %s gagal: %v", doc.DocumentNo, err)
+		} else {
+			log.Printf("[INFO] Kurs %s: %d baris transaksi tersimpan", doc.DocumentNo, n)
+		}
 	}
 }
 
@@ -190,6 +215,10 @@ func (s *SyncService) afterPushRejected(ctx context.Context, doc model.Document,
 	switch strings.ToUpper(doc.DocType) {
 	case model.DocTypeBudget:
 		_ = s.PGRepo.FailBudgetAdjustment(ctx, doc.DocumentNo, reason)
+	case model.DocTypeExchangeRate:
+		if err := s.PGRepo.MarkExchangeRateDocumentFailed(ctx, doc.DocumentNo, reason); err != nil {
+			log.Printf("[WARN] Update status log kurs %s gagal: %v", doc.DocumentNo, err)
+		}
 	case model.DocTypeAssetAcq:
 		_ = s.PGRepo.UpdateAssetAcquisitionResult(ctx, doc.DocumentNo, "FAILED", "", reason)
 	}

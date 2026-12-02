@@ -183,7 +183,7 @@ func (c *VendorMasterController) HandleDelete(ctx *gin.Context) {
 	}
 
 	if err := c.svc.DeleteVendor(code); err != nil {
-		ctx.JSON(http.StatusInternalServerError, gin.H{"status": "error", "message": "Gagal menghapus: " + err.Error()})
+		ctx.JSON(deleteErrorStatus(err), gin.H{"status": "error", "message": "Gagal menghapus: " + err.Error()})
 		return
 	}
 

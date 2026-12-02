@@ -136,5 +136,9 @@ func (s *sapEndpointService) GetMaterialDocumentDetail(docNo, year string) (map[
 }
 
 func (s *sapEndpointService) DeleteEndpoint(code string) error {
+	// Master yang sudah dipakai dokumen/transaksi tidak boleh dihapus.
+	if err := CheckSAPEndpointUsage(code); err != nil {
+		return err
+	}
 	return s.repo.Delete(code)
 }
