@@ -1,0 +1,9 @@
+/* CSS khusus halaman config (dipindah dari template). Token & komponen bersama ada di app.css. */
+.key-badge { background-color: #F1F5F9; color: #334155; font-family: 'SFMono-Regular', Consolas, monospace; font-weight: 600; padding: 6px 12px; border-radius: 6px; font-size: 13px; border: 1px solid #E2E8F0;}
+.value-badge { font-family: 'SFMono-Regular', Consolas, monospace; color: #334155; font-size: 13.5px; }
+
+/* Ghost Action Buttons (Match GL Mapping) */
+.btn-ghost-primary { color: #64748B; background: transparent; border: none; font-weight: 600; font-size: 13.5px; transition: all 0.2s ease; padding: 6px 12px; border-radius: 6px; }
+.btn-ghost-primary:hover { color: #2563EB; background: #EFF6FF; }
+.btn-ghost-danger { color: #64748B; background: transparent; border: none; font-weight: 600; font-size: 13.5px; transition: all 0.2s ease; padding: 6px 12px; border-radius: 6px; }
+.btn-ghost-danger:hover { color: #EF4444; background: #FEF2F2; }

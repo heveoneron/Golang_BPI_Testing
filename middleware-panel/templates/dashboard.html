@@ -9,1086 +9,15 @@
     <link href="/static/css/fonts.css" rel="stylesheet">
     <link href="/static/css/bootstrap.min.css" rel="stylesheet">
     <link href="/static/css/bootstrap-icons.css" rel="stylesheet">
-    <link href="/static/css/sidebar.css?v=6" rel="stylesheet">
+    <link href="/static/css/sidebar.css?v=8" rel="stylesheet">
     <!-- Select2 CSS -->
     <link href="/static/css/select2.min.css" rel="stylesheet" />
     <link href="/static/css/select2-bootstrap-5-theme.min.css" rel="stylesheet" />
     <!-- Daterangepicker CSS -->
     <link rel="stylesheet" type="text/css" href="/static/css/daterangepicker.css" />
 
-    <style>
-        @keyframes spin {
-            100% {
-                transform: rotate(360deg);
-            }
-        }
-
-        .icon-spin {
-            animation: spin 0.8s linear infinite;
-        }
-
-        .btn-refresh-custom {
-            background-color: #ffffff;
-            border: 1px solid var(--border-soft);
-            color: var(--text-muted);
-            border-radius: 10px;
-            width: 42px;
-            height: 40px;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            transition: all 0.2s ease;
-            flex-shrink: 0;
-        }
-
-        .btn-refresh-custom:hover {
-            background-color: #F1F5F9;
-            color: var(--primary);
-            border-color: #CBD5E1;
-        }
-
-        :root {
-            --bg-body: #F1F5F9;
-            --sidebar-bg: #0B1220;
-            --border-soft: #E2E8F0;
-            --text-main: #0F172A;
-            --text-muted: #64748B;
-            --shadow-card: 0 1px 2px rgba(0, 0, 0, .04), 0 6px 18px rgba(15, 23, 42, .04);
-            --shadow-hover: 0 10px 15px -3px rgba(0, 0, 0, 0.08), 0 4px 6px -4px rgba(0, 0, 0, 0.04);
-        }
-
-        html {
-            background-color: var(--bg-body);
-            overscroll-behavior: none;
-        }
-
-        body {
-            background-color: var(--bg-body);
-            overflow: hidden;
-            height: 100vh;
-            font-family: 'Inter', sans-serif;
-            color: var(--text-main);
-            overscroll-behavior: none;
-        }
-
-        .top-nav {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            margin-bottom: 24px;
-        }
-
-        .logout-btn-cancel {
-            background: #F1F5F9;
-            color: #334155;
-            border: none;
-            border-radius: 10px;
-            padding: 11px;
-            font-size: 13.5px;
-            text-decoration: none;
-            cursor: pointer;
-            transition: background .2s ease;
-        }
-
-        .logout-btn-cancel:hover {
-            background: #E2E8F0;
-            color: #334155;
-        }
-
-        .logout-btn-confirm {
-            background: #DC2626;
-            color: #fff;
-            border: none;
-            border-radius: 10px;
-            padding: 11px;
-            font-size: 13.5px;
-            text-decoration: none;
-            display: inline-block;
-            transition: background .2s ease;
-        }
-
-        .logout-btn-confirm:hover {
-            background: #B91C1C;
-            color: #fff;
-        }
-
-        .top-nav-title h3 {
-            font-weight: 800;
-            color: var(--text-main);
-            margin: 0;
-            font-size: 24px;
-            letter-spacing: -0.025em;
-            display: flex;
-            align-items: center;
-            gap: 8px;
-        }
-
-        .profile-btn {
-            background: #fff;
-            border: 1px solid var(--border-soft);
-            border-radius: 50rem;
-            padding: 6px 16px 6px 6px;
-            display: flex;
-            align-items: center;
-            gap: 12px;
-            cursor: pointer;
-            transition: all 0.2s ease;
-            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.02);
-        }
-
-        .profile-btn:hover {
-            border-color: #CBD5E1;
-            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.04);
-            transform: translateY(-1px);
-        }
-
-        .profile-avatar {
-            width: 32px;
-            height: 32px;
-            background-color: #EFF6FF;
-            color: #2563EB;
-            border-radius: 50%;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            font-weight: 700;
-            font-size: 14px;
-        }
-
-        .metrics-grid {
-            display: grid;
-            grid-template-columns: repeat(5, 1fr);
-            gap: 16px;
-            margin-bottom: 24px;
-        }
-
-        .metric-card {
-            background: #ffffff;
-            padding: 12px 16px;
-            border-radius: 16px;
-            border: 1.5px solid var(--border-soft);
-            box-shadow: var(--shadow-card);
-            transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
-            display: flex;
-            align-items: center;
-            gap: 14px;
-            cursor: pointer;
-            position: relative;
-            overflow: hidden;
-        }
-
-        .metric-card:hover {
-            transform: translateY(-3px);
-            box-shadow: var(--shadow-hover);
-            border-color: #94A3B8;
-        }
-
-        .metric-card.active-filter {
-            border-color: #161617;
-            background-color: #F8FAFC;
-            box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.15);
-        }
-
-        .metric-icon {
-            width: 36px;
-            height: 36px;
-            border-radius: 10px;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            font-size: 16px;
-            flex-shrink: 0;
-            position: relative;
-            z-index: 2;
-        }
-
-        .metric-info {
-            display: flex;
-            flex-direction: column;
-            position: relative;
-            z-index: 2;
-            width: 100%;
-        }
-
-        .metric-label {
-            font-size: 11px;
-            font-weight: 700;
-            color: var(--text-muted);
-            text-transform: uppercase;
-            letter-spacing: 0.05em;
-            margin-bottom: 2px;
-        }
-
-        .metric-value {
-            font-size: 26px;
-            font-weight: 800;
-            color: var(--text-main);
-            line-height: 1;
-            letter-spacing: -0.02em;
-        }
-
-        .metric-pct {
-            font-size: 11px;
-            font-weight: 600;
-            margin-top: 2px;
-        }
-
-        .metric-sparkline {
-            position: absolute;
-            bottom: 0;
-            left: 0;
-            width: 100%;
-            height: 35px;
-            opacity: 0.15;
-            z-index: 1;
-            pointer-events: none;
-        }
-
-        .icon-blue {
-            background: #EFF6FF;
-            color: #2563EB;
-        }
-
-        .icon-green {
-            background: #F0FDF4;
-            color: #166534;
-        }
-
-        .icon-red {
-            background: #FEF2F2;
-            color: #991B1B;
-        }
-
-        .icon-purple {
-            background: #F5F3FF;
-            color: #7C3AED;
-        }
-
-        .icon-orange {
-            background: #FFFBEB;
-            color: #B45309;
-        }
-
-        .main-card {
-            background-color: #ffffff;
-            border-radius: 20px;
-            box-shadow: var(--shadow-card);
-            border: 1px solid var(--border-soft);
-            overflow: hidden;
-            display: flex;
-            flex-direction: column;
-        }
-
-        .control-bar {
-            padding: 14px 20px;
-            border-bottom: 1px solid var(--border-soft);
-            background-color: #F8FAFC;
-        }
-
-        table {
-            table-layout: fixed;
-            width: 100%;
-            margin: 0;
-        }
-
-        th {
-            font-size: 11px;
-            font-weight: 700;
-            color: var(--text-muted);
-            text-transform: uppercase;
-            letter-spacing: 0.05em;
-            padding: 12px 14px !important;
-            background-color: #ffffff !important;
-            border-bottom: 1px solid var(--border-soft) !important;
-        }
-
-        td {
-            padding: 12px 14px !important;
-            vertical-align: middle !important;
-            border-bottom: 1px solid #F1F5F9;
-            transition: background-color 0.2s ease;
-        }
-
-        .error-text-clamped {
-            display: -webkit-box;
-            -webkit-line-clamp: 2;
-            -webkit-box-orient: vertical;
-            overflow: hidden;
-            text-overflow: ellipsis;
-            max-width: 100%;
-            font-size: 12px;
-            line-height: 1.4;
-            word-break: break-word;
-        }
-
-        .btn-view-detail {
-            background: none;
-            border: none;
-            padding: 0;
-            font-size: 11.5px;
-            font-weight: 700;
-            cursor: pointer;
-        }
-
-        .table-hover tbody tr:hover td {
-            background-color: #F8FAFC;
-        }
-
-        .child-row td {
-            background-color: #FAFAFA;
-            border-bottom: 1px dashed #E2E8F0;
-            padding-top: 14px !important;
-            padding-bottom: 14px !important;
-        }
-
-        .child-row:hover td {
-            background-color: #F1F5F9;
-        }
-
-        .btn-expand {
-            background: #F8FAFC;
-            border: 1px solid #E2E8F0;
-            color: #64748B;
-            cursor: pointer;
-            border-radius: 6px;
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            width: 22px;
-            height: 22px;
-            transition: 0.2s;
-            outline: none;
-        }
-
-        .btn-expand:hover {
-            background: #E2E8F0;
-            color: #0F172A;
-        }
-
-        .btn-expand i {
-            transition: transform 0.2s;
-            font-size: 12px;
-        }
-
-        .expanded .btn-expand i {
-            transform: rotate(90deg);
-        }
-
-        .badge-soft-primary {
-            background-color: #F1F5F9;
-            color: #475569;
-            border: 1px solid #E2E8F0;
-            font-size: 10.5px;
-            font-weight: 600;
-            padding: 3px 8px;
-            border-radius: 6px;
-            letter-spacing: 0.02em;
-            /* Memberikan sedikit jarak agar mudah dibaca */
-        }
-
-        /* (Tempelkan di bawah .badge-soft-primary) */
-
-        .badge-soft-secondary {
-            background-color: #F8FAFC;
-            color: #64748B;
-            border: 1px solid #E2E8F0;
-            font-size: 10.5px;
-            font-weight: 600;
-            padding: 3px 8px;
-            border-radius: 6px;
-            letter-spacing: 0.02em;
-        }
-
-        /* Memotong teks panjang menjadi titik-titik (...) */
-        .text-truncate-custom {
-            white-space: nowrap;
-            overflow: hidden;
-            text-overflow: ellipsis;
-            display: inline-block;
-            vertical-align: bottom;
-        }
-
-        /* Desain rapi untuk informasi Parent */
-        .badge-parent {
-            background-color: #F8FAFC;
-            color: #475569;
-            border: 1px dashed #CBD5E1;
-            font-size: 11px;
-            font-weight: 500;
-            padding: 3.5px 8px;
-            border-radius: 6px;
-            display: inline-flex;
-            align-items: center;
-            gap: 6px;
-            max-width: 250px;
-            margin-bottom: 4px;
-        }
-
-        /* Desain interaktif untuk Nomor SAP */
-        .sap-number-badge {
-            font-family: 'Fira Code', 'Cascadia Code', monospace;
-            font-size: 11.5px;
-            font-weight: 600;
-            background-color: #F8FAFC;
-            border: 1px solid #E2E8F0;
-            padding: 2px 6px;
-            border-radius: 4px;
-            color: #0F172A;
-            transition: all 0.2s ease;
-            cursor: copy;
-        }
-
-        .copy-hover {
-            cursor: copy !important;
-            transition: opacity 0.2s ease, transform 0.2s ease;
-        }
-
-        .copy-hover:hover {
-            opacity: 0.7;
-            transform: translateY(-1px);
-        }
-
-        .sap-number-badge:hover {
-            background-color: #E2E8F0;
-            border-color: #CBD5E1;
-            color: #2563EB;
-        }
-
-        .identifier-title {
-            display: inline-block;
-            max-width: 320px;
-            overflow: hidden;
-            text-overflow: ellipsis;
-            white-space: nowrap;
-            vertical-align: bottom;
-        }
-
-        .form-check-input {
-            width: 18px;
-            height: 18px;
-            border-radius: 6px;
-            cursor: pointer;
-            border: 1.5px solid #CBD5E1;
-        }
-
-        .status-badge {
-            display: inline-flex;
-            align-items: center;
-            gap: 6px;
-            padding: 4px 10px;
-            border-radius: 6px;
-            font-size: 12px;
-            font-weight: 700;
-            text-transform: capitalize;
-            border: none;
-        }
-
-        .status-success {
-            background: #DCFCE7;
-            color: #065F46;
-        }
-
-        .status-pending {
-            background: #FEF3C7;
-            color: #92400E;
-        }
-
-        .status-processing {
-            background: #F3E8FF;
-            color: #6D28D9;
-        }
-
-        .status-failed {
-            background: #FEE2E2;
-            color: #991B1B;
-        }
-
-        .status-blocked {
-            background: #F1F5F9;
-            color: #475569;
-        }
-
-        .error-category {
-            font-weight: 600;
-            font-size: 12.5px;
-            display: flex;
-            align-items: center;
-            gap: 6px;
-            margin-bottom: 2px;
-        }
-
-        .btn-view-detail {
-            font-size: 11.5px;
-            font-weight: 600;
-            color: #3B82F6;
-            background: none;
-            border: none;
-            padding: 0;
-            margin-top: 6px;
-            cursor: pointer;
-            transition: opacity 0.2s;
-        }
-
-        .btn-view-detail:hover {
-            opacity: 0.8;
-            text-decoration: underline;
-        }
-
-        /* Multi-Modal Stacking */
-        #errorDetailModal {
-            z-index: 1080 !important;
-        }
-
-        #errorDetailModal .modal-dialog {
-            z-index: 1085 !important;
-        }
-
-        .form-select,
-        .form-control:not(textarea) {
-            border: 1px solid var(--border-soft);
-            border-radius: 10px;
-            font-size: 12.5px;
-            font-weight: 500;
-            padding: 10px 14px;
-            background-color: #ffffff;
-            box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.02);
-            height: 40px;
-        }
-
-        textarea.form-control {
-            border: 1px solid var(--border-soft);
-            border-radius: 12px;
-            font-size: 13px;
-            font-weight: 500;
-            padding: 14px 16px;
-            background-color: #ffffff;
-            min-height: 280px !important;
-            line-height: 1.6;
-        }
-
-        /* Select2 Customization */
-        #filterForm {
-            visibility: hidden;
-            opacity: 0;
-            transition: opacity 0.3s ease;
-        }
-
-        #filterForm.ready {
-            visibility: visible;
-            opacity: 1;
-        }
-
-        .select2-container--default .select2-selection--single {
-            height: 40px;
-            border-radius: 10px;
-            border: 1px solid var(--border-soft);
-            background-color: #ffffff;
-            box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.02);
-            position: relative;
-        }
-
-        .select2-container--default .select2-selection--single .select2-selection__rendered {
-            color: var(--text-main);
-            font-size: 12.5px;
-            font-weight: 500;
-            padding-left: 12px !important;
-            padding-right: 50px !important;
-            line-height: 38px !important;
-            text-overflow: ellipsis !important;
-            white-space: nowrap !important;
-            overflow: hidden !important;
-            display: block !important;
-        }
-
-        .select2-container--default .select2-selection--single .select2-selection__arrow {
-            height: 38px;
-            right: 6px;
-        }
-
-        .select2-container--default .select2-selection--single .select2-selection__clear {
-            position: absolute !important;
-            right: 28px !important;
-            top: 0 !important;
-            margin: 0 !important;
-            font-size: 18px;
-            font-weight: 600;
-            color: #94A3B8;
-            line-height: 38px;
-            z-index: 10;
-        }
-
-        .select2-container--default .select2-selection--single .select2-selection__clear:hover {
-            color: #DC2626;
-        }
-
-        .select2-dropdown {
-            border: 1px solid var(--border-soft);
-            border-radius: 10px;
-            box-shadow: var(--shadow-hover);
-            overflow: hidden;
-            z-index: 1055;
-        }
-
-        .select2-search__field {
-            border-radius: 6px !important;
-            border: 1px solid #CBD5E1 !important;
-            font-size: 12.5px;
-        }
-
-        .select2-results__option {
-            font-size: 12.5px;
-            padding: 8px 14px;
-            font-weight: 500;
-            white-space: nowrap;
-            overflow: hidden;
-            text-overflow: ellipsis;
-        }
-
-        .custom-module-dropdown {
-            min-width: max-content !important;
-        }
-
-        .custom-module-dropdown .select2-results__option {
-            overflow: visible !important;
-            text-overflow: clip !important;
-        }
-
-        .select2-container--default .select2-results__option--highlighted[aria-selected] {
-            background-color: #3B82F6;
-        }
-
-        #clearDateBtn:hover,
-        #clearSearchBtn:hover {
-            color: #DC2626 !important;
-        }
-
-        .daterangepicker {
-            border-radius: 12px;
-            font-family: 'Inter', sans-serif;
-            box-shadow: var(--shadow-hover);
-            border-color: var(--border-soft);
-        }
-
-        .daterangepicker .ranges li {
-            font-size: 12px;
-            border-radius: 6px;
-            margin-bottom: 2px;
-            font-weight: 500;
-        }
-
-        .daterangepicker .ranges li.active {
-            background-color: #3B82F6;
-            font-weight: 600;
-        }
-
-        .daterangepicker td.active,
-        .daterangepicker td.active:hover {
-            background-color: #3B82F6;
-        }
-
-        .daterangepicker .btn-primary {
-            background-color: #0F172A;
-            border-color: #0F172A;
-            border-radius: 6px;
-            font-weight: 600;
-        }
-
-        .daterangepicker .btn-default {
-            border-radius: 6px;
-            font-weight: 600;
-        }
-
-        .btn-bulk {
-            font-size: 13.5px;
-            border-radius: 10px;
-            font-weight: 600;
-            padding: 0 20px;
-            height: 40px;
-            display: flex;
-            align-items: center;
-            gap: 8px;
-            white-space: nowrap;
-            flex-shrink: 0;
-            transition: all 0.2s ease;
-            border: 1px solid transparent;
-        }
-
-        .btn-bulk:disabled {
-            background-color: #ffffff;
-            border-color: var(--border-soft);
-            color: var(--text-muted);
-            cursor: not-allowed;
-        }
-
-        .btn-bulk:not(:disabled) {
-            background-color: #2563EB;
-            border-color: #2563EB;
-            color: #ffffff;
-            cursor: pointer;
-            box-shadow: 0 4px 6px -1px rgba(37, 99, 235, 0.2);
-        }
-
-        .btn-bulk:not(:disabled):hover {
-            background-color: #1D4ED8;
-            border-color: #1D4ED8;
-            color: #ffffff;
-            transform: translateY(-1px);
-        }
-
-        /* ACTION BUTTON: Professional Secondary Button (Konsisten dengan JSON/Logs) */
-        .btn-action-send,
-        .btn-action-retry {
-            background-color: #ffffff;
-            border: 1px solid #CBD5E1;
-            /* Garis tepi abu-abu struktural, sangat jelas di latar putih */
-            color: #334155;
-            /* Teks Slate gelap, rasio kontras tinggi dan mudah dibaca */
-            font-weight: 600;
-            border-radius: 8px;
-            padding: 6px 12px;
-            font-size: 12.5px;
-            width: 100%;
-            transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
-            white-space: nowrap;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            gap: 6px;
-            height: 34px;
-            box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
-            /* Bayangan solid pendukung bentuk */
-        }
-
-        /* Warna konteks aksi HANYA diletakkan pada ikon agar tombol tetap clean */
-        .btn-action-send i {
-            color: #2563EB;
-            /* Biru terang */
-        }
-
-        .btn-action-retry i {
-            color: #D97706;
-            /* Oranye/Amber pekat */
-        }
-
-        /* Efek Hover interaktif yang menebalkan garis dan bayangan */
-        .btn-action-send:hover,
-        .btn-action-retry:hover {
-            background-color: #F8FAFC;
-            border-color: #94A3B8;
-            color: #0F172A;
-            transform: translateY(-1px);
-            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.08);
-        }
-
-        .copy-icon {
-            color: #CBD5E1;
-            font-size: 11px;
-            margin-left: 6px;
-            transition: color 0.2s;
-        }
-
-        .copy-hover:hover .copy-icon {
-            color: #2563EB;
-        }
-
-        .action-synced {
-            color: #16A34A;
-            font-weight: 600;
-            font-size: 12.5px;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            gap: 6px;
-        }
-
-        /* Gaya seragam untuk seluruh tombol di kolom Payload & Logs */
-        .btn-view-json,
-        .btn-view-log {
-            background-color: #ffffff;
-            color: #475569;
-            border: 1px solid #E2E8F0;
-            font-size: 11.5px;
-            font-weight: 600;
-            padding: 5px 12px;
-            border-radius: 6px;
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            gap: 6px;
-            transition: all 0.2s ease;
-        }
-
-
-        .btn-view-json:hover,
-        .btn-view-log:hover {
-            background-color: #F8FAFC;
-            transform: translateY(-1px);
-            color: #0F172A;
-            border-color: #CBD5E1;
-            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.02);
-        }
-
-        .table-footer {
-            padding: 16px 24px;
-            background-color: #ffffff;
-            border-top: 1px solid var(--border-soft);
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-        }
-
-        .pagination-actions {
-            display: flex;
-            align-items: center;
-            gap: 20px;
-        }
-
-        .page-limit-select {
-            appearance: none;
-            background-color: transparent;
-            border: none;
-            font-size: 13.5px;
-            font-weight: 600;
-            padding: 6px 8px;
-            cursor: pointer;
-            border-radius: 8px;
-            color: var(--text-main);
-        }
-
-        .page-limit-select:focus {
-            outline: none;
-            background-color: #F8FAFC;
-        }
-
-        .page-nav-btn {
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            gap: 4px;
-            padding: 6px 12px;
-            border: 1px solid #CBD5E1;
-            border-radius: 6px;
-            color: var(--text-main);
-            font-weight: 600;
-            font-size: 13px;
-            text-decoration: none;
-            transition: 0.2s;
-            background-color: #ffffff;
-            cursor: pointer;
-        }
-
-        .page-nav-btn:hover:not(.disabled) {
-            border-color: #94A3B8;
-            background-color: #F1F5F9;
-            color: var(--primary);
-        }
-
-        .page-nav-btn.disabled {
-            opacity: 0.4;
-            cursor: not-allowed;
-            background-color: #F8FAFC;
-            color: var(--text-muted);
-            border-color: #E2E8F0;
-        }
-
-        .page-nav-icon-btn {
-            padding: 6px 10px;
-        }
-
-        .page-num-btn {
-            min-width: 32px;
-            height: 32px;
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            border-radius: 6px;
-            color: var(--text-muted);
-            font-weight: 600;
-            font-size: 14px;
-            text-decoration: none;
-            transition: 0.2s;
-            border: 1px solid transparent;
-            cursor: pointer;
-        }
-
-        .page-num-btn:hover:not(.active) {
-            color: var(--text-main);
-            background-color: #F1F5F9;
-        }
-
-        .page-num-btn.active {
-            background-color: var(--sidebar-bg);
-            color: white;
-            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.15);
-        }
-
-        .page-dots {
-            display: inline-flex;
-            align-items: flex-end;
-            justify-content: center;
-            min-width: 24px;
-            color: var(--text-muted);
-            font-weight: 700;
-            padding-bottom: 4px;
-            letter-spacing: 1px;
-        }
-
-        .json-viewer {
-            background-color: #282C34;
-            color: #ABB2BF;
-            padding: 20px 24px;
-            border-radius: 12px;
-            font-size: 13.5px;
-            font-family: 'Fira Code', 'Cascadia Code', 'Consolas', 'Monaco', monospace;
-            overflow-x: auto;
-            overflow-y: auto;
-            max-height: 520px;
-            white-space: pre-wrap;
-            word-break: break-all;
-            line-height: 1.7;
-            border: 1px solid #3E4451;
-        }
-
-        .json-viewer .json-key {
-            color: #E06C75;
-        }
-
-        .json-viewer .json-string {
-            color: #98C379;
-        }
-
-        .json-viewer .json-number {
-            color: #D19A66;
-        }
-
-        .json-viewer .json-bool {
-            color: #56B6C2;
-        }
-
-        .json-viewer .json-null {
-            color: #C678DD;
-        }
-
-        .btn-copy-floating {
-            position: absolute;
-            top: 12px;
-            right: 16px;
-            background-color: rgba(255, 255, 255, 0.1);
-            color: #ABB2BF;
-            border: 1px solid rgba(255, 255, 255, 0.2);
-            border-radius: 6px;
-            font-size: 11.5px;
-            font-weight: 600;
-            padding: 4px 10px;
-            transition: all 0.2s;
-            z-index: 10;
-        }
-
-        .btn-copy-floating:hover {
-            background-color: rgba(255, 255, 255, 0.2);
-            color: #ffffff;
-        }
-
-        .fiori-container {
-            font-family: 'Inter', sans-serif;
-            font-size: 13px;
-        }
-
-        .fiori-label {
-            font-size: 12px;
-            color: #64748B;
-            margin-bottom: 2px;
-        }
-
-        .fiori-value {
-            font-size: 13px;
-            color: #0F172A;
-            margin-bottom: 10px;
-            font-weight: 500;
-            word-break: break-all;
-        }
-
-        .fiori-section-title {
-            font-size: 14px;
-            font-weight: 800;
-            color: #1E293B;
-            margin: 16px 0 10px 0;
-            border-bottom: 2px solid #E2E8F0;
-            padding-bottom: 6px;
-        }
-
-        .fiori-item-card {
-            background-color: #ffffff;
-            border: 1px solid #CBD5E1;
-            border-radius: 8px;
-            padding: 14px 16px;
-            margin-bottom: 14px;
-            border-left: 3px solid #3B82F6;
-        }
-
-        .fiori-item-header {
-            font-size: 14px;
-            font-weight: 700;
-            color: #0F172A;
-            border-bottom: 1px solid #E2E8F0;
-            padding-bottom: 8px;
-            margin-bottom: 12px;
-        }
-
-        select.form-select:not(.select2-hidden-accessible) {
-            opacity: 0;
-            height: 40px;
-        }
-
-        /* Tombol Hapus (Single Row & Bulk) */
-        .btn-delete-row {
-            background: transparent;
-            border: none;
-            color: #94A3B8;
-            padding: 4px 7px;
-            border-radius: 6px;
-            font-size: 13.5px;
-            cursor: pointer;
-            transition: all 0.15s ease;
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-        }
-
-        .btn-delete-row:hover {
-            background-color: #FEE2E2;
-            color: #DC2626;
-        }
-
-        .btn-bulk-delete {
-            background-color: #FEF2F2;
-            color: #DC2626;
-            border: 1px solid #FCA5A5;
-            padding: 6px 14px;
-            border-radius: 8px;
-            font-size: 13px;
-            font-weight: 600;
-            display: inline-flex;
-            align-items: center;
-            gap: 6px;
-            transition: all 0.2s ease;
-        }
-
-        .btn-bulk-delete:hover:not(:disabled) {
-            background-color: #DC2626;
-            color: #FFFFFF;
-            border-color: #DC2626;
-            box-shadow: 0 2px 6px rgba(220, 38, 38, 0.25);
-        }
-
-        .btn-bulk-delete:disabled {
-            background-color: #F8FAFC;
-            color: #94A3B8;
-            border-color: #E2E8F0;
-            cursor: not-allowed;
-            opacity: 0.6;
-        }
-    </style>
+    <link href="/static/css/app.css?v=4" rel="stylesheet">
+    <link href="/static/css/pages/dashboard.css?v=3" rel="stylesheet">
 </head>
 
 <body class="d-flex">
@@ -1123,7 +52,7 @@
                 <div class="dropdown">
                     <div class="profile-btn" data-bs-toggle="dropdown">
                         <div class="profile-avatar"><i class="bi bi-person-fill"></i></div>
-                        <span style="font-weight: 600; font-size: 14px;">{{ .Username }}</span>
+                        <span class="fw-semibold t-base">{{ .Username }}</span>
                         <i class="bi bi-chevron-down text-muted"></i>
                     </div>
                     <ul class="dropdown-menu dropdown-menu-end shadow-lg border-0 p-2 mt-2">
@@ -1403,11 +332,11 @@
                         <tr>
                             <th style="width: 4%; text-align: center;"><input type="checkbox" class="form-check-input"
                                     id="checkAll"></th>
-                            <th style="width: 31%;">DOCUMENT IDENTIFIER</th>
-                            <th style="width: 13%; text-align: center;">PAYLOAD & LOGS</th>
-                            <th style="width: 12%; text-align: center;">STATUS</th>
-                            <th style="width: 25%;">INFORMATION</th>
-                            <th style="width: 15%; text-align: center;">ACTION</th>
+                            <th style="width: 31%;">Document identifier</th>
+                            <th style="width: 13%;" class="text-center">Payload & logs</th>
+                            <th style="width: 12%;" class="text-center">Status</th>
+                            <th style="width: 25%;">Information</th>
+                            <th style="width: 15%;" class="text-center">Action</th>
                         </tr>
                     </thead>
                     <tbody id="tableBody">
@@ -1432,7 +361,7 @@
                                         </button>
                                         {{ end }}
                                     </div>
-                                    <div style="flex-grow: 1; min-width: 0;">
+                                    <div class="flex-grow-1 minw-0">
 
                                         <!-- Baris 1: ID Utama & Modul (Ditambah ikon Copy & Pembalut Teks) -->
                                         <div class="d-flex align-items-center flex-wrap gap-2 mb-1">
@@ -1464,9 +393,9 @@
                                         <!-- Baris 3: SAP Number -->
                                         {{ if .SAPDocumentNo }}
                                         <div class="d-flex align-items-center flex-wrap gap-2 mb-1 mt-1">
-                                            <i class="bi bi-box-seam" style="font-size: 12px; color: #94A3B8;"></i>
-                                            <span style="font-size: 11.5px; font-weight: 500; color: #64748B;">SAP No:</span>
-                                            <span class="sap-number-badge copy-hover" style="word-break: break-all;"
+                                            <i class="bi bi-box-seam t-sm text-faint"></i>
+                                            <span class="t-xs fw-medium text-muted">SAP No:</span>
+                                            <span class="sap-number-badge copy-hover text-break"
                                                 title="Click to copy"
                                                 onclick="copyToClipboard('{{ .SAPDocumentNo }}', this)">{{ .SAPDocumentNo }}<i class="bi bi-copy copy-icon"></i></span>
                                         </div>
@@ -1479,16 +408,15 @@
                                                 onclick="copyToClipboard('{{ .GroupID }}', this)"
                                                 style="padding: 2px 4px; margin-left: -4px; border-radius: 4px; cursor: pointer;">
                                                 <i class="bi bi-diagram-3 text-secondary"></i>
-                                                <span class="text-truncate"
-                                                    style="font-size: 11px; color: #64748B; max-width: 220px;">{{ .GroupID }}</span>
+                                                <span class="text-truncate t-xs text-muted maxw-220">{{ .GroupID }}</span>
                                                 <i class="bi bi-copy copy-icon"></i>
                                             </span>
                                             <!-- ... (bagian jam/waktu di bawahnya biarkan sama) ... -->
                                             <div class="d-flex align-items-center gap-3">
-                                                <span class="text-muted" style="font-size: 11px; font-weight: 500;">
+                                                <span class="text-muted t-xs fw-medium">
                                                     <i class="bi bi-clock me-1 text-secondary"></i>{{ .CreatedAt.Format "02 Jan 06, 15:04" }} WIB
                                                 </span>
-                                                <span class="text-muted" style="font-size: 11px; font-weight: 500;"
+                                                <span class="text-muted t-xs fw-medium"
                                                     title="Processing Time (Updated - Created)">
                                                     <i class="bi bi-stopwatch me-1 text-secondary"></i><span
                                                         class="proc-time-val" data-created="{{ .CreatedAt.Format "2006-01-02T15:04:05Z07:00" }}"
@@ -1531,8 +459,7 @@
                                 }}
                                 <span class="status-badge status-processing">
                                     {{ if or (eq .Status "processing") (eq .Status "in_progress") }}<span
-                                        class="spinner-border spinner-border-sm me-1"
-                                        style="width: 10px; height: 10px;"></span>{{ else }}<i
+                                        class="spinner-border spinner-border-sm me-1 wpx-10 hpx-10"></span>{{ else }}<i
                                         class="bi bi-send-check-fill"></i>{{ end }}
                                     {{ if eq .Status "in_progress" }}In Progress{{ else }}{{ .Status }}{{ end }}
                                 </span>
@@ -1557,10 +484,10 @@
                                 <div class="d-flex align-items-center justify-content-center gap-1">
                                     {{ if or (eq .Status "pending") (eq .Status "requeued") }}
                                     {{ if .BlockedReason }}
-                                    <div class="text-muted" style="font-size: 11px; font-weight: 600;"><i
+                                    <div class="text-muted t-xs fw-semibold"><i
                                             class="bi bi-hourglass-split"></i> Waiting Dependency</div>
                                     {{ else if and (ne .ParentStatusStr "") (ne .ParentStatusStr "success") }}
-                                    <div class="text-muted" style="font-size: 11px; font-weight: 600;"><i
+                                    <div class="text-muted t-xs fw-semibold"><i
                                             class="bi bi-lock-fill"></i> Waiting Parent Success</div>
                                     {{ else }}
                                     <form action="#" data-doctype="{{ .DocType }}" data-docno="{{ .DocumentNo }}"
@@ -1572,10 +499,10 @@
                                     {{ end }}
                                     {{ else if eq .Status "error_data" }}
                                     {{ if .BlockedReason }}
-                                    <div class="text-muted" style="font-size: 11px; font-weight: 600;"><i
+                                    <div class="text-muted t-xs fw-semibold"><i
                                             class="bi bi-hourglass-split"></i> Waiting Dependency</div>
                                     {{ else if and (ne .ParentStatusStr "") (ne .ParentStatusStr "success") }}
-                                    <div class="text-muted" style="font-size: 11px; font-weight: 600;"><i
+                                    <div class="text-muted t-xs fw-semibold"><i
                                             class="bi bi-lock-fill"></i> Waiting Parent Success</div>
                                     {{ else }}
                                     <form action="#" data-doctype="{{ .DocType }}" data-docno="{{ .DocumentNo }}"
@@ -1586,16 +513,16 @@
                                     </form>
                                     {{ end }}
                                     {{ else if eq .Status "error_conn" }}
-                                    <div class="text-muted" style="font-size: 11px; font-weight: 600;"><i
+                                    <div class="text-muted t-xs fw-semibold"><i
                                             class="bi bi-arrow-clockwise"></i> Auto Retry by System</div>
                                     {{ else if eq .Status "in_progress" }}
-                                    <div class="text-muted" style="font-size: 11px; font-weight: 600;"><i
+                                    <div class="text-muted t-xs fw-semibold"><i
                                             class="bi bi-diagram-3"></i> Waiting Child</div>
                                     {{ else if or (eq .Status "sent") (eq .Status "processing") }}
-                                    <div class="text-muted" style="font-size: 11px; font-weight: 600;"><i
+                                    <div class="text-muted t-xs fw-semibold"><i
                                             class="bi bi-hourglass"></i> Waiting</div>
                                     {{ else if eq .Status "blocked" }}
-                                    <div class="text-muted" style="font-size: 11px; font-weight: 600;"><i
+                                    <div class="text-muted t-xs fw-semibold"><i
                                             class="bi bi-lock-fill"></i> Blocked by Parent</div>
                                     {{ else if eq .Status "success" }}
                                     <div class="action-synced"><i class="bi bi-check2-all"></i> Synced</div>
@@ -1621,7 +548,7 @@
             </div>
 
             <div class="table-footer">
-                <div class="pagination-info">Showing <b class="text-dark">{{ .startIndex }}â€“{{ .endIndex }}</b> of <b
+                <div class="pagination-info">Showing <b class="text-dark">{{ .startIndex }}–{{ .endIndex }}</b> of <b
                         class="text-dark">{{ .totalData }}</b> records</div>
                 <div class="pagination-actions">
                     <select id="limitSelect" data-no-lookup class="form-select">
@@ -1687,25 +614,25 @@
 
     <div class="modal fade" id="auditTrailModal" tabindex="-1" aria-hidden="true">
         <div class="modal-dialog modal-xl modal-dialog-centered">
-            <div class="modal-content border-0 shadow-lg" style="border-radius: 20px;">
+            <div class="modal-content border-0 shadow-lg r-xl">
                 <div class="modal-header border-bottom pt-4 px-4 bg-light">
                     <div>
                         <h5 class="modal-title fw-bold"><i class="bi bi-journal-text me-2 text-primary"></i> Integration
                             Audit Trail</h5>
-                        <p class="text-muted mb-0" style="font-size: 12px;" id="auditModalSubtitle"></p>
+                        <p class="text-muted mb-0 t-sm" id="auditModalSubtitle"></p>
                     </div>
                     <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
                 </div>
                 <div class="modal-body p-0">
-                    <div class="table-responsive" style="max-height: 500px; overflow-y: auto;">
-                        <table class="table table-hover m-0" style="font-size: 13px;">
-                            <thead class="table-light position-sticky top-0" style="z-index: 1;">
+                    <div class="table-responsive maxh-500 overflow-y-auto">
+                        <table class="table table-hover m-0 t-base">
+                            <thead class="table-light position-sticky top-0 z-1">
                                 <tr>
                                     <th style="width: 18%; font-size: 11px; padding: 12px 20px !important;">DATE / TIME
                                     </th>
                                     <th style="width: 15%; font-size: 11px; padding: 12px 20px !important;">SOURCE <i
                                             class="bi bi-arrow-right"></i> TARGET</th>
-                                    <th style="width: 15%; font-size: 11px; padding: 12px 20px !important;">STATUS</th>
+                                    <th style="width: 15%;">Status</th>
                                     <th style="width: 52%; font-size: 11px; padding: 12px 20px !important;">MESSAGE /
                                         METADATA</th>
                                 </tr>
@@ -1720,19 +647,18 @@
     </div>
 
     <div class="modal fade" id="logoutConfirmModal" tabindex="-1" aria-hidden="true">
-        <div class="modal-dialog modal-dialog-centered" style="max-width: 380px;">
-            <div class="modal-content border-0 shadow-lg" style="border-radius: 20px; overflow: hidden;">
+        <div class="modal-dialog modal-dialog-centered maxw-380">
+            <div class="modal-content border-0 shadow-lg r-xl clip">
                 <div class="text-center pt-5 pb-4 px-4">
-                    <div
-                        style="width: 56px; height: 56px; background: #FEF2F2; color: #DC2626; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 24px; margin: 0 auto 18px auto;">
+                    <div class="icon-circle-danger">
                         <i class="bi bi-box-arrow-right"></i>
                     </div>
-                    <h5 class="fw-bold mb-2" style="color: #0F172A; font-size: 17px; letter-spacing: -0.01em;">Are you
+                    <h5 class="fw-bold mb-2 text-ink t-lg ls-tight">Are you
                         sure you want to sign out?</h5>
-                    <p class="text-muted mb-0" style="font-size: 13px; line-height: 1.5;">You will need to sign in again
+                    <p class="text-muted mb-0 t-base lh-relaxed">You will need to sign in again
                         to access the Integration Tracking Panel.</p>
                 </div>
-                <div class="d-flex px-4 pb-4" style="gap: 10px;">
+                <div class="d-flex px-4 pb-4 gap-10">
                     <button type="button" class="flex-fill fw-semibold logout-btn-cancel"
                         data-bs-dismiss="modal">Cancel</button>
                     <a href="/logout" class="flex-fill fw-semibold text-center logout-btn-confirm">Sign Out</a>
@@ -1750,7 +676,7 @@
                     <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
                 </div>
                 <div class="modal-body p-4 bg-light">
-                    <pre id="errorModalContent" class="json-viewer m-0 shadow-sm" style="border-radius: 12px;"></pre>
+                    <pre id="errorModalContent" class="json-viewer m-0 shadow-sm r-lg"></pre>
                 </div>
             </div>
         </div>
@@ -1758,14 +684,14 @@
 
     <div class="modal fade" id="globalPayloadModal" tabindex="-1" aria-hidden="true">
         <div class="modal-dialog modal-xl modal-dialog-centered">
-            <div class="modal-content border-0 shadow-lg" style="border-radius: 20px; overflow: hidden;">
+            <div class="modal-content border-0 shadow-lg r-xl clip">
                 <div class="modal-header border-bottom pt-4 px-4 bg-white">
                     <div>
                         <div class="d-flex align-items-center gap-2">
                             <h5 class="modal-title fw-bold" id="payloadModalTitle">Document Payloads & Data Lifecycle
                             </h5>
                         </div>
-                        <p class="text-muted mb-0" style="font-size: 12.5px;" id="payloadModalSubtitle"></p>
+                        <p class="text-muted mb-0 t-sm" id="payloadModalSubtitle"></p>
                     </div>
                     <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
                 </div>
@@ -1799,10 +725,10 @@
                                 <div
                                     class="card-header bg-white py-3 px-4 d-flex align-items-center justify-content-between border-bottom flex-wrap gap-2">
                                     <div>
-                                        <div class="fw-bold text-dark" style="font-size: 13.5px;"><i
+                                        <div class="fw-bold text-dark t-base"><i
                                                 class="bi bi-hdd-network text-primary me-1"></i> Data Mentah Sumber (IBM
                                             Maximo ERP)</div>
-                                        <div class="text-muted" style="font-size: 11.5px;">Payload mentah (Raw JSON)
+                                        <div class="text-muted t-xs">Payload mentah (Raw JSON)
                                             ditarik dari database SQL Server Maximo ke PostgreSQL staging</div>
                                     </div>
                                     <div class="d-flex align-items-center gap-2 flex-wrap">
@@ -1821,18 +747,6 @@
                                         </div>
                                     </div>
                                 </div>
-                                <style>
-                                    .stg-grid-wrap { overflow-x: auto !important; overflow-y: auto !important; max-height: 400px; border: 1px solid #CBD5E1; border-radius: 8px; background: #FFFFFF; position: relative; box-shadow: 0 1px 3px rgba(0,0,0,0.05); }
-                                    .stg-grid { font-size: 12px; white-space: nowrap; margin: 0; width: max-content !important; min-width: 100% !important; table-layout: auto !important; border-collapse: separate !important; border-spacing: 0; }
-                                    .stg-grid thead th { position: sticky; top: 0; z-index: 2; background: #F1F5F9 !important; color: #475569; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; border-bottom: 2px solid #CBD5E1; border-right: 1px solid #E2E8F0; padding: 8px 10px; vertical-align: middle; }
-                                    .stg-grid thead th:first-child { position: sticky; left: 0; z-index: 4; background: #E2E8F0 !important; min-width: 48px; width: 48px; text-align: center; border-right: 2px solid #CBD5E1; }
-                                    .stg-grid tbody td { padding: 5px 8px; vertical-align: middle; border-bottom: 1px solid #F1F5F9; border-right: 1px solid #F1F5F9; background: #FFFFFF; }
-                                    .stg-grid tbody tr:hover td { background: #F8FAFC; }
-                                    .stg-grid tbody td:first-child { position: sticky; left: 0; z-index: 3; background: #F8FAFC !important; min-width: 48px; width: 48px; text-align: center; border-right: 2px solid #CBD5E1; font-weight: 600; }
-                                    .stg-grid .stg-input { width: 100%; font-size: 12px; padding: 4px 8px; border: 1px solid #CBD5E1; border-radius: 4px; background: #FFFFFF; box-sizing: border-box; }
-                                    .stg-grid .stg-input:focus { border-color: #3B82F6; outline: none; box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.15); }
-                                    .stg-input.is-edited { border-color: #F59E0B !important; background: #FFFBEB !important; }
-                                </style>
                                 <div class="card-body p-4 bg-white">
                                     <div id="fiori-view-container" class="fiori-container"></div>
                                     <div id="maximo-json-wrapper" style="display: none;" class="position-relative">
@@ -1840,8 +754,7 @@
                                             onclick="copyCustomJSON('maximo-json-container', this)">
                                             <i class="bi bi-clipboard"></i> Copy
                                         </button>
-                                        <pre id="maximo-json-container" class="json-viewer m-0 shadow-sm"
-                                            style="border-radius: 12px;"></pre>
+                                        <pre id="maximo-json-container" class="json-viewer m-0 shadow-sm r-lg"></pre>
                                     </div>
                                 </div>
                             </div>
@@ -1853,10 +766,10 @@
                                 <div
                                     class="card-header bg-white py-3 px-4 d-flex align-items-center justify-content-between border-bottom flex-wrap gap-2">
                                     <div>
-                                        <div class="fw-bold text-dark" style="font-size: 13.5px;"><i
+                                        <div class="fw-bold text-dark t-base"><i
                                                 class="bi bi-cloud-check text-success me-1"></i> Payload Ditransformasi
                                             untuk SAP S/4HANA Grow</div>
-                                        <div class="text-muted" style="font-size: 11.5px;">Payload JSON yang sudah
+                                        <div class="text-muted t-xs">Payload JSON yang sudah
                                             disesuaikan dengan skema OData SAP Cloud dan diposting ke endpoint target
                                         </div>
                                     </div>
@@ -1875,14 +788,14 @@
                                     <!-- TARGET SAP ENDPOINT BANNER -->
                                     <div id="sap-target-endpoint-box" class="p-3 mb-3 rounded-3 d-flex align-items-center justify-content-between flex-wrap gap-2 border" style="background: #F8FAFC; border-color: #E2E8F0;">
                                         <div class="d-flex align-items-center gap-2 flex-grow-1 overflow-hidden">
-                                            <span id="sap-endpoint-method" class="badge bg-primary px-2 py-1 font-monospace" style="font-size: 11px;">POST</span>
-                                            <span id="sap-endpoint-service" class="badge bg-light text-secondary border font-monospace" style="font-size: 11px;">GRN</span>
+                                            <span id="sap-endpoint-method" class="badge bg-primary px-2 py-1 font-monospace t-xs">POST</span>
+                                            <span id="sap-endpoint-service" class="badge bg-light text-secondary border font-monospace t-xs">GRN</span>
                                             <div class="d-flex flex-column overflow-hidden flex-grow-1">
-                                                <span class="text-muted" style="font-size: 10.5px;"><i class="bi bi-send-check text-primary me-1"></i> Target SAP S/4HANA Grow OData Endpoint:</span>
-                                                <code id="sap-endpoint-url" class="text-dark fw-bold text-truncate font-monospace" style="font-size: 12px;" title="Target Endpoint URL">https://my446666-api.s4hana.cloud.sap/sap/opu/odata/sap/API_MATERIAL_DOCUMENT_SRV/A_MaterialDocumentHeader</code>
+                                                <span class="text-muted t-xs"><i class="bi bi-send-check text-primary me-1"></i> Target SAP S/4HANA Grow OData Endpoint:</span>
+                                                <code id="sap-endpoint-url" class="text-dark fw-bold text-truncate font-monospace t-sm" title="Target Endpoint URL">https://my446666-api.s4hana.cloud.sap/sap/opu/odata/sap/API_MATERIAL_DOCUMENT_SRV/A_MaterialDocumentHeader</code>
                                             </div>
                                         </div>
-                                        <button type="button" class="btn btn-sm btn-outline-secondary py-1 px-2" style="font-size: 11px;" onclick="copyEndpointUrl(this)" title="Salin Target Endpoint URL">
+                                        <button type="button" class="btn btn-sm btn-outline-secondary py-1 px-2 t-xs" onclick="copyEndpointUrl(this)" title="Salin Target Endpoint URL">
                                             <i class="bi bi-link-45deg me-1"></i> Salin URL
                                         </button>
                                     </div>
@@ -1892,12 +805,12 @@
                                         <div class="card border rounded-3 overflow-hidden shadow-sm" style="border-color: #E2E8F0 !important;">
                                             <div class="card-header bg-white py-2 px-3 border-bottom d-flex align-items-center justify-content-between flex-wrap gap-2">
                                                 <div class="d-flex align-items-center gap-2">
-                                                    <span class="badge bg-primary font-monospace" style="font-size: 11px;"><i class="bi bi-diagram-3 me-1"></i> Sequence Pipeline</span>
-                                                    <span class="fw-bold text-dark" style="font-size: 12.5px;">PO Change Step-by-Step Execution Tracker (Seq 1 &ndash; Seq 6)</span>
+                                                    <span class="badge bg-primary font-monospace t-xs"><i class="bi bi-diagram-3 me-1"></i> Sequence Pipeline</span>
+                                                    <span class="fw-bold text-dark t-sm">PO Change Step-by-Step Execution Tracker (Seq 1 &ndash; Seq 6)</span>
                                                 </div>
                                                 <div class="d-flex align-items-center gap-2" id="po-pipeline-header-actions">
                                                     <span id="po-pipeline-status-badge"></span>
-                                                    <button type="button" class="btn btn-xs btn-outline-secondary py-0 px-2" style="font-size: 11px;" onclick="toggleAllPOSequences(this)">
+                                                    <button type="button" class="btn btn-xs btn-outline-secondary py-0 px-2 t-xs" onclick="toggleAllPOSequences(this)">
                                                         <i class="bi bi-arrows-expand me-1"></i> Expand/Collapse All
                                                     </button>
                                                 </div>
@@ -1910,8 +823,7 @@
                                     </div>
 
                                     <div class="position-relative">
-                                        <pre id="sap-json-container" class="json-viewer m-0 shadow-sm"
-                                            style="border-radius: 12px;"></pre>
+                                        <pre id="sap-json-container" class="json-viewer m-0 shadow-sm r-lg"></pre>
                                         <div id="sap-json-editor-wrapper" style="display: none;">
                                             <textarea id="sap-json-editor" class="form-control font-monospace"
                                                 style="font-size: 12.5px; height: 380px; border-radius: 12px; background: #0F172A; color: #38BDF8; line-height: 1.5;"></textarea>
@@ -1939,10 +851,10 @@
                                 <div
                                     class="card-header bg-white py-3 px-4 d-flex align-items-center justify-content-between border-bottom flex-wrap gap-2">
                                     <div>
-                                        <div class="fw-bold text-dark" style="font-size: 13.5px;"><i
+                                        <div class="fw-bold text-dark t-base"><i
                                                 class="bi bi-arrow-return-left text-info me-1"></i> Respon Asli dari SAP
                                             Cloud API</div>
-                                        <div class="text-muted" style="font-size: 11.5px;">HTTP Response Body resmi yang
+                                        <div class="text-muted t-xs">HTTP Response Body resmi yang
                                             dikembalikan oleh SAP S/4HANA Cloud saat dokumen diproses</div>
                                     </div>
                                     <button type="button" class="btn btn-sm btn-outline-primary"
@@ -1952,8 +864,7 @@
                                 </div>
                                 <div class="card-body p-4 bg-white">
                                     <div class="position-relative">
-                                        <pre id="sap-response-container" class="json-viewer m-0 shadow-sm"
-                                            style="border-radius: 12px;"></pre>
+                                        <pre id="sap-response-container" class="json-viewer m-0 shadow-sm r-lg"></pre>
                                     </div>
                                 </div>
                             </div>
@@ -1967,13 +878,13 @@
     <!-- Modal Simulasi Kirim Test PO -->
     <div class="modal fade" id="ingestPOModal" tabindex="-1" aria-hidden="true">
         <div class="modal-dialog modal-lg modal-dialog-centered">
-            <div class="modal-content border-0 shadow-lg" style="border-radius: 20px;">
+            <div class="modal-content border-0 shadow-lg r-xl">
                 <div class="modal-header border-bottom-0 pt-4 px-4 pb-2">
                     <div>
-                        <h5 class="modal-title fw-bold" style="font-size: 18px; color: #0F172A;"><i
+                        <h5 class="modal-title fw-bold t-lg text-ink"><i
                                 class="bi bi-file-earmark-plus-fill text-primary me-2"></i>Simulasi Kirim PO (Testing
                             Manual)</h5>
-                        <p class="text-muted mb-0" style="font-size: 13px;">Kirim sampel data Purchase Order format
+                        <p class="text-muted mb-0 t-base">Kirim sampel data Purchase Order format
                             Maximo ke middleware untuk menguji validasi, budget reservation, dan transformasi ke SAP.
                         </p>
                     </div>
@@ -1982,10 +893,9 @@
                 <div class="modal-body px-4 py-2">
                     <div class="mb-3">
                         <div class="d-flex justify-content-between align-items-center mb-2">
-                            <label class="form-label fw-bold text-secondary mb-0"
-                                style="font-size: 11.5px; letter-spacing: 0.04em;">CONTOH PAYLOAD JSON (FORMAT
+                            <label class="form-label fw-bold text-secondary mb-0 t-xs ls-wide">CONTOH PAYLOAD JSON (FORMAT
                                 MAXIMO)</label>
-                            <span class="badge bg-light text-muted border" style="font-size: 11px;">Maximo PO
+                            <span class="badge bg-light text-muted border t-xs">Maximo PO
                                 Format</span>
                         </div>
                         <textarea class="form-control font-monospace" id="poJsonInput" rows="12"
@@ -2012,10 +922,9 @@
                     </div>
                 </div>
                 <div class="modal-footer border-top-0 px-4 pb-4">
-                    <button type="button" class="btn btn-light fw-bold px-3" data-bs-dismiss="modal"
-                        style="border-radius: 10px; font-size: 13.5px;">Batal</button>
-                    <button type="button" class="btn btn-primary fw-bold px-4" id="btnSubmitIngest"
-                        onclick="submitIngestPO(this)" style="border-radius: 10px; font-size: 13.5px;">
+                    <button type="button" class="btn btn-light fw-bold px-3 r-md t-base" data-bs-dismiss="modal">Batal</button>
+                    <button type="button" class="btn btn-primary fw-bold px-4 r-md t-base" id="btnSubmitIngest"
+                        onclick="submitIngestPO(this)">
                         <i class="bi bi-send-fill me-1"></i> Kirim PO Percobaan
                     </button>
                 </div>
@@ -2025,24 +934,23 @@
 
     <!-- Modal Delete Single Document -->
     <div class="modal fade" id="deleteSingleModal" tabindex="-1" aria-hidden="true">
-        <div class="modal-dialog modal-dialog-centered" style="max-width: 440px;">
-            <div class="modal-content border-0 shadow-lg" style="border-radius: 20px;">
+        <div class="modal-dialog modal-dialog-centered maxw-440">
+            <div class="modal-content border-0 shadow-lg r-xl">
                 <div class="modal-body p-4 text-center">
                     <div class="mx-auto mb-3 d-flex align-items-center justify-content-center"
                         style="width: 56px; height: 56px; border-radius: 50%; background-color: #FEE2E2; color: #DC2626; font-size: 26px;">
                         <i class="bi bi-trash3-fill"></i>
                     </div>
                     <h5 class="fw-bold mb-2 text-dark">Hapus Record Dokumen?</h5>
-                    <p class="text-muted mb-3" style="font-size: 13.5px; line-height: 1.5;">
+                    <p class="text-muted mb-3 t-base lh-relaxed">
                         Dokumen <strong id="deleteTargetDocNo" class="text-dark font-monospace"></strong> (<span
                             id="deleteTargetDocType" class="badge-soft-primary"></span>) beserta riwayat staging dan log
                         integrasinya akan dihapus permanen.
                     </p>
                     <div class="d-flex gap-2 justify-content-center mt-4">
-                        <button type="button" class="btn btn-light fw-bold px-4" data-bs-dismiss="modal"
-                            style="border-radius: 10px; font-size: 13.5px;">Batal</button>
-                        <button type="button" class="btn btn-danger fw-bold px-4" id="btnConfirmDeleteSingle"
-                            onclick="executeDeleteSingle(this)" style="border-radius: 10px; font-size: 13.5px;">
+                        <button type="button" class="btn btn-light fw-bold px-4 r-md t-base" data-bs-dismiss="modal">Batal</button>
+                        <button type="button" class="btn btn-danger fw-bold px-4 r-md t-base" id="btnConfirmDeleteSingle"
+                            onclick="executeDeleteSingle(this)">
                             <i class="bi bi-trash3 me-1"></i> Ya, Hapus Data
                         </button>
                     </div>
@@ -2053,23 +961,22 @@
 
     <!-- Modal Delete Bulk Documents -->
     <div class="modal fade" id="deleteBulkModal" tabindex="-1" aria-hidden="true">
-        <div class="modal-dialog modal-dialog-centered" style="max-width: 440px;">
-            <div class="modal-content border-0 shadow-lg" style="border-radius: 20px;">
+        <div class="modal-dialog modal-dialog-centered maxw-440">
+            <div class="modal-content border-0 shadow-lg r-xl">
                 <div class="modal-body p-4 text-center">
                     <div class="mx-auto mb-3 d-flex align-items-center justify-content-center"
                         style="width: 56px; height: 56px; border-radius: 50%; background-color: #FEE2E2; color: #DC2626; font-size: 26px;">
                         <i class="bi bi-trash3-fill"></i>
                     </div>
                     <h5 class="fw-bold mb-2 text-dark">Hapus Dokumen Terpilih?</h5>
-                    <p class="text-muted mb-3" style="font-size: 13.5px; line-height: 1.5;">
+                    <p class="text-muted mb-3 t-base lh-relaxed">
                         Anda akan menghapus <strong id="deleteBulkCountText" class="text-danger fw-bold">0</strong>
                         dokumen terpilih beserta seluruh data staging dan log auditnya.
                     </p>
                     <div class="d-flex gap-2 justify-content-center mt-4">
-                        <button type="button" class="btn btn-light fw-bold px-4" data-bs-dismiss="modal"
-                            style="border-radius: 10px; font-size: 13.5px;">Batal</button>
-                        <button type="button" class="btn btn-danger fw-bold px-4" id="btnConfirmDeleteBulk"
-                            onclick="executeDeleteBulk(this)" style="border-radius: 10px; font-size: 13.5px;">
+                        <button type="button" class="btn btn-light fw-bold px-4 r-md t-base" data-bs-dismiss="modal">Batal</button>
+                        <button type="button" class="btn btn-danger fw-bold px-4 r-md t-base" id="btnConfirmDeleteBulk"
+                            onclick="executeDeleteBulk(this)">
                             <i class="bi bi-trash3 me-1"></i> Ya, Hapus Terpilih
                         </button>
                     </div>
@@ -2080,15 +987,15 @@
 
     <!-- Modal Clear All Data -->
     <div class="modal fade" id="clearAllModal" tabindex="-1" aria-hidden="true">
-        <div class="modal-dialog modal-dialog-centered" style="max-width: 460px;">
-            <div class="modal-content border-0 shadow-lg" style="border-radius: 20px;">
+        <div class="modal-dialog modal-dialog-centered maxw-460">
+            <div class="modal-content border-0 shadow-lg r-xl">
                 <div class="modal-body p-4 text-center">
                     <div class="mx-auto mb-3 d-flex align-items-center justify-content-center"
                         style="width: 60px; height: 60px; border-radius: 50%; background-color: #FEF2F2; color: #DC2626; font-size: 28px; border: 2px solid #FCA5A5;">
                         <i class="bi bi-exclamation-triangle-fill"></i>
                     </div>
                     <h5 class="fw-bold mb-2 text-dark">Bersihkan Seluruh Data Uji?</h5>
-                    <p class="text-muted mb-2" style="font-size: 13.5px; line-height: 1.5;">
+                    <p class="text-muted mb-2 t-base lh-relaxed">
                         Tindakan ini akan <strong>mengosongkan seluruh tabel</strong>:
                     </p>
                     <div class="text-start p-3 mb-3"
@@ -2106,10 +1013,9 @@
                     <p class="small text-muted mb-4">Gunakan fitur ini jika ingin mereset pengujian dari awal tanpa data
                         sisa.</p>
                     <div class="d-flex gap-2 justify-content-center">
-                        <button type="button" class="btn btn-light fw-bold px-4" data-bs-dismiss="modal"
-                            style="border-radius: 10px; font-size: 13.5px;">Batal</button>
-                        <button type="button" class="btn btn-danger fw-bold px-4" id="btnConfirmClearAll"
-                            onclick="executeClearAll(this)" style="border-radius: 10px; font-size: 13.5px;">
+                        <button type="button" class="btn btn-light fw-bold px-4 r-md t-base" data-bs-dismiss="modal">Batal</button>
+                        <button type="button" class="btn btn-danger fw-bold px-4 r-md t-base" id="btnConfirmClearAll"
+                            onclick="executeClearAll(this)">
                             <i class="bi bi-trash-fill me-1"></i> Ya, Reset Semua Data
                         </button>
                     </div>
@@ -2119,10 +1025,10 @@
     </div>
 
     <div class="toast-container position-fixed bottom-0 end-0 p-4" style="z-index: 1100">
-        <div id="syncToast" class="toast align-items-center text-white bg-dark border-0 shadow-lg" role="alert"
-            aria-live="assertive" aria-atomic="true" style="border-radius: 12px;">
+        <div id="syncToast" class="toast align-items-center text-white bg-dark border-0 shadow-lg r-lg" role="alert"
+            aria-live="assertive" aria-atomic="true">
             <div class="d-flex p-2">
-                <div class="toast-body fw-bold" style="font-size: 14px;"><span
+                <div class="toast-body fw-bold t-base"><span
                         class="spinner-border spinner-border-sm me-3"></span><span
                         id="toastMessage">Processing...</span></div>
             </div>
@@ -2336,7 +1242,7 @@
 
                             // Format jika terdapat tag [Target API: ...]
                             let formattedMsg = rawMsg.replace(/</g, '&lt;').replace(/>/g, '&gt;');
-                            formattedMsg = formattedMsg.replace(/\[Target API:\s*([^\]]+)\]/g, '<span class="badge bg-light text-primary border font-monospace mt-1 d-inline-block text-break" style="font-size: 11px;"><i class="bi bi-link-45deg me-1"></i>$1</span>');
+                            formattedMsg = formattedMsg.replace(/\[Target API:\s*([^\]]+)\]/g, '<span class="badge bg-light text-primary border font-monospace mt-1 d-inline-block text-break t-xs"><i class="bi bi-link-45deg me-1"></i>$1</span>');
 
                             // Jika ada response_payload dari SAP (baik sukses 200/201 atau gagal), gunakan sebagai konten detail utama
                             let detailContent = rawMsg;
@@ -2365,7 +1271,7 @@
                                         </button>
                                     </div>`;
                             } else {
-                                msgDisplay = `<div style="color: #334155; font-weight: 500; font-size: 12px; word-break: break-word;">${formattedMsg}</div>`;
+                                msgDisplay = `<div class="text-ink-2 fw-medium t-sm text-break">${formattedMsg}</div>`;
                             }
                         }
 
@@ -2419,7 +1325,7 @@
             let statusBadge = '';
             if (child.Status === "success") { statusBadge = '<span class="status-badge status-success"><i class="bi bi-check-circle-fill"></i> Success</span>'; }
             else if (child.Status === "sent" || child.Status === "processing" || child.Status === "in_progress") {
-                let iconHtml = (child.Status === "processing" || child.Status === "in_progress") ? '<span class="spinner-border spinner-border-sm me-1" style="width: 10px; height: 10px;"></span>' : '';
+                let iconHtml = (child.Status === "processing" || child.Status === "in_progress") ? '<span class="spinner-border spinner-border-sm me-1 wpx-10 hpx-10"></span>' : '';
                 let txt = child.Status === "in_progress" ? "In Progress" : child.Status;
                 statusBadge = `<span class="status-badge status-processing">${iconHtml} ${txt}</span>`;
             }
@@ -2435,21 +1341,21 @@
             let actionHtml = '';
 
             if (child.Status === "pending" || child.Status === "requeued") {
-                if (hasBlockedReason) actionHtml = `<div class="text-muted" style="font-size: 11px; font-weight: 600;"><i class="bi bi-hourglass-split"></i> Waiting Dependency</div>`;
+                if (hasBlockedReason) actionHtml = `<div class="text-muted t-xs fw-semibold"><i class="bi bi-hourglass-split"></i> Waiting Dependency</div>`;
                 else if (parentIsSuccess) actionHtml = `<form action="#" data-doctype="${child.DocType}" data-docno="${child.DocumentNo}" method="POST" class="m-0 single-sync-form"><input type="hidden" name="redirect_to" value=""><button type="submit" class="btn-action-send action-btn"><i class="bi bi-send-fill"></i> Send</button></form>`;
-                else actionHtml = `<div class="text-muted" style="font-size: 11px; font-weight: 600;"><i class="bi bi-lock-fill"></i> Waiting Parent Success</div>`;
+                else actionHtml = `<div class="text-muted t-xs fw-semibold"><i class="bi bi-lock-fill"></i> Waiting Parent Success</div>`;
             } else if (child.Status === "error_data") {
-                if (hasBlockedReason) actionHtml = `<div class="text-muted" style="font-size: 11px; font-weight: 600;"><i class="bi bi-hourglass-split"></i> Waiting Dependency</div>`;
+                if (hasBlockedReason) actionHtml = `<div class="text-muted t-xs fw-semibold"><i class="bi bi-hourglass-split"></i> Waiting Dependency</div>`;
                 else if (parentIsSuccess) actionHtml = `<form action="#" data-doctype="${child.DocType}" data-docno="${child.DocumentNo}" method="POST" class="m-0 single-sync-form"><input type="hidden" name="redirect_to" value=""><button type="submit" class="btn-action-retry action-btn"><i class="bi bi-arrow-repeat"></i> Retry</button></form>`;
-                else actionHtml = `<div class="text-muted" style="font-size: 11px; font-weight: 600;"><i class="bi bi-lock-fill"></i> Waiting Parent Success</div>`;
+                else actionHtml = `<div class="text-muted t-xs fw-semibold"><i class="bi bi-lock-fill"></i> Waiting Parent Success</div>`;
             } else if (child.Status === "error_conn") {
-                actionHtml = `<div class="text-muted" style="font-size: 11px; font-weight: 600;"><i class="bi bi-arrow-clockwise"></i> Auto Retry by System</div>`;
+                actionHtml = `<div class="text-muted t-xs fw-semibold"><i class="bi bi-arrow-clockwise"></i> Auto Retry by System</div>`;
             } else if (child.Status === "in_progress") {
-                actionHtml = `<div class="text-muted" style="font-size: 11px; font-weight: 600;"><i class="bi bi-diagram-3"></i> Waiting Child</div>`;
+                actionHtml = `<div class="text-muted t-xs fw-semibold"><i class="bi bi-diagram-3"></i> Waiting Child</div>`;
             } else if (child.Status === "sent" || child.Status === "processing") {
-                actionHtml = `<div class="text-muted" style="font-size: 11px; font-weight: 600;"><i class="bi bi-hourglass"></i> Waiting</div>`;
+                actionHtml = `<div class="text-muted t-xs fw-semibold"><i class="bi bi-hourglass"></i> Waiting</div>`;
             } else if (child.Status === "blocked") {
-                actionHtml = `<div class="text-muted" style="font-size: 11px; font-weight: 600;"><i class="bi bi-lock-fill"></i> Blocked by Parent</div>`;
+                actionHtml = `<div class="text-muted t-xs fw-semibold"><i class="bi bi-lock-fill"></i> Blocked by Parent</div>`;
             } else if (child.Status === "success") { actionHtml = `<div class="action-synced"><i class="bi bi-check2-all"></i> Synced</div>`; }
 
             return `
@@ -2459,17 +1365,17 @@
                     </td>
                     <td>
                         <div class="d-flex align-items-start">
-                            <div style="width: 26px; flex-shrink: 0; text-align: center; padding-top: 1px;"><i class="bi bi-arrow-return-right text-muted" style="font-size: 14px;"></i></div>
-                            <div style="flex-grow: 1; min-width: 0;">
+                            <div style="width: 26px; flex-shrink: 0; text-align: center; padding-top: 1px;"><i class="bi bi-arrow-return-right text-muted t-base"></i></div>
+                            <div class="flex-grow-1 minw-0">
                                 <div class="d-flex align-items-center flex-wrap gap-2 mb-1">
                                     <span class="identifier-title mb-0 fw-bold text-truncate-custom copy-hover" title="${child.DocumentNo} (Click to copy)" onclick="copyToClipboard('${child.DocumentNo}', this)" style="font-size: 13.5px; max-width: 180px; padding: 2px 4px; margin-left: -4px; border-radius: 4px;">${child.DocumentNo}</span>
                                     
                                     <span class="badge-soft-secondary copy-hover" title="${child.DocType} (Click to copy)" onclick="copyToClipboard('${child.DocType}', this)">${child.DocType}</span>
                                 </div>
-                                ${child.SAPDocumentNo ? `<div class="d-flex align-items-center gap-2 mb-1 mt-1"><i class="bi bi-box-seam" style="font-size: 12px; color: #94A3B8;"></i><span style="font-size: 11.5px; font-weight: 500; color: #64748B;">SAP No:</span><span class="sap-number-badge" title="Click to copy" onclick="copyToClipboard('${child.SAPDocumentNo}', this)">${child.SAPDocumentNo}</span></div>` : ''}
+                                ${child.SAPDocumentNo ? `<div class="d-flex align-items-center gap-2 mb-1 mt-1"><i class="bi bi-box-seam t-sm text-faint"></i><span class="t-xs fw-medium text-muted">SAP No:</span><span class="sap-number-badge" title="Click to copy" onclick="copyToClipboard('${child.SAPDocumentNo}', this)">${child.SAPDocumentNo}</span></div>` : ''}
                                 <div class="d-flex align-items-center gap-3 mt-1">
-                                    <div class="text-muted" style="font-size: 11px; font-weight: 500;"><i class="bi bi-clock me-1 text-secondary"></i>${createdAt} WIB</div>
-                                    <div class="text-muted" style="font-size: 11px; font-weight: 500;" title="Processing Time"><i class="bi bi-stopwatch me-1 text-secondary"></i><span class="proc-time-val" data-created="${child.CreatedAt}" data-updated="${child.UpdatedAt}"></span></div>
+                                    <div class="text-muted t-xs fw-medium"><i class="bi bi-clock me-1 text-secondary"></i>${createdAt} WIB</div>
+                                    <div class="text-muted t-xs fw-medium" title="Processing Time"><i class="bi bi-stopwatch me-1 text-secondary"></i><span class="proc-time-val" data-created="${child.CreatedAt}" data-updated="${child.UpdatedAt}"></span></div>
                                 </div>
                             </div>
                         </div>
@@ -2902,7 +1808,7 @@
                         const summaryHtml = `
                         <div class="p-3 mb-3 rounded-3 border d-flex align-items-center justify-content-between flex-wrap gap-2 ${isSuccess ? 'bg-success-subtle border-success-subtle' : 'bg-danger-subtle border-danger-subtle'}">
                             <div>
-                                <div class="fw-bold ${isSuccess ? 'text-success' : 'text-danger'}" style="font-size: 13.5px;">
+                                <div class="fw-bold ${isSuccess ? 'text-success' : 'text-danger'} t-base">
                                     <i class="bi ${isSuccess ? 'bi-check-circle-fill' : 'bi-exclamation-triangle-fill'} me-1"></i>
                                     PO Change Sequential Report: ${isSuccess ? 'SUKSES' : 'GAGAL'}
                                 </div>
@@ -3110,16 +2016,16 @@
                 }
 
                 const lineItemDisplay = seq.line_item && seq.line_item !== '-' 
-                    ? `<span class="badge bg-secondary-subtle text-secondary border border-secondary-subtle font-monospace" style="font-size: 10.5px;"><i class="bi bi-box me-1"></i>Line ${escapeHtml(seq.line_item)}</span>` 
-                    : `<span class="badge bg-light text-muted border font-monospace" style="font-size: 10.5px;">Header</span>`;
+                    ? `<span class="badge bg-secondary-subtle text-secondary border border-secondary-subtle font-monospace t-xs"><i class="bi bi-box me-1"></i>Line ${escapeHtml(seq.line_item)}</span>` 
+                    : `<span class="badge bg-light text-muted border font-monospace t-xs">Header</span>`;
 
                 html += `
                 <div class="card ${borderClass} rounded-3 overflow-hidden shadow-none mb-1">
                     <div class="card-header py-2 px-3 d-flex align-items-center justify-content-between flex-wrap gap-2" style="background: ${headerBg}; cursor: pointer;" onclick="toggleSeqAccordion(${idx})">
                         <div class="d-flex align-items-center gap-2">
-                            <span class="badge ${badgeSeqColor} font-monospace" style="font-size: 11px;">Seq ${seq.sequence}</span>
+                            <span class="badge ${badgeSeqColor} font-monospace t-xs">Seq ${seq.sequence}</span>
                             ${lineItemDisplay}
-                            <span class="fw-bold text-dark" style="font-size: 12.5px;">${escapeHtml(seq.name)}</span>
+                            <span class="fw-bold text-dark t-sm">${escapeHtml(seq.name)}</span>
                             <span class="badge bg-primary px-2 py-0 font-monospace" style="font-size: 10px;">${escapeHtml(seq.method || 'PATCH')}</span>
                         </div>
                         <div class="d-flex align-items-center gap-2">
@@ -3134,7 +2040,7 @@
                                 <span class="text-muted small fw-semibold"><i class="bi bi-link-45deg"></i> Target URL:</span>
                                 <code class="text-dark font-monospace text-truncate small" title="${escapeHtml(seq.url)}">${escapeHtml(seq.url)}</code>
                             </div>
-                            <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2" style="font-size: 11px; white-space: nowrap;" data-copy-url="${escapeHtml(seq.url)}" onclick="copyFromDataAttr(this)" title="Salin Target URL Sequence">
+                            <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2 t-xs text-nowrap" data-copy-url="${escapeHtml(seq.url)}" onclick="copyFromDataAttr(this)" title="Salin Target URL Sequence">
                                 <i class="bi bi-clipboard me-1"></i> Salin URL
                             </button>
                         </div>
@@ -3142,7 +2048,7 @@
                         <div class="mt-2">
                             <div class="d-flex align-items-center justify-content-between mb-1">
                                 <span class="text-muted small fw-semibold"><i class="bi bi-file-earmark-code text-primary me-1"></i> Payload JSON:</span>
-                                <button type="button" class="btn btn-xs btn-outline-primary py-0 px-2" style="font-size: 11px;" onclick="copyCustomJSON('seq-json-view-${idx}', this)">
+                                <button type="button" class="btn btn-xs btn-outline-primary py-0 px-2 t-xs" onclick="copyCustomJSON('seq-json-view-${idx}', this)">
                                     <i class="bi bi-clipboard me-1"></i> Salin JSON
                                 </button>
                             </div>
@@ -3282,7 +2188,7 @@
                 else if (v === null || typeof v !== 'object') prims.push(k);
                 else others.push(k);
             }
-            let html = `<div class="fiori-section-title">HEADER DATA</div><div class="row g-2 mb-3">`;
+            let html = `<div class="fiori-section-title">Header data</div><div class="row g-2 mb-3">`;
             if (!prims.length) html += `<div class="col-12 text-muted fst-italic">No header data available</div>`;
             prims.forEach((k, i) => {
                 const v = obj[k];
@@ -3305,7 +2211,7 @@
 
             arrays.forEach(ak => {
                 const items = obj[ak];
-                html += `<div class="fiori-section-title mt-3 text-uppercase">ITEMS: ${escapeHtml(ak)}</div>`;
+                html += `<div class=.fiori-section-title mt-3">Items: ${escapeHtml(ak)}</div>`;
                 if (!items.length) { html += `<div class="text-muted fst-italic mb-3">Empty list</div>`; return; }
                 const cols = [], colType = {};
                 items.forEach(it => {
@@ -3317,7 +2223,7 @@
                         if (v !== null && v !== undefined && !colType[c]) colType[c] = typeof v;
                     }
                 });
-                html += `<div class="stg-grid-wrap mb-2"><table class="table table-sm stg-grid"><thead><tr><th style="width: 48px; min-width: 48px; text-align: center;">#</th>` +
+                html += `<div class="stg-grid-wrap mb-2"><table class="table table-sm stg-grid"><thead><tr><th class="wpx-48 minw-48 text-center">#</th>` +
                     cols.map(c => {
                         const w = getStgColWidth(c);
                         return `<th style="width: ${w}px; min-width: ${w}px;">${escapeHtml(c)}</th>`;
@@ -3452,18 +2358,18 @@
             }
             parseNode(obj);
 
-            html += `<div class="fiori-section-title">HEADER DATA</div><div class="row mb-3"><div class="col-sm-12"><div class="row">`;
+            html += `<div class="fiori-section-title">Header data</div><div class="row mb-3"><div class="col-sm-12"><div class="row">`;
             if (Object.keys(primitives).length === 0) { html += `<div class="col-12 text-muted fst-italic">No header data available</div>`; }
             else {
                 for (const key in primitives) {
-                    html += `<div class="col-sm-6 mb-2 d-flex align-items-start"><div class="fiori-label w-50 pe-2" style="word-break: break-word;">${key}</div><div class="fiori-value w-50 fw-bold">${primitives[key] !== '' ? primitives[key] : '-'}</div></div>`;
+                    html += `<div class="col-sm-6 mb-2 d-flex align-items-start"><div class="fiori-label w-50 pe-2 text-break">${key}</div><div class="fiori-value w-50 fw-bold">${primitives[key] !== '' ? primitives[key] : '-'}</div></div>`;
                 }
             }
             html += `</div></div></div>`;
 
             arrays.forEach(arr => {
                 const sectionName = arr.name.replace(/_/g, ' ');
-                html += `<div class="fiori-section-title mt-4 text-uppercase">ITEMS: ${sectionName}</div>`;
+                html += `<div class="fiori-section-title mt-4">ITEMS: ${sectionName}</div>`;
                 if (arr.data.length === 0) { html += `<div class="text-muted fst-italic mb-3">Empty list</div>`; }
 
                 arr.data.forEach((item, idx) => {
@@ -3478,7 +2384,7 @@
                     }
                     parseItem(item);
                     for (const itemKey in itemPrimitives) {
-                        html += `<div class="col-sm-6 mb-1 d-flex align-items-start"><div class="fiori-label w-50 pe-2" style="word-break: break-word;">${itemKey}</div><div class="fiori-value w-50">${itemPrimitives[itemKey] !== '' ? itemPrimitives[itemKey] : '-'}</div></div>`;
+                        html += `<div class="col-sm-6 mb-1 d-flex align-items-start"><div class="fiori-label w-50 pe-2 text-break">${itemKey}</div><div class="fiori-value w-50">${itemPrimitives[itemKey] !== '' ? itemPrimitives[itemKey] : '-'}</div></div>`;
                     }
                     html += `</div></div>`;
                 });
@@ -3528,22 +2434,22 @@
                 <div class="p-3 mb-3 rounded-3 border" style="background: #FFF1F2; border-color: #FECDD3;">
                     <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-2">
                         <div class="d-flex align-items-center gap-2">
-                            <span class="badge bg-danger text-white font-monospace px-2 py-1" style="font-size: 11px;">
+                            <span class="badge bg-danger text-white font-monospace px-2 py-1 t-xs">
                                 <i class="bi bi-exclamation-octagon-fill me-1"></i> Gagal di Tahap: ${escapeHtml(seqText || 'Sequence SAP')}
                             </span>
                         </div>
-                        <span class="badge bg-light text-danger border border-danger-subtle font-monospace" style="font-size: 10.5px;">PO Change Pipeline</span>
+                        <span class="badge bg-light text-danger border border-danger-subtle font-monospace t-xs">PO Change Pipeline</span>
                     </div>
                     ${targetUrl ? `
                     <div class="p-2 rounded bg-white border d-flex align-items-center justify-content-between gap-2 mt-2">
                         <div class="d-flex align-items-center gap-2 overflow-hidden flex-grow-1">
-                            <span class="badge bg-primary font-monospace" style="font-size: 11px;">${escapeHtml(httpMethod || 'PATCH')}</span>
+                            <span class="badge bg-primary font-monospace t-xs">${escapeHtml(httpMethod || 'PATCH')}</span>
                             <div class="d-flex flex-column overflow-hidden flex-grow-1">
                                 <span class="text-muted" style="font-size: 10px;"><i class="bi bi-send-check text-primary me-1"></i> Target SAP Endpoint URL:</span>
-                                <code class="text-dark fw-bold text-truncate font-monospace" style="font-size: 12px;" title="${escapeHtml(targetUrl)}">${escapeHtml(targetUrl)}</code>
+                                <code class="text-dark fw-bold text-truncate font-monospace t-sm" title="${escapeHtml(targetUrl)}">${escapeHtml(targetUrl)}</code>
                             </div>
                         </div>
-                        <button type="button" class="btn btn-sm btn-outline-secondary py-1 px-2" style="font-size: 11px; white-space: nowrap;" data-copy-url="${escapeHtml(targetUrl)}" onclick="copyFromDataAttr(this)" title="Salin Target Endpoint URL">
+                        <button type="button" class="btn btn-sm btn-outline-secondary py-1 px-2 t-xs text-nowrap" data-copy-url="${escapeHtml(targetUrl)}" onclick="copyFromDataAttr(this)" title="Salin Target Endpoint URL">
                             <i class="bi bi-link-45deg me-1"></i> Salin URL
                         </button>
                     </div>
@@ -3576,7 +2482,7 @@
                             }
                         }
                         html += syntaxHighlight(JSON.stringify(jsonObj, null, 4));
-                        if (suffix) html += `<div class="mt-3 pt-2 border-top fw-bold" style="color: #64748B; word-break: break-word;">${suffix}</div>`;
+                        if (suffix) html += `<div class="mt-3 pt-2 border-top fw-bold text-muted text-break">${suffix}</div>`;
                         renderedContent = html;
                         handled = true;
                     }
@@ -3653,24 +2559,24 @@
                     if (trElement && trElement.id) { const idParts = trElement.id.split('-'); if (idParts.length >= 3) { currentDocType = idParts[1]; } }
                     if (["PPMBillOfMaterialC", "PPMBillOfMaterialItemC", "PPMBillOfMaterialItemU", "PPMBillOfMaterialItemD"].includes(currentDocType)) successMsg = "Processed successfully in SAP (Direct)";
                     else if (currentDocType === "PPMSendEmailNotifSCEC") successMsg = "Email notification triggered successfully";
-                    cell.innerHTML = `<div class="text-success fw-bold" style="font-size: 12.5px;"><i class="bi bi-cloud-check me-1"></i> ${successMsg}</div>`;
+                    cell.innerHTML = `<div class="text-success fw-bold t-sm"><i class="bi bi-cloud-check me-1"></i> ${successMsg}</div>`;
                     return;
                 }
                 if (status === 'blocked') { cell.innerHTML = `<div class="text-muted" style="font-size: 12px; font-style: italic;">Waiting for Parent Document to be resolved</div>`; return; }
                 if (status === 'in_progress') {
-                    cell.innerHTML = `<div style="font-size: 12.5px; font-weight: 500; color: #334155;"><i class="bi bi-diagram-3 me-1" style="color: #6D28D9;"></i> Waiting for child document progress</div>`;
+                    cell.innerHTML = `<div class="t-sm fw-medium text-ink-2"><i class="bi bi-diagram-3 me-1 text-violet"></i> Waiting for child document progress</div>`;
                     return;
                 }
                 if (status === 'sent' || status === 'processing') {
                     if (!rawError || rawError.trim() === '') {
-                        cell.innerHTML = `<div style="font-size: 12.5px; font-weight: 500; color: #334155;"><i class="bi bi-arrow-repeat me-1" style="color: #6D28D9;"></i> Waiting for confirmation from SAP</div>`;
+                        cell.innerHTML = `<div class="t-sm fw-medium text-ink-2"><i class="bi bi-arrow-repeat me-1 text-violet"></i> Waiting for confirmation from SAP</div>`;
                     } else {
                         const safeInfoData = encodeURIComponent(rawError).replace(/'/g, "%27");
                         const infoText = escapeHtml(htmlErrorToText(rawError));
                         cell.innerHTML = `
                             <div class="d-flex flex-column align-items-start" style="gap: 4px;">
-                                <span class="error-category" style="color: #6D28D9;"><i class="bi bi-arrow-repeat me-1"></i> Processing Info</span>
-                                <span class="error-text-clamped" style="color: #334155; font-weight: 500; word-break: break-all;" title="${infoText}">${infoText}</span>
+                                <span class="error-category text-violet"><i class="bi bi-arrow-repeat me-1"></i> Processing Info</span>
+                                <span class="error-text-clamped text-ink-2 fw-medium text-break" title="${infoText}">${infoText}</span>
                                 <button type="button" class="btn-view-detail text-primary" onclick="showErrorDetail('${safeInfoData}', false, 'Processing Info Detail')">View Detail <i class="bi bi-chevron-right"></i></button>
                             </div>`;
                     }
@@ -3721,7 +2627,7 @@
                             <span class="error-category" style="color: ${badgeColor};"><i class="bi ${badgeIcon}"></i> ${category}</span>
                             ${seqBadgeHtml}
                         </div>
-                        <span class="error-text-clamped" style="color: #334155; font-weight: 500;" title="${shortMsg}">${shortMsg}</span>
+                        <span class="error-text-clamped text-ink-2 fw-medium" title="${shortMsg}">${shortMsg}</span>
                         <button type="button" class="btn-view-detail text-danger" onclick="showErrorDetail('${safeErrorData}', true, 'Error Technical Detail')">View Detail <i class="bi bi-chevron-right"></i></button>
                     </div>`;
             });

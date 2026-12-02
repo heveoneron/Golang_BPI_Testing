@@ -8,43 +8,14 @@
     <link href="/static/css/fonts.css" rel="stylesheet">
     <link href="/static/css/bootstrap.min.css" rel="stylesheet">
     <link href="/static/css/bootstrap-icons.css" rel="stylesheet">
-    <link href="/static/css/sidebar.css?v=6" rel="stylesheet">    
-    <style>
-        :root {
-            --bg-body: #F8FAFC;
-            --sidebar-bg: #0B1220; 
-            --border-soft: #E2E8F0;
-            --text-main: #0F172A;
-            --text-muted: #64748B;
-            --primary: #2563EB;
-            --accent-green: #10B981;
-            --shadow-card: 0 1px 3px 0 rgba(0, 0, 0, 0.1), 0 1px 2px -1px rgba(0, 0, 0, 0.1);
-        }
-
-        html { background-color: var(--bg-body); overscroll-behavior: none; }
-        body { background-color: var(--bg-body); overflow-x: hidden; font-family: 'Inter', sans-serif; color: var(--text-main); overscroll-behavior: none; }        
-       
-        .top-nav { display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px; }
-        .top-nav-title h3 { font-weight: 800; color: var(--text-main); margin: 0; font-size: 24px; display: flex; align-items: center; gap: 8px;}
-        .main-card { background-color: #ffffff; border-radius: 12px; box-shadow: var(--shadow-card); border: 1px solid var(--border-soft); overflow: hidden; width: 100%; margin-bottom: 24px; }
-        
-        .stat-card { background: #ffffff; border-radius: 12px; border: 1px solid var(--border-soft); padding: 18px 22px; box-shadow: var(--shadow-card); }
-        .stat-val { font-size: 26px; font-weight: 800; line-height: 1.1; margin-top: 6px; }
-
-        .table-custom th { background-color: #F8FAFC; color: #64748B; font-size: 12px; font-weight: 700; text-transform: uppercase; padding: 14px 18px; border-bottom: 1px solid var(--border-soft); }
-        .table-custom td { padding: 16px 18px; font-size: 13.5px; vertical-align: middle; border-bottom: 1px solid var(--border-soft); color: var(--text-main); }
-        .table-custom tbody tr:hover td { background-color: #F8FAFC; }
-
-        .user-avatar { width: 38px; height: 38px; border-radius: 50%; background: linear-gradient(135deg, #2563EB 0%, #1D4ED8 100%); color: #ffffff; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 14px; text-transform: uppercase; }
-        .role-admin { background-color: #EFF6FF; color: #1D4ED8; border: 1px solid #BFDBFE; font-weight: 700; font-size: 11.5px; padding: 4px 10px; border-radius: 6px; }
-        .role-operator { background-color: #FAF5FF; color: #7E22CE; border: 1px solid #E9D5FF; font-weight: 700; font-size: 11.5px; padding: 4px 10px; border-radius: 6px; }
-        .role-auditor { background-color: #F0FDFA; color: #0F766E; border: 1px solid #99F6E4; font-weight: 700; font-size: 11.5px; padding: 4px 10px; border-radius: 6px; }
-    </style>
+    <link href="/static/css/sidebar.css?v=8" rel="stylesheet">    
+    <link href="/static/css/app.css?v=4" rel="stylesheet">
+    <link href="/static/css/pages/users.css?v=3" rel="stylesheet">
 </head>
 <body class="d-flex">
 
     <!-- Toast Notifications -->
-    <div class="toast-container position-fixed top-0 end-0 p-4" style="z-index: 1080;">
+    <div class="toast-container position-fixed top-0 end-0 p-4 z-toast">
         <div id="liveToast" class="toast align-items-center text-white border-0 shadow-lg" role="alert" aria-live="assertive" aria-atomic="true">
             <div class="d-flex">
                 <div class="toast-body d-flex align-items-center gap-2" id="toastMessage"></div>
@@ -57,11 +28,11 @@
     {{ template "sidebar" . }}
 
     <!-- Content Body -->
-    <div class="flex-grow-1 p-4" style="max-width: 100%;">
+    <div class="flex-grow-1 p-4 mw-full">
         <div class="top-nav">
             <div class="top-nav-title">
                 <h3><i class="bi bi-people-fill text-primary"></i> User Access Management</h3>
-                <span class="text-muted" style="font-size: 13.5px;">Kelola akun pengguna, hak akses peran (Role), dan izin masuk Web Panel Middleware</span>
+                <span class="text-muted t-base">Kelola akun pengguna, hak akses peran (Role), dan izin masuk Web Panel Middleware</span>
             </div>
             <div>
                 <button class="btn btn-primary btn-sm rounded-3 fw-bold shadow-sm" onclick="openAddUserModal()">
@@ -75,7 +46,7 @@
             <div class="col-md-3">
                 <div class="stat-card">
                     <div class="d-flex justify-content-between align-items-center text-muted small fw-bold">
-                        <span>TOTAL PENGGUNA</span>
+                        <span>Total pengguna</span>
                         <i class="bi bi-people text-primary fs-5"></i>
                     </div>
                     <div class="stat-val text-dark">{{ .TotalUsers }}</div>
@@ -85,7 +56,7 @@
             <div class="col-md-3">
                 <div class="stat-card">
                     <div class="d-flex justify-content-between align-items-center text-muted small fw-bold">
-                        <span>AKUN AKTIF</span>
+                        <span>Akun aktif</span>
                         <i class="bi bi-person-check-fill text-success fs-5"></i>
                     </div>
                     <div class="stat-val text-success">{{ .ActiveCount }}</div>
@@ -118,8 +89,8 @@
         <div class="main-card">
             <div class="d-flex justify-content-between align-items-center p-3 border-bottom bg-light">
                 <div>
-                    <h5 class="m-0 fw-bold" style="font-size: 15px;"><i class="bi bi-person-lines-fill me-2 text-primary"></i>Daftar Pengguna Web Panel</h5>
-                    <span class="text-muted" style="font-size: 12px;">Data akun yang memiliki izin autentikasi ke panel monitoring middleware</span>
+                    <h5 class="m-0 fw-bold t-md"><i class="bi bi-person-lines-fill me-2 text-primary"></i>Daftar Pengguna Web Panel</h5>
+                    <span class="text-muted t-sm">Data akun yang memiliki izin autentikasi ke panel monitoring middleware</span>
                 </div>
             </div>
 
@@ -144,13 +115,13 @@
                                         {{ slice .Username 0 1 }}
                                     </div>
                                     <div>
-                                        <div class="fw-bold text-dark" style="font-size: 14px;">
+                                        <div class="fw-bold text-dark t-base">
                                             {{ .Username }}
                                             {{ if eq .Username $.Username }}
                                             <span class="badge bg-primary bg-opacity-10 text-primary small ms-1" style="font-size: 10px;">Anda</span>
                                             {{ end }}
                                         </div>
-                                        <div class="text-muted small" style="font-size: 12px;">{{ .FullName }}</div>
+                                        <div class="text-muted small t-sm">{{ .FullName }}</div>
                                     </div>
                                 </div>
                             </td>
@@ -168,7 +139,7 @@
                                 <span class="badge bg-secondary"><i class="bi bi-person-fill me-1"></i> Custom</span>
                                 {{ end }}
                                 <div class="mt-1">
-                                    <span class="badge bg-light text-primary border" style="font-size: 10.5px;">
+                                    <span class="badge bg-light text-primary border t-xs">
                                         <i class="bi bi-ui-checks-grid me-1"></i>{{ .GetMenuCount }} Menu Akses
                                     </span>
                                 </div>
@@ -234,7 +205,7 @@
                         <div class="mb-3">
                             <label class="form-label fw-bold small">Username Login</label>
                             <input type="text" id="newUsername" class="form-control" placeholder="Contoh: operator1" required autocomplete="off">
-                            <span class="text-muted small" style="font-size: 11px;">Digunakan untuk masuk ke Web Panel</span>
+                            <span class="text-muted small t-xs">Digunakan untuk masuk ke Web Panel</span>
                         </div>
 
                         <div class="mb-3">
@@ -270,10 +241,10 @@
                                     <i class="bi bi-shield-lock-fill text-primary me-1"></i> Izin Akses Menu Navigasi
                                 </label>
                                 <div class="btn-group btn-group-sm">
-                                    <button type="button" class="btn btn-outline-primary btn-xs py-0 px-2" style="font-size: 11px;" onclick="applyMenuPreset('new', 'admin')">Semua</button>
-                                    <button type="button" class="btn btn-outline-secondary btn-xs py-0 px-2" style="font-size: 11px;" onclick="applyMenuPreset('new', 'operator')">Operator</button>
-                                    <button type="button" class="btn btn-outline-info btn-xs py-0 px-2" style="font-size: 11px;" onclick="applyMenuPreset('new', 'auditor')">Auditor</button>
-                                    <button type="button" class="btn btn-outline-danger btn-xs py-0 px-2" style="font-size: 11px;" onclick="applyMenuPreset('new', 'none')">Reset</button>
+                                    <button type="button" class="btn btn-outline-primary btn-xs py-0 px-2 t-xs" onclick="applyMenuPreset('new', 'admin')">Semua</button>
+                                    <button type="button" class="btn btn-outline-secondary btn-xs py-0 px-2 t-xs" onclick="applyMenuPreset('new', 'operator')">Operator</button>
+                                    <button type="button" class="btn btn-outline-info btn-xs py-0 px-2 t-xs" onclick="applyMenuPreset('new', 'auditor')">Auditor</button>
+                                    <button type="button" class="btn btn-outline-danger btn-xs py-0 px-2 t-xs" onclick="applyMenuPreset('new', 'none')">Reset</button>
                                 </div>
                             </div>
                             <div class="row g-2" id="newMenuCheckboxes">
@@ -431,10 +402,10 @@
                                     <i class="bi bi-shield-lock-fill text-primary me-1"></i> Izin Akses Menu Navigasi
                                 </label>
                                 <div class="btn-group btn-group-sm">
-                                    <button type="button" class="btn btn-outline-primary btn-xs py-0 px-2" style="font-size: 11px;" onclick="applyMenuPreset('edit', 'admin')">Semua</button>
-                                    <button type="button" class="btn btn-outline-secondary btn-xs py-0 px-2" style="font-size: 11px;" onclick="applyMenuPreset('edit', 'operator')">Operator</button>
-                                    <button type="button" class="btn btn-outline-info btn-xs py-0 px-2" style="font-size: 11px;" onclick="applyMenuPreset('edit', 'auditor')">Auditor</button>
-                                    <button type="button" class="btn btn-outline-danger btn-xs py-0 px-2" style="font-size: 11px;" onclick="applyMenuPreset('edit', 'none')">Reset</button>
+                                    <button type="button" class="btn btn-outline-primary btn-xs py-0 px-2 t-xs" onclick="applyMenuPreset('edit', 'admin')">Semua</button>
+                                    <button type="button" class="btn btn-outline-secondary btn-xs py-0 px-2 t-xs" onclick="applyMenuPreset('edit', 'operator')">Operator</button>
+                                    <button type="button" class="btn btn-outline-info btn-xs py-0 px-2 t-xs" onclick="applyMenuPreset('edit', 'auditor')">Auditor</button>
+                                    <button type="button" class="btn btn-outline-danger btn-xs py-0 px-2 t-xs" onclick="applyMenuPreset('edit', 'none')">Reset</button>
                                 </div>
                             </div>
                             <div class="row g-2" id="editMenuCheckboxes">

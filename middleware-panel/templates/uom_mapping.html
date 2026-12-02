@@ -8,60 +8,14 @@
     <link href="/static/css/fonts.css" rel="stylesheet">
     <link href="/static/css/bootstrap.min.css" rel="stylesheet">
     <link href="/static/css/bootstrap-icons.css" rel="stylesheet">
-    <link href="/static/css/sidebar.css?v=6" rel="stylesheet">    
-    <style>
-        :root {
-            --bg-body: #F8FAFC;
-            --sidebar-bg: #0B1220; 
-            --border-soft: #E2E8F0;
-            --text-main: #0F172A;
-            --text-muted: #64748B;
-            --primary: #2563EB;
-            --accent-green: #10B981;
-            --shadow-card: 0 1px 3px 0 rgba(0, 0, 0, 0.1), 0 1px 2px -1px rgba(0, 0, 0, 0.1);
-        }
-
-        html { background-color: var(--bg-body); overscroll-behavior: none; }
-        body { background-color: var(--bg-body); overflow-x: hidden; font-family: 'Inter', sans-serif; color: var(--text-main); overscroll-behavior: none; }        
-       
-        .top-nav { display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px; }
-        .top-nav-title h3 { font-weight: 800; color: var(--text-main); margin: 0; font-size: 24px; display: flex; align-items: center; gap: 8px;}
-        .main-card { background-color: #ffffff; border-radius: 12px; box-shadow: var(--shadow-card); border: 1px solid var(--border-soft); overflow: hidden; width: 100%; margin-bottom: 24px; }
-        
-        .stat-card { background: #ffffff; border-radius: 12px; border: 1px solid var(--border-soft); padding: 18px 22px; box-shadow: var(--shadow-card); }
-        .stat-val { font-size: 26px; font-weight: 800; line-height: 1.1; margin-top: 6px; }
-
-        .table-custom th { background-color: #F8FAFC; color: #64748B; font-size: 12px; font-weight: 700; text-transform: uppercase; padding: 14px 18px; border-bottom: 1px solid var(--border-soft); }
-        .table-custom td { padding: 14px 18px; font-size: 13.5px; vertical-align: middle; border-bottom: 1px solid var(--border-soft); color: var(--text-main); }
-        .table-custom tbody tr:hover td { background-color: #F8FAFC; }
-
-        .pagination-sm .page-link {
-            font-size: 13px;
-            font-weight: 600;
-            padding: 5px 10px;
-            border-radius: 6px;
-            color: var(--text-main);
-            border-color: var(--border-soft);
-        }
-        .pagination-sm .page-item.active .page-link {
-            background-color: var(--primary);
-            border-color: var(--primary);
-            color: #ffffff;
-        }
-        .pagination-sm .page-item.disabled .page-link {
-            background-color: #F8FAFC;
-            color: var(--text-muted);
-            border-color: var(--border-soft);
-        }
-
-        .maximo-uom-badge { background-color: #EFF6FF; color: #1D4ED8; font-family: 'SFMono-Regular', Consolas, monospace; font-weight: 700; padding: 4px 10px; border-radius: 6px; font-size: 13px; border: 1px solid #BFDBFE; display: inline-flex; align-items: center; gap: 6px; }
-        .sap-uom-badge { background-color: #F0FDF4; color: #15803D; font-family: 'SFMono-Regular', Consolas, monospace; font-weight: 700; font-size: 13px; padding: 4px 10px; border-radius: 6px; border: 1px solid #BBF7D0; display: inline-flex; align-items: center; gap: 6px; }
-    </style>
+    <link href="/static/css/sidebar.css?v=8" rel="stylesheet">    
+    <link href="/static/css/app.css?v=4" rel="stylesheet">
+    <link href="/static/css/pages/uom_mapping.css?v=3" rel="stylesheet">
 </head>
 <body class="d-flex">
 
     <!-- Toast Notifications -->
-    <div class="toast-container position-fixed top-0 end-0 p-4" style="z-index: 1080;">
+    <div class="toast-container position-fixed top-0 end-0 p-4 z-toast">
         <div id="liveToast" class="toast align-items-center text-white border-0 shadow-lg" role="alert" aria-live="assertive" aria-atomic="true">
             <div class="d-flex">
                 <div class="toast-body d-flex align-items-center gap-2" id="toastMessage"></div>
@@ -74,11 +28,11 @@
     {{ template "sidebar" . }}
 
     <!-- Content Body -->
-    <div class="flex-grow-1 p-4" style="max-width: 100%;">
+    <div class="flex-grow-1 p-4 mw-full">
         <div class="top-nav">
             <div class="top-nav-title">
                 <h3><i class="bi bi-rulers text-primary"></i> Master Data UOM Mapping (Maximo ke SAP)</h3>
-                <span class="text-muted" style="font-size: 13.5px;">Konfigurasi pemetaan otomatis Unit of Measure (Satuan Ukuran) antara Maximo dan SAP Grow S/4HANA</span>
+                <span class="text-muted t-base">Konfigurasi pemetaan otomatis Unit of Measure (Satuan Ukuran) antara Maximo dan SAP Grow S/4HANA</span>
             </div>
             <div class="d-flex gap-2">
                 <button class="btn btn-outline-secondary btn-sm rounded-3" onclick="location.reload()">
@@ -94,29 +48,29 @@
         <div class="row g-3 mb-4">
             <div class="col-md-4">
                 <div class="stat-card">
-                    <div class="text-muted text-uppercase" style="font-size: 11px; font-weight: 700; letter-spacing: 0.5px;">Total Aturan Pemetaan</div>
+                    <div class="stat-label">Total Aturan Pemetaan</div>
                     <div class="stat-val text-primary">{{ .Total }}</div>
-                    <div class="text-muted mt-1" style="font-size: 12px;"><i class="bi bi-layers me-1"></i> Entri Unit of Measure</div>
+                    <div class="text-muted mt-1 t-sm"><i class="bi bi-layers me-1"></i> Entri Unit of Measure</div>
                 </div>
             </div>
             <div class="col-md-4">
                 <div class="stat-card">
-                    <div class="text-muted text-uppercase" style="font-size: 11px; font-weight: 700; letter-spacing: 0.5px;">Aturan Aktif</div>
+                    <div class="stat-label">Aturan Aktif</div>
                     <div class="stat-val text-success">{{ .ActiveCount }}</div>
-                    <div class="text-muted mt-1" style="font-size: 12px;"><i class="bi bi-check2-circle text-success me-1"></i> Siap ditransformasikan</div>
+                    <div class="text-muted mt-1 t-sm"><i class="bi bi-check2-circle text-success me-1"></i> Siap ditransformasikan</div>
                 </div>
             </div>
             <div class="col-md-4">
                 <div class="stat-card">
-                    <div class="text-muted text-uppercase" style="font-size: 11px; font-weight: 700; letter-spacing: 0.5px;">Standar Konversi ISO</div>
+                    <div class="stat-label">Standar Konversi ISO</div>
                     <div class="stat-val text-dark" style="font-size: 18px; margin-top: 10px;">PC&rarr;PCE, MT&rarr;MAT, KG&rarr;KGM</div>
-                    <div class="text-muted mt-1" style="font-size: 12px;"><i class="bi bi-shield-check text-info me-1"></i> Sesuai standar SAP OData</div>
+                    <div class="text-muted mt-1 t-sm"><i class="bi bi-shield-check text-info me-1"></i> Sesuai standar SAP OData</div>
                 </div>
             </div>
         </div>
 
         <!-- Info Callout -->
-        <div class="alert alert-info border-0 shadow-sm d-flex align-items-center gap-3 py-2 px-3 mb-4 rounded-3" style="font-size: 13px;">
+        <div class="alert alert-info border-0 shadow-sm d-flex align-items-center gap-3 py-2 px-3 mb-4 rounded-3 t-base">
             <i class="bi bi-info-circle-fill fs-5 text-primary"></i>
             <div>
                 <strong>Otomatisasi Pipeline:</strong> Saat dokumen Purchase Order atau Goods Receipt ditarik dari Maximo, middleware secara cerdas mengonversi satuan (seperti <code>PC</code> &rarr; <code>PCE</code>, <code>EA</code> &rarr; <code>PCE</code>, <code>MT</code> &rarr; <code>MAT</code>, <code>KG</code> &rarr; <code>KGM</code>) sebelum dikirimkan ke endpoint SAP Grow.
@@ -126,7 +80,7 @@
         <!-- Data Table -->
         <div class="main-card p-4">
             <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
-                <div class="input-group" style="max-width: 320px;">
+                <div class="input-group maxw-320">
                     <span class="input-group-text bg-white border-end-0"><i class="bi bi-search text-muted"></i></span>
                     <input type="text" id="searchUOM" class="form-control border-start-0 ps-0" placeholder="Cari UOM Maximo / SAP...">
                 </div>
@@ -136,14 +90,14 @@
                 <table class="table table-custom mb-0 align-middle" id="tableUOM">
                     <thead>
                         <tr>
-                            <th style="width: 60px;">ID</th>
+                            <th class="wpx-60">ID</th>
                             <th>UOM Maximo</th>
-                            <th style="width: 80px;" class="text-center">Alur</th>
+                            <th class="text-center wpx-80">Alur</th>
                             <th>UOM Target SAP Grow</th>
                             <th>Deskripsi / Nama Satuan</th>
                             <th>Status</th>
                             <th>Terakhir Diperbarui</th>
-                            <th style="width: 140px;" class="text-center">Aksi</th>
+                            <th class="text-center wpx-140">Aksi</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -177,7 +131,7 @@
                                 </span>
                                 {{ end }}
                             </td>
-                            <td class="text-muted" style="font-size: 12px;">
+                            <td class="text-muted t-sm">
                                 {{ .UpdatedAt.Format "2006-01-02 15:04" }}
                             </td>
                             <td class="text-center">
@@ -229,25 +183,25 @@
                         <input type="hidden" id="uomId" name="id" value="">
 
                         <div class="mb-3">
-                            <label class="form-label fw-bold" style="font-size: 13px;">UOM Maximo (Source) <span class="text-danger">*</span></label>
+                            <label class="form-label fw-bold t-base">UOM Maximo (Source) <span class="text-danger">*</span></label>
                             <input type="text" id="maximoUOM" name="maximo_uom" class="form-control text-uppercase font-monospace" placeholder="e.g. PC, EA, MT, KG" required>
-                            <div class="form-text" style="font-size: 11.5px;">Satuan ukuran yang digunakan pada transaksi Maximo.</div>
+                            <div class="form-text t-xs">Satuan ukuran yang digunakan pada transaksi Maximo.</div>
                         </div>
 
                         <div class="mb-3">
-                            <label class="form-label fw-bold" style="font-size: 13px;">UOM Target SAP Grow (OData) <span class="text-danger">*</span></label>
+                            <label class="form-label fw-bold t-base">UOM Target SAP Grow (OData) <span class="text-danger">*</span></label>
                             <input type="text" id="sapUOM" name="sap_uom" class="form-control text-uppercase font-monospace" placeholder="e.g. PCE, MAT, KGM" required>
-                            <div class="form-text" style="font-size: 11.5px;">Satuan ukuran ISO standard pada master data SAP Grow S/4HANA.</div>
+                            <div class="form-text t-xs">Satuan ukuran ISO standard pada master data SAP Grow S/4HANA.</div>
                         </div>
 
                         <div class="mb-3">
-                            <label class="form-label fw-bold" style="font-size: 13px;">Deskripsi / Keterangan</label>
+                            <label class="form-label fw-bold t-base">Deskripsi / Keterangan</label>
                             <input type="text" id="uomDesc" name="description" class="form-control" placeholder="e.g. Piece / Satuan, Meter / Panjang">
                         </div>
 
                         <div class="form-check form-switch mb-2">
                             <input class="form-check-input" type="checkbox" id="uomIsActive" name="is_active" checked>
-                            <label class="form-check-label fw-semibold" for="uomIsActive" style="font-size: 13px;">Aktifkan Pemetaan Ini</label>
+                            <label class="form-check-label fw-semibold t-base" for="uomIsActive">Aktifkan Pemetaan Ini</label>
                         </div>
                     </div>
                     <div class="modal-footer border-top px-4 py-3">

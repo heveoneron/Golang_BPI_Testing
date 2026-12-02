@@ -499,6 +499,82 @@
     }
 
     // ------------------------------------------------------------------
+    // Scroll di dalam tabel: tabel utama halaman mengisi sisa tinggi layar dan ber-scroll sendiri
+    // (header kolom sticky), sehingga halaman tidak perlu di-scroll oleh browser.
+    // ------------------------------------------------------------------
+    const FIT_MIN = 280, FIT_MIN_WIDTH = 768;
+    const FIT_SKIP = '.modal, .lk-menu, .stg-grid-wrap, [data-no-fit]';
+
+    function scrollParentOf(el) {
+        for (let p = el.parentElement; p && p !== document.body && p !== document.documentElement; p = p.parentElement) {
+            const oy = getComputedStyle(p).overflowY;
+            if (oy === 'auto' || oy === 'scroll') return p;
+        }
+        return null;
+    }
+
+    // Tinggi yang dipakai elemen setelah kartu (saudara berikutnya, margin & padding bawah) sampai akhir kolom konten.
+    function spaceBelow(card, container) {
+        const px = v => parseFloat(v) || 0;
+        let sum = px(getComputedStyle(card).marginBottom);
+        for (let el = card; el && el !== container && el !== document.body; el = el.parentElement) {
+            for (let sib = el.nextElementSibling; sib; sib = sib.nextElementSibling) {
+                const cs = getComputedStyle(sib);
+                if (cs.display === 'none' || cs.position === 'fixed' || cs.position === 'absolute') continue;
+                sum += sib.getBoundingClientRect().height + px(cs.marginTop) + px(cs.marginBottom);
+            }
+            const parent = el.parentElement;
+            if (parent && parent !== document.body) {
+                const ps = getComputedStyle(parent);
+                sum += px(ps.paddingBottom) + px(ps.borderBottomWidth) + (parent === container ? 0 : px(ps.marginBottom));
+            }
+        }
+        return sum;
+    }
+
+    // single=true: satu-satunya tabel yang tampil -> isi sisa layar (halaman tidak perlu scroll).
+    // single=false: beberapa tabel tampil bersamaan -> tiap tabel maks. ±60% layar, halaman boleh scroll antarbagian.
+    function fitOne(w, single) {
+        if (!w.isConnected || w.offsetParent === null) return; // tab/collapse tersembunyi: dihitung saat tampil
+        if (window.innerWidth < FIT_MIN_WIDTH) {
+            if (w.classList.contains('ux-scroll')) { w.classList.remove('ux-scroll', 'ux-scrolled'); w.style.maxHeight = ''; }
+            return;
+        }
+        const sp = scrollParentOf(w);
+        const r = w.getBoundingClientRect();
+        const spTop = sp ? sp.getBoundingClientRect().top : 0;
+        const top = r.top - spTop + (sp ? sp.scrollTop : window.scrollY);
+        const viewH = sp ? sp.clientHeight : window.innerHeight;
+        const card = w.closest('.main-card, .card') || w;
+        const cr = card.getBoundingClientRect();
+        const after = Math.max(0, cr.bottom - r.bottom); // footer/pagination di bawah tabel
+        const below = spaceBelow(card, sp);
+        const fill = Math.floor(viewH - top - after - below) - 1;
+        // Bila konten di bawah tabel banyak (mis. sandbox), sisa layar terlalu sempit:
+        // pakai tinggi 60vh dan biarkan halaman bergulir ke section berikutnya.
+        const h = single && fill >= FIT_MIN ? fill : Math.max(FIT_MIN, Math.round(viewH * 0.6));
+        w.classList.add('ux-scroll');
+        w.style.maxHeight = h + 'px';
+        if (!w._uxScrollBound) {
+            w._uxScrollBound = true;
+            w.addEventListener('scroll', () => w.classList.toggle('ux-scrolled', w.scrollTop > 0), { passive: true });
+        }
+    }
+
+    let fitQueued = false;
+    function fitTables() {
+        if (fitQueued) return;
+        fitQueued = true;
+        requestAnimationFrame(() => {
+            fitQueued = false;
+            const list = Array.from(document.querySelectorAll('.table-responsive, .table-wrap')).filter(w =>
+                !w.closest(FIT_SKIP) && !w.parentElement.closest('.ux-scroll') && w.querySelector(':scope > table.table'));
+            const visible = list.filter(w => w.offsetParent !== null);
+            visible.forEach(w => fitOne(w, visible.length === 1));
+        });
+    }
+
+    // ------------------------------------------------------------------
     // Inisialisasi & pemantauan DOM (konten dinamis dari fetch / modal)
     // ------------------------------------------------------------------
     function scan(root) {
@@ -506,6 +582,7 @@
         if (root.tagName === 'SELECT') enhance(root);
         root.querySelectorAll('select').forEach(enhance);
         root.querySelectorAll('table.table').forEach(wrapTable);
+        if (root.querySelector && (root.matches('table, .table-responsive, .table-wrap') || root.querySelector('table'))) fitTables();
         if (root.matches && root.matches(ERR_SELECTOR)) processError(root);
         root.querySelectorAll(ERR_SELECTOR).forEach(processError);
     }
@@ -531,6 +608,12 @@
     function init() {
         setupSidebar();
         scan(document.body);
+        fitTables();
+        window.addEventListener('resize', fitTables);
+        window.addEventListener('load', fitTables);
+        // Tab/collapse/alert yang muncul atau hilang menggeser posisi tabel.
+        ['shown.bs.tab', 'shown.bs.collapse', 'hidden.bs.collapse', 'closed.bs.alert'].forEach(ev => document.addEventListener(ev, fitTables));
+        if (window.ResizeObserver) new ResizeObserver(fitTables).observe(document.body);
         new MutationObserver(muts => {
             for (const m of muts) {
                 if (m.type === 'characterData') {

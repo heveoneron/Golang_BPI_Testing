@@ -8,40 +8,13 @@
     <link href="/static/css/fonts.css" rel="stylesheet">
     <link href="/static/css/bootstrap.min.css" rel="stylesheet">
     <link href="/static/css/bootstrap-icons.css" rel="stylesheet">
-    <link href="/static/css/sidebar.css?v=6" rel="stylesheet">
-    <style>
-        :root {
-            --bg-body: #F8FAFC;
-            --border-soft: #E2E8F0;
-            --text-main: #0F172A;
-            --text-muted: #64748B;
-            --shadow-card: 0 1px 3px 0 rgba(0, 0, 0, 0.1), 0 1px 2px -1px rgba(0, 0, 0, 0.1);
-        }
-        html { background-color: var(--bg-body); overscroll-behavior: none; }
-        body { background-color: var(--bg-body); overflow-x: hidden; font-family: 'Inter', sans-serif; color: var(--text-main); overscroll-behavior: none; }
-        .top-nav { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; gap: 12px; flex-wrap: wrap; }
-        .top-nav-title h3 { font-weight: 800; margin: 0; font-size: 24px; display: flex; align-items: center; gap: 8px; }
-        .main-card { background-color: #ffffff; border-radius: 12px; box-shadow: var(--shadow-card); border: 1px solid var(--border-soft); margin-bottom: 20px; }
-        .stat-card { background: #fff; border-radius: 12px; border: 1px solid var(--border-soft); padding: 14px 18px; box-shadow: var(--shadow-card); cursor: pointer; }
-        .stat-card.active { outline: 2px solid #2563EB; }
-        .stat-val { font-size: 24px; font-weight: 800; line-height: 1.1; margin-top: 4px; font-variant-numeric: tabular-nums; }
-        .grid-wrap { max-height: 60vh; overflow: auto; }
-        .grid { font-size: 12.5px; white-space: nowrap; }
-        .grid th { position: sticky; top: 0; z-index: 2; background: #F8FAFC; color: #64748B; font-size: 11px; font-weight: 700; text-transform: uppercase; border-bottom: 1px solid var(--border-soft); }
-        .grid td.num { text-align: right; font-variant-numeric: tabular-nums; }
-        .grid td.desc { max-width: 260px; overflow: hidden; text-overflow: ellipsis; }
-        .grid td.err { max-width: 320px; white-space: normal; color: #B91C1C; font-size: 12px; }
-        .st { font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 999px; }
-        .st-PENDING { background: #FEF3C7; color: #92400E; }
-        .st-PROCESSING { background: #EDE9FE; color: #5B21B6; }
-        .st-SYNCED { background: #DCFCE7; color: #15803D; }
-        .st-FAILED { background: #FEE2E2; color: #B91C1C; }
-        .upload-errors { max-height: 220px; overflow: auto; font-size: 12.5px; }
-    </style>
+    <link href="/static/css/sidebar.css?v=8" rel="stylesheet">
+    <link href="/static/css/app.css?v=4" rel="stylesheet">
+    <link href="/static/css/pages/po_outstanding.css?v=3" rel="stylesheet">
 </head>
 <body class="d-flex">
 
-    <div class="toast-container position-fixed top-0 end-0 p-4" style="z-index: 1080;">
+    <div class="toast-container position-fixed top-0 end-0 p-4 z-toast">
         <div id="liveToast" class="toast align-items-center text-white border-0 shadow-lg" role="alert" aria-live="assertive" aria-atomic="true">
             <div class="d-flex">
                 <div class="toast-body" id="toastMessage"></div>
@@ -52,11 +25,11 @@
 
     {{ template "sidebar" . }}
 
-    <div class="flex-grow-1 p-4" style="min-width: 0;">
+    <div class="flex-grow-1 p-4 minw-0">
         <div class="top-nav">
             <div class="top-nav-title">
                 <h3><i class="bi bi-archive text-primary"></i> PO Outstanding &lt; 2025</h3>
-                <span class="text-muted" style="font-size: 13.5px;">Migrasi PO terbuka historis (orderdate sebelum 2025) dari Maximo &amp; AX ke SAP</span>
+                <span class="text-muted t-base">Migrasi PO terbuka historis (orderdate sebelum 2025) dari Maximo &amp; AX ke SAP</span>
             </div>
             <div class="d-flex gap-2">
                 <a class="btn btn-outline-secondary btn-sm rounded-3" href="/api/po-outstanding/template"><i class="bi bi-download me-1"></i> Download Template</a>
@@ -81,7 +54,7 @@
                     <button type="submit" id="btnUpload" class="btn btn-primary btn-sm w-100"><i class="bi bi-upload me-1"></i> Upload Excel/CSV</button>
                 </div>
             </form>
-            <div class="text-muted mt-2" style="font-size: 12px;">
+            <div class="text-muted mt-2 t-sm">
                 Semua baris divalidasi dulu (format, orderdate &lt; 2025-01-01, duplikat PO/line, header satu PO harus sama). Bila ada error, tidak ada baris yang disimpan.
                 PO yang sudah SYNCED tidak bisa diubah atau ditambah barisnya.
             </div>
@@ -89,16 +62,16 @@
         </div>
 
         <div class="row g-3 mb-3" id="statCards">
-            <div class="col-6 col-md"><div class="stat-card active" data-status=""><div class="text-muted small fw-bold text-uppercase">All</div><div class="stat-val" id="stat-ALL">0</div></div></div>
-            <div class="col-6 col-md"><div class="stat-card" data-status="PENDING"><div class="text-muted small fw-bold text-uppercase">Pending</div><div class="stat-val text-warning" id="stat-PENDING">0</div></div></div>
-            <div class="col-6 col-md"><div class="stat-card" data-status="PROCESSING"><div class="text-muted small fw-bold text-uppercase">Processing</div><div class="stat-val" style="color:#6D28D9" id="stat-PROCESSING">0</div></div></div>
-            <div class="col-6 col-md"><div class="stat-card" data-status="SYNCED"><div class="text-muted small fw-bold text-uppercase">Synced</div><div class="stat-val text-success" id="stat-SYNCED">0</div></div></div>
-            <div class="col-6 col-md"><div class="stat-card" data-status="FAILED"><div class="text-muted small fw-bold text-uppercase">Failed</div><div class="stat-val text-danger" id="stat-FAILED">0</div></div></div>
+            <div class="col-6 col-md"><div class="stat-card active" data-status=""><div class="text-muted small fw-bold">All</div><div class="stat-val" id="stat-ALL">0</div></div></div>
+            <div class="col-6 col-md"><div class="stat-card" data-status="PENDING"><div class="text-muted small fw-bold">Pending</div><div class="stat-val text-warning" id="stat-PENDING">0</div></div></div>
+            <div class="col-6 col-md"><div class="stat-card" data-status="PROCESSING"><div class="text-muted small fw-bold">Processing</div><div class="stat-val text-violet" id="stat-PROCESSING">0</div></div></div>
+            <div class="col-6 col-md"><div class="stat-card" data-status="SYNCED"><div class="text-muted small fw-bold">Synced</div><div class="stat-val text-success" id="stat-SYNCED">0</div></div></div>
+            <div class="col-6 col-md"><div class="stat-card" data-status="FAILED"><div class="text-muted small fw-bold">Failed</div><div class="stat-val text-danger" id="stat-FAILED">0</div></div></div>
         </div>
 
         <div class="main-card">
             <div class="d-flex flex-wrap gap-2 align-items-center p-3 border-bottom">
-                <input type="search" id="searchBox" class="form-control form-control-sm" style="max-width: 280px;" placeholder="Cari PO / vendor / item...">
+                <input type="search" id="searchBox" class="form-control form-control-sm maxw-280" placeholder="Cari PO / vendor / item...">
                 <span class="text-muted small ms-1" id="selInfo">0 baris dipilih</span>
                 <div class="ms-auto d-flex gap-2">
                     <button class="btn btn-outline-primary btn-sm" id="btnSyncSel" onclick="syncSelected()" disabled><i class="bi bi-cloud-upload me-1"></i> Sync Selected to SAP</button>

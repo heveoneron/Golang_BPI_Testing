@@ -8,49 +8,14 @@
     <link href="/static/css/fonts.css" rel="stylesheet">
     <link href="/static/css/bootstrap.min.css" rel="stylesheet">
     <link href="/static/css/bootstrap-icons.css" rel="stylesheet">
-    <link href="/static/css/sidebar.css?v=6" rel="stylesheet">    
-    <style>
-        :root {
-            --bg-body: #F8FAFC;
-            --sidebar-bg: #0B1220; 
-            --border-soft: #E2E8F0;
-            --text-main: #0F172A;
-            --text-muted: #64748B;
-            --primary: #2563EB;
-            --accent-green: #10B981;
-            --shadow-card: 0 1px 3px 0 rgba(0, 0, 0, 0.1), 0 1px 2px -1px rgba(0, 0, 0, 0.1);
-        }
-
-        html { background-color: var(--bg-body); overscroll-behavior: none; }
-        body { background-color: var(--bg-body); overflow-x: hidden; font-family: 'Inter', sans-serif; color: var(--text-main); overscroll-behavior: none; }        
-       
-        .top-nav { display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px; }
-        .top-nav-title h3 { font-weight: 800; color: var(--text-main); margin: 0; font-size: 24px; display: flex; align-items: center; gap: 8px;}
-        .main-card { background-color: #ffffff; border-radius: 12px; box-shadow: var(--shadow-card); border: 1px solid var(--border-soft); overflow: hidden; width: 100%; margin-bottom: 24px; }
-        
-        .table-custom th { background-color: #F8FAFC; color: #64748B; font-size: 12px; font-weight: 700; text-transform: uppercase; padding: 14px 18px; border-bottom: 1px solid var(--border-soft); }
-        .table-custom td { padding: 16px 18px; font-size: 13.5px; vertical-align: middle; border-bottom: 1px solid var(--border-soft); color: var(--text-main); }
-        .table-custom tbody tr:hover td { background-color: #F8FAFC; }
-
-        .key-badge { background-color: #F1F5F9; color: #334155; font-family: 'SFMono-Regular', Consolas, monospace; font-weight: 600; padding: 4px 8px; border-radius: 6px; font-size: 12.5px; border: 1px solid #E2E8F0;}
-        .mono-val { font-family: 'SFMono-Regular', Consolas, monospace; font-size: 12.5px; color: #1E293B; }
-
-        .badge-v4 { background-color: #EFF6FF; color: #2563EB; border: 1px solid #BFDBFE; font-weight: 700; font-size: 11px; padding: 3px 8px; border-radius: 6px; }
-        .badge-v2 { background-color: #ECFDF5; color: #059669; border: 1px solid #A7F3D0; font-weight: 700; font-size: 11px; padding: 3px 8px; border-radius: 6px; }
-
-        .btn-handshake { background-color: #EFF6FF; color: #2563EB; border: 1px solid #BFDBFE; font-weight: 600; font-size: 12.5px; padding: 6px 12px; border-radius: 6px; transition: all 0.2s; }
-        .btn-handshake:hover { background-color: #2563EB; color: #fff; }
-        .btn-edit-ep { background-color: #F1F5F9; color: #475569; border: 1px solid #CBD5E1; font-weight: 600; font-size: 12.5px; padding: 6px 12px; border-radius: 6px; }
-        .btn-edit-ep:hover { background-color: #E2E8F0; color: #0F172A; }
-
-        .sandbox-box { background: #0F172A; color: #E2E8F0; border-radius: 8px; padding: 14px; font-family: 'SFMono-Regular', Consolas, monospace; font-size: 12.5px; min-height: 220px; resize: vertical; width: 100%; border: 1px solid #334155; }
-        .response-box { background: #020617; color: #38BDF8; border-radius: 8px; padding: 14px; font-family: 'SFMono-Regular', Consolas, monospace; font-size: 12.5px; min-height: 220px; max-height: 380px; overflow-y: auto; width: 100%; border: 1px solid #1E293B; white-space: pre-wrap; word-break: break-all; }
-    </style>
+    <link href="/static/css/sidebar.css?v=8" rel="stylesheet">    
+    <link href="/static/css/app.css?v=4" rel="stylesheet">
+    <link href="/static/css/pages/sap_endpoints.css?v=3" rel="stylesheet">
 </head>
 <body class="d-flex">
 
     <!-- Toast Notifications -->
-    <div class="toast-container position-fixed top-0 end-0 p-4" style="z-index: 1080;">
+    <div class="toast-container position-fixed top-0 end-0 p-4 z-toast">
         <div id="liveToast" class="toast align-items-center text-white border-0 shadow-lg" role="alert" aria-live="assertive" aria-atomic="true">
             <div class="d-flex">
                 <div class="toast-body d-flex align-items-center gap-2" id="toastMessage"></div>
@@ -63,17 +28,17 @@
     {{ template "sidebar" . }}
 
     <!-- Content Body -->
-    <div class="flex-grow-1 p-4" style="max-width: 100%;">
+    <div class="flex-grow-1 p-4 mw-full">
         <div class="top-nav">
             <div class="top-nav-title">
                 <h3><i class="bi bi-cloud-arrow-up-fill text-primary"></i> SAP Grow Integration Endpoints</h3>
-                <span class="text-muted" style="font-size: 13.5px;">Multi-Credential Service Registry &amp; CSRF Handshake Sandbox</span>
+                <span class="text-muted t-base">Multi-Credential Service Registry &amp; CSRF Handshake Sandbox</span>
             </div>
             <div class="d-flex gap-2">
-                <button class="btn btn-primary btn-sm d-flex align-items-center gap-1 shadow-sm" style="border-radius: 8px; font-weight: 600;" onclick="openAddEndpointModal()">
+                <button class="btn btn-primary btn-sm d-flex align-items-center gap-1 shadow-sm r-sm fw-semibold" onclick="openAddEndpointModal()">
                     <i class="bi bi-plus-circle"></i> Tambah Layanan SAP
                 </button>
-                <a href="/swagger/index.html" target="_blank" class="btn btn-outline-secondary btn-sm" style="border-radius: 8px;">
+                <a href="/swagger/index.html" target="_blank" class="btn btn-outline-secondary btn-sm r-sm">
                     <i class="bi bi-code-slash"></i> Swagger REST
                 </a>
             </div>
@@ -83,10 +48,10 @@
         <div class="main-card mb-4 border-primary-subtle shadow-sm">
             <div class="p-3 border-bottom bg-light d-flex justify-content-between align-items-center flex-wrap gap-2">
                 <div>
-                    <h5 class="m-0 fw-bold" style="font-size: 15px;">
+                    <h5 class="m-0 fw-bold t-md">
                         <i class="bi bi-globe2 me-2 text-primary"></i>Global SAP Base URL (Sentralisasi Host Server)
                     </h5>
-                    <span class="text-muted" style="font-size: 12px;">
+                    <span class="text-muted t-sm">
                         Host server sentral untuk seluruh layanan SAP S/4HANA Grow (PO, GRN, BP, Product, GL, dll). Cukup ubah Base URL di sini jika berpindah server/tenant agar seluruh endpoint otomatis mengikuti.
                     </span>
                 </div>
@@ -120,13 +85,13 @@
                 </div>
                 <div class="d-flex align-items-center flex-wrap gap-2 mt-3 pt-2 border-top">
                     <span class="text-muted small fw-bold"><i class="bi bi-lightning-charge me-1"></i>Pilih Cepat Server:</span>
-                    <button type="button" class="btn btn-sm btn-outline-primary py-0 px-2 font-monospace" style="font-size: 11.5px;" onclick="setPresetBaseURL('https://my445160-api.s4hana.cloud.sap')">
+                    <button type="button" class="btn btn-sm btn-outline-primary py-0 px-2 font-monospace t-xs" onclick="setPresetBaseURL('https://my445160-api.s4hana.cloud.sap')">
                         my445160 (Tenant Utama)
                     </button>
-                    <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2 font-monospace" style="font-size: 11.5px;" onclick="setPresetBaseURL('https://my446174-api.s4hana.cloud.sap')">
+                    <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2 font-monospace t-xs" onclick="setPresetBaseURL('https://my446174-api.s4hana.cloud.sap')">
                         my446174 (Tenant Secondary/QA)
                     </button>
-                    <button type="button" class="btn btn-sm btn-outline-warning text-dark py-0 px-2 font-monospace" style="font-size: 11.5px;" onclick="setPresetBaseURL('MOCK')">
+                    <button type="button" class="btn btn-sm btn-outline-warning text-dark py-0 px-2 font-monospace t-xs" onclick="setPresetBaseURL('MOCK')">
                         MOCK (Simulasi Offline)
                     </button>
                 </div>
@@ -137,11 +102,11 @@
         <div class="main-card">
             <div class="d-flex justify-content-between align-items-center p-3 border-bottom bg-light">
                 <div>
-                    <h5 class="m-0 fw-bold" style="font-size: 15px;"><i class="bi bi-hdd-network me-2 text-primary"></i>Registered SAP Services</h5>
-                    <span class="text-muted" style="font-size: 12px;">Setiap service memiliki Communication User dan OData version tersendiri di SAP Grow</span>
+                    <h5 class="m-0 fw-bold t-md"><i class="bi bi-hdd-network me-2 text-primary"></i>Registered SAP Services</h5>
+                    <span class="text-muted t-sm">Setiap service memiliki Communication User dan OData version tersendiri di SAP Grow</span>
                 </div>
                 <div>
-                    <button class="btn btn-primary btn-sm d-flex align-items-center gap-1" style="border-radius: 8px; font-weight: 600;" onclick="openAddEndpointModal()">
+                    <button class="btn btn-primary btn-sm d-flex align-items-center gap-1 r-sm fw-semibold" onclick="openAddEndpointModal()">
                         <i class="bi bi-plus-circle"></i> Tambah Layanan Baru
                     </button>
                 </div>
@@ -165,10 +130,10 @@
                         <tr>
                             <td>
                                 <span class="key-badge">{{ .ServiceCode }}</span>
-                                <div class="text-muted small mt-1" style="font-size: 11px;">{{ .ServiceName }}</div>
+                                <div class="text-muted small mt-1 t-xs">{{ .ServiceName }}</div>
                             </td>
                             <td>
-                                <span class="badge bg-secondary" style="font-size: 11px;">{{ .ScenarioID }}</span>
+                                <span class="badge bg-secondary t-xs">{{ .ScenarioID }}</span>
                             </td>
                             <td>
                                 {{ if eq .ODataVersion "v4" }}
@@ -179,24 +144,24 @@
                             </td>
                             <td>
                                 <div class="fw-bold">{{ .Username }}</div>
-                                <div class="d-flex align-items-center gap-1 text-muted" style="font-size: 11px;">
+                                <div class="d-flex align-items-center gap-1 text-muted t-xs">
                                     <span>Pass:</span>
                                     <span id="pwd-mask-{{ .ServiceCode }}">••••••••</span>
                                 </div>
                             </td>
                             <td>
-                                <div class="mono-val text-truncate" style="max-width: 250px;" title="{{ .BaseURL }}{{ .EndpointPath }}">
+                                <div class="mono-val text-truncate maxw-250" title="{{ .BaseURL }}{{ .EndpointPath }}">
                                     {{ .EndpointPath }}
                                 </div>
-                                <div class="text-muted small" style="font-size: 10.5px;">{{ .BaseURL }}</div>
+                                <div class="text-muted small t-xs">{{ .BaseURL }}</div>
                             </td>
                             <td>
                                 {{ if eq .LastStatus "SUCCESS" }}
-                                    <span class="badge bg-success" style="font-size: 11px;"><i class="bi bi-check-circle me-1"></i>Connected</span>
+                                    <span class="badge bg-success t-xs"><i class="bi bi-check-circle me-1"></i>Connected</span>
                                 {{ else if eq .LastStatus "FAILED" }}
-                                    <span class="badge bg-danger" style="font-size: 11px;"><i class="bi bi-x-circle me-1"></i>Error</span>
+                                    <span class="badge bg-danger t-xs"><i class="bi bi-x-circle me-1"></i>Error</span>
                                 {{ else }}
-                                    <span class="badge bg-secondary" style="font-size: 11px;">Untested</span>
+                                    <span class="badge bg-secondary t-xs">Untested</span>
                                 {{ end }}
                                 {{ if .LastResponse }}
                                     <div class="text-muted small text-truncate mt-1" style="max-width: 140px; font-size: 10px;" title="{{ .LastResponse }}">{{ .LastResponse }}</div>
@@ -232,8 +197,8 @@
         <div class="main-card">
             <div class="p-3 border-bottom bg-light d-flex justify-content-between align-items-center">
                 <div>
-                    <h5 class="m-0 fw-bold" style="font-size: 15px;"><i class="bi bi-terminal me-2 text-primary"></i>Interactive SAP API Sandbox</h5>
-                    <span class="text-muted" style="font-size: 12px;">Uji coba kirim (POST), ubah (PATCH), atau ambil (GET) data secara langsung ke server SAP Grow S/4HANA Cloud</span>
+                    <h5 class="m-0 fw-bold t-md"><i class="bi bi-terminal me-2 text-primary"></i>Interactive SAP API Sandbox</h5>
+                    <span class="text-muted t-sm">Uji coba kirim (POST), ubah (PATCH), atau ambil (GET) data secara langsung ke server SAP Grow S/4HANA Cloud</span>
                 </div>
                 <div class="d-flex flex-wrap gap-1">
                     <button class="btn btn-sm btn-outline-primary" onclick="loadSamplePayload('PO')">
@@ -299,7 +264,7 @@
                     <div class="col-md-6">
                         <label class="form-label fw-bold small d-flex justify-content-between">
                             <span>Request Payload JSON</span>
-                            <span class="text-muted fw-normal" style="font-size: 11px;">Otomatis disisipkan x-csrf-token &amp; Basic Auth</span>
+                            <span class="text-muted fw-normal t-xs">Otomatis disisipkan x-csrf-token &amp; Basic Auth</span>
                         </label>
                         <textarea id="sandboxPayload" class="sandbox-box"></textarea>
                     </div>
@@ -318,8 +283,8 @@
         <div class="main-card mb-4">
             <div class="p-3 border-bottom bg-light d-flex justify-content-between align-items-center">
                 <div>
-                    <h5 class="m-0 fw-bold" style="font-size: 15px;"><i class="bi bi-search me-2 text-primary"></i>SAP Grow Material Document / Goods Receipt Live Inspector</h5>
-                    <span class="text-muted" style="font-size: 12px;">Query langsung nomor Material Document (GR) dari SAP Grow OData v2 beserta rincian item barangnya</span>
+                    <h5 class="m-0 fw-bold t-md"><i class="bi bi-search me-2 text-primary"></i>SAP Grow Material Document / Goods Receipt Live Inspector</h5>
+                    <span class="text-muted t-sm">Query langsung nomor Material Document (GR) dari SAP Grow OData v2 beserta rincian item barangnya</span>
                 </div>
                 <span class="badge bg-primary-subtle text-primary border border-primary-subtle px-3 py-1">OData v2 Client</span>
             </div>
@@ -350,15 +315,15 @@
                     <div class="card border rounded-3 p-3 mb-3 bg-light">
                         <div class="row g-3 align-items-center">
                             <div class="col-md-3">
-                                <span class="text-muted small text-uppercase fw-bold">Nomor Dokumen:</span>
+                                <span class="text-muted small fw-bold">Nomor Dokumen:</span>
                                 <div id="resMatDocNo" class="fs-5 fw-bold text-primary font-monospace">-</div>
                             </div>
                             <div class="col-md-2">
-                                <span class="text-muted small text-uppercase fw-bold">Tahun:</span>
+                                <span class="text-muted small fw-bold">Tahun:</span>
                                 <div id="resMatDocYear" class="fw-bold font-monospace">-</div>
                             </div>
                             <div class="col-md-4">
-                                <span class="text-muted small text-uppercase fw-bold">Header Text:</span>
+                                <span class="text-muted small fw-bold">Header Text:</span>
                                 <div id="resMatDocHeader" class="fw-semibold text-dark">-</div>
                             </div>
                             <div class="col-md-3 text-end">
@@ -370,7 +335,7 @@
                     <h6 class="fw-bold text-dark mt-3 mb-2"><i class="bi bi-list-check me-1"></i> Item Barang (Material Document Items)</h6>
                     <div class="table-responsive bg-white rounded-3 border mb-3">
                         <table class="table table-sm table-hover mb-0 align-middle">
-                            <thead class="table-light text-uppercase" style="font-size: 11px;">
+                            <thead class="table-light t-xs">
                                 <tr>
                                     <th>Item</th>
                                     <th>Kode Material</th>
@@ -421,8 +386,8 @@
                         <div class="row mb-3">
                             <div class="col-6">
                                 <label class="form-label fw-bold small">Service Code (ID Unik Layanan)</label>
-                                <input type="text" id="editServiceCode" class="form-control" placeholder="Contoh: INVOICE, PR, GRN" required style="text-transform: uppercase;">
-                                <div class="form-text" style="font-size: 11px;">Huruf kapital (misal: PO, BP, PRODUCT)</div>
+                                <input type="text" id="editServiceCode" class="form-control text-uppercase" placeholder="Contoh: INVOICE, PR, GRN" required>
+                                <div class="form-text t-xs">Huruf kapital (misal: PO, BP, PRODUCT)</div>
                             </div>
                             <div class="col-6">
                                 <label class="form-label fw-bold small">Scenario ID</label>
@@ -453,7 +418,7 @@
                                 <a href="javascript:void(0)" class="text-primary text-decoration-none small" onclick="useGlobalBaseURLInModal()"><i class="bi bi-magic me-1"></i>Gunakan Global Base URL</a>
                             </label>
                             <input type="text" id="editBaseURL" class="form-control font-monospace" placeholder="https://my445160-api.s4hana.cloud.sap" required>
-                            <div class="form-text" style="font-size: 11px;">Default mengikuti Global Base URL. Ubah di sini hanya jika service ini memiliki host khusus.</div>
+                            <div class="form-text t-xs">Default mengikuti Global Base URL. Ubah di sini hanya jika service ini memiliki host khusus.</div>
                         </div>
                         <div class="mb-3">
                             <label class="form-label fw-bold small">Endpoint Path</label>
@@ -462,7 +427,7 @@
                         <div class="mb-3">
                             <label class="form-label fw-bold small" id="editPasswordLabel">Password</label>
                             <input type="password" id="editPassword" class="form-control" placeholder="••••••••">
-                            <div class="form-text" id="editPasswordHelp" style="font-size: 11px;">Kosongkan jika tidak diubah saat edit.</div>
+                            <div class="form-text t-xs" id="editPasswordHelp">Kosongkan jika tidak diubah saat edit.</div>
                         </div>
                         <div class="d-flex justify-content-end gap-2 mt-4">
                             <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Batal</button>

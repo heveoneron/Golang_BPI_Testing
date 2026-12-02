@@ -1,0 +1,25 @@
+/* CSS khusus halaman exchange_rates (dipindah dari template). Token & komponen bersama ada di app.css. */
+.curr-badge { background-color: #EFF6FF; color: #1D4ED8; font-family: 'SFMono-Regular', Consolas, monospace; font-weight: 700; padding: 4px 10px; border-radius: 6px; font-size: 13px; border: 1px solid #BFDBFE; display: inline-flex; align-items: center; gap: 6px; }
+.kmk-badge { background-color: #F8FAFC; color: #475569; font-weight: 600; font-size: 12px; padding: 4px 8px; border-radius: 6px; border: 1px solid #CBD5E1; }
+.change-up { color: #16A34A; font-weight: 700; font-size: 12.5px; display: inline-flex; align-items: center; gap: 4px; }
+.change-down { color: #DC2626; font-weight: 700; font-size: 12.5px; display: inline-flex; align-items: center; gap: 4px; }
+.change-neutral { color: #94A3B8; font-weight: 600; font-size: 12.5px; }
+.st-badge { font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 999px; border: 1px solid transparent; display: inline-block; letter-spacing: .3px; }
+.st-RECEIVED { background: #F1F5F9; color: #475569; border-color: #CBD5E1; }
+.st-QUEUED { background: #EFF6FF; color: #1D4ED8; border-color: #BFDBFE; }
+.st-SENT { background: #ECFDF5; color: #047857; border-color: #A7F3D0; }
+.st-FAILED { background: #FEF2F2; color: #B91C1C; border-color: #FECACA; }
+.st-SKIPPED { background: #FFFBEB; color: #B45309; border-color: #FDE68A; }
+.st-SUPERSEDED, .st-DUPLICATE { background: #F8FAFC; color: #94A3B8; border-color: #E2E8F0; text-decoration: line-through; }
+.kurs-tabs .nav-link { font-weight: 600; color: #64748B; font-size: 14px; }
+.kurs-tabs .nav-link.active { color: #1D4ED8; }
+.id-link { font-family: 'SFMono-Regular', Consolas, monospace; font-size: 12px; font-weight: 700; text-decoration: none; }
+.err-text { font-size: 11.5px; color: #B91C1C; max-width: 280px; white-space: normal; word-break: break-word; }
+
+/* Kartu endpoint API: ringkas satu baris, detail bisa dibuka */
+.api-spec-head { padding: 10px 16px; }
+.api-spec-toggle { display: inline-flex; align-items: center; gap: 8px; background: none; border: 0; padding: 4px 0; color: var(--ink); font-size: var(--fs-base); }
+.api-spec-toggle:hover .fw-semibold { color: var(--brand); }
+.api-spec-chevron { transition: transform .15s ease; color: var(--muted); font-size: 12px; }
+.api-spec-toggle:not(.collapsed) .api-spec-chevron { transform: rotate(90deg); }
+.api-spec-url { color: var(--muted); background: var(--surface-2); border: 1px solid var(--line); border-radius: 6px; padding: 2px 8px; font-size: var(--fs-xs); }

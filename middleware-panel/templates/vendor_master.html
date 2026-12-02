@@ -8,61 +8,14 @@
     <link href="/static/css/fonts.css" rel="stylesheet">
     <link href="/static/css/bootstrap.min.css" rel="stylesheet">
     <link href="/static/css/bootstrap-icons.css" rel="stylesheet">
-    <link href="/static/css/sidebar.css?v=6" rel="stylesheet">    
-    <style>
-        :root {
-            --bg-body: #F8FAFC;
-            --sidebar-bg: #0B1220; 
-            --border-soft: #E2E8F0;
-            --text-main: #0F172A;
-            --text-muted: #64748B;
-            --primary: #2563EB;
-            --accent-green: #10B981;
-            --shadow-card: 0 1px 3px 0 rgba(0, 0, 0, 0.1), 0 1px 2px -1px rgba(0, 0, 0, 0.1);
-        }
-
-        html { background-color: var(--bg-body); overscroll-behavior: none; }
-        body { background-color: var(--bg-body); overflow-x: hidden; font-family: 'Inter', sans-serif; color: var(--text-main); overscroll-behavior: none; }        
-       
-        .top-nav { display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px; }
-        .top-nav-title h3 { font-weight: 800; color: var(--text-main); margin: 0; font-size: 24px; display: flex; align-items: center; gap: 8px;}
-        .main-card { background-color: #ffffff; border-radius: 12px; box-shadow: var(--shadow-card); border: 1px solid var(--border-soft); overflow: hidden; width: 100%; margin-bottom: 24px; }
-        
-        .stat-card { background: #ffffff; border-radius: 12px; border: 1px solid var(--border-soft); padding: 18px 22px; box-shadow: var(--shadow-card); }
-        .stat-val { font-size: 26px; font-weight: 800; line-height: 1.1; margin-top: 6px; }
-
-        .table-custom th { background-color: #F8FAFC; color: #64748B; font-size: 12px; font-weight: 700; text-transform: uppercase; padding: 14px 16px; border-bottom: 1px solid var(--border-soft); }
-        .table-custom td { padding: 14px 16px; font-size: 13.5px; vertical-align: middle; border-bottom: 1px solid var(--border-soft); color: var(--text-main); }
-        .table-custom tbody tr:hover td { background-color: #F8FAFC; }
-
-        .pagination-sm .page-link {
-            font-size: 13px;
-            font-weight: 600;
-            padding: 5px 10px;
-            border-radius: 6px;
-            color: var(--text-main);
-            border-color: var(--border-soft);
-        }
-        .pagination-sm .page-item.active .page-link {
-            background-color: var(--primary);
-            border-color: var(--primary);
-            color: #ffffff;
-        }
-        .pagination-sm .page-item.disabled .page-link {
-            background-color: #F8FAFC;
-            color: var(--text-muted);
-            border-color: var(--border-soft);
-        }
-
-        .vendor-code-badge { background-color: #EFF6FF; color: #1D4ED8; font-family: 'SFMono-Regular', Consolas, monospace; font-weight: 700; padding: 4px 10px; border-radius: 6px; font-size: 13px; border: 1px solid #BFDBFE; display: inline-flex; align-items: center; gap: 6px; }
-        .cip-badge { background-color: #F0FDF4; color: #15803D; font-weight: 700; font-size: 12px; padding: 4px 8px; border-radius: 6px; border: 1px solid #BBF7D0; }
-        .non-cip-badge { background-color: #F8FAFC; color: #475569; font-weight: 700; font-size: 12px; padding: 4px 8px; border-radius: 6px; border: 1px solid #E2E8F0; }
-    </style>
+    <link href="/static/css/sidebar.css?v=8" rel="stylesheet">    
+    <link href="/static/css/app.css?v=4" rel="stylesheet">
+    <link href="/static/css/pages/vendor_master.css?v=3" rel="stylesheet">
 </head>
 <body class="d-flex">
 
     <!-- Toast Notifications -->
-    <div class="toast-container position-fixed top-0 end-0 p-4" style="z-index: 1080;">
+    <div class="toast-container position-fixed top-0 end-0 p-4 z-toast">
         <div id="liveToast" class="toast align-items-center text-white border-0 shadow-lg" role="alert" aria-live="assertive" aria-atomic="true">
             <div class="d-flex">
                 <div class="toast-body d-flex align-items-center gap-2" id="toastMessage"></div>
@@ -75,7 +28,7 @@
     {{ template "sidebar" . }}
 
     <!-- Content Body -->
-    <div class="flex-grow-1 p-4" style="max-width: 100%;">
+    <div class="flex-grow-1 p-4 mw-full">
         <div class="top-nav">
             <div class="top-nav-title">
                 <h3><i class="bi bi-person-lines-fill text-primary"></i> Vendor Master Data</h3>
@@ -95,28 +48,28 @@
         <div class="row g-3 mb-4">
             <div class="col-md-3">
                 <div class="stat-card">
-                    <div class="text-muted small fw-bold text-uppercase">Total Vendor</div>
+                    <div class="text-muted small fw-bold">Total Vendor</div>
                     <div class="stat-val text-dark">{{ .Total }}</div>
                     <div class="text-muted small mt-1"><i class="bi bi-check-circle-fill text-success me-1"></i>{{ .ActiveCount }} Aktif</div>
                 </div>
             </div>
             <div class="col-md-3">
                 <div class="stat-card">
-                    <div class="text-muted small fw-bold text-uppercase">Vendor CIP</div>
+                    <div class="text-muted small fw-bold">Vendor CIP</div>
                     <div class="stat-val text-success">{{ .CIPCount }}</div>
                     <div class="text-muted small mt-1">Capital in Progress</div>
                 </div>
             </div>
             <div class="col-md-3">
                 <div class="stat-card">
-                    <div class="text-muted small fw-bold text-uppercase">Vendor Non-CIP</div>
+                    <div class="text-muted small fw-bold">Vendor Non-CIP</div>
                     <div class="stat-val text-secondary">{{ .NonCIPCount }}</div>
                     <div class="text-muted small mt-1">Operasional Standard</div>
                 </div>
             </div>
             <div class="col-md-3">
                 <div class="stat-card">
-                    <div class="text-muted small fw-bold text-uppercase">Rekening Bank Terdaftar</div>
+                    <div class="text-muted small fw-bold">Rekening Bank Terdaftar</div>
                     <div class="stat-val text-primary">{{ .BankCount }}</div>
                     <div class="text-muted small mt-1">Data rekening aktif</div>
                 </div>
@@ -126,12 +79,12 @@
         <!-- Main Card Table -->
         <div class="main-card">
             <div class="p-4 border-bottom bg-white d-flex justify-content-between align-items-center flex-wrap gap-2">
-                <div class="input-group" style="max-width: 380px;">
+                <div class="input-group maxw-380">
                     <span class="input-group-text bg-white border-end-0"><i class="bi bi-search text-muted"></i></span>
                     <input type="text" id="searchVendor" class="form-control border-start-0 ps-0" placeholder="Cari Kode Vendor, Email, Bank, No Rekening, Account Holder...">
                 </div>
                 <div class="d-flex gap-2 align-items-center">
-                    <select id="filterCIP" class="form-select form-select-sm" style="width: 140px;" onchange="applyFilters()">
+                    <select id="filterCIP" class="form-select form-select-sm wpx-140" onchange="applyFilters()">
                         <option value="">Semua CIP</option>
                         <option value="CIP">CIP</option>
                         <option value="NON_CIP">Non CIP</option>
@@ -143,14 +96,14 @@
                 <table class="table table-custom mb-0" id="tableVendor">
                     <thead>
                         <tr>
-                            <th style="width: 50px;">No</th>
-                            <th style="width: 160px;">Vendor Code</th>
-                            <th style="width: 120px;">CIP / Non CIP</th>
+                            <th class="wpx-50">No</th>
+                            <th class="wpx-160">Vendor Code</th>
+                            <th class="wpx-120">CIP / Non CIP</th>
                             <th>Email</th>
-                            <th style="min-width: 220px;">Rekening Bank</th>
+                            <th class="minw-220">Rekening Bank</th>
                             <th>Keterangan</th>
-                            <th style="width: 90px;" class="text-center">Status</th>
-                            <th style="width: 140px;" class="text-end">Aksi</th>
+                            <th class="text-center wpx-90">Status</th>
+                            <th class="text-end wpx-140">Aksi</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -232,7 +185,7 @@
     <!-- Modal Detail Rekening Bank (11 Field OData to_BusinessPartnerBank) -->
     <div class="modal fade" id="modalBankDetail" tabindex="-1" aria-hidden="true">
         <div class="modal-dialog modal-dialog-centered modal-xl">
-            <div class="modal-content border-0 shadow-lg" style="border-radius: 12px;">
+            <div class="modal-content border-0 shadow-lg r-lg">
                 <div class="modal-header border-bottom px-4 py-3 bg-light">
                     <div class="d-flex align-items-center gap-2">
                         <i class="bi bi-bank2 text-primary fs-5"></i>
@@ -247,40 +200,40 @@
                     <!-- Vendor Summary Header Card -->
                     <div class="p-3 bg-light rounded border mb-3 d-flex flex-wrap gap-4 align-items-center">
                         <div>
-                            <span class="text-muted small text-uppercase fw-bold d-block">Vendor Code:</span>
+                            <span class="text-muted small fw-bold d-block">Vendor Code:</span>
                             <span class="vendor-code-badge mt-1" id="detailVendorCode"><i class="bi bi-building me-1"></i>-</span>
                         </div>
                         <div>
-                            <span class="text-muted small text-uppercase fw-bold d-block">Status CIP:</span>
+                            <span class="text-muted small fw-bold d-block">Status CIP:</span>
                             <span id="detailVendorCIP" class="mt-1 d-inline-block">-</span>
                         </div>
                         <div>
-                            <span class="text-muted small text-uppercase fw-bold d-block">Email Vendor:</span>
+                            <span class="text-muted small fw-bold d-block">Email Vendor:</span>
                             <span id="detailVendorEmail" class="fw-semibold text-primary mt-1 d-inline-block">-</span>
                         </div>
                         <div class="ms-auto">
-                            <span class="text-muted small text-uppercase fw-bold d-block">Total Rekening:</span>
+                            <span class="text-muted small fw-bold d-block">Total Rekening:</span>
                             <span id="detailVendorBankCount" class="badge bg-primary fs-6 mt-1">0 Rekening</span>
                         </div>
                     </div>
 
                     <!-- 11 Kolom Table Rekening Bank -->
-                    <div class="table-responsive border rounded" style="max-height: 420px; overflow-y: auto;">
-                        <table class="table table-hover table-striped align-middle mb-0" style="font-size: 13px;">
-                            <thead class="table-light text-muted small text-uppercase sticky-top">
+                    <div class="table-responsive border rounded maxh-420 overflow-y-auto">
+                        <table class="table table-hover table-striped align-middle mb-0 t-base">
+                            <thead class="table-light text-muted small sticky-top">
                                 <tr>
-                                    <th style="width: 45px;" class="text-center">No</th>
-                                    <th style="min-width: 90px;">BANK ID</th>
-                                    <th style="min-width: 90px;">Bank Country</th>
-                                    <th style="min-width: 110px;">Bank Key</th>
-                                    <th style="min-width: 140px;">Bank Account</th>
-                                    <th style="min-width: 120px;">SWIFT Code</th>
-                                    <th style="min-width: 170px;">Bank Name</th>
-                                    <th style="min-width: 90px;">Control Key</th>
-                                    <th style="min-width: 100px;">IBAN</th>
-                                    <th style="min-width: 140px;">Reference Details</th>
-                                    <th style="min-width: 140px;">Account Holder</th>
-                                    <th style="min-width: 150px;">Account Name</th>
+                                    <th class="text-center wpx-45">No</th>
+                                    <th class="minw-90">Bank ID</th>
+                                    <th class="minw-90">Bank Country</th>
+                                    <th class="minw-110">Bank Key</th>
+                                    <th class="minw-140">Bank Account</th>
+                                    <th class="minw-120">SWIFT Code</th>
+                                    <th class="minw-170">Bank Name</th>
+                                    <th class="minw-90">Control Key</th>
+                                    <th class="minw-100">IBAN</th>
+                                    <th class="minw-140">Reference Details</th>
+                                    <th class="minw-140">Account Holder</th>
+                                    <th class="minw-150">Account Name</th>
                                 </tr>
                             </thead>
                             <tbody id="detailBankTableBody">
@@ -303,7 +256,7 @@
     <!-- Modal Form Add / Edit Vendor (Multiple Bank Accounts) -->
     <div class="modal fade" id="vendorModal" tabindex="-1" aria-hidden="true">
         <div class="modal-dialog modal-dialog-centered modal-xl">
-            <div class="modal-content border-0 shadow-lg" style="border-radius: 12px;">
+            <div class="modal-content border-0 shadow-lg r-lg">
                 <div class="modal-header border-bottom px-4 py-3">
                     <h5 class="modal-title fw-bold fs-6" id="modalTitle">Tambah Vendor Master</h5>
                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
@@ -352,22 +305,22 @@
                                 </button>
                             </div>
                             <div class="card-body p-0">
-                                <div class="table-responsive" style="max-height: 280px; overflow-y: auto;">
-                                    <table class="table table-sm table-bordered mb-0 align-middle" id="tableBankAccounts" style="font-size: 12.5px;">
-                                        <thead class="table-light text-muted small text-uppercase">
+                                <div class="table-responsive maxh-280 overflow-y-auto">
+                                    <table class="table table-sm table-bordered mb-0 align-middle t-sm" id="tableBankAccounts">
+                                        <thead class="table-light text-muted small">
                                             <tr>
-                                                <th style="min-width: 90px;">Bank ID *</th>
-                                                <th style="min-width: 80px;">Country</th>
-                                                <th style="min-width: 100px;">Bank Key</th>
-                                                <th style="min-width: 120px;">Bank Account *</th>
-                                                <th style="min-width: 100px;">SWIFT Code</th>
-                                                <th style="min-width: 140px;">Bank Name</th>
-                                                <th style="min-width: 80px;">Control Key</th>
-                                                <th style="min-width: 90px;">IBAN</th>
-                                                <th style="min-width: 110px;">Reference</th>
-                                                <th style="min-width: 120px;">Account Holder</th>
-                                                <th style="min-width: 120px;">Account Name</th>
-                                                <th style="width: 50px;" class="text-center">Aksi</th>
+                                                <th class="minw-90">Bank ID *</th>
+                                                <th class="minw-80">Country</th>
+                                                <th class="minw-100">Bank Key</th>
+                                                <th class="minw-120">Bank Account *</th>
+                                                <th class="minw-100">SWIFT Code</th>
+                                                <th class="minw-140">Bank Name</th>
+                                                <th class="minw-80">Control Key</th>
+                                                <th class="minw-90">IBAN</th>
+                                                <th class="minw-110">Reference</th>
+                                                <th class="minw-120">Account Holder</th>
+                                                <th class="minw-120">Account Name</th>
+                                                <th class="text-center wpx-50">Aksi</th>
                                             </tr>
                                         </thead>
                                         <tbody id="bankAccountsBody">

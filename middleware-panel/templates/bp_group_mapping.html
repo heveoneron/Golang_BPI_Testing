@@ -8,41 +8,14 @@
     <link href="/static/css/fonts.css" rel="stylesheet">
     <link href="/static/css/bootstrap.min.css" rel="stylesheet">
     <link href="/static/css/bootstrap-icons.css" rel="stylesheet">
-    <link href="/static/css/sidebar.css?v=6" rel="stylesheet">    
-    <style>
-        :root {
-            --bg-body: #F8FAFC;
-            --sidebar-bg: #0B1220; 
-            --border-soft: #E2E8F0;
-            --text-main: #0F172A;
-            --text-muted: #64748B;
-            --primary: #2563EB;
-            --accent-green: #10B981;
-            --shadow-card: 0 1px 3px 0 rgba(0, 0, 0, 0.1), 0 1px 2px -1px rgba(0, 0, 0, 0.1);
-        }
-
-        html { background-color: var(--bg-body); overscroll-behavior: none; }
-        body { background-color: var(--bg-body); overflow-x: hidden; font-family: 'Inter', sans-serif; color: var(--text-main); overscroll-behavior: none; }        
-       
-        .top-nav { display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px; }
-        .top-nav-title h3 { font-weight: 800; color: var(--text-main); margin: 0; font-size: 24px; display: flex; align-items: center; gap: 8px;}
-        .main-card { background-color: #ffffff; border-radius: 12px; box-shadow: var(--shadow-card); border: 1px solid var(--border-soft); overflow: hidden; width: 100%; margin-bottom: 24px; }
-        
-        .stat-card { background: #ffffff; border-radius: 12px; border: 1px solid var(--border-soft); padding: 18px 22px; box-shadow: var(--shadow-card); }
-        .stat-val { font-size: 26px; font-weight: 800; line-height: 1.1; margin-top: 6px; }
-
-        .table-custom th { background-color: #F8FAFC; color: #64748B; font-size: 12px; font-weight: 700; text-transform: uppercase; padding: 14px 18px; border-bottom: 1px solid var(--border-soft); }
-        .table-custom td { padding: 14px 18px; font-size: 13.5px; vertical-align: middle; border-bottom: 1px solid var(--border-soft); color: var(--text-main); }
-        .table-custom tbody tr:hover td { background-color: #F8FAFC; }
-
-        .maximo-group-badge { background-color: #EFF6FF; color: #1D4ED8; font-family: 'SFMono-Regular', Consolas, monospace; font-weight: 700; padding: 4px 10px; border-radius: 6px; font-size: 13px; border: 1px solid #BFDBFE; display: inline-flex; align-items: center; gap: 6px; }
-        .sap-group-badge { background-color: #F0FDF4; color: #15803D; font-family: 'SFMono-Regular', Consolas, monospace; font-weight: 700; font-size: 13px; padding: 4px 10px; border-radius: 6px; border: 1px solid #BBF7D0; display: inline-flex; align-items: center; gap: 6px; }
-    </style>
+    <link href="/static/css/sidebar.css?v=8" rel="stylesheet">    
+    <link href="/static/css/app.css?v=4" rel="stylesheet">
+    <link href="/static/css/pages/bp_group_mapping.css?v=3" rel="stylesheet">
 </head>
 <body class="d-flex">
 
     <!-- Toast Notifications -->
-    <div class="toast-container position-fixed top-0 end-0 p-4" style="z-index: 1080;">
+    <div class="toast-container position-fixed top-0 end-0 p-4 z-toast">
         <div id="liveToast" class="toast align-items-center text-white border-0 shadow-lg" role="alert" aria-live="assertive" aria-atomic="true">
             <div class="d-flex">
                 <div class="toast-body d-flex align-items-center gap-2" id="toastMessage"></div>
@@ -55,11 +28,11 @@
     {{ template "sidebar" . }}
 
     <!-- Content Body -->
-    <div class="flex-grow-1 p-4" style="max-width: 100%;">
+    <div class="flex-grow-1 p-4 mw-full">
         <div class="top-nav">
             <div class="top-nav-title">
                 <h3><i class="bi bi-person-badge text-primary"></i> Master Data BP Group Mapping</h3>
-                <span class="text-muted" style="font-size: 13.5px;">Konfigurasi pemetaan Vendor Group Maximo (<code>bpivendorgroup</code>) ke BusinessPartnerGrouping SAP Grow (<code>BPAB</code>, dll)</span>
+                <span class="text-muted t-base">Konfigurasi pemetaan Vendor Group Maximo (<code>bpivendorgroup</code>) ke BusinessPartnerGrouping SAP Grow (<code>BPAB</code>, dll)</span>
             </div>
             <div class="d-flex gap-2">
                 <button class="btn btn-outline-secondary btn-sm rounded-3" onclick="location.reload()">
@@ -75,23 +48,23 @@
         <div class="row g-3 mb-4">
             <div class="col-md-4">
                 <div class="stat-card">
-                    <div class="text-muted text-uppercase" style="font-size: 11px; font-weight: 700; letter-spacing: 0.5px;">Total Aturan Pemetaan</div>
+                    <div class="stat-label">Total Aturan Pemetaan</div>
                     <div class="stat-val text-primary">{{ .Total }}</div>
-                    <div class="text-muted mt-1" style="font-size: 12px;"><i class="bi bi-layers me-1"></i> Entri BP Grouping</div>
+                    <div class="text-muted mt-1 t-sm"><i class="bi bi-layers me-1"></i> Entri BP Grouping</div>
                 </div>
             </div>
             <div class="col-md-4">
                 <div class="stat-card">
-                    <div class="text-muted text-uppercase" style="font-size: 11px; font-weight: 700; letter-spacing: 0.5px;">Aturan Aktif</div>
+                    <div class="stat-label">Aturan Aktif</div>
                     <div class="stat-val text-success">{{ .ActiveCount }}</div>
-                    <div class="text-muted mt-1" style="font-size: 12px;"><i class="bi bi-check2-circle text-success me-1"></i> Siap ditransformasikan</div>
+                    <div class="text-muted mt-1 t-sm"><i class="bi bi-check2-circle text-success me-1"></i> Siap ditransformasikan</div>
                 </div>
             </div>
             <div class="col-md-4">
                 <div class="stat-card">
-                    <div class="text-muted text-uppercase" style="font-size: 11px; font-weight: 700; letter-spacing: 0.5px;">Default Fallback Grouping</div>
+                    <div class="stat-label">Default Fallback Grouping</div>
                     <div class="stat-val text-dark" style="font-size: 20px; margin-top: 10px;">BPAB</div>
-                    <div class="text-muted mt-1" style="font-size: 12px;"><i class="bi bi-shield-check text-info me-1"></i> Jika grup tidak terdaftar</div>
+                    <div class="text-muted mt-1 t-sm"><i class="bi bi-shield-check text-info me-1"></i> Jika grup tidak terdaftar</div>
                 </div>
             </div>
         </div>
@@ -99,8 +72,8 @@
         <!-- Table Card -->
         <div class="main-card">
             <div class="p-3 border-bottom d-flex justify-content-between align-items-center">
-                <div class="fw-bold" style="font-size: 15px;"><i class="bi bi-list-check me-1"></i> Daftar Pemetaan Vendor Group &rarr; SAP Business Partner Grouping</div>
-                <div style="width: 250px;">
+                <div class="fw-bold t-md"><i class="bi bi-list-check me-1"></i> Daftar Pemetaan Vendor Group &rarr; SAP Business Partner Grouping</div>
+                <div class="wpx-250">
                     <input type="text" id="searchInput" class="form-control form-control-sm rounded-3" placeholder="Cari Vendor Group / SAP..." onkeyup="filterTable()">
                 </div>
             </div>
@@ -108,12 +81,12 @@
                 <table class="table table-custom mb-0" id="mappingTable">
                     <thead>
                         <tr>
-                            <th style="width: 70px;">No</th>
+                            <th class="wpx-70">No</th>
                             <th>Maximo Vendor Group (Sumber)</th>
                             <th>SAP BP Grouping (Target)</th>
                             <th>Keterangan / Deskripsi</th>
-                            <th style="width: 120px;">Status</th>
-                            <th style="width: 140px; text-align: right;">Aksi</th>
+                            <th class="wpx-120">Status</th>
+                            <th class="wpx-140 text-end">Aksi</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -134,16 +107,16 @@
                                 <td class="text-muted">{{ if $m.Description }}{{ $m.Description }}{{ else }}<em>-</em>{{ end }}</td>
                                 <td>
                                     {{ if $m.IsActive }}
-                                        <span class="badge bg-success-subtle text-success border border-success-subtle px-2 py-1 rounded-pill" style="font-size: 11.5px;">
+                                        <span class="badge bg-success-subtle text-success border border-success-subtle px-2 py-1 rounded-pill t-xs">
                                             <i class="bi bi-check-circle-fill me-1"></i> Aktif
                                         </span>
                                     {{ else }}
-                                        <span class="badge bg-secondary-subtle text-secondary border border-secondary-subtle px-2 py-1 rounded-pill" style="font-size: 11.5px;">
+                                        <span class="badge bg-secondary-subtle text-secondary border border-secondary-subtle px-2 py-1 rounded-pill t-xs">
                                             <i class="bi bi-dash-circle me-1"></i> Nonaktif
                                         </span>
                                     {{ end }}
                                 </td>
-                                <td style="text-align: right;">
+                                <td class="text-end">
                                     <button class="btn btn-sm btn-outline-primary rounded-2 px-2 py-1 me-1" onclick="openEditModal({{ $m.ID }}, '{{ $m.VendorGroup }}', '{{ $m.BPGrouping }}', '{{ $m.Description }}', {{ $m.IsActive }})" title="Edit">
                                         <i class="bi bi-pencil-square"></i>
                                     </button>
@@ -182,17 +155,17 @@
                     <input type="hidden" id="mappingId" name="id" value="">
                     <div class="modal-body px-4 py-3">
                         <div class="mb-3">
-                            <label class="form-label fw-bold small text-muted text-uppercase">Maximo Vendor Group (bpivendorgroup) <span class="text-danger">*</span></label>
+                            <label class="form-label fw-bold small text-muted">Maximo Vendor Group (bpivendorgroup) <span class="text-danger">*</span></label>
                             <input type="text" class="form-control rounded-3" id="vendorGroupInput" name="vendor_group" placeholder="Contoh: 01, 02, LOCAL, FOREIGN" required>
-                            <div class="form-text" style="font-size: 11.5px;">Kode grup vendor yang tersimpan di kolom <code>bpivendorgroup</code> tabel <code>axvendor</code> Maximo.</div>
+                            <div class="form-text t-xs">Kode grup vendor yang tersimpan di kolom <code>bpivendorgroup</code> tabel <code>axvendor</code> Maximo.</div>
                         </div>
                         <div class="mb-3">
-                            <label class="form-label fw-bold small text-muted text-uppercase">SAP Business Partner Grouping <span class="text-danger">*</span></label>
+                            <label class="form-label fw-bold small text-muted">SAP Business Partner Grouping <span class="text-danger">*</span></label>
                             <input type="text" class="form-control rounded-3" id="bpGroupingInput" name="bp_grouping" placeholder="Contoh: BPAB, BPIV, BPD1" required>
-                            <div class="form-text" style="font-size: 11.5px;">Nilai grouping resmi di SAP S/4HANA (field <code>BusinessPartnerGrouping</code> pada OData BP).</div>
+                            <div class="form-text t-xs">Nilai grouping resmi di SAP S/4HANA (field <code>BusinessPartnerGrouping</code> pada OData BP).</div>
                         </div>
                         <div class="mb-3">
-                            <label class="form-label fw-bold small text-muted text-uppercase">Deskripsi / Keterangan</label>
+                            <label class="form-label fw-bold small text-muted">Deskripsi / Keterangan</label>
                             <input type="text" class="form-control rounded-3" id="descInput" name="description" placeholder="Contoh: Vendor Lokal Operasional BPI">
                         </div>
                         <div class="form-check form-switch mt-2">

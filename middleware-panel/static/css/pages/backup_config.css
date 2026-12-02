@@ -1,0 +1,51 @@
+/* CSS khusus halaman backup_config (dipindah dari template). Token & komponen bersama ada di app.css. */
+/* SUMMARY CARDS GRID 4 COLUMNS */
+.summary-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 24px; }
+.summary-card { background: #ffffff; border: 1px solid var(--border-soft); border-radius: 12px; padding: 20px; box-shadow: var(--shadow-card); display: flex; flex-direction: column; gap: 8px; }
+.summary-label { font-size: 12px; font-weight: 700; color: var(--text-muted); }
+.summary-value { font-size: 16px; font-weight: 700; color: var(--text-main); display: flex; align-items: center; gap: 8px; }
+
+/* FORM & CARD STYLING */
+.main-card { background-color: #ffffff; border-radius: 16px; box-shadow: var(--shadow-card); border: 1px solid var(--border-soft); overflow: hidden; padding: 32px; width: 100%; transition: all 0.3s ease; }
+.form-label { font-size: 12.5px; font-weight: 700; color: var(--text-main); margin-bottom: 8px; display: block; }
+.form-control, .form-select { border: 1px solid var(--border-soft); border-radius: 10px; font-size: 14px; font-weight: 500; padding: 10px 16px; background-color: #F8FAFC; color: var(--text-main); transition: all 0.2s; }
+.form-control:focus, .form-select:focus { border-color: var(--primary); background-color: #fff; box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.15); outline: none; }
+
+.btn-outline-custom { background-color: transparent; border: 2px solid #E2E8F0; color: var(--text-main); font-weight: 600; border-radius: 10px; padding: 10px 16px; font-size: 14px; width: 100%; transition: all 0.2s; display: flex; align-items: center; justify-content: center; gap: 8px; }
+.btn-outline-custom:hover { background-color: #F8FAFC; border-color: #CBD5E1; }
+.btn-outline-custom:disabled { opacity: 0.8; cursor: not-allowed; }
+
+.scheduler-grid-box { border: 1px solid var(--border-soft); border-radius: 12px; background-color: #F8FAFC; padding: 24px; min-height: 150px; }
+.radio-group-vertical { display: flex; flex-direction: column; gap: 16px; }
+
+.custom-radio-container { position: relative; display: flex; align-items: center; cursor: pointer; padding: 12px 16px; border-radius: 10px; border: 1.5px solid transparent; transition: all 0.2s ease; margin-bottom: 0; }
+.custom-radio-container:hover { background-color: #f1f5f9; border-color: #cbd5e1; }
+.custom-radio-container input[type="radio"] { position: absolute; opacity: 0; cursor: pointer; height: 0; width: 0; }
+.custom-radio-mark { display: flex; align-items: center; justify-content: center; width: 20px; height: 20px; min-width: 20px; border: 2px solid #94a3b8; border-radius: 50%; margin-right: 12px; transition: all 0.2s ease; flex-shrink: 0; }
+.custom-radio-container input:checked ~ .custom-radio-mark { border-color: var(--primary); background-color: #eff6ff; }
+.custom-radio-container input:checked ~ .custom-radio-mark::after { content: ""; display: block; width: 10px; height: 10px; border-radius: 50%; background: var(--primary); }
+.custom-radio-container input:checked ~ .radio-text { color: var(--primary); font-weight: 700; }
+.radio-text { font-size: 14px; font-weight: 600; color: var(--text-main); transition: all 0.2s ease; white-space: nowrap; }
+.custom-radio-container.active { background-color: #eff6ff; border-color: #bfdbfe; box-shadow: 0 2px 4px rgba(59,130,246,0.05); }
+
+.smart-pill-input { display: none; }
+.smart-pill-label { border: 1.5px solid var(--border-soft); background-color: #fff; border-radius: 8px; padding: 8px 14px; font-size: 12.5px; font-weight: 600; color: var(--text-muted); cursor: pointer; transition: all 0.2s; text-align: center; flex-grow: 1; margin: 0; box-shadow: 0 1px 2px rgba(0,0,0,0.02); }
+.smart-pill-label:hover { border-color: #CBD5E1; background-color: #F8FAFC; color: var(--text-main); }
+.smart-pill-input:checked + .smart-pill-label { background-color: var(--primary); border-color: var(--primary); color: #fff; box-shadow: 0 4px 6px rgba(37, 99, 235, 0.2); transform: translateY(-1px); }
+
+.calendar-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 8px; }
+.calendar-day-input { display: none; }
+.calendar-day-label { border: 1px solid var(--border-soft); background-color: #fff; border-radius: 6px; padding: 8px 0; font-size: 13px; font-weight: 600; color: var(--text-main); cursor: pointer; text-align: center; transition: all 0.2s; margin: 0; }
+.calendar-day-label:hover { border-color: #CBD5E1; background-color: #F8FAFC; }
+.calendar-day-input:checked + .calendar-day-label { background-color: var(--primary); border-color: var(--primary); color: white; }
+.label-last-day { background-color: #f1f5f9; color: #475569; border-color: #cbd5e1; }
+.calendar-day-input:checked + .label-last-day { background-color: var(--primary); border-color: var(--primary); color: white; }
+
+.preview-box { background-color: #F8FAFC; border: 1px solid var(--border-soft); border-left: 4px solid var(--primary); border-radius: 12px; padding: 20px 24px; margin-top: 24px; transition: all 0.3s ease; }
+.preview-title { font-size: 11.5px; color: var(--text-muted); font-weight: 800; margin-bottom: 10px; display: flex; align-items: center; gap: 6px; }
+.preview-text { font-size: 14.5px; font-weight: 500; line-height: 1.6; color: var(--text-main); }
+.highlight-text { color: var(--primary); font-weight: 700; background-color: #EFF6FF; padding: 2px 6px; border-radius: 6px; }
+
+.disabled-scheduler-panel { opacity: 0.5; pointer-events: none; filter: grayscale(20%); transition: all 0.3s ease; }
+.input-wrap-anim { animation: fadeIn 0.3s ease-out; }
+@keyframes fadeIn { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: translateY(0); } }

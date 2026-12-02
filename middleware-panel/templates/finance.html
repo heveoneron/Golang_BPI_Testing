@@ -7,33 +7,12 @@
     <link href="/static/css/fonts.css" rel="stylesheet">
     <link href="/static/css/bootstrap.min.css" rel="stylesheet">
     <link href="/static/css/bootstrap-icons.css" rel="stylesheet">
-    <link href="/static/css/sidebar.css?v=6" rel="stylesheet">
-    <style>
-        :root { --bg-body: #F8FAFC; --border-soft: #E2E8F0; --text-main: #0F172A; --text-muted: #64748B; --shadow-card: 0 1px 3px 0 rgba(0,0,0,.1), 0 1px 2px -1px rgba(0,0,0,.1); }
-        html, body { background-color: var(--bg-body); }
-        body { overflow-x: hidden; font-family: 'Inter', sans-serif; color: var(--text-main); }
-        .top-nav { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
-        .top-nav-title h3 { font-weight: 800; margin: 0; font-size: 24px; display: flex; align-items: center; gap: 8px; }
-        .main-card { background: #fff; border-radius: 12px; box-shadow: var(--shadow-card); border: 1px solid var(--border-soft); padding: 20px; margin-bottom: 20px; }
-        .nav-tabs .nav-link { font-weight: 600; font-size: 13.5px; color: var(--text-muted); }
-        .nav-tabs .nav-link.active { color: #2563EB; }
-        .table-custom th { background: #F8FAFC; color: #64748B; font-size: 11.5px; font-weight: 700; text-transform: uppercase; padding: 10px 12px; border-bottom: 1px solid var(--border-soft); white-space: nowrap; }
-        .table-custom td { padding: 10px 12px; font-size: 13px; vertical-align: middle; border-bottom: 1px solid var(--border-soft); }
-        .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
-        .section-title { font-weight: 700; font-size: 15px; margin-bottom: 4px; }
-        .section-hint { color: var(--text-muted); font-size: 12.5px; margin-bottom: 14px; }
-        .form-label { font-size: 12px; font-weight: 600; color: #475569; margin-bottom: 2px; }
-        .badge-status { font-size: 11px; font-weight: 700; padding: 4px 8px; border-radius: 6px; }
-        .st-success, .st-SUCCESS, .st-POSTED, .st-APPLIED, .st-QUEUED, .st-COMMITTED { background: #DCFCE7; color: #166534; }
-        .st-pending, .st-processing, .st-PROCESSING, .st-PARKED, .st-APPROVED, .st-PENDING, .st-RESERVED { background: #FEF9C3; color: #854D0E; }
-        .st-error_data, .st-error_conn, .st-FAILED, .st-REJECTED { background: #FEE2E2; color: #991B1B; }
-        .st-skipped, .st-RELEASED { background: #E2E8F0; color: #334155; }
-        .table-wrap { max-height: 460px; overflow: auto; }
-        pre.json { background: #0F172A; color: #E2E8F0; font-size: 12px; padding: 12px; border-radius: 8px; max-height: 420px; overflow: auto; }
-    </style>
+    <link href="/static/css/sidebar.css?v=8" rel="stylesheet">
+    <link href="/static/css/app.css?v=4" rel="stylesheet">
+    <link href="/static/css/pages/finance.css?v=3" rel="stylesheet">
 </head>
 <body class="d-flex">
-    <div class="toast-container position-fixed top-0 end-0 p-4" style="z-index: 1080;">
+    <div class="toast-container position-fixed top-0 end-0 p-4 z-toast">
         <div id="liveToast" class="toast align-items-center text-white border-0 shadow-lg" role="alert">
             <div class="d-flex"><div class="toast-body" id="toastMessage"></div>
             <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast"></button></div>
@@ -46,7 +25,7 @@
         <div class="top-nav">
             <div class="top-nav-title">
                 <h3><i class="bi bi-bank2 text-primary"></i> Finance Integration</h3>
-                <span class="text-muted" style="font-size: 13.5px;">RICEF 3–9: data GL/payment/aset dari SAP, kurs KMK, reimbursement, dan parking aset</span>
+                <span class="text-muted t-base">RICEF 3–9: data GL/payment/aset dari SAP, kurs KMK, reimbursement, dan parking aset</span>
             </div>
             <span class="text-muted small"><i class="bi bi-person-circle me-1"></i>{{ .Username }}</span>
         </div>
@@ -107,13 +86,13 @@
             <div class="tab-pane fade" id="tab-payment">
                 <div class="main-card">
                     <form id="formPayment" class="d-flex flex-wrap gap-2 mb-3 align-items-center">
-                        <input class="form-control form-control-sm" name="q" placeholder="Cari run ID / supplier / dokumen / acct doc" style="max-width:280px">
+                        <input class="form-control form-control-sm maxw-280" name="q" placeholder="Cari run ID / supplier / dokumen / acct doc">
                         <button class="btn btn-outline-primary btn-sm">Tampilkan</button>
-                        <div class="input-group input-group-sm" style="max-width: 260px;">
+                        <div class="input-group input-group-sm maxw-260">
                             <input type="text" class="form-control form-control-sm" id="syncPaymentRunID" placeholder="Run ID (opsional)">
                             <button type="button" class="btn btn-primary btn-sm" data-sync="payment"><i class="bi bi-cloud-download"></i> Tarik SAP</button>
                         </div>
-                        <input type="date" class="form-control form-control-sm" id="bankValueDate" title="Value date (kosong = tanggal payment run)" style="max-width:140px">
+                        <input type="date" class="form-control form-control-sm maxw-140" id="bankValueDate" title="Value date (kosong = tanggal payment run)">
                         <button type="button" class="btn btn-success btn-sm" id="btnFileBTMU" onclick="finBankFile('BTMU')"><i class="bi bi-filetype-csv"></i> File BTMU <span id="countSelectedBTMU" class="badge bg-white text-success ms-1">0</span></button>
                         <button type="button" class="btn btn-primary btn-sm" id="btnFileBRI" onclick="finBankFile('BRI')"><i class="bi bi-filetype-csv"></i> File BRI <span id="countSelectedBRI" class="badge bg-white text-primary ms-1">0</span></button>
                         <span class="small text-muted ms-1" id="paymentSelectionNote">0 dipilih (klik tombol untuk generate terpilih atau semua)</span>
@@ -151,8 +130,8 @@
                     <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
                         <div class="section-title mb-0">Antrean &amp; Status Pengiriman Kurs KMK</div>
                         <div class="d-flex flex-wrap gap-2 align-items-center">
-                            <input type="text" id="kursSearchInput" class="form-control form-control-sm" placeholder="Cari KMK / No. Dokumen..." style="width: 210px;">
-                            <select id="kursStatusFilter" class="form-select form-select-sm" style="width: 140px;">
+                            <input type="text" id="kursSearchInput" class="form-control form-control-sm wpx-210" placeholder="Cari KMK / No. Dokumen...">
+                            <select id="kursStatusFilter" class="form-select form-select-sm wpx-140">
                                 <option value="">Semua Status</option>
                                 <option value="pending">pending</option>
                                 <option value="processing">processing</option>
@@ -160,7 +139,7 @@
                                 <option value="error_data">error_data</option>
                                 <option value="error_conn">error_conn</option>
                             </select>
-                            <select id="kursPageSize" class="form-select form-select-sm" style="width: 120px;">
+                            <select id="kursPageSize" class="form-select form-select-sm wpx-120">
                                 <option value="10" selected>10 / hal</option>
                                 <option value="25">25 / hal</option>
                                 <option value="50">50 / hal</option>
@@ -223,7 +202,7 @@
                     <div class="section-title">Upload Excel Talenta / Mekari (Reimbursement &amp; Business Trip)</div>
                     <div class="section-hint">Unggah file ekspor Talenta <strong>Reimbursement</strong> (contoh: <code>Form_Template_Reimbursement_1008.xlsx</code>) atau <strong>Business Trip</strong> (contoh: <code>Form_Template_Bussiness_Trip_BT1008.xlsx</code>) maupun template standar. <strong>Hanya file Excel <code>.xlsx</code> yang diterima</strong> (file <code>.xls</code> / <code>.csv</code> akan ditolak; simpan ulang sebagai <em>Excel Workbook (.xlsx)</em> bila perlu). Sistem otomatis membaca kolom transaksi, mengekstrak Vendor/Employee ID, dan mencocokkan Policy Name / Trip Type ke tabel mapping GL &amp; Cost Center untuk dikirimkan ke SAP S/4HANA via OData v2 <code>A_SupplierInvoice</code>.</div>
                     <form id="formUpload" class="d-flex gap-2 mb-2">
-                        <input class="form-control form-control-sm" type="file" name="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" required style="max-width:360px">
+                        <input class="form-control form-control-sm maxw-360" type="file" name="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" required>
                         <button class="btn btn-primary btn-sm"><i class="bi bi-cloud-arrow-up me-1"></i>Upload &amp; Proses</button>
                         <a href="/api/finance/supplier-invoices/template" class="btn btn-outline-success btn-sm text-nowrap" id="btnTemplate"><i class="bi bi-file-earmark-excel"></i> Template Excel (.xlsx)</a>
                     </form>
@@ -245,10 +224,10 @@
                         </div>
                         <div class="section-hint">Sumber: MainAccount Mapping Rmb &amp; BT new V1.0. Klik Edit untuk mengubah baris tertentu, atau simpan langsung ke database.</div>
                         <form id="formReimbMap" class="d-flex flex-wrap gap-2 mb-2">
-                            <input class="form-control form-control-sm" name="policy_name" placeholder="Nama kebijakan" required style="width:220px">
-                            <select class="form-select form-select-sm" name="cip_flag" style="width:110px"><option value="CIP">CIP</option><option value="NON_CIP">Non CIP</option></select>
-                            <input class="form-control form-control-sm" name="gl_account" placeholder="GL account" required style="width:110px">
-                            <input class="form-control form-control-sm" name="budget_code" placeholder="Budget code" required style="width:110px">
+                            <input class="form-control form-control-sm wpx-220" name="policy_name" placeholder="Nama kebijakan" required>
+                            <select class="form-select form-select-sm wpx-110" name="cip_flag"><option value="CIP">CIP</option><option value="NON_CIP">Non CIP</option></select>
+                            <input class="form-control form-control-sm wpx-110" name="gl_account" placeholder="GL account" required>
+                            <input class="form-control form-control-sm wpx-110" name="budget_code" placeholder="Budget code" required>
                             <button class="btn btn-outline-primary btn-sm" id="btnReimbMapSave" type="submit">Simpan</button>
                             <button class="btn btn-outline-secondary btn-sm d-none" id="btnReimbMapCancel" type="button">Batal</button>
                         </form>
@@ -404,7 +383,7 @@
     <!-- Modal Detail SAP GL Line Items (Gambar 4 - 30 Kolom) -->
     <div class="modal fade" id="modalGLDetail" tabindex="-1">
         <div class="modal-dialog modal-xl modal-dialog-scrollable" style="max-width: 96vw;">
-            <div class="modal-content border-0 shadow-lg" style="border-radius: 12px;">
+            <div class="modal-content border-0 shadow-lg r-lg">
                 <div class="modal-header border-bottom px-4 py-3 bg-light d-flex justify-content-between align-items-center">
                     <div>
                         <h6 class="modal-title fw-bold fs-6 mb-0 text-dark" id="glDetailModalTitle">
@@ -416,8 +395,8 @@
                 </div>
                 <div class="modal-body p-0">
                     <div class="table-responsive" style="max-height: 68vh;">
-                        <table class="table table-sm table-striped table-hover table-bordered mb-0 align-middle" style="font-size: 12px; white-space: nowrap;">
-                            <thead class="table-dark sticky-top small text-uppercase">
+                        <table class="table table-sm table-striped table-hover table-bordered mb-0 align-middle t-sm text-nowrap">
+                            <thead class="table-dark sticky-top small">
                                 <tr>
                                     <th class="px-2 py-2">Company Code</th>
                                     <th class="px-2 py-2">Fiscal Year</th>
@@ -945,7 +924,7 @@
                     ['Supplier', r => {
                         const bpName = (r.raw && (r.raw.OrganizationBPName1 || r.raw.PayeeName)) || '';
                         return `<span class="fw-semibold font-monospace text-dark">${esc(r.supplier || '-')}</span>` + 
-                            (bpName ? `<br><span class="small text-muted text-truncate d-inline-block" style="max-width:180px" title="${esc(bpName)}">${esc(bpName)}</span>` : '');
+                            (bpName ? `<br><span class="small text-muted text-truncate d-inline-block maxw-180" title="${esc(bpName)}">${esc(bpName)}</span>` : '');
                     }],
                     ['Dokumen Bayar', r => `<span class="font-monospace fw-bold text-dark">${esc(r.payment_document || '-')}</span>`],
                     ['Accounting Doc', r => {
@@ -1096,7 +1075,7 @@
                 ['Ringkasan Pesan', r => {
                     if (!r.error_message) return '<span class="text-muted small">-</span>';
                     // Ringkasan + "Lihat detail" (popup pesan lengkap) dibuat oleh /static/js/ui-kit.js.
-                    return `<div class="small text-danger" style="max-width:340px;" data-ux-error data-ux-full="${esc(r.error_message)}">${esc(r.error_message)}</div>`;
+                    return `<div class="small text-danger maxw-340" data-ux-error data-ux-full="${esc(r.error_message)}">${esc(r.error_message)}</div>`;
                 }],
                 ['Update', r => `<span class="text-nowrap small text-muted">${dt(r.updated_at)}</span>`],
                 ['Aksi', r => {
@@ -1293,11 +1272,11 @@
                 }
                 table('tblInvoice', [
                     ['Tipe', r => r.doc_category === 'BUSINESS_TRIP' ? '<span class="badge bg-info text-dark">Business Trip</span>' : '<span class="badge bg-primary">Reimbursement</span>'],
-                    ['File Sumber', r => r.file_name ? `<span class="badge bg-light text-dark border text-truncate" style="max-width:140px" title="${esc(r.file_name)}"><i class="bi bi-file-earmark-excel me-1 text-success"></i>${esc(r.file_name)}</span>` : '<span class="text-muted small">-</span>'],
+                    ['File Sumber', r => r.file_name ? `<span class="badge bg-light text-dark border text-truncate maxw-140" title="${esc(r.file_name)}"><i class="bi bi-file-earmark-excel me-1 text-success"></i>${esc(r.file_name)}</span>` : '<span class="text-muted small">-</span>'],
                     ['Ref / Trans ID', r => `<span class="fw-bold font-monospace">${esc(r.invoice_ref)}</span>`],
                     ['Karyawan / Vendor', r => `<span class="fw-semibold">${esc(r.employee_name || r.invoicing_party)}</span><br><span class="text-muted small">ID: ${esc(r.employee_id || r.invoicing_party)}</span>`],
                     ['Kebijakan / Trip', r => `<span class="badge bg-secondary-subtle text-secondary border">${esc(r.policy_or_trip_type || '-')}</span>`],
-                    ['Keterangan / Tujuan', r => `<span class="text-truncate d-inline-block" style="max-width:160px" title="${esc(r.item_text || r.benefit_or_destination || '')}">${esc(r.item_text || r.benefit_or_destination || '-')}</span>`],
+                    ['Keterangan / Tujuan', r => `<span class="text-truncate d-inline-block maxw-160" title="${esc(r.item_text || r.benefit_or_destination || '')}">${esc(r.item_text || r.benefit_or_destination || '-')}</span>`],
                     ['Tanggal', r => esc(r.document_date)],
                     ['GL / Cost Center', r => `<span class="badge bg-light text-dark border">${esc(r.gl_account || '-')}</span> / <span class="badge bg-light text-dark border">${esc(r.cost_center || '-')}</span>`],
                     ['Gross (IDR)', r => `<span class="fw-bold">${num(r.gross_amount)}</span> <span class="small text-muted">${esc(r.currency || 'IDR')}</span>`],

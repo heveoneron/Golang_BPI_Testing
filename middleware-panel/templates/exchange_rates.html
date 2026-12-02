@@ -8,55 +8,14 @@
     <link href="/static/css/fonts.css" rel="stylesheet">
     <link href="/static/css/bootstrap.min.css" rel="stylesheet">
     <link href="/static/css/bootstrap-icons.css" rel="stylesheet">
-    <link href="/static/css/sidebar.css?v=6" rel="stylesheet">    
-    <style>
-        :root {
-            --bg-body: #F8FAFC;
-            --sidebar-bg: #0B1220; 
-            --border-soft: #E2E8F0;
-            --text-main: #0F172A;
-            --text-muted: #64748B;
-            --primary: #2563EB;
-            --accent-green: #10B981;
-            --shadow-card: 0 1px 3px 0 rgba(0, 0, 0, 0.1), 0 1px 2px -1px rgba(0, 0, 0, 0.1);
-        }
-
-        html { background-color: var(--bg-body); overscroll-behavior: none; }
-        body { background-color: var(--bg-body); overflow-x: hidden; font-family: 'Inter', sans-serif; color: var(--text-main); overscroll-behavior: none; }        
-       
-        .top-nav { display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px; }
-        .top-nav-title h3 { font-weight: 800; color: var(--text-main); margin: 0; font-size: 24px; display: flex; align-items: center; gap: 8px;}
-        .main-card { background-color: #ffffff; border-radius: 12px; box-shadow: var(--shadow-card); border: 1px solid var(--border-soft); overflow: hidden; width: 100%; margin-bottom: 24px; }
-        
-        .stat-card { background: #ffffff; border-radius: 12px; border: 1px solid var(--border-soft); padding: 18px 22px; box-shadow: var(--shadow-card); }
-        .stat-val { font-size: 24px; font-weight: 800; line-height: 1.1; margin-top: 6px; }
-
-        .table-custom th { background-color: #F8FAFC; color: #64748B; font-size: 12px; font-weight: 700; text-transform: uppercase; padding: 14px 18px; border-bottom: 1px solid var(--border-soft); }
-        .table-custom td { padding: 14px 18px; font-size: 13.5px; vertical-align: middle; border-bottom: 1px solid var(--border-soft); color: var(--text-main); }
-        .table-custom tbody tr:hover td { background-color: #F8FAFC; }
-
-        .curr-badge { background-color: #EFF6FF; color: #1D4ED8; font-family: 'SFMono-Regular', Consolas, monospace; font-weight: 700; padding: 4px 10px; border-radius: 6px; font-size: 13px; border: 1px solid #BFDBFE; display: inline-flex; align-items: center; gap: 6px; }
-        .kmk-badge { background-color: #F8FAFC; color: #475569; font-weight: 600; font-size: 12px; padding: 4px 8px; border-radius: 6px; border: 1px solid #CBD5E1; }
-        .change-up { color: #16A34A; font-weight: 700; font-size: 12.5px; display: inline-flex; align-items: center; gap: 4px; }
-        .change-down { color: #DC2626; font-weight: 700; font-size: 12.5px; display: inline-flex; align-items: center; gap: 4px; }
-        .change-neutral { color: #94A3B8; font-weight: 600; font-size: 12.5px; }
-        .st-badge { font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 999px; border: 1px solid transparent; display: inline-block; letter-spacing: .3px; }
-        .st-RECEIVED { background: #F1F5F9; color: #475569; border-color: #CBD5E1; }
-        .st-QUEUED { background: #EFF6FF; color: #1D4ED8; border-color: #BFDBFE; }
-        .st-SENT { background: #ECFDF5; color: #047857; border-color: #A7F3D0; }
-        .st-FAILED { background: #FEF2F2; color: #B91C1C; border-color: #FECACA; }
-        .st-SKIPPED { background: #FFFBEB; color: #B45309; border-color: #FDE68A; }
-        .st-SUPERSEDED, .st-DUPLICATE { background: #F8FAFC; color: #94A3B8; border-color: #E2E8F0; text-decoration: line-through; }
-        .kurs-tabs .nav-link { font-weight: 600; color: #64748B; font-size: 14px; }
-        .kurs-tabs .nav-link.active { color: #1D4ED8; }
-        .id-link { font-family: 'SFMono-Regular', Consolas, monospace; font-size: 12px; font-weight: 700; text-decoration: none; }
-        .err-text { font-size: 11.5px; color: #B91C1C; max-width: 280px; white-space: normal; word-break: break-word; }
-    </style>
+    <link href="/static/css/sidebar.css?v=8" rel="stylesheet">    
+    <link href="/static/css/app.css?v=4" rel="stylesheet">
+    <link href="/static/css/pages/exchange_rates.css?v=3" rel="stylesheet">
 </head>
 <body class="d-flex">
 
     <!-- Toast Notifications -->
-    <div class="toast-container position-fixed top-0 end-0 p-4" style="z-index: 1080;">
+    <div class="toast-container position-fixed top-0 end-0 p-4 z-toast">
         <div id="liveToast" class="toast align-items-center text-white border-0 shadow-lg" role="alert" aria-live="assertive" aria-atomic="true">
             <div class="d-flex">
                 <div class="toast-body d-flex align-items-center gap-2" id="toastMessage"></div>
@@ -69,11 +28,11 @@
     {{ template "sidebar" . }}
 
     <!-- Content Body -->
-    <div class="flex-grow-1 p-4" style="max-width: 100%;">
+    <div class="flex-grow-1 p-4 mw-full">
         <div class="top-nav">
             <div class="top-nav-title">
                 <h3><i class="bi bi-currency-exchange text-primary"></i> Master Data Exchange Rate (Kurs Pajak)</h3>
-                <span class="text-muted" style="font-size: 13.5px;">Penerimaan kurs valuta asing dari Maximo / Kemenkeu untuk konversi transaksi operasional PLTU</span>
+                <span class="text-muted t-base">Penerimaan kurs valuta asing dari Maximo / Kemenkeu untuk konversi transaksi operasional PLTU</span>
             </div>
             <div class="d-flex gap-2">
                 <a href="/finance?tab=kurs" class="btn btn-outline-primary btn-sm rounded-3">
@@ -92,43 +51,43 @@
         <div class="row g-3 mb-4">
             <div class="col-md-3">
                 <div class="stat-card">
-                    <div class="text-muted text-uppercase" style="font-size: 11px; font-weight: 700; letter-spacing: 0.5px;">Log Rate Masuk</div>
+                    <div class="stat-label">Log Rate Masuk</div>
                     <div class="stat-val text-primary">{{ .Summary.TotalLogs }}</div>
-                    <div class="text-muted mt-1" style="font-size: 12px;"><i class="bi bi-hourglass-split me-1"></i> {{ .Summary.PendingCount }} menunggu / antre ke SAP</div>
+                    <div class="text-muted mt-1 t-sm"><i class="bi bi-hourglass-split me-1"></i> {{ .Summary.PendingCount }} menunggu / antre ke SAP</div>
                 </div>
             </div>
             <div class="col-md-3">
                 <div class="stat-card">
-                    <div class="text-muted text-uppercase" style="font-size: 11px; font-weight: 700; letter-spacing: 0.5px;">Transaksi SAP</div>
+                    <div class="stat-label">Transaksi SAP</div>
                     <div class="stat-val text-success">{{ .Summary.TotalTransactions }}</div>
-                    <div class="text-muted mt-1" style="font-size: 12px;"><i class="bi bi-globe2 me-1"></i> {{ .Summary.TotalCurrencies }} mata uang terkonfirmasi SAP</div>
+                    <div class="text-muted mt-1 t-sm"><i class="bi bi-globe2 me-1"></i> {{ .Summary.TotalCurrencies }} mata uang terkonfirmasi SAP</div>
                 </div>
             </div>
             <div class="col-md-3">
                 <div class="stat-card">
-                    <div class="text-muted text-uppercase" style="font-size: 11px; font-weight: 700; letter-spacing: 0.5px;">Gagal Dikirim</div>
+                    <div class="stat-label">Gagal Dikirim</div>
                     <div class="stat-val {{ if gt .Summary.FailedCount 0 }}text-danger{{ else }}text-secondary{{ end }}">{{ .Summary.FailedCount }}</div>
-                    <div class="text-muted mt-1" style="font-size: 12px;"><a href="/exchange-rates?view=log&status=FAILED" class="text-decoration-none"><i class="bi bi-exclamation-triangle me-1"></i> Lihat log FAILED</a></div>
+                    <div class="text-muted mt-1 t-sm"><a href="/exchange-rates?view=log&status=FAILED" class="text-decoration-none"><i class="bi bi-exclamation-triangle me-1"></i> Lihat log FAILED</a></div>
                 </div>
             </div>
             <div class="col-md-3">
                 <div class="stat-card">
-                    <div class="text-muted text-uppercase" style="font-size: 11px; font-weight: 700; letter-spacing: 0.5px;">KMK Terakhir Diterima</div>
-                    <div class="stat-val text-dark" style="font-size: 18px; word-break: break-all;">{{ .Summary.LatestKMK }}</div>
-                    <div class="text-muted mt-1" style="font-size: 12px;"><i class="bi bi-clock-history me-1"></i> {{ if .Summary.HasData }}{{ .Summary.LastReceived.Format "02 Jan 2006 15:04" }}{{ else }}Belum ada kiriman{{ end }}</div>
+                    <div class="stat-label">KMK Terakhir Diterima</div>
+                    <div class="stat-val text-dark t-lg text-break">{{ .Summary.LatestKMK }}</div>
+                    <div class="text-muted mt-1 t-sm"><i class="bi bi-clock-history me-1"></i> {{ if .Summary.HasData }}{{ .Summary.LastReceived.Format "02 Jan 2006 15:04" }}{{ else }}Belum ada kiriman{{ end }}</div>
                 </div>
             </div>
         </div>
 
         <!-- Maximo Integration API Specification Box -->
-        <div class="main-card mb-4 border-primary border-opacity-25 shadow-sm">
-            <div class="p-3 bg-light border-bottom d-flex justify-content-between align-items-center flex-wrap gap-2">
-                <div>
-                    <h5 class="m-0 fw-bold text-dark d-flex align-items-center gap-2" style="font-size: 15px;">
-                        <i class="bi bi-cpu-fill text-primary"></i> API Endpoint Ingestion Exchange Rate (untuk Maximo)
-                    </h5>
-                    <span class="text-muted" style="font-size: 12px;">Endpoint HTTP POST yang digunakan Maximo / Automation Script untuk mengirimkan update Kurs Pajak ke Middleware</span>
-                </div>
+        <div class="main-card mb-3">
+            <div class="api-spec-head d-flex justify-content-between align-items-center flex-wrap gap-2">
+                <button type="button" class="api-spec-toggle collapsed" data-bs-toggle="collapse" data-bs-target="#apiSpecBody" aria-expanded="false" aria-controls="apiSpecBody">
+                    <i class="bi bi-chevron-right api-spec-chevron"></i>
+                    <i class="bi bi-cpu text-primary"></i>
+                    <span class="fw-semibold">Endpoint API untuk Maximo</span>
+                    <code class="api-spec-url d-none d-md-inline">POST /api/v1/exchange-rate</code>
+                </button>
                 <div class="d-flex gap-2">
                     <button class="btn btn-sm btn-outline-primary fw-bold" onclick="copyApiUrl()">
                         <i class="bi bi-clipboard me-1"></i> Salin URL Endpoint
@@ -138,17 +97,19 @@
                     </button>
                 </div>
             </div>
-            <div class="p-3 bg-white">
+            <div class="collapse" id="apiSpecBody">
+            <div class="p-3 bg-white border-top">
+                <p class="text-muted t-sm mb-3">Maximo / Automation Script mengirim kurs pajak ke Middleware lewat HTTP POST ke alamat ini.</p>
                 <div class="row g-3 align-items-center">
                     <div class="col-md-7">
                         <div class="d-flex align-items-center gap-2 p-2 rounded-2 bg-light border">
-                            <span class="badge bg-success fw-bold px-2 py-1" style="font-size: 11px;">POST</span>
-                            <code class="text-primary fw-bold" id="exchangeRateApiUrl" style="font-size: 13px;">http://localhost:8085/api/v1/exchange-rate</code>
+                            <span class="badge bg-success fw-bold px-2 py-1 t-xs">POST</span>
+                            <code class="text-primary fw-bold t-base" id="exchangeRateApiUrl">http://localhost:8085/api/v1/exchange-rate</code>
                             <button class="btn btn-link btn-sm text-secondary p-0 ms-auto" onclick="copyApiUrl()" title="Salin URL"><i class="bi bi-files"></i></button>
                         </div>
-                        <div class="d-flex flex-wrap gap-3 mt-2 text-muted" style="font-size: 12px;">
+                        <div class="d-flex flex-wrap gap-3 mt-2 text-muted t-sm">
                             <span><i class="bi bi-check-circle-fill text-success me-1"></i><strong>Content-Type:</strong> application/json</span>
-                            <span><i class="bi bi-database-check text-info me-1"></i><strong>Penyimpanan:</strong> PostgreSQL <code>exchange_rates</code></span>
+                            <span><i class="bi bi-database-check text-info me-1"></i><strong>Penyimpanan:</strong> PostgreSQL <code>exchange_rate_logs</code></span>
                             <span><i class="bi bi-journal-text text-warning me-1"></i><strong>Audit Trail:</strong> <code>integration_logs</code></span>
                         </div>
                     </div>
@@ -233,6 +194,7 @@
                     </div>
                 </div>
             </div>
+            </div>
         </div>
 
         <!-- Tabs: Log masuk / Transaksi SAP -->
@@ -248,7 +210,7 @@
                 </a>
             </li>
         </ul>
-        <div class="text-muted mb-3" style="font-size: 12.5px;">
+        <div class="text-muted mb-3 t-sm">
             {{ if eq .View "log" }}
             Setiap kiriman webhook / upload panel dicatat per rate (tidak pernah ditimpa), lalu diantre ke SAP oleh push worker. Kolom <strong>Transaksi SAP</strong> menunjukkan baris transaksi yang dihasilkan rate tersebut.
             {{ else }}
@@ -300,7 +262,7 @@
                     <a href="/exchange-rates?view={{ .View }}&page_size={{ .PageSize }}" class="btn btn-outline-danger btn-sm rounded-2">Reset</a>
                     {{ end }}
                 </div>
-                <div class="col text-end text-muted" style="font-size: 12.5px;">
+                <div class="col text-end text-muted t-sm">
                     {{ if .LogID }}<span class="badge bg-primary-subtle text-primary-emphasis me-2">Log ID #{{ .LogID }}</span>{{ end }}
                     {{ if .HeaderID }}<span class="badge bg-primary-subtle text-primary-emphasis me-2">Kiriman #{{ .HeaderID }}</span>{{ end }}
                     Menampilkan <strong>{{ .StartItem }}–{{ .EndItem }}</strong> dari <strong>{{ .TotalCount }}</strong> baris
@@ -333,11 +295,11 @@
                             <td><span class="id-link text-dark">#{{ .ID }}</span></td>
                             <td>
                                 <a class="id-link" href="/exchange-rates?view=log&header_id={{ .HeaderID }}" title="Semua rate dalam kiriman ini">{{ .ReceiptNo }}</a>
-                                <div class="text-muted" style="font-size: 11.5px;">{{ .ReceivedVia }}{{ if .ReceivedBy }} · {{ .ReceivedBy }}{{ end }} · {{ .ReceivedAt.Format "2006-01-02 15:04" }}</div>
+                                <div class="text-muted t-xs">{{ .ReceivedVia }}{{ if .ReceivedBy }} · {{ .ReceivedBy }}{{ end }} · {{ .ReceivedAt.Format "2006-01-02 15:04" }}</div>
                             </td>
                             <td>
                                 <span class="curr-badge">{{ .CurrencyCode }}</span>
-                                <div class="text-muted text-nowrap" style="font-size: 11.5px;">{{ .CurrencyName }}</div>
+                                <div class="text-muted text-nowrap t-xs">{{ .CurrencyName }}</div>
                             </td>
                             <td class="text-end fw-bold text-nowrap">Rp {{ printf "%.2f" .Rate }}</td>
                             <td class="text-center"><span class="badge bg-light text-secondary border px-2 py-1">{{ .Unit }}</span></td>
@@ -352,11 +314,11 @@
                             <td>
                                 {{ if .DocumentURL }}<a href="{{ .DocumentURL }}" target="_blank" class="kmk-badge text-decoration-none"><i class="bi bi-link-45deg"></i> {{ .KMKNumber }}</a>
                                 {{ else }}<span class="kmk-badge">{{ .KMKNumber }}</span>{{ end }}
-                                {{ if .ValidFrom }}<div class="text-muted text-nowrap mt-1" style="font-size: 11.5px;">{{ .ValidFrom.Format "2006-01-02" }} s/d {{ if .ValidTo }}{{ .ValidTo.Format "2006-01-02" }}{{ else }}~{{ end }}</div>{{ end }}
+                                {{ if .ValidFrom }}<div class="text-muted text-nowrap mt-1 t-xs">{{ .ValidFrom.Format "2006-01-02" }} s/d {{ if .ValidTo }}{{ .ValidTo.Format "2006-01-02" }}{{ else }}~{{ end }}</div>{{ end }}
                             </td>
                             <td>
                                 <span class="st-badge st-{{ .Status }}">{{ .Status }}</span>
-                                {{ if .DocumentNo }}<div class="text-muted" style="font-size: 11px;">{{ .DocumentNo }}{{ if .DocumentStatus }} · {{ .DocumentStatus }}{{ end }}</div>{{ end }}
+                                {{ if .DocumentNo }}<div class="text-muted t-xs">{{ .DocumentNo }}{{ if .DocumentStatus }} · {{ .DocumentStatus }}{{ end }}</div>{{ end }}
                                 {{ if .ErrorMessage }}<div class="err-text">{{ .ErrorMessage }}</div>{{ end }}
                             </td>
                             <td class="text-nowrap">
@@ -398,22 +360,22 @@
                             <td><span class="id-link text-dark">#{{ .ID }}</span></td>
                             <td>
                                 <a class="id-link" href="/exchange-rates?view=log&log_id={{ .LogID }}">#{{ .LogID }}</a>
-                                <div class="text-muted" style="font-size: 11.5px;"><a class="text-muted text-decoration-none" href="/exchange-rates?view=log&header_id={{ .HeaderID }}">{{ .ReceiptNo }}</a> · {{ .ReceivedVia }}</div>
+                                <div class="text-muted t-xs"><a class="text-muted text-decoration-none" href="/exchange-rates?view=log&header_id={{ .HeaderID }}">{{ .ReceiptNo }}</a> · {{ .ReceivedVia }}</div>
                             </td>
                             <td class="text-nowrap">
                                 <span class="curr-badge">{{ .SourceCurrency }} → {{ .TargetCurrency }}</span>
-                                {{ if .IsReverse }}<div class="text-muted" style="font-size: 11px;">baris balik dari {{ .CurrencyCode }}</div>{{ end }}
+                                {{ if .IsReverse }}<div class="text-muted t-xs">baris balik dari {{ .CurrencyCode }}</div>{{ end }}
                             </td>
                             <td class="text-end text-nowrap">Rp {{ printf "%.2f" .KMKRate }}{{ if gt .KMKUnit 1 }} <span class="text-muted">/ {{ .KMKUnit }}</span>{{ end }}</td>
                             <td class="text-end fw-bold text-nowrap">{{ printf "%.5f" .SAPRate }}</td>
                             <td><span class="badge bg-light text-dark border">{{ .ExchangeRateType }} / {{ .Quotation }}</span></td>
                             <td class="text-nowrap">{{ if .EffectiveDate }}{{ .EffectiveDate.Format "2006-01-02" }}{{ else }}-{{ end }}</td>
                             <td><span class="kmk-badge">{{ .KMKNumber }}</span></td>
-                            <td style="font-size: 12px;">
+                            <td class="t-sm">
                                 <div>{{ .DocumentNo }}</div>
                                 {{ if .SAPDocumentNo }}<div class="text-success">{{ .SAPDocumentNo }}</div>{{ end }}
                             </td>
-                            <td class="text-muted text-nowrap" style="font-size: 12.5px;">{{ .PostedAt.Format "2006-01-02 15:04" }}</td>
+                            <td class="text-muted text-nowrap t-sm">{{ .PostedAt.Format "2006-01-02 15:04" }}</td>
                         </tr>
                         {{ else }}
                         <tr>
@@ -429,7 +391,7 @@
             </div>
             {{ if gt .TotalCount 0 }}
             <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 px-3 py-3 bg-light border-top">
-                <div class="text-muted" style="font-size: 12.5px;">
+                <div class="text-muted t-sm">
                     Halaman <strong>{{ .Page }}</strong> dari <strong>{{ .TotalPages }}</strong> · Total <strong>{{ .TotalCount }}</strong> baris
                 </div>
                 <nav>
@@ -463,18 +425,18 @@
                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                 </div>
                 <div class="modal-body px-4 py-3">
-                    <p class="text-muted" style="font-size: 13px;">
+                    <p class="text-muted t-base">
                         Tempelkan struktur payload webhook <code>kurs.updated</code> yang dikirim oleh Maximo / Kemenkeu untuk diteruskan ke webhook Middleware: dicatat di log, lalu diantre ke SAP. Kurs yang dikonfirmasi SAP masuk ke tab <strong>Transaksi SAP</strong>.
                     </p>
                     <div class="d-flex justify-content-between align-items-center mb-2">
-                        <label class="form-label fw-bold mb-0" style="font-size: 13px;">Payload JSON (kurs.updated):</label>
-                        <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2" style="font-size: 11px;" onclick="loadSampleKurs()">
+                        <label class="form-label fw-bold mb-0 t-base">Payload JSON (kurs.updated):</label>
+                        <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2 t-xs" onclick="loadSampleKurs()">
                             <i class="bi bi-magic me-1"></i> Muat Template Default
                         </button>
                     </div>
                     <textarea id="kursPayloadTextarea" class="form-control font-monospace" rows="14" style="font-size: 12.5px; background-color: #0F172A; color: #38BDF8; border-radius: 8px;"></textarea>
                     
-                    <div id="uploadFeedbackAlert" class="alert d-none mt-3 mb-0 py-2 px-3" style="font-size: 13px;"></div>
+                    <div id="uploadFeedbackAlert" class="alert d-none mt-3 mb-0 py-2 px-3 t-base"></div>
                 </div>
                 <div class="modal-footer border-top px-4 py-3">
                     <button type="button" class="btn btn-light rounded-3" data-bs-dismiss="modal">Tutup</button>

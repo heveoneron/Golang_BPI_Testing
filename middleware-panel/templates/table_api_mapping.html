@@ -8,44 +8,14 @@
     <link href="/static/css/fonts.css" rel="stylesheet">
     <link href="/static/css/bootstrap.min.css" rel="stylesheet">
     <link href="/static/css/bootstrap-icons.css" rel="stylesheet">
-    <link href="/static/css/sidebar.css?v=6" rel="stylesheet">    
-    <style>
-        :root {
-            --bg-body: #F8FAFC;
-            --sidebar-bg: #0B1220; 
-            --border-soft: #E2E8F0;
-            --text-main: #0F172A;
-            --text-muted: #64748B;
-            --primary: #2563EB;
-            --accent-green: #10B981;
-            --shadow-card: 0 1px 3px 0 rgba(0, 0, 0, 0.1), 0 1px 2px -1px rgba(0, 0, 0, 0.1);
-        }
-
-        html { background-color: var(--bg-body); overscroll-behavior: none; }
-        body { background-color: var(--bg-body); overflow-x: hidden; font-family: 'Inter', sans-serif; color: var(--text-main); overscroll-behavior: none; }        
-       
-        .top-nav { display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px; }
-        .top-nav-title h3 { font-weight: 800; color: var(--text-main); margin: 0; font-size: 24px; display: flex; align-items: center; gap: 8px;}
-        .main-card { background-color: #ffffff; border-radius: 12px; box-shadow: var(--shadow-card); border: 1px solid var(--border-soft); overflow: hidden; width: 100%; margin-bottom: 24px; }
-        
-        .stat-card { background: #ffffff; border-radius: 12px; border: 1px solid var(--border-soft); padding: 18px 22px; box-shadow: var(--shadow-card); }
-        .stat-val { font-size: 26px; font-weight: 800; line-height: 1.1; margin-top: 6px; }
-
-        .table-custom th { background-color: #F8FAFC; color: #64748B; font-size: 12px; font-weight: 700; text-transform: uppercase; padding: 14px 18px; border-bottom: 1px solid var(--border-soft); }
-        .table-custom td { padding: 16px 18px; font-size: 13.5px; vertical-align: middle; border-bottom: 1px solid var(--border-soft); color: var(--text-main); }
-        .table-custom tbody tr:hover td { background-color: #F8FAFC; }
-
-        .table-badge { background-color: #EFF6FF; color: #1D4ED8; font-family: 'SFMono-Regular', Consolas, monospace; font-weight: 700; padding: 5px 10px; border-radius: 6px; font-size: 13px; border: 1px solid #BFDBFE; display: inline-flex; align-items: center; gap: 6px; }
-        .target-api-badge { background-color: #F0FDF4; color: #15803D; font-weight: 700; font-size: 12px; padding: 4px 10px; border-radius: 6px; border: 1px solid #BBF7D0; }
-        
-        .api-select { font-size: 13px; font-weight: 600; border-radius: 8px; border: 1px solid #CBD5E1; padding: 6px 12px; background-color: #F8FAFC; }
-        .api-select:focus { background-color: #ffffff; border-color: var(--primary); box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.15); }
-    </style>
+    <link href="/static/css/sidebar.css?v=8" rel="stylesheet">    
+    <link href="/static/css/app.css?v=4" rel="stylesheet">
+    <link href="/static/css/pages/table_api_mapping.css?v=3" rel="stylesheet">
 </head>
 <body class="d-flex">
 
     <!-- Toast Notifications -->
-    <div class="toast-container position-fixed top-0 end-0 p-4" style="z-index: 1080;">
+    <div class="toast-container position-fixed top-0 end-0 p-4 z-toast">
         <div id="liveToast" class="toast align-items-center text-white border-0 shadow-lg" role="alert" aria-live="assertive" aria-atomic="true">
             <div class="d-flex">
                 <div class="toast-body d-flex align-items-center gap-2" id="toastMessage"></div>
@@ -58,11 +28,11 @@
     {{ template "sidebar" . }}
 
     <!-- Content Body -->
-    <div class="flex-grow-1 p-4" style="max-width: 100%;">
+    <div class="flex-grow-1 p-4 mw-full">
         <div class="top-nav">
             <div class="top-nav-title">
                 <h3><i class="bi bi-diagram-3-fill text-primary"></i> Table to SAP API Mapping Matrix</h3>
-                <span class="text-muted" style="font-size: 13.5px;">Atur pemetaan antrean tabel Maximo ke endpoint layanan API SAP Grow S/4HANA Cloud</span>
+                <span class="text-muted t-base">Atur pemetaan antrean tabel Maximo ke endpoint layanan API SAP Grow S/4HANA Cloud</span>
             </div>
             <div class="d-flex gap-2">
                 <a href="/sap-endpoints" class="btn btn-outline-primary btn-sm rounded-3">
@@ -79,7 +49,7 @@
             <div class="col-md-3">
                 <div class="stat-card">
                     <div class="d-flex justify-content-between align-items-center text-muted small fw-bold">
-                        <span>TOTAL MAPPED TABLES</span>
+                        <span>Total mapped tables</span>
                         <i class="bi bi-table text-primary fs-5"></i>
                     </div>
                     <div class="stat-val text-dark">{{ .TotalMappings }}</div>
@@ -89,7 +59,7 @@
             <div class="col-md-3">
                 <div class="stat-card">
                     <div class="d-flex justify-content-between align-items-center text-muted small fw-bold">
-                        <span>ACTIVE PIPELINES</span>
+                        <span>Active pipelines</span>
                         <i class="bi bi-check-circle-fill text-success fs-5"></i>
                     </div>
                     <div class="stat-val text-success">{{ .ActiveCount }}</div>
@@ -99,7 +69,7 @@
             <div class="col-md-3">
                 <div class="stat-card">
                     <div class="d-flex justify-content-between align-items-center text-muted small fw-bold">
-                        <span>OUTBOUND FLOW</span>
+                        <span>Outbound flow</span>
                         <i class="bi bi-arrow-right-circle-fill text-info fs-5"></i>
                     </div>
                     <div class="stat-val text-info">{{ .OutboundCount }}</div>
@@ -109,7 +79,7 @@
             <div class="col-md-3">
                 <div class="stat-card">
                     <div class="d-flex justify-content-between align-items-center text-muted small fw-bold">
-                        <span>CONNECTED SAP APIS</span>
+                        <span>Connected SAP APIs</span>
                         <i class="bi bi-clouds-fill text-warning fs-5"></i>
                     </div>
                     <div class="stat-val text-warning">{{ len .Endpoints }}</div>
@@ -122,8 +92,8 @@
         <div class="main-card">
             <div class="d-flex justify-content-between align-items-center p-3 border-bottom bg-light">
                 <div>
-                    <h5 class="m-0 fw-bold" style="font-size: 15px;"><i class="bi bi-signpost-split-fill me-2 text-primary"></i>Daftar Pemetaan Tabel &rarr; SAP API</h5>
-                    <span class="text-muted" style="font-size: 12px;">Pilih secara langsung ke API SAP mana data dari tabel ini akan dialirkan</span>
+                    <h5 class="m-0 fw-bold t-md"><i class="bi bi-signpost-split-fill me-2 text-primary"></i>Daftar Pemetaan Tabel &rarr; SAP API</h5>
+                    <span class="text-muted t-sm">Pilih secara langsung ke API SAP mana data dari tabel ini akan dialirkan</span>
                 </div>
             </div>
 
@@ -149,8 +119,8 @@
                                 </span>
                             </td>
                             <td>
-                                <div class="fw-bold text-dark" style="font-size: 13.5px;">{{ .SourceDesc }}</div>
-                                <div class="text-muted small" style="font-size: 11.5px;">{{ .Notes }}</div>
+                                <div class="fw-bold text-dark t-base">{{ .SourceDesc }}</div>
+                                <div class="text-muted small t-xs">{{ .Notes }}</div>
                             </td>
                             <td>
                                 {{ if eq .Direction "OUTBOUND" }}
@@ -237,8 +207,8 @@
 
                         <div class="mb-3">
                             <label class="form-label fw-bold small">Nama Tabel Sumber (Maximo)</label>
-                            <input type="text" id="sourceTable" class="form-control" placeholder="Contoh: ITEM, PO, COMPANIES, MATRECTRANS" required style="text-transform: uppercase;">
-                            <span class="text-muted small" style="font-size: 11px;">Nama tabel staging atau objek dokumen Maximo</span>
+                            <input type="text" id="sourceTable" class="form-control text-uppercase" placeholder="Contoh: ITEM, PO, COMPANIES, MATRECTRANS" required>
+                            <span class="text-muted small t-xs">Nama tabel staging atau objek dokumen Maximo</span>
                         </div>
 
                         <div class="mb-3">
@@ -253,7 +223,7 @@
                                 <option value="{{ .ServiceCode }}">[{{ .ServiceCode }}] {{ .ServiceName }} ({{ .ODataVersion }})</option>
                                 {{ end }}
                             </select>
-                            <span class="text-muted small" style="font-size: 11px;">Endpoint SAP Grow yang menerima payload dari tabel ini</span>
+                            <span class="text-muted small t-xs">Endpoint SAP Grow yang menerima payload dari tabel ini</span>
                         </div>
 
                         <div class="row g-2 mb-3">

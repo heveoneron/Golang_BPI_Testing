@@ -1,0 +1,61 @@
+/* CSS khusus halaman scheduler_config (dipindah dari template). Token & komponen bersama ada di app.css. */
+/* FORM & CARD STYLING */
+.main-card { background-color: #ffffff; border-radius: 16px; box-shadow: var(--shadow-card); border: 1px solid var(--border-soft); overflow: hidden; padding: 32px; width: 100%; transition: all 0.3s ease; }
+.form-label { font-size: 12.5px; font-weight: 700; color: var(--text-main); margin-bottom: 8px; display: block; }
+.form-control, .form-select { border: 1px solid var(--border-soft); border-radius: 10px; font-size: 14px; font-weight: 500; padding: 10px 16px; background-color: #F8FAFC; color: var(--text-main); transition: all 0.2s; }
+.form-control:focus, .form-select:focus { border-color: var(--primary); background-color: #fff; box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.15); outline: none; }
+
+.scheduler-grid-box { border: 1px solid var(--border-soft); border-radius: 12px; background-color: #F8FAFC; padding: 24px; min-height: 250px; }
+.radio-group-vertical { display: flex; flex-direction: column; gap: 16px; }
+
+.custom-radio-container { position: relative; display: flex; align-items: center; cursor: pointer; padding: 12px 16px; border-radius: 10px; border: 1.5px solid transparent; transition: all 0.2s ease; margin-bottom: 0; }
+.custom-radio-container:hover { background-color: #f1f5f9; border-color: #cbd5e1; }
+.custom-radio-container input[type="radio"] { position: absolute; opacity: 0; cursor: pointer; height: 0; width: 0; }
+
+/* FIX RADIO BOX GEOMETRY */
+.custom-radio-mark { display: flex; align-items: center; justify-content: center; width: 20px; height: 20px; min-width: 20px; flex-shrink: 0; border: 2px solid #94a3b8; border-radius: 50%; margin-right: 12px; transition: all 0.2s ease; }
+.custom-radio-container input:checked ~ .custom-radio-mark { border-color: var(--primary); background-color: #eff6ff; }
+.custom-radio-container input:checked ~ .custom-radio-mark::after { content: ""; display: block; width: 10px; height: 10px; border-radius: 50%; background: var(--primary); }
+.custom-radio-container input:checked ~ .radio-text { color: var(--primary); font-weight: 700; }
+
+/* FIX RADIO TEXT GEOMETRY */
+.radio-text { font-size: 14px; font-weight: 600; color: var(--text-main); transition: all 0.2s ease; white-space: nowrap; }
+
+.custom-radio-container.active { background-color: #eff6ff; border-color: #bfdbfe; box-shadow: 0 2px 4px rgba(59,130,246,0.05); }
+
+.smart-option-group { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 16px; }
+.smart-option-card { position: relative; display: inline-flex; cursor: pointer; margin: 0; }
+.smart-option-card input { position: absolute; opacity: 0; cursor: pointer; }
+.smart-option-label { border: 1.5px solid var(--border-soft); background-color: #fff; border-radius: 8px; padding: 8px 16px; font-size: 13.5px; font-weight: 600; color: var(--text-muted); cursor: pointer; transition: all 0.2s; display: flex; align-items: center; gap: 8px; margin: 0; box-shadow: 0 1px 2px rgba(0,0,0,0.02); }
+.smart-option-card:hover .smart-option-label { border-color: #cbd5e1; color: var(--text-main); background-color: #f8fafc; }
+.smart-option-card input:checked + .smart-option-label { border-color: var(--primary); background-color: #eff6ff; color: var(--primary); box-shadow: 0 0 0 3px rgba(59,130,246,0.15); }
+
+.advanced-settings-box { border: 1px solid var(--border-soft); border-radius: 12px; padding: 24px; background-color: #ffffff; margin-top: 24px; }
+
+.disabled-scheduler-panel { opacity: 0.5; pointer-events: none; filter: grayscale(20%); transition: all 0.3s ease; }
+.disabled-sub-panel { opacity: 0.65; pointer-events: none; transition: all 0.2s ease; }
+
+.smart-pill-input { display: none; }
+.smart-pill-label { border: 1.5px solid var(--border-soft); background-color: #fff; border-radius: 8px; padding: 8px 14px; font-size: 13.5px; font-weight: 600; color: var(--text-muted); cursor: pointer; transition: all 0.2s; text-align: center; flex-grow: 1; margin: 0; box-shadow: 0 1px 2px rgba(0,0,0,0.02); }
+.smart-pill-label:hover { border-color: #CBD5E1; background-color: #F8FAFC; color: var(--text-main); }
+.smart-pill-input:checked + .smart-pill-label { background-color: var(--primary); border-color: var(--primary); color: #fff; box-shadow: 0 4px 6px rgba(37, 99, 235, 0.2); transform: translateY(-1px); }
+
+.calendar-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 8px; }
+.calendar-day-input { display: none; }
+.calendar-day-label { border: 1px solid var(--border-soft); background-color: #fff; border-radius: 6px; padding: 8px 0; font-size: 13px; font-weight: 600; color: var(--text-main); cursor: pointer; text-align: center; transition: all 0.2s; margin: 0; box-shadow: 0 1px 2px rgba(0,0,0,0.02); }
+.calendar-day-label:hover { border-color: #CBD5E1; background-color: #F8FAFC; }
+.calendar-day-input:checked + .calendar-day-label { background-color: var(--primary); border-color: var(--primary); color: white; box-shadow: 0 2px 4px rgba(37, 99, 235, 0.2); }
+
+.label-last-day { background-color: #f1f5f9; color: #475569; border-color: #cbd5e1; }
+.calendar-day-input:checked + .label-last-day { background-color: var(--primary); border-color: var(--primary); color: white; }
+
+.preview-box { background-color: #F8FAFC; border: 1px solid var(--border-soft); border-left: 4px solid var(--primary); border-radius: 12px; padding: 20px 24px; margin-top: 24px; transition: all 0.3s ease; }
+.preview-title { font-size: 11.5px; color: var(--text-muted); font-weight: 800; margin-bottom: 10px; display: flex; align-items: center; gap: 6px; }
+.preview-text { font-size: 14.5px; font-weight: 500; line-height: 1.6; color: var(--text-main); }
+.highlight-text { color: var(--primary); font-weight: 700; background-color: #EFF6FF; padding: 2px 6px; border-radius: 6px; }
+
+.pattern-builder-select { border: 1.5px solid var(--border-soft); border-radius: 10px; font-size: 14px; font-weight: 600; padding: 10px 16px; background-color: #fff; color: var(--text-main); transition: all 0.2s; width: 100%; cursor: pointer; box-shadow: 0 1px 2px rgba(0,0,0,0.02); appearance: none; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='%2364748B' class='bi bi-chevron-down' viewBox='0 0 16 16'%3E%3Cpath fill-rule='evenodd' d='M1.646 4.646a.5.5 0 0 1 .708 0L8 10.293l5.646-5.647a.5.5 0 0 1 .708.708l-6 6a.5.5 0 0 1-.708 0l-6-6a.5.5 0 0 1 0-.708z'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 1rem center; background-size: 16px 12px; }
+.pattern-builder-select:focus { border-color: var(--primary); box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.15); outline: none; }
+
+.input-wrap-anim { animation: fadeIn 0.3s ease-out; }
+@keyframes fadeIn { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: translateY(0); } }

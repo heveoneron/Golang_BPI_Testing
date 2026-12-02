@@ -1,0 +1,6 @@
+/* CSS khusus halaman table_api_mapping (dipindah dari template). Token & komponen bersama ada di app.css. */
+.table-badge { background-color: #EFF6FF; color: #1D4ED8; font-family: 'SFMono-Regular', Consolas, monospace; font-weight: 700; padding: 5px 10px; border-radius: 6px; font-size: 13px; border: 1px solid #BFDBFE; display: inline-flex; align-items: center; gap: 6px; }
+.target-api-badge { background-color: #F0FDF4; color: #15803D; font-weight: 700; font-size: 12px; padding: 4px 10px; border-radius: 6px; border: 1px solid #BBF7D0; }
+
+.api-select { font-size: 13px; font-weight: 600; border-radius: 8px; border: 1px solid #CBD5E1; padding: 6px 12px; background-color: #F8FAFC; }
+.api-select:focus { background-color: #ffffff; border-color: var(--primary); box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.15); }
