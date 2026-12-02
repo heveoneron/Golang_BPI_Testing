@@ -843,3 +843,53 @@ func TestTransformPO_IncludesPurchasingInfoRecordUpdateCode(t *testing.T) {
 		t.Fatalf("expected PurchasingInfoRecordUpdateCode=\"\" in Post PO payload, got exists=%v val=%v", exists, val)
 	}
 }
+
+func TestExecuteChangePOHeader_DownPaymentNumericJSON(t *testing.T) {
+	var rawHeaderBody string
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("x-csrf-token") == "fetch" {
+			w.Header().Set("x-csrf-token", "dummy-csrf-token")
+			w.WriteHeader(http.StatusOK)
+			return
+		}
+		if r.Method == http.MethodPatch && strings.HasSuffix(r.URL.Path, "/PurchaseOrder('470056012')") {
+			var m map[string]interface{}
+			_ = json.NewDecoder(r.Body).Decode(&m)
+			b, _ := json.Marshal(m)
+			rawHeaderBody = string(b)
+			if pct, ok := m["DownPaymentPercentageOfTotAmt"].(float64); !ok || pct != 20 {
+				t.Errorf("expected DownPaymentPercentageOfTotAmt numeric 20, got %T (%v)", m["DownPaymentPercentageOfTotAmt"], m["DownPaymentPercentageOfTotAmt"])
+			}
+			w.WriteHeader(http.StatusOK)
+			_ = json.NewEncoder(w).Encode(map[string]interface{}{"PurchaseOrder": "470056012"})
+			return
+		}
+		w.WriteHeader(http.StatusOK)
+	}))
+	defer server.Close()
+
+	sync := &SyncService{SAPClient: client.NewSAPClient(server.URL, "user", "pass")}
+	ep := &model.SAPEndpoint{
+		ServiceCode:  "PO",
+		BaseURL:      server.URL,
+		EndpointPath: "/sap/opu/odata4/sap/api_purchaseorder_2/srvd_a2x/sap/purchaseorder/0001/PurchaseOrder",
+		ODataVersion: "v4",
+	}
+	pct := 20.0
+	report := &POChangeExecutionReport{}
+	code, err := sync.executeChangePOHeader(ep, server.URL, "/sap/opu/odata4/sap/api_purchaseorder_2/srvd_a2x/sap/purchaseorder/0001", ep.EndpointPath, "470056012", model.SAPGrowPOPayload{
+		DocumentCurrency:              "IDR",
+		DownPaymentType:               "V",
+		DownPaymentPercentageOfTotAmt: &pct,
+		DownPaymentDueDate:            "2026-12-30",
+	}, report)
+	if err != nil {
+		t.Fatalf("executeChangePOHeader failed: %v", err)
+	}
+	if code != http.StatusOK {
+		t.Fatalf("expected 200, got %d", code)
+	}
+	if strings.Contains(rawHeaderBody, `"20.00"`) || strings.Contains(rawHeaderBody, `"20"`) {
+		t.Fatalf("DownPaymentPercentageOfTotAmt must not be JSON string: %s", rawHeaderBody)
+	}
+}

@@ -752,6 +752,10 @@ Dokumen ini adalah ringkasan status, arsitektur, progres implementasi terakhir, 
    - `transformGRN` & `PushDocumentsToSAP` memprioritaskan `receiptrefnum` untuk validasi/lookup Material Document SAP (`resolveGRNReferenceMatDoc`) baik untuk Return (Movement `122`) maupun Cancel GR (`/Cancel` OData v2).
    - **Verifikasi**: `TestBuildExtractPOQuery*` & `TestBuildMxoutQueueQuery*` (`3/3 PASS`), `TestSyncService_TransformGRN*` & `TestSyncService_TransformPO_DPPercentAndDPReqDate` (`PASS`), dan `go build ./...` (`EXIT 0`).
 
+29. **Fix Tipe Numerik `DownPaymentPercentageOfTotAmt` di Change PO Header ([po_change.go](middleware/internal/service/po_change.go), [po_change_test.go](middleware/internal/service/po_change_test.go))**:
+   - Mengubah `headerMap["DownPaymentPercentageOfTotAmt"]` di `executeChangePOHeader` (`Seq 1 Change PO Header`) dari `fmt.Sprintf("%.2f", ...)` (string JSON) menjadi numeric `float64` (`math.Round(...*100)/100`) agar sama seperti payload Post PO (`*float64`).
+   - **Verifikasi**: `TestExecuteChangePOHeader_DownPaymentNumericJSON` + `TestExecutePOChangePipeline*` + `TestSyncService_TransformPO*` (`16/16 PASS`), dan `go build ./...` (`EXIT 0`).
+
 ---
 
 ## 4. Status Verifikasi & Testing

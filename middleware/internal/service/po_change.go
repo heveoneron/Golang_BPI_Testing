@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"log"
+	"math"
 	"net/url"
 	"strconv"
 	"strings"
@@ -390,7 +391,7 @@ func (s *SyncService) executeChangePOHeader(ep *model.SAPEndpoint, baseURL, root
 	if poPayload.DownPaymentType != "" {
 		headerMap["DownPaymentType"] = poPayload.DownPaymentType
 		if poPayload.DownPaymentPercentageOfTotAmt != nil && *poPayload.DownPaymentPercentageOfTotAmt > 0 {
-			headerMap["DownPaymentPercentageOfTotAmt"] = fmt.Sprintf("%.2f", *poPayload.DownPaymentPercentageOfTotAmt)
+			headerMap["DownPaymentPercentageOfTotAmt"] = math.Round(*poPayload.DownPaymentPercentageOfTotAmt*100) / 100
 		}
 		if poPayload.DownPaymentDueDate != "" {
 			headerMap["DownPaymentDueDate"] = poPayload.DownPaymentDueDate
