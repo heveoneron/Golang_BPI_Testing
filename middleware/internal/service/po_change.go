@@ -620,17 +620,18 @@ func (s *SyncService) executePOItemChangeSequences(ep *model.SAPEndpoint, baseUR
 	patchEP.EndpointPath = itemPath
 
 	itemMap := map[string]interface{}{
-		"Material":                   item.Material,
-		"ManufacturerMaterial":       item.Material,
-		"Plant":                      item.Plant,
-		"DocumentCurrency":           item.DocumentCurrency,
-		"PurchaseOrderItemText":      item.PurchaseOrderItemText,
-		"PurchaseOrderQuantityUnit":  item.PurchaseOrderQuantityUnit,
-		"OrderPriceUnit":             item.OrderPriceUnit,
-		"InvoiceIsGoodsReceiptBased": true,
-		"NetPriceAmount":             item.NetPriceAmount,
-		"OrderQuantity":              item.OrderQuantity,
-		"IsCompletelyDelivered":      false,
+		"Material":                       item.Material,
+		"ManufacturerMaterial":           item.Material,
+		"Plant":                          item.Plant,
+		"DocumentCurrency":               item.DocumentCurrency,
+		"PurchaseOrderItemText":          item.PurchaseOrderItemText,
+		"PurchaseOrderQuantityUnit":      item.PurchaseOrderQuantityUnit,
+		"OrderPriceUnit":                 item.OrderPriceUnit,
+		"PurchasingInfoRecordUpdateCode": item.PurchasingInfoRecordUpdateCode,
+		"InvoiceIsGoodsReceiptBased":     true,
+		"NetPriceAmount":                 item.NetPriceAmount,
+		"OrderQuantity":                  item.OrderQuantity,
+		"IsCompletelyDelivered":          false,
 	}
 	itemBytes, _ := json.Marshal(itemMap)
 
@@ -704,9 +705,14 @@ func (s *SyncService) executePOItemChangeSequences(ep *model.SAPEndpoint, baseUR
 		root, sapPONum, itemNum5Digit, priceElement.PricingDocument, pDocItem, peStep, counter3Digit)
 	priceFullURL := fmt.Sprintf("%s%s", baseURL, pricePath)
 	patchEP.EndpointPath = pricePath
+	qtyUnit := strings.TrimSpace(item.PurchaseOrderQuantityUnit)
+	if qtyUnit == "" {
+		qtyUnit = strings.TrimSpace(item.OrderPriceUnit)
+	}
 	priceMap := map[string]interface{}{
-		"ConditionRateAmount": item.NetPriceAmount,
-		"ConditionCurrency":   item.DocumentCurrency,
+		"ConditionRateAmount":   item.NetPriceAmount,
+		"ConditionCurrency":     item.DocumentCurrency,
+		"ConditionQuantityUnit": qtyUnit,
 	}
 	priceBytes, _ := json.Marshal(priceMap)
 

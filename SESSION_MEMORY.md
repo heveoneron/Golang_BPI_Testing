@@ -741,6 +741,17 @@ Dokumen ini adalah ringkasan status, arsitektur, progres implementasi terakhir, 
    - Menambahkan env `SAP_DNS_SERVERS` di [docker-compose.yml](docker-compose.yml), [docker.yml](docker.yml), dan [.env.example](.env.example).
    - Menambahkan unit test `TestResilientDialer_*` (4/4 **PASS**) serta `TestExecutePOChangePipeline_CurrencyAndPriceChange` (`TestExecutePOChangePipeline*` 6/6 **PASS**), dan `go build ./...` (`EXIT 0`).
 
+27. **Penambahan Field `PurchasingInfoRecordUpdateCode` & `ConditionQuantityUnit` pada PO / PO Change ([model.go](middleware/internal/model/model.go), [sync_service.go](middleware/internal/service/sync_service.go), [po_change.go](middleware/internal/service/po_change.go), [po_change_test.go](middleware/internal/service/po_change_test.go))**:
+   - Menambahkan `"PurchasingInfoRecordUpdateCode": ""` (tanpa `omitempty`) pada `SAPGrowPOItem` dan `transformPO` (otomatis ikut di payload Post PO maupun Add PO Item) serta di `Seq 2 Change PO Item (PATCH)`.
+   - Menambahkan `"ConditionQuantityUnit"` pada `Seq 3 Change PO Harga (PATCH)` mengambil nilai `PurchaseOrderQuantityUnit` item (fallback ke `OrderPriceUnit`).
+   - **Verifikasi**: `TestExecutePOChangePipeline*` + `TestTransformPO_IncludesPurchasingInfoRecordUpdateCode` (`7/7 PASS`), dan `go build ./...` (`EXIT 0`).
+
+28. **Dukungan Kolom DP PO (`dppercent`, `dpreqdate`) & `receiptrefnum` GRN Return/Cancel ([sqlserver.go](middleware/internal/repository/sqlserver.go), [model.go](middleware/internal/model/model.go), [sync_service.go](middleware/internal/service/sync_service.go))**:
+   - `extractPO` / `buildExtractPOQuery` membaca kolom `dppercent` dan `dpreqdate` dari `axmxpo` (aman bila kolom opsional tidak ada), dan `transformPO` menormalkan ke `DownPaymentType: "V"`, `DownPaymentPercentageOfTotAmt`, serta `DownPaymentDueDate` (`YYYY-MM-DD`).
+   - `extractReceipt` pada `axreceipt` & `axservicereceipt` membaca kolom `receiptrefnum` (bila ada di tabel) serta mendukung deteksi status/issuetype `RETURN`, `VOIDRETURN`, `VOIDRECEIPT`, `CANCEL GR`, `CANCEL`, `CAN`.
+   - `transformGRN` & `PushDocumentsToSAP` memprioritaskan `receiptrefnum` untuk validasi/lookup Material Document SAP (`resolveGRNReferenceMatDoc`) baik untuk Return (Movement `122`) maupun Cancel GR (`/Cancel` OData v2).
+   - **Verifikasi**: `TestBuildExtractPOQuery*` & `TestBuildMxoutQueueQuery*` (`3/3 PASS`), `TestSyncService_TransformGRN*` & `TestSyncService_TransformPO_DPPercentAndDPReqDate` (`PASS`), dan `go build ./...` (`EXIT 0`).
+
 ---
 
 ## 4. Status Verifikasi & Testing

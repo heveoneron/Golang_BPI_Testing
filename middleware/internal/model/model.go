@@ -93,6 +93,8 @@ type MaximoPOHeader struct {
 	DownPaymentType               string         `json:"DOWNPAYMENTTYPE,omitempty"`
 	DownPaymentPercentageOfTotAmt float64        `json:"DOWNPAYMENTPERCENTAGE,omitempty"`
 	DownPaymentDueDate            string         `json:"DOWNPAYMENTDUEDATE,omitempty"`
+	DPPercent                     float64        `json:"DPPERCENT,omitempty"`
+	DPReqDate                     string         `json:"DPREQDATE,omitempty"`
 	Lines                         []MaximoPOLine `json:"LINES"`
 }
 
@@ -209,9 +211,10 @@ type SAPGrowPOItem struct {
 	Plant                      string                           `json:"Plant"`
 	AccountAssignmentCategory  string                           `json:"AccountAssignmentCategory,omitempty"`
 	PurchaseOrderItemText      string                           `json:"PurchaseOrderItemText"`
-	PurchaseOrderQuantityUnit  string                           `json:"PurchaseOrderQuantityUnit"`
-	OrderPriceUnit             string                           `json:"OrderPriceUnit"`
-	NetPriceAmount             float64                          `json:"NetPriceAmount"`
+	PurchaseOrderQuantityUnit      string                           `json:"PurchaseOrderQuantityUnit"`
+	OrderPriceUnit                 string                           `json:"OrderPriceUnit"`
+	PurchasingInfoRecordUpdateCode string                           `json:"PurchasingInfoRecordUpdateCode"`
+	NetPriceAmount                 float64                          `json:"NetPriceAmount"`
 	DocumentCurrency           string                           `json:"DocumentCurrency"`
 	OrderQuantity              float64                          `json:"OrderQuantity"`
 	NetPriceQuantity           int                              `json:"NetPriceQuantity,omitempty"`
@@ -317,6 +320,7 @@ type MaximoReceiptHeader struct {
 	Status          string              `json:"STATUS" example:"COMP"`
 	Action          string              `json:"ACTION,omitempty"`
 	ReceiptRef      string              `json:"RECEIPTREF,omitempty"`
+	ReceiptRefNum   string              `json:"RECEIPTREFNUM,omitempty"`
 	RefBPIGRNNumber string              `json:"REF_BPIGRNUMBER,omitempty"`
 	SiteID          string              `json:"SITEID,omitempty"`
 	Lines           []MaximoReceiptLine `json:"LINES"`
@@ -328,6 +332,7 @@ type MaximoReceiptLine struct {
 	ItemNum       string  `json:"ITEMNUM" example:"91-01193"`
 	Qty           float64 `json:"QTY" example:"1.00"`
 	ReceiptRef    string  `json:"RECEIPTREF,omitempty" example:"48045"`
+	ReceiptRefNum string  `json:"RECEIPTREFNUM,omitempty"`
 	MatrecTransID int64   `json:"MATRECTRANSID,omitempty" example:"49303"`
 	ConditionCode string  `json:"CONDITIONCODE,omitempty"`
 	TransID       int64   `json:"TRANSID,omitempty"`

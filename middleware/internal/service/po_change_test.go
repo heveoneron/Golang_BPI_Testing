@@ -789,13 +789,57 @@ func TestExecutePOChangePipeline_CurrencyAndPriceChange(t *testing.T) {
 			hitHeader = c.Body["DocumentCurrency"] == "IDR"
 		}
 		if c.Method == http.MethodPatch && strings.Contains(c.Path, "PurchaseOrderItem(PurchaseOrder='470056012',PurchaseOrderItem='1')") {
-			hitItem = c.Body["DocumentCurrency"] == "IDR" && c.Body["NetPriceAmount"] == float64(20000)
+			infoRecVal, hasInfoRec := c.Body["PurchasingInfoRecordUpdateCode"]
+			hitItem = c.Body["DocumentCurrency"] == "IDR" && c.Body["NetPriceAmount"] == float64(20000) && hasInfoRec && infoRecVal == ""
 		}
 		if c.Method == http.MethodPatch && strings.Contains(c.Path, "PurOrderItemPricingElement(PurchaseOrder='470056012',PurchaseOrderItem='00001'") {
-			hitPrice = c.Body["ConditionCurrency"] == "IDR" && c.Body["ConditionRateAmount"] == float64(20000)
+			hitPrice = c.Body["ConditionCurrency"] == "IDR" && c.Body["ConditionRateAmount"] == float64(20000) && c.Body["ConditionQuantityUnit"] == "LS"
 		}
 	}
 	if !hitHeader || !hitItem || !hitPrice {
-		t.Fatalf("expected Header/Item/Price currency+amount patches to succeed (header=%v item=%v price=%v), calls=%+v", hitHeader, hitItem, hitPrice, calls)
+		t.Fatalf("expected Header/Item/Price currency+amount+unit+inforec patches to succeed (header=%v item=%v price=%v), calls=%+v", hitHeader, hitItem, hitPrice, calls)
+	}
+}
+
+func TestTransformPO_IncludesPurchasingInfoRecordUpdateCode(t *testing.T) {
+	sync := &SyncService{}
+	raw := json.RawMessage(`{
+		"PONUM": "4100001371",
+		"VENDOR": "VND-1000",
+		"CURRENCYCODE": "IDR",
+		"SITEID": "JKT",
+		"LINES": [
+			{
+				"POLINENUM": 1,
+				"ITEMNUM": "SP006",
+				"DESCRIPTION": "Barang Deskripsi",
+				"ORDERQTY": 20,
+				"UNITCOST": 1235678,
+				"ORDERUNIT": "PC",
+				"BPIBUDGETCODE": "51101101"
+			}
+		]
+	}`)
+
+	out, err := sync.TransformPO(context.Background(), raw)
+	if err != nil {
+		t.Fatalf("TransformPO failed: %v", err)
+	}
+
+	var parsed map[string]interface{}
+	if err := json.Unmarshal(out, &parsed); err != nil {
+		t.Fatalf("unmarshal failed: %v", err)
+	}
+	items, ok := parsed["_PurchaseOrderItem"].([]interface{})
+	if !ok || len(items) != 1 {
+		t.Fatalf("expected 1 _PurchaseOrderItem, got %+v", parsed["_PurchaseOrderItem"])
+	}
+	item0, ok := items[0].(map[string]interface{})
+	if !ok {
+		t.Fatalf("unexpected item type %T", items[0])
+	}
+	val, exists := item0["PurchasingInfoRecordUpdateCode"]
+	if !exists || val != "" {
+		t.Fatalf("expected PurchasingInfoRecordUpdateCode=\"\" in Post PO payload, got exists=%v val=%v", exists, val)
 	}
 }

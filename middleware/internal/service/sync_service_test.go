@@ -856,6 +856,115 @@ func TestSyncService_TransformGRN_VoidReturn(t *testing.T) {
 	}
 }
 
+func TestSyncService_TransformPO_DPPercentAndDPReqDate(t *testing.T) {
+	svc := &SyncService{}
+	poJSON := []byte(`{
+		"PONUM": "4500012345",
+		"VENDOR": "VND-1000",
+		"CURRENCYCODE": "IDR",
+		"SITEID": "JKT",
+		"dppercent": 20.0,
+		"dpreqdate": "2026-12-02 00:00:00.000",
+		"LINES": [
+			{
+				"POLINENUM": 1,
+				"ITEMNUM": "SP006",
+				"ORDERQTY": 2,
+				"UNITCOST": 100000,
+				"ORDERUNIT": "PC",
+				"BPIBUDGETCODE": "51101101"
+			}
+		]
+	}`)
+
+	out, err := svc.TransformPO(context.Background(), poJSON)
+	if err != nil {
+		t.Fatalf("TransformPO failed: %v", err)
+	}
+	var parsed model.SAPGrowPOPayload
+	if err := json.Unmarshal(out, &parsed); err != nil {
+		t.Fatalf("unmarshal failed: %v", err)
+	}
+	if parsed.DownPaymentType != "V" {
+		t.Errorf("expected DownPaymentType 'V', got %q", parsed.DownPaymentType)
+	}
+	if parsed.DownPaymentPercentageOfTotAmt == nil || *parsed.DownPaymentPercentageOfTotAmt != 20 {
+		t.Errorf("expected DownPaymentPercentageOfTotAmt 20, got %v", parsed.DownPaymentPercentageOfTotAmt)
+	}
+	if parsed.DownPaymentDueDate != "2026-12-02" {
+		t.Errorf("expected DownPaymentDueDate '2026-12-02', got %q", parsed.DownPaymentDueDate)
+	}
+}
+
+func TestSyncService_TransformGRN_ReceiptRefNum_ReturnAndCancelStatuses(t *testing.T) {
+	svc := &SyncService{}
+
+	// 1. Status CANCEL GR / CANCEL / CAN / VOIDRECEIPT dengan RECEIPTREFNUM 10-digit SAP MatDoc
+	for _, tc := range []struct {
+		name      string
+		issueType string
+		status    string
+	}{
+		{name: "Status CANCEL GR", issueType: "RECEIPT", status: "CANCEL GR"},
+		{name: "Status VOIDRECEIPT", issueType: "RECEIPT", status: "VOIDRECEIPT"},
+		{name: "Status CANCEL", issueType: "RECEIPT", status: "CANCEL"},
+		{name: "Status CAN", issueType: "RECEIPT", status: "CAN"},
+		{name: "IssueType CANCEL GR", issueType: "CANCEL GR", status: "COMP"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			raw := []byte(`{
+				"BPIGRNUMBER": "GRN-001",
+				"ISSUETYPE": "` + tc.issueType + `",
+				"STATUS": "` + tc.status + `",
+				"ACTUALDATE": "2026-12-02",
+				"receiptrefnum": "5000001234"
+			}`)
+			out, err := svc.transformGRN(context.Background(), raw)
+			if err != nil {
+				t.Fatalf("transformGRN failed: %v", err)
+			}
+			var cancel model.SAPCancelMaterialDocPayload
+			if err := json.Unmarshal(out, &cancel); err != nil {
+				t.Fatalf("unmarshal failed: %v", err)
+			}
+			if cancel.MaterialDocument != "5000001234" {
+				t.Errorf("expected MaterialDocument '5000001234', got %q", cancel.MaterialDocument)
+			}
+			if cancel.MaterialDocumentYear != "2026" {
+				t.Errorf("expected MaterialDocumentYear '2026', got %q", cancel.MaterialDocumentYear)
+			}
+		})
+	}
+
+	// 2. Status RETURN (walau ISSUETYPE RECEIPT) tetap menghasilkan Movement 122 dengan InvtryMgmtReferenceDocument dari receiptrefnum
+	rawReturnByStatus := []byte(`{
+		"BPIGRNUMBER": "GRN-RET-001",
+		"ISSUETYPE": "RECEIPT",
+		"STATUS": "RETURN",
+		"PONUM": "4500016528",
+		"ACTUALDATE": "2026-12-02",
+		"RECEIPTREFNUM": "5000005678",
+		"LINES": [{"POLINENUM": 1, "ITEMNUM": "SP006", "QTY": -2, "SITEID": "JKT"}]
+	}`)
+	outRet, err := svc.transformGRN(context.Background(), rawReturnByStatus)
+	if err != nil {
+		t.Fatalf("transformGRN return failed: %v", err)
+	}
+	var matDoc model.SAPGrowMaterialDocumentPayload
+	if err := json.Unmarshal(outRet, &matDoc); err != nil {
+		t.Fatalf("unmarshal failed: %v", err)
+	}
+	if len(matDoc.ToMaterialDocumentItem) != 1 {
+		t.Fatalf("expected 1 item, got %d", len(matDoc.ToMaterialDocumentItem))
+	}
+	if matDoc.ToMaterialDocumentItem[0].GoodsMovementType != "122" {
+		t.Errorf("expected GoodsMovementType '122', got %q", matDoc.ToMaterialDocumentItem[0].GoodsMovementType)
+	}
+	if matDoc.ToMaterialDocumentItem[0].InvtryMgmtReferenceDocument != "5000005678" {
+		t.Errorf("expected InvtryMgmtReferenceDocument '5000005678', got %q", matDoc.ToMaterialDocumentItem[0].InvtryMgmtReferenceDocument)
+	}
+}
+
 func TestSyncService_TransformItem(t *testing.T) {
 	os.Setenv("SAP_PRODUCT_PLANTS", "1000,2000")
 	defer os.Unsetenv("SAP_PRODUCT_PLANTS")

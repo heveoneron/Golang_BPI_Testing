@@ -98,3 +98,18 @@ func TestBuildMxoutQueueQuery_AndParseTableFilters(t *testing.T) {
 		t.Fatalf("unexpected combined query with cursor: q=%s args=%+v", q2, args2)
 	}
 }
+
+func TestBuildExtractPOQuery_DownPaymentColumns(t *testing.T) {
+	qWithoutDP := buildExtractPOQuery(map[string]bool{"siteid": true})
+	if strings.Contains(strings.ToLower(qWithoutDP), "dpreqdate") || strings.Contains(strings.ToLower(qWithoutDP), "dppercent") {
+		t.Fatalf("query must not reference missing dppercent/dpreqdate columns: %s", qWithoutDP)
+	}
+	if !strings.Contains(qWithoutDP, "CAST(NULL AS DATETIME)") {
+		t.Fatalf("expected NULL datetime placeholder when dpreqdate is missing: %s", qWithoutDP)
+	}
+
+	qWithDP := buildExtractPOQuery(map[string]bool{"dppercent": true, "dpreqdate": true})
+	if !strings.Contains(qWithDP, "ISNULL(dppercent, 0)") || !strings.Contains(qWithDP, "dpreqdate") {
+		t.Fatalf("expected dppercent and dpreqdate to be selected when present: %s", qWithDP)
+	}
+}
