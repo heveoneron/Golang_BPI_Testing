@@ -37,7 +37,7 @@ func apiKeyAuth() gin.HandlerFunc {
 			}
 		}
 		if got == "" || subtle.ConstantTimeCompare([]byte(got), want) != 1 {
-			c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{"error": "API key tidak valid atau tidak dikirim (header " + APIKeyHeader + ")"})
+			c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{"error": "API key missing or invalid (header " + APIKeyHeader + ")"})
 			return
 		}
 		c.Next()

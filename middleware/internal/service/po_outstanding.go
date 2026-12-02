@@ -44,7 +44,7 @@ type POOutstandingUploadResult struct {
 func ParsePOOutstandingFile(fileName string, data []byte, sourceSystem string) ([]repository.POOutstandingLine, []model.UploadRowError, error) {
 	sourceSystem = strings.ToUpper(strings.TrimSpace(sourceSystem))
 	if sourceSystem != "MAXIMO" && sourceSystem != "AX" {
-		return nil, nil, newValidation("source_system harus MAXIMO atau AX")
+		return nil, nil, newValidation("source_system must be MAXIMO or AX")
 	}
 	table, err := readTable(fileName, data)
 	if err != nil {
@@ -63,7 +63,7 @@ func ParsePOOutstandingFile(fileName string, data []byte, sourceSystem string) (
 		break
 	}
 	if hdrRow < 0 {
-		return nil, nil, newValidation("file kosong")
+		return nil, nil, newValidation("file is empty")
 	}
 	var missing []string
 	for _, k := range poRequiredColumns {
@@ -72,7 +72,7 @@ func ParsePOOutstandingFile(fileName string, data []byte, sourceSystem string) (
 		}
 	}
 	if len(missing) > 0 {
-		return nil, nil, newValidation("kolom wajib tidak ada: " + strings.Join(missing, ", ") + " (gunakan Download Template)")
+		return nil, nil, newValidation("required columns missing: " + strings.Join(missing, ", ") + " (use Download Template)")
 	}
 	get := func(r []string, key string) string {
 		if i, ok := col[key]; ok && i < len(r) {
@@ -99,36 +99,36 @@ func ParsePOOutstandingFile(fileName string, data []byte, sourceSystem string) (
 			Vendor: get(r, "vendor"), BPIBudgetCode: get(r, "bpibudgetcode"), POLDescLD: get(r, "poldescld"),
 			ItemNum: get(r, "itemnum"), OrderUnit: get(r, "orderunit"), TaxCode1: get(r, "taxcode1")}
 		if l.PONum == "" {
-			addErr("ponum", "wajib diisi")
+			addErr("ponum", "required")
 		}
 		if l.Vendor == "" {
-			addErr("vendor", "wajib diisi")
+			addErr("vendor", "required")
 		}
 		if d, ok := parseFlexibleDate(get(r, "orderdate")); !ok {
-			addErr("orderdate", "tanggal tidak valid")
+			addErr("orderdate", "invalid date")
 		} else if t, _ := time.Parse("2006-01-02", d); !t.Before(POOutstandingCutoff) {
-			addErr("orderdate", fmt.Sprintf("%s bukan PO < 2025; PO tahun 2025 ke atas lewat alur Maximo/AX biasa", d))
+			addErr("orderdate", fmt.Sprintf("%s is not before 2025; POs from 2025 on go through the normal Maximo/AX flow", d))
 		} else {
 			l.OrderDate = d
 		}
 		if n, ok := parseAmount(get(r, "polinenum")); !ok || n <= 0 || n != float64(int(n)) {
-			addErr("polinenum", "harus bilangan bulat > 0")
+			addErr("polinenum", "must be a whole number > 0")
 		} else {
 			l.POLineNum = int(n)
 		}
 		if q, ok := parseAmount(get(r, "orderqty")); !ok || q <= 0 {
-			addErr("orderqty", "harus angka > 0")
+			addErr("orderqty", "must be a number > 0")
 		} else {
 			l.OrderQty = q
 		}
 		if u, ok := parseAmount(get(r, "unitcost")); !ok || u < 0 {
-			addErr("unitcost", "harus angka >= 0")
+			addErr("unitcost", "must be a number >= 0")
 		} else {
 			l.UnitCost = u
 		}
 		if s := get(r, "dppercentage"); s != "" {
 			if p, ok := parseAmount(strings.TrimSuffix(s, "%")); !ok || p < 0 || p > 100 {
-				addErr("DP Percentage", "harus 0-100")
+				addErr("DP Percentage", "must be 0-100")
 			} else {
 				l.DPPercentage = p
 			}
@@ -136,7 +136,7 @@ func ParsePOOutstandingFile(fileName string, data []byte, sourceSystem string) (
 		if l.PONum != "" && l.POLineNum > 0 {
 			key := fmt.Sprintf("%s#%d", l.PONum, l.POLineNum)
 			if prev, dup := seen[key]; dup {
-				addErr("polinenum", fmt.Sprintf("duplikat PO %s line %d (baris %d)", l.PONum, l.POLineNum, prev))
+				addErr("polinenum", fmt.Sprintf("duplicate of PO %s line %d (row %d)", l.PONum, l.POLineNum, prev))
 			}
 			seen[key] = rowNo
 		}
@@ -147,11 +147,11 @@ func ParsePOOutstandingFile(fileName string, data []byte, sourceSystem string) (
 				{"orderdate", h.OrderDate, l.OrderDate}, {"siteid", h.SiteID, l.SiteID},
 			} {
 				if c.a != c.b && c.b != "" {
-					addErr(c.name, fmt.Sprintf("berbeda dengan baris lain PO %s (%q vs %q)", l.PONum, c.a, c.b))
+					addErr(c.name, fmt.Sprintf("differs from other lines of PO %s (%q vs %q)", l.PONum, c.a, c.b))
 				}
 			}
 			if h.DPPercentage != l.DPPercentage {
-				addErr("DP Percentage", fmt.Sprintf("berbeda dengan baris lain PO %s", l.PONum))
+				addErr("DP Percentage", fmt.Sprintf("differs from other lines of PO %s", l.PONum))
 			}
 		} else if l.PONum != "" {
 			headerOf[l.PONum] = l
@@ -159,7 +159,7 @@ func ParsePOOutstandingFile(fileName string, data []byte, sourceSystem string) (
 		lines = append(lines, l)
 	}
 	if len(lines) == 0 && len(errs) == 0 {
-		return nil, nil, newValidation("tidak ada baris data")
+		return nil, nil, newValidation("no data rows")
 	}
 	return lines, errs, nil
 }
@@ -188,7 +188,7 @@ func (s *SyncService) UploadPOOutstanding(ctx context.Context, fileName string, 
 	for _, l := range lines {
 		if sapPO, ok := synced[repository.POOutstandingKey{SourceSystem: l.SourceSystem, PONum: l.PONum}]; ok {
 			errs = append(errs, model.UploadRowError{Row: l.RowNumber, Field: "ponum",
-				Message: fmt.Sprintf("PO %s sudah terkirim/sedang dikirim ke SAP (PO SAP %s); baris tidak bisa diubah/ditambah", l.PONum, sapPO)})
+				Message: fmt.Sprintf("PO %s is already sent or being sent to SAP (SAP PO %s); its lines cannot be changed or added", l.PONum, sapPO)})
 		}
 	}
 	res.POCount = len(pos)
@@ -218,7 +218,7 @@ func countErrorOnlyRows(lines []repository.POOutstandingLine, errs []model.Uploa
 // poOutstandingRaw menyusun payload gaya Maximo (MaximoPOHeader) dari baris staging satu PO.
 func poOutstandingRaw(lines []repository.POOutstandingLine) (json.RawMessage, error) {
 	if len(lines) == 0 {
-		return nil, fmt.Errorf("PO tanpa baris")
+		return nil, fmt.Errorf("PO has no lines")
 	}
 	h := lines[0]
 	po := model.MaximoPOHeader{PONum: h.PONum, Vendor: h.Vendor, OrderDate: h.OrderDate, CurrencyCode: h.CurrencyCode,
@@ -259,7 +259,7 @@ const maxPOOutstandingPerSync = 200
 func (s *SyncService) SyncPOOutstanding(ctx context.Context, ids []int64, allPending bool) (POOutstandingSyncResult, error) {
 	var res POOutstandingSyncResult
 	if !allPending && len(ids) == 0 {
-		return res, newValidation("pilih baris yang akan dikirim atau gunakan Sync All Pending")
+		return res, newValidation("select rows to send or use Sync All Pending")
 	}
 	keys, err := s.PGRepo.POOutstandingKeys(ctx, ids, allPending)
 	if err != nil {
@@ -277,7 +277,7 @@ func (s *SyncService) SyncPOOutstanding(ctx context.Context, ids []int64, allPen
 			return res, err
 		}
 		if len(lines) == 0 {
-			item.Status, item.Message = "SKIPPED", "sudah terkirim atau sedang diproses"
+			item.Status, item.Message = "SKIPPED", "already sent or in progress"
 			res.Skipped++
 			res.Details = append(res.Details, item)
 			continue
@@ -292,7 +292,7 @@ func (s *SyncService) SyncPOOutstanding(ctx context.Context, ids []int64, allPen
 			item.Status, item.Message = "FAILED", sendErr.Error()
 			res.Failed++
 			_ = s.PGRepo.FinishPOOutstanding(ctx, lineIDs, "", sendErr.Error())
-			_ = s.PGRepo.InsertIntegrationLog(ctx, groupID, "MIDDLEWARE", "SAP GROW", "PO_LEGACY", key.PONum, "FAILED", sendErr.Error(), "PO Outstanding < 2025 gagal dikirim: "+sendErr.Error())
+			_ = s.PGRepo.InsertIntegrationLog(ctx, groupID, "MIDDLEWARE", "SAP GROW", "PO_LEGACY", key.PONum, "FAILED", sendErr.Error(), "PO Outstanding < 2025 send failed: "+sendErr.Error())
 		} else {
 			item.Status, item.SAPPONumber = "SYNCED", sapPO
 			res.Synced++
@@ -306,10 +306,10 @@ func (s *SyncService) SyncPOOutstanding(ctx context.Context, ids []int64, allPen
 
 func (s *SyncService) sendPOOutstanding(ctx context.Context, ep *model.SAPEndpoint, epErr error, lines []repository.POOutstandingLine) (string, error) {
 	if epErr != nil || ep == nil {
-		return "", fmt.Errorf("endpoint SAP PO tidak ditemukan di SAP Integration: %v", epErr)
+		return "", fmt.Errorf("SAP PO endpoint not found in SAP Integration: %v", epErr)
 	}
 	if !ep.IsActive {
-		return "", fmt.Errorf("endpoint SAP %s nonaktif", ep.ServiceCode)
+		return "", fmt.Errorf("SAP endpoint %s is inactive", ep.ServiceCode)
 	}
 	raw, err := poOutstandingRaw(lines)
 	if err != nil {
@@ -317,7 +317,7 @@ func (s *SyncService) sendPOOutstanding(ctx context.Context, ep *model.SAPEndpoi
 	}
 	payload, err := s.transformPO(withoutBudgetLock(ctx), raw)
 	if err != nil {
-		return "", fmt.Errorf("mapping PO gagal: %w", err)
+		return "", fmt.Errorf("PO mapping failed: %w", err)
 	}
 	_, sapDocNo, _, err := s.SAPClient.ExecuteOData(ep, "POST", payload)
 	if err != nil {

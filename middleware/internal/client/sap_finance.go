@@ -100,7 +100,7 @@ func ParseJournalEntryConfirmation(body string) (JournalEntryConfirmation, error
 			break
 		}
 		if err != nil {
-			return out, fmt.Errorf("response SOAP tidak valid: %w", err)
+			return out, fmt.Errorf("invalid SOAP response: %w", err)
 		}
 		switch t := tok.(type) {
 		case xml.StartElement:

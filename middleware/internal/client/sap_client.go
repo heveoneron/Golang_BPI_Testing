@@ -287,7 +287,7 @@ func (s *SAPClient) PostODataDocument(endpointPath string, payloadJSON []byte) (
 // GetMaterialDocumentByMaximoDocNo mencari nomor Material Document SAP berdasarkan nomor dokumen Maximo (MaterialDocumentHeaderText atau ReferenceDocument)
 func (s *SAPClient) GetMaterialDocumentByMaximoDocNo(ep *model.SAPEndpoint, maximoDocNo string) (string, string, error) {
 	if maximoDocNo == "" {
-		return "", "", fmt.Errorf("nomor dokumen maximo kosong")
+		return "", "", fmt.Errorf("Maximo document number is empty")
 	}
 
 	if ep.BaseURL == "" || strings.EqualFold(ep.BaseURL, "MOCK") {
@@ -357,13 +357,13 @@ func (s *SAPClient) GetMaterialDocumentByMaximoDocNo(ep *model.SAPEndpoint, maxi
 		}
 	}
 
-	return "", "", fmt.Errorf("dokumen SAP tidak ditemukan untuk nomor Maximo: %s", maximoDocNo)
+	return "", "", fmt.Errorf("no SAP document for Maximo number %s", maximoDocNo)
 }
 
 // GetMaterialDocumentItemsByPO mengambil daftar pergerakan barang (MaterialDocumentItem) di SAP berdasarkan nomor PurchaseOrder
 func (s *SAPClient) GetMaterialDocumentItemsByPO(ep *model.SAPEndpoint, poNum string) ([]model.SAPMatDocItemSummary, error) {
 	if poNum == "" {
-		return nil, fmt.Errorf("nomor PurchaseOrder kosong")
+		return nil, fmt.Errorf("PurchaseOrder number is empty")
 	}
 
 	if ep.BaseURL == "" || strings.EqualFold(ep.BaseURL, "MOCK") {
@@ -467,7 +467,7 @@ type ProductValuation struct {
 func (s *SAPClient) GetProductValuation(ep *model.SAPEndpoint, itemNum string) (ProductValuation, error) {
 	cleanItem := strings.TrimSpace(itemNum)
 	if cleanItem == "" {
-		return ProductValuation{}, fmt.Errorf("item number kosong")
+		return ProductValuation{}, fmt.Errorf("item number is empty")
 	}
 
 	if ep.BaseURL == "" || strings.EqualFold(ep.BaseURL, "MOCK") {
@@ -520,7 +520,7 @@ func ParseProductValuation(body []byte, itemNum string) (ProductValuation, error
 			} `json:"results"`
 		} `json:"d"`
 	}
-	notFound := fmt.Errorf("ValuationClass tidak ditemukan untuk item '%s'", itemNum)
+	notFound := fmt.Errorf("ValuationClass not found for item '%s'", itemNum)
 	if err := json.Unmarshal(body, &parsed); err != nil || len(parsed.D.Results) == 0 {
 		return ProductValuation{}, notFound
 	}

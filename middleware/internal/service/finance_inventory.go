@@ -90,7 +90,7 @@ func truncate(s string, n int) string {
 func (f *FinanceService) SyncInventoryJournals(ctx context.Context, reader InventoryStagingReader, since time.Time, limit int) InventorySyncResult {
 	var res InventorySyncResult
 	if reader == nil {
-		res.Errors = append(res.Errors, "koneksi SQL Server Maximo tidak tersedia")
+		res.Errors = append(res.Errors, "Maximo SQL Server connection is not available")
 		return res
 	}
 	rows, err := reader.ExtractInventoryStaging(ctx, since, limit)
@@ -111,7 +111,7 @@ func (f *FinanceService) SyncInventoryJournals(ctx context.Context, reader Inven
 	}
 	existing, err := f.PGRepo.ExistingDocumentNos(ctx, model.DocTypeJournalGI, refs)
 	if err != nil {
-		res.Errors = append(res.Errors, "cek dokumen existing: "+err.Error())
+		res.Errors = append(res.Errors, "checking existing documents: "+err.Error())
 		return res
 	}
 	for _, in := range inputs {

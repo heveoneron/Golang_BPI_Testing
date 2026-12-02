@@ -120,7 +120,7 @@ func BuildBTMUFile(items []model.PaymentProposal, valueDate time.Time, vendors V
 	for i, p := range items {
 		cur := strings.ToUpper(firstNonEmpty(p.Currency, "IDR"))
 		if cur != "IDR" && cur != "USD" {
-			msgs = append(msgs, fmt.Sprintf("baris %d: MUFG tidak mendukung mata uang %s", i+1, cur))
+			msgs = append(msgs, fmt.Sprintf("row %d: MUFG does not support currency %s", i+1, cur))
 			continue
 		}
 		branch := branchDefault
@@ -229,7 +229,7 @@ func BuildBRIFile(items []model.PaymentProposal, valueDate time.Time, vendors Ve
 	for i, p := range items {
 		debit := firstNonEmpty(paymentField(p, "HOUSE_ACCOUNT"), defaultValue("FIN_BRI_DEBIT_ACCOUNT"))
 		if debit == "" {
-			msgs = append(msgs, fmt.Sprintf("baris %d: rekening BPI kosong (field BankAccount payload / FIN_BRI_DEBIT_ACCOUNT)", i+1))
+			msgs = append(msgs, fmt.Sprintf("row %d: BPI account is empty (BankAccount payload field / FIN_BRI_DEBIT_ACCOUNT)", i+1))
 			continue
 		}
 		v := vendors.get(p.Supplier)

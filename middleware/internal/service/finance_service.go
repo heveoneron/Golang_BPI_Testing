@@ -141,13 +141,13 @@ func BudgetCombination(mainAccount, budgetCode string) string {
 func (f *FinanceService) SupplementBudget(ctx context.Context, req model.BudgetSupplementRequest) (*model.BudgetAdjustment, error) {
 	var errs []string
 	if strings.TrimSpace(req.MainAccount) == "" {
-		errs = append(errs, "main_account wajib diisi")
+		errs = append(errs, "main_account is required")
 	}
 	if strings.TrimSpace(req.BudgetCode) == "" {
-		errs = append(errs, "budget_code wajib diisi")
+		errs = append(errs, "budget_code is required")
 	}
 	if req.Amount <= 0 {
-		errs = append(errs, "amount harus lebih dari 0")
+		errs = append(errs, "amount must be greater than 0")
 	}
 	if len(errs) > 0 {
 		return nil, newValidation(errs...)
@@ -182,18 +182,18 @@ func (f *FinanceService) SupplementBudget(ctx context.Context, req model.BudgetS
 func (f *FinanceService) TransferBudget(ctx context.Context, req model.BudgetTransferRequest) (*model.BudgetAdjustment, error) {
 	var errs []string
 	if strings.TrimSpace(req.FromMainAccount) == "" || strings.TrimSpace(req.FromBudgetCode) == "" {
-		errs = append(errs, "from_main_account dan from_budget_code wajib diisi")
+		errs = append(errs, "from_main_account and from_budget_code are required")
 	}
 	if strings.TrimSpace(req.ToMainAccount) == "" || strings.TrimSpace(req.ToBudgetCode) == "" {
-		errs = append(errs, "to_main_account dan to_budget_code wajib diisi")
+		errs = append(errs, "to_main_account and to_budget_code are required")
 	}
 	if req.Amount <= 0 {
-		errs = append(errs, "amount harus lebih dari 0")
+		errs = append(errs, "amount must be greater than 0")
 	}
 	from := BudgetCombination(req.FromMainAccount, req.FromBudgetCode)
 	to := BudgetCombination(req.ToMainAccount, req.ToBudgetCode)
 	if from == to {
-		errs = append(errs, "kombinasi asal dan tujuan tidak boleh sama")
+		errs = append(errs, "source and target must differ")
 	}
 	if len(errs) > 0 {
 		return nil, newValidation(errs...)
@@ -238,11 +238,11 @@ func (f *FinanceService) saveBudgetAdjustment(ctx context.Context, adj *model.Bu
 	if err := f.PGRepo.QueueDocument(ctx, model.Document{
 		DocType: model.DocTypeBudget, DocumentNo: adj.DocumentNo, RawPayload: rawBytes, SAPPayload: sapBytes,
 	}); err != nil {
-		_ = f.PGRepo.FailBudgetAdjustment(ctx, adj.DocumentNo, "gagal mengantre dokumen: "+err.Error())
+		_ = f.PGRepo.FailBudgetAdjustment(ctx, adj.DocumentNo, "could not queue document: "+err.Error())
 		return nil, err
 	}
 	_ = f.PGRepo.InsertIntegrationLog(ctx, "GRP-BUDGET-"+adj.DocumentNo, "MIDDLEWARE", "MIDDLEWARE", model.DocTypeBudget, adj.DocumentNo, "RECEIVED", "",
-		fmt.Sprintf("Budget %s %.2f diantre (%s -> %s)", adj.AdjustmentType, adj.Amount, adj.FromCombination, adj.ToCombination))
+		fmt.Sprintf("Budget %s %.2f queued (%s -> %s)", adj.AdjustmentType, adj.Amount, adj.FromCombination, adj.ToCombination))
 	return adj, nil
 }
 
@@ -253,11 +253,11 @@ func ValidateJournalEntry(req *model.JournalEntryRequest) error {
 	var errs []string
 	req.Reference = strings.TrimSpace(req.Reference)
 	if req.Reference == "" {
-		errs = append(errs, "reference wajib diisi")
+		errs = append(errs, "reference is required")
 	} else if len(req.Reference) > 40 {
-		errs = append(errs, "reference maksimal 40 karakter")
+		errs = append(errs, "reference is limited to 40 characters")
 	} else if strings.Contains(req.Reference, "|") {
-		errs = append(errs, "reference tidak boleh mengandung karakter '|'")
+		errs = append(errs, "reference cannot contain '|'")
 	}
 	if req.CompanyCode == "" {
 		req.CompanyCode = DefaultCompanyCode()
@@ -272,19 +272,19 @@ func ValidateJournalEntry(req *model.JournalEntryRequest) error {
 	if req.Reference1 == "" {
 		req.Reference1 = truncateRunes(req.Reference, 20)
 	} else if len(req.Reference1) > 20 {
-		errs = append(errs, "reference1 maksimal 20 karakter")
+		errs = append(errs, "reference1 is limited to 20 characters")
 	}
 	if len(strings.TrimSpace(req.Reference2)) > 10 {
-		errs = append(errs, "reference2 maksimal 10 karakter")
+		errs = append(errs, "reference2 is limited to 10 characters")
 	}
 	if !validDate(req.DocumentDate) {
-		errs = append(errs, "document_date wajib format YYYY-MM-DD")
+		errs = append(errs, "document_date must be YYYY-MM-DD")
 	}
 	if !validDate(req.PostingDate) {
-		errs = append(errs, "posting_date wajib format YYYY-MM-DD")
+		errs = append(errs, "posting_date must be YYYY-MM-DD")
 	}
 	if len(req.Items) < 2 {
-		errs = append(errs, "jurnal minimal 2 baris (debit dan kredit)")
+		errs = append(errs, "a journal needs at least 2 lines (debit and credit)")
 	}
 	var debit, credit float64
 	for i := range req.Items {
@@ -292,10 +292,10 @@ func ValidateJournalEntry(req *model.JournalEntryRequest) error {
 		n := i + 1
 		it.DebitCredit = strings.ToUpper(strings.TrimSpace(it.DebitCredit))
 		if strings.TrimSpace(it.GLAccount) == "" {
-			errs = append(errs, fmt.Sprintf("baris %d: gl_account wajib diisi", n))
+			errs = append(errs, fmt.Sprintf("line %d: gl_account is required", n))
 		}
 		if it.Amount <= 0 {
-			errs = append(errs, fmt.Sprintf("baris %d: amount harus lebih dari 0", n))
+			errs = append(errs, fmt.Sprintf("line %d: amount must be greater than 0", n))
 		}
 		switch it.DebitCredit {
 		case "S":
@@ -303,11 +303,11 @@ func ValidateJournalEntry(req *model.JournalEntryRequest) error {
 		case "H":
 			credit += it.Amount
 		default:
-			errs = append(errs, fmt.Sprintf("baris %d: debit_credit harus S (debit) atau H (kredit)", n))
+			errs = append(errs, fmt.Sprintf("line %d: debit_credit must be S (debit) or H (credit)", n))
 		}
 	}
 	if round2(debit) != round2(credit) {
-		errs = append(errs, fmt.Sprintf("jurnal tidak seimbang: debit %.2f, kredit %.2f", debit, credit))
+		errs = append(errs, fmt.Sprintf("journal does not balance: debit %.2f, credit %.2f", debit, credit))
 	}
 	if len(errs) > 0 {
 		return newValidation(errs...)
@@ -456,7 +456,7 @@ func (f *FinanceService) CreateJournalEntry(ctx context.Context, req model.Journ
 	} else if found && status == "success" {
 		return "", repository.ErrAlreadyPosted
 	} else if found && (status == "processing") {
-		return "", newValidation("jurnal dengan reference yang sama sedang dikirim ke SAP")
+		return "", newValidation("a journal with the same reference is being sent to SAP")
 	}
 
 	year := time.Now().Year()
@@ -468,7 +468,7 @@ func (f *FinanceService) CreateJournalEntry(ctx context.Context, req model.Journ
 		if !ok || err != nil {
 			_ = f.PGRepo.ReleaseBudgetLocks(ctx, model.DocTypeJournalGI, req.Reference)
 			if err == nil {
-				err = fmt.Errorf("budget lock ditolak")
+				err = fmt.Errorf("budget lock rejected")
 			}
 			return "", newValidation(fmt.Sprintf("pagu %s: %v", combo, err))
 		}
@@ -488,7 +488,7 @@ func (f *FinanceService) CreateJournalEntry(ctx context.Context, req model.Journ
 		return "", err
 	}
 	_ = f.PGRepo.InsertIntegrationLog(ctx, "GRP-JOURNAL_GI-"+req.Reference, "SOURCE", "MIDDLEWARE", model.DocTypeJournalGI, req.Reference, "RECEIVED", "",
-		fmt.Sprintf("Journal Entry GI %d baris diantre untuk dikirim via SOAP", len(req.Items)))
+		fmt.Sprintf("GI journal entry with %d line(s) queued for SOAP", len(req.Items)))
 	return req.Reference, nil
 }
 
@@ -503,12 +503,12 @@ func (f *FinanceService) CreateJournalEntry(ctx context.Context, req model.Journ
 func (f *FinanceService) DetermineJournalEntryFromGIOrAdj(ctx context.Context, input model.GIOrAdjustmentInput) (model.JournalEntryRequest, error) {
 	ref := strings.TrimSpace(input.Reference)
 	if ref == "" {
-		return model.JournalEntryRequest{}, fmt.Errorf("reference transaksi wajib diisi")
+		return model.JournalEntryRequest{}, fmt.Errorf("transaction reference is required")
 	}
 
 	itemNum := strings.TrimSpace(input.ItemNum)
 	if itemNum == "" {
-		return model.JournalEntryRequest{}, fmt.Errorf("item_num wajib diisi")
+		return model.JournalEntryRequest{}, fmt.Errorf("item_num is required")
 	}
 
 	// 1. Dapatkan Valuation Class
@@ -518,15 +518,15 @@ func (f *FinanceService) DetermineJournalEntryFromGIOrAdj(ctx context.Context, i
 	needPrice := input.TotalAmount == 0 && unitCost <= 0
 	if valClass == "" || needPrice {
 		if f.SAPClient == nil || f.PGRepo == nil {
-			return model.JournalEntryRequest{}, fmt.Errorf("valuation class/harga item %s tidak tersedia dan SAP client tidak dikonfigurasi", itemNum)
+			return model.JournalEntryRequest{}, fmt.Errorf("valuation class or price for item %s is unavailable and the SAP client is not configured", itemNum)
 		}
 		ep, err := f.PGRepo.GetSAPEndpointByCode(ctx, envOr("FIN_PRODUCT_ENDPOINT_CODE", "PRODUCT"))
 		if err != nil || ep == nil {
-			return model.JournalEntryRequest{}, fmt.Errorf("endpoint SAP PRODUCT tidak ditemukan untuk lookup valuation item %s", itemNum)
+			return model.JournalEntryRequest{}, fmt.Errorf("SAP PRODUCT endpoint not found for valuation lookup of item %s", itemNum)
 		}
 		val, err := f.SAPClient.GetProductValuation(ep, itemNum)
 		if err != nil {
-			return model.JournalEntryRequest{}, fmt.Errorf("lookup valuation item %s gagal: %w", itemNum, err)
+			return model.JournalEntryRequest{}, fmt.Errorf("valuation lookup for item %s failed: %w", itemNum, err)
 		}
 		if valClass == "" {
 			valClass = strings.ToUpper(val.Class)
@@ -544,7 +544,7 @@ func (f *FinanceService) DetermineJournalEntryFromGIOrAdj(ctx context.Context, i
 	// 2. Lookup matriks pemetaan Valuation Class -> GL & Cost Center (Material Config, lalu tabel FSD)
 	mapping, err := f.PGRepo.GetValuationClassGLMapping(ctx, valClass)
 	if err != nil {
-		return model.JournalEntryRequest{}, fmt.Errorf("gagal menemukan mapping GL untuk valuation class %s: %w", valClass, err)
+		return model.JournalEntryRequest{}, fmt.Errorf("no GL mapping for valuation class %s: %w", valClass, err)
 	}
 
 	// 3. Tentukan nominal transaksi
@@ -554,7 +554,7 @@ func (f *FinanceService) DetermineJournalEntryFromGIOrAdj(ctx context.Context, i
 	}
 	amount = round2(amount)
 	if amount <= 0 {
-		return model.JournalEntryRequest{}, fmt.Errorf("nominal transaksi %s nol: quantity atau harga valuasi item %s kosong", ref, itemNum)
+		return model.JournalEntryRequest{}, fmt.Errorf("transaction %s amount is zero: quantity or valuation price of item %s is empty", ref, itemNum)
 	}
 
 	// Tanggal transaksi
@@ -696,7 +696,7 @@ type ExchangeRateItemResult struct {
 func BuildExchangeRatePayloadsWithRule(rec model.ExchangeRateRecord, rule *model.AllowedExchangeRateCurrency, includeUSDReverse bool) ([]ExchangeRateItemResult, error) {
 	ccy := model.NormalizeExchangeRateCurrencyCode(rec.CurrencyCode)
 	if ccy == "" {
-		return nil, fmt.Errorf("currency_code kosong")
+		return nil, fmt.Errorf("currency_code is empty")
 	}
 	validFrom := strings.TrimSpace(rec.ValidFrom)
 	if validFrom == "" {
@@ -711,7 +711,7 @@ func BuildExchangeRatePayloadsWithRule(rec model.ExchangeRateRecord, rule *model
 		rate = rec.Rate / float64(unit)
 	}
 	if rate <= 0 {
-		return nil, fmt.Errorf("kurs %s tidak valid: %.4f", ccy, rate)
+		return nil, fmt.Errorf("invalid rate for %s: %.4f", ccy, rate)
 	}
 	// Rounding up (ceiling) ke atas sesuai arahan bisnis, lalu skalakan sesuai divisor (mis. /1000 untuk rasio 1:1000 SAP).
 	ceiled := math.Ceil(rate)
@@ -849,7 +849,7 @@ func BuildExchangeRateBatchWithItems(recs []model.ExchangeRateRecord, ruleMap ma
 		}
 	}
 	if len(subReqs) == 0 {
-		return nil, nil, invalid, fmt.Errorf("tidak ada record kurs valid untuk dibentuk batch")
+		return nil, nil, invalid, fmt.Errorf("no valid rates to build a batch")
 	}
 	return &model.SAPExchangeRateBatchRequest{Requests: subReqs}, items, invalid, nil
 }
@@ -907,7 +907,7 @@ func (f *FinanceService) planExchangeRateBatch(ctx context.Context, recs []model
 			}
 		}
 		if len(candidates) == 0 {
-			return plan, newValidation("tidak ada kurs pada KMK ini yang masuk daftar mata uang aktif ke SAP")
+			return plan, newValidation("no rate in this KMK is in the active currency list")
 		}
 	}
 	batch, items, invalid, err := BuildExchangeRateBatchWithItems(candidates, ruleMap, includeReverse)
@@ -935,7 +935,7 @@ func (f *FinanceService) markPlanSkipped(ctx context.Context, plan *exchangeRate
 		ids = append(ids, r.ID)
 		res.SkippedCurrencies = append(res.SkippedCurrencies, model.NormalizeExchangeRateCurrencyCode(r.CurrencyCode))
 	}
-	if err := f.PGRepo.MarkExchangeRateLogsSkipped(ctx, ids, "mata uang tidak aktif di whitelist kurs ke SAP"); err != nil {
+	if err := f.PGRepo.MarkExchangeRateLogsSkipped(ctx, ids, "currency is not active for SAP"); err != nil {
 		res.Errors = append(res.Errors, err.Error())
 	}
 	for _, iv := range plan.invalid {
@@ -953,7 +953,7 @@ func (f *FinanceService) PreviewExchangeRateBatch(ctx context.Context, kmk strin
 		recs, err = f.PGRepo.GetExchangeRatesForKMK(ctx, kmk, false)
 	}
 	if errors.Is(err, repository.ErrNotFound) {
-		return "", nil, nil, newValidation("data kurs untuk KMK tersebut tidak ditemukan")
+		return "", nil, nil, newValidation("no rates found for that KMK")
 	}
 	if err != nil {
 		return "", nil, nil, err
@@ -1082,9 +1082,9 @@ func (f *FinanceService) QueueExchangeRates(ctx context.Context, kmk string) (*E
 				label = "KMK terbaru"
 			}
 			return &ExchangeRateQueueResult{KMKNumber: strings.TrimSpace(kmk), Queued: []string{},
-				Skipped: []string{label + ": semua kurs sudah terkirim / sedang antre"}}, nil
+				Skipped: []string{label + ": all rates already sent or queued"}}, nil
 		}
-		return nil, newValidation("data kurs untuk KMK tersebut tidak ditemukan")
+		return nil, newValidation("no rates found for that KMK")
 	}
 	if err != nil {
 		return nil, err
@@ -1111,15 +1111,15 @@ func ValidateAssetAcquisition(req *model.AssetAcquisitionRequest) error {
 	req.DocumentHeaderText = strings.TrimSpace(req.DocumentHeaderText)
 	req.ItemText = strings.TrimSpace(req.ItemText)
 	if req.Reference == "" {
-		errs = append(errs, "reference wajib diisi")
+		errs = append(errs, "reference is required")
 	} else if len(req.Reference) > 18 {
-		errs = append(errs, "reference maksimal 18 karakter")
+		errs = append(errs, "reference is limited to 18 characters")
 	}
 	if len(req.ItemText) > 50 {
-		errs = append(errs, "item_text maksimal 50 karakter")
+		errs = append(errs, "item_text is limited to 50 characters")
 	}
 	if len(req.DocumentHeaderText) > 100 {
-		errs = append(errs, "document_header_text maksimal 100 karakter")
+		errs = append(errs, "document_header_text is limited to 100 characters")
 	}
 	if req.CompanyCode == "" {
 		req.CompanyCode = DefaultCompanyCode()
@@ -1131,24 +1131,24 @@ func ValidateAssetAcquisition(req *model.AssetAcquisitionRequest) error {
 		req.Currency = defaultValue("ASSET_DEFAULT_CURRENCY")
 	}
 	if req.MasterFixedAsset == "" {
-		errs = append(errs, "master_fixed_asset wajib diisi")
+		errs = append(errs, "master_fixed_asset is required")
 	}
 	if req.AssetValueDate == "" {
 		req.AssetValueDate = req.PostingDate
 	}
 	for name, v := range map[string]string{"document_date": req.DocumentDate, "posting_date": req.PostingDate, "asset_value_date": req.AssetValueDate} {
 		if !validDate(v) {
-			errs = append(errs, name+" wajib format YYYY-MM-DD")
+			errs = append(errs, name+" must be YYYY-MM-DD")
 		}
 	}
 	if req.Amount <= 0 {
-		errs = append(errs, "amount harus lebih dari 0")
+		errs = append(errs, "amount must be greater than 0")
 	}
 	if strings.TrimSpace(req.OffsettingAccount) == "" {
-		errs = append(errs, "offsetting_account wajib diisi")
+		errs = append(errs, "offsetting_account is required")
 	}
 	if req.ParkedBy == "" {
-		errs = append(errs, "parked_by wajib diisi")
+		errs = append(errs, "parked_by is required")
 	}
 	if len(errs) > 0 {
 		return newValidation(errs...)
@@ -1217,13 +1217,13 @@ func (f *FinanceService) ParkAssetAcquisition(ctx context.Context, req model.Ass
 		return nil, err
 	}
 	if !exists {
-		return nil, newValidation(fmt.Sprintf("aset %s/%s/%s belum ada di data lokal; jalankan sinkron Fixed Asset (RICEF 9) terlebih dahulu",
+		return nil, newValidation(fmt.Sprintf("asset %s/%s/%s is not synced yet; run the Fixed assets pull (RICEF 9) first",
 			req.CompanyCode, req.MasterFixedAsset, req.FixedAsset))
 	}
 	a, err := f.PGRepo.CreateAssetAcquisition(ctx, req)
 	if err != nil {
 		if isUniqueViolation(err) {
-			return nil, newValidation("reference " + req.Reference + " sudah dipakai")
+			return nil, newValidation("reference " + req.Reference + " is already used")
 		}
 		return nil, err
 	}
@@ -1234,18 +1234,18 @@ func (f *FinanceService) ParkAssetAcquisition(ctx context.Context, req model.Ass
 func (f *FinanceService) ApproveAssetAcquisition(ctx context.Context, id uuid.UUID, by string) (*model.AssetAcquisition, error) {
 	by = strings.TrimSpace(by)
 	if by == "" {
-		return nil, newValidation("approver (by) wajib diisi")
+		return nil, newValidation("approver (by) is required")
 	}
 	return f.PGRepo.TransitionAssetAcquisition(ctx, id,
 		func(a *model.AssetAcquisition) error {
 			if a.Status != "PARKED" && a.Status != "FAILED" {
-				return newValidation(fmt.Sprintf("status %s tidak dapat di-approve (hanya PARKED atau FAILED)", a.Status))
+				return newValidation(fmt.Sprintf("status %s cannot be approved (only PARKED or FAILED)", a.Status))
 			}
 			if strings.EqualFold(a.ParkedBy, by) {
-				return newValidation("approver harus berbeda dari pembuat parking (maker-checker)")
+				return newValidation("approver must differ from the user who parked it (maker-checker)")
 			}
 			if a.PrintedAt == nil {
-				return newValidation("Print Form harus dicetak sebelum Approve")
+				return newValidation("Print the form before approving")
 			}
 			return nil
 		},
@@ -1272,12 +1272,12 @@ func (f *FinanceService) ApproveAssetAcquisition(ctx context.Context, id uuid.UU
 // Field document_number tetap terkunci/immutable, sedangkan reference dapat diubah.
 func (f *FinanceService) EditAssetAcquisition(ctx context.Context, id uuid.UUID, req model.AssetAcquisitionRequest, by string) (*model.AssetAcquisition, error) {
 	if by = strings.TrimSpace(by); by == "" {
-		return nil, newValidation("by wajib diisi")
+		return nil, newValidation("by is required")
 	}
 	updated, err := f.PGRepo.TransitionAssetAcquisition(ctx, id,
 		func(a *model.AssetAcquisition) error {
 			if a.Status != "PARKED" && a.Status != "FAILED" {
-				return newValidation(fmt.Sprintf("status %s tidak dapat diedit (hanya PARKED atau FAILED)", a.Status))
+				return newValidation(fmt.Sprintf("status %s cannot be edited (only PARKED or FAILED)", a.Status))
 			}
 			// document_number immutable; Reference bisa diedit (bila kosong, pertahankan yang lama)
 			req.DocumentNumber = a.DocumentNumber
@@ -1293,7 +1293,7 @@ func (f *FinanceService) EditAssetAcquisition(ctx context.Context, id uuid.UUID,
 				return err
 			}
 			if !exists {
-				return newValidation(fmt.Sprintf("aset %s/%s/%s belum ada di data lokal; jalankan sinkron Fixed Asset (RICEF 9) terlebih dahulu",
+				return newValidation(fmt.Sprintf("asset %s/%s/%s is not synced yet; run the Fixed assets pull (RICEF 9) first",
 					req.CompanyCode, req.MasterFixedAsset, req.FixedAsset))
 			}
 			return nil
@@ -1311,7 +1311,7 @@ func (f *FinanceService) EditAssetAcquisition(ctx context.Context, id uuid.UUID,
 			return err
 		})
 	if err != nil && isUniqueViolation(err) {
-		return nil, newValidation("reference " + req.Reference + " sudah dipakai dokumen lain")
+		return nil, newValidation("reference " + req.Reference + " is already used by another document")
 	}
 	return updated, err
 }
@@ -1429,7 +1429,7 @@ func buildMinimalXLSX(sheetName string, headers []string, rows [][]interface{}) 
 // PrintAssetAcquisition mencatat pencetakan Print Form; setelah itu tombol Approve/Reject tersedia.
 func (f *FinanceService) PrintAssetAcquisition(ctx context.Context, id uuid.UUID, by string) (*model.AssetAcquisition, error) {
 	if by = strings.TrimSpace(by); by == "" {
-		return nil, newValidation("by wajib diisi")
+		return nil, newValidation("by is required")
 	}
 	return f.PGRepo.MarkAssetAcquisitionPrinted(ctx, id, by)
 }
@@ -1438,15 +1438,15 @@ func (f *FinanceService) PrintAssetAcquisition(ctx context.Context, id uuid.UUID
 func (f *FinanceService) RejectAssetAcquisition(ctx context.Context, id uuid.UUID, by, reason string) (*model.AssetAcquisition, error) {
 	by, reason = strings.TrimSpace(by), strings.TrimSpace(reason)
 	if by == "" || reason == "" {
-		return nil, newValidation("by dan reason wajib diisi")
+		return nil, newValidation("by and reason are required")
 	}
 	return f.PGRepo.TransitionAssetAcquisition(ctx, id,
 		func(a *model.AssetAcquisition) error {
 			if a.Status != "PARKED" {
-				return newValidation(fmt.Sprintf("status %s tidak dapat ditolak (hanya PARKED)", a.Status))
+				return newValidation(fmt.Sprintf("status %s cannot be rejected (only PARKED)", a.Status))
 			}
 			if a.PrintedAt == nil {
-				return newValidation("Print Form harus dicetak sebelum Reject")
+				return newValidation("Print the form before rejecting")
 			}
 			return nil
 		},

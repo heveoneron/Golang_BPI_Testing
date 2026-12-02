@@ -2411,7 +2411,7 @@
             const mSeq = rawError.match(/(Seq\s*\d+[^:\[\n]*)/i);
             const mUrl = rawError.match(/\[([A-Z]+)\s+(https?:\/\/[^\]]+)\]/);
             if (mSeq || mUrl) {
-                const seqText = mSeq ? mSeq[1].replace(/gagal/i, '').trim() : '';
+                const seqText = mSeq ? mSeq[1].replace(/gagal|failed/i, '').trim() : '';
                 const httpMethod = mUrl ? mUrl[1] : '';
                 const targetUrl = mUrl ? mUrl[2] : '';
                 sequenceBannerHtml = `
@@ -2587,7 +2587,7 @@
                     // Deteksi jika terdapat keterangan Sequence kegagalan (mis: "Seq 3 Change PO Harga Item 12 gagal")
                     const seqMatch = rawError.match(/(Seq\s*\d+[^:\n]*)/i);
                     if (seqMatch) {
-                        const seqLabel = seqMatch[1].replace(/gagal/i, '').trim();
+                        const seqLabel = seqMatch[1].replace(/gagal|failed/i, '').trim();
                         seqBadgeHtml = `<span class="badge bg-danger text-white font-monospace" style="font-size: 10.5px; padding: 2px 7px; border-radius: 4px;"><i class="bi bi-diagram-3 me-1"></i>${escapeHtml(seqLabel)}</span>`;
                         shortMsg = `${seqMatch[1].trim()}: ${shortMsg}`;
                     } else if (prefixText && prefixText.length > 0 && !prefixText.toLowerCase().includes('sap error status')) {

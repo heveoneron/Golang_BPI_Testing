@@ -47,7 +47,7 @@ func (c *WebController) PreviewTransform(ctx *gin.Context) {
 		RawPayload json.RawMessage `json:"raw_payload"`
 	}
 	if err := ctx.ShouldBindJSON(&req); err != nil || strings.TrimSpace(req.DocType) == "" || len(req.RawPayload) == 0 {
-		ctx.JSON(http.StatusBadRequest, gin.H{"status": "error", "message": "doc_type dan raw_payload (objek JSON) wajib diisi"})
+		ctx.JSON(http.StatusBadRequest, gin.H{"status": "error", "message": "doc_type and raw_payload (JSON object) are required"})
 		return
 	}
 	out, err := c.SyncSvc.PreviewTransform(ctx.Request.Context(), req.DocType, req.RawPayload)
@@ -81,11 +81,11 @@ func (c *WebController) POOutstandingTemplate(ctx *gin.Context) {
 func (c *WebController) UploadPOOutstanding(ctx *gin.Context) {
 	fh, err := ctx.FormFile("file")
 	if err != nil {
-		ctx.JSON(http.StatusBadRequest, gin.H{"status": "error", "message": "file wajib diunggah"})
+		ctx.JSON(http.StatusBadRequest, gin.H{"status": "error", "message": "a file is required"})
 		return
 	}
 	if fh.Size > 20<<20 {
-		ctx.JSON(http.StatusBadRequest, gin.H{"status": "error", "message": "ukuran file maksimal 20 MB"})
+		ctx.JSON(http.StatusBadRequest, gin.H{"status": "error", "message": "file size limit is 20 MB"})
 		return
 	}
 	f, err := fh.Open()
@@ -105,10 +105,10 @@ func (c *WebController) UploadPOOutstanding(ctx *gin.Context) {
 		return
 	}
 	if len(res.Errors) > 0 {
-		ctx.JSON(http.StatusUnprocessableEntity, gin.H{"status": "error", "message": "file ditolak, perbaiki baris yang error lalu upload ulang", "data": res})
+		ctx.JSON(http.StatusUnprocessableEntity, gin.H{"status": "error", "message": "file rejected; fix the rows with errors and upload again", "data": res})
 		return
 	}
-	ctx.JSON(http.StatusOK, gin.H{"status": "success", "message": "upload tersimpan", "data": res})
+	ctx.JSON(http.StatusOK, gin.H{"status": "success", "message": "upload saved", "data": res})
 }
 
 // ListPOOutstanding godoc
@@ -141,7 +141,7 @@ func (c *WebController) SyncPOOutstanding(ctx *gin.Context) {
 		AllPending bool    `json:"all_pending"`
 	}
 	if err := ctx.ShouldBindJSON(&req); err != nil {
-		ctx.JSON(http.StatusBadRequest, gin.H{"status": "error", "message": "format tidak valid"})
+		ctx.JSON(http.StatusBadRequest, gin.H{"status": "error", "message": "invalid format"})
 		return
 	}
 	res, err := c.SyncSvc.SyncPOOutstanding(ctx.Request.Context(), req.IDs, req.AllPending)

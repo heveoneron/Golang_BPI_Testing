@@ -156,8 +156,8 @@ func (r *PostgresRepository) IsAlreadyPosted(ctx context.Context, docType, docNo
 }
 
 // staleProcessingMessage dipasang pada dokumen yang tertahan di 'processing' (worker mati di tengah request).
-const staleProcessingMessage = "Status pengiriman tidak pasti: worker berhenti saat request ke SAP berjalan. " +
-	"Cek dokumen di SAP lebih dulu; Retry hanya bila dokumen belum terbentuk (cegah posting ganda)."
+const staleProcessingMessage = "Send status unknown: the worker stopped while the SAP request was running. " +
+	"Check the document in SAP first; retry only if it was not created (avoids double posting)."
 
 // FetchAndLockPendingDocuments mengklaim dokumen secara atomik (status 'processing' + is_processing) untuk
 // dispatcher. Dokumen is_sent tidak pernah diambil lagi. Dokumen yang tertahan di 'processing' > 10 menit
@@ -271,7 +271,7 @@ func (r *PostgresRepository) CheckAndLockBudget(ctx context.Context, budgetCombo
 	}
 	if !found {
 		// Budget master belum terdaftar: diizinkan dengan peringatan (menunggu keputusan bisnis).
-		r.LogFinanceWarning(ctx, docType, docNo, fmt.Sprintf("Budget master %s tahun %d belum terdaftar; pagu tidak ditahan", budgetCombo, year))
+		r.LogFinanceWarning(ctx, docType, docNo, fmt.Sprintf("Budget master %s for %d is not registered; budget not reserved", budgetCombo, year))
 		return true, nil
 	}
 

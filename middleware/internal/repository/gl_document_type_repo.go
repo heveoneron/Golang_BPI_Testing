@@ -52,13 +52,13 @@ func NormalizeGLDocumentType(t *GLDocumentType) []string {
 	t.Category = strings.ToLower(strings.TrimSpace(t.Category))
 	var errs []string
 	if !glDocTypeCodeRe.MatchString(t.Code) {
-		errs = append(errs, "kode tipe dokumen wajib 1-4 karakter huruf/angka (mis. KR, RE, SA)")
+		errs = append(errs, "document type code must be 1-4 letters or digits (e.g. KR, RE, SA)")
 	}
 	if t.Category != "journal" && t.Category != "invoice" {
-		errs = append(errs, "kategori wajib journal (RICEF 3) atau invoice (RICEF 4)")
+		errs = append(errs, "category must be journal (RICEF 3) or invoice (RICEF 4)")
 	}
 	if len(t.Description) > 120 {
-		errs = append(errs, "deskripsi maksimal 120 karakter")
+		errs = append(errs, "description is limited to 120 characters")
 	}
 	return errs
 }

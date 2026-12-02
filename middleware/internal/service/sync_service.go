@@ -113,7 +113,7 @@ func (s *SyncService) TransformStagingToCore(ctx context.Context) int {
 		// Kiriman ulang Maximo untuk dokumen yang sudah sukses di SAP: jangan transform (budget lock) / post ulang.
 		if posted, err := s.PGRepo.IsAlreadyPosted(ctx, stage.DocType, docNo, stage.FlowType, stage.RawPayload); err == nil && posted {
 			log.Printf("[SKIP] %s %s sudah sukses di SAP dengan data identik; kiriman ulang Maximo diabaikan", stage.DocType, docNo)
-			_ = s.PGRepo.MarkStagingProcessed(ctx, stage.ID, "DUPLICATE", "Sudah sukses di SAP dengan data identik")
+			_ = s.PGRepo.MarkStagingProcessed(ctx, stage.ID, "DUPLICATE", "Already in SAP with identical data")
 			_ = s.PGRepo.InsertIntegrationLog(ctx, fmt.Sprintf("GRP-%s-%s", stage.DocType, docNo), "MIDDLEWARE", "MIDDLEWARE", stage.DocType, docNo, "DUPLICATE", "", "Kiriman ulang Maximo diabaikan: dokumen sudah sukses di SAP")
 			continue
 		}
@@ -296,7 +296,7 @@ func (s *SyncService) transformPO(ctx context.Context, raw json.RawMessage) ([]b
 			itemNum = defMaterial
 		}
 		if itemNum == "" {
-			return nil, fmt.Errorf("baris PO %d: ITEMNUM kosong dan PO_DEFAULT_MATERIAL tidak diisi", idx+1)
+			return nil, fmt.Errorf("PO line %d: ITEMNUM is empty and PO_DEFAULT_MATERIAL is not set", idx+1)
 		}
 
 		// Line Number: gunakan POLINENUM jika ada, jika tidak urutkan idx+1
@@ -371,7 +371,7 @@ func (s *SyncService) transformPO(ctx context.Context, raw json.RawMessage) ([]b
 			lineCostCenter = defCostCenter
 		}
 		if lineCostCenter == "" {
-			return nil, fmt.Errorf("baris PO %s: BPIBUDGETCODE / COSTCENTER kosong dan PO_DEFAULT_COST_CENTER tidak diisi", lineNumStr)
+			return nil, fmt.Errorf("PO line %s: BPIBUDGETCODE / COSTCENTER is empty and PO_DEFAULT_COST_CENTER is not set", lineNumStr)
 		}
 		itemObj := model.SAPGrowPOItem{
 			PurchaseOrderItem:          lineNumStr,
@@ -659,7 +659,7 @@ func (s *SyncService) ValidatePOChange(ctx context.Context, poNum string) (bool,
 
 	items, err := s.SAPClient.GetMaterialDocumentItemsByPO(ep, poNum)
 	if err != nil {
-		return false, "", fmt.Errorf("gagal query material document untuk PO %s: %w", poNum, err)
+		return false, "", fmt.Errorf("could not query material documents for PO %s: %w", poNum, err)
 	}
 
 	if len(items) == 0 {
@@ -680,11 +680,11 @@ func (s *SyncService) ValidatePOChange(ctx context.Context, poNum string) (bool,
 
 	hasil := sum101 - sum102 - sum122
 	if hasil > 0 {
-		return false, fmt.Sprintf("PO tidak dapat diubah: terdapat dokumen penerimaan aktif (101: %.2f - 102: %.2f - 122: %.2f = %.2f > 0)",
+		return false, fmt.Sprintf("PO cannot be changed: active goods receipts exist (101: %.2f - 102: %.2f - 122: %.2f = %.2f > 0)",
 			sum101, sum102, sum122, hasil), nil
 	}
 
-	return true, fmt.Sprintf("PO dapat diubah: hasil kalkulasi material document net qty adalah %.2f", hasil), nil
+	return true, fmt.Sprintf("PO can be changed: material document net qty is %.2f", hasil), nil
 }
 
 func resolveSAPPONumberFromPayload(payload []byte, fallbackDocNo string) string {
@@ -759,7 +759,7 @@ func (s *SyncService) transformVendor(ctx context.Context, raw json.RawMessage) 
 
 	company = strings.TrimSpace(company)
 	if company == "" {
-		return nil, fmt.Errorf("field company / BusinessPartner wajib terisi")
+		return nil, fmt.Errorf("field company / BusinessPartner is required")
 	}
 
 	// 3. Mapping BusinessPartnerGrouping
@@ -978,7 +978,7 @@ func (s *SyncService) transformItem(ctx context.Context, raw json.RawMessage) ([
 	itemNum = strings.ToUpper(strings.TrimSpace(itemNum))
 	itemNum = strings.ReplaceAll(itemNum, "&", "N")
 	if itemNum == "" {
-		return nil, fmt.Errorf("field ITEMNUM / Product wajib terisi")
+		return nil, fmt.Errorf("field ITEMNUM / Product is required")
 	}
 
 	// 2. Mapping ProductType (Maximo ITEMTYPE -> SAP ProductType)
@@ -1048,7 +1048,7 @@ func (s *SyncService) transformItem(ctx context.Context, raw json.RawMessage) ([
 	// 7. Plant & Valuation Areas: menu Default Value PRODUCT_PLANTS (seed awal dari SAP_PRODUCT_PLANTS bila diisi)
 	plants := splitList(s.dv(ctx, "PRODUCT_PLANTS"))
 	if len(plants) == 0 {
-		return nil, fmt.Errorf("PRODUCT_PLANTS di menu Default Value kosong")
+		return nil, fmt.Errorf("PRODUCT_PLANTS in Default Value is empty")
 	}
 	valProc := s.dv(ctx, "PRODUCT_VALUATION_PROCEDURE")
 	purchGroup := s.dv(ctx, "PRODUCT_PURCHASING_GROUP")
@@ -1440,7 +1440,7 @@ func (s *SyncService) PushDocumentsToSAPFiltered(ctx context.Context, onlyTypes,
 		if mapErr == nil && mapping != nil {
 			// Cek apakah relasi tabel sumber -> API SAP ini berstatus aktif di Web Panel
 			if !mapping.IsActive {
-				reason := fmt.Sprintf("Pemetaan tabel '%s' ke SAP sedang NONAKTIF di Table-to-API Mapping Matrix", mapping.SourceTable)
+				reason := fmt.Sprintf("Table mapping '%s' to SAP is INACTIVE in Table-to-API Mapping", mapping.SourceTable)
 				log.Printf("[SKIP] Dokumen %s (%s) dilewati: %s", doc.DocumentNo, doc.DocType, reason)
 				_ = s.PGRepo.MarkDocumentSkipped(ctx, doc.ID, reason)
 				continue
@@ -1457,12 +1457,12 @@ func (s *SyncService) PushDocumentsToSAPFiltered(ctx context.Context, onlyTypes,
 		}
 		if err != nil || ep == nil {
 			log.Printf("[WARN] Tidak ditemukan endpoint SAP untuk target service '%s' (dokumen %s, tipe %s). Pastikan layanan terdaftar di SAP Integration Endpoints.", targetService, doc.DocumentNo, doc.DocType)
-			_ = s.PGRepo.UpdateSAPError(ctx, doc.ID, "error_data", fmt.Sprintf("SAP Endpoint untuk service '%s' tidak ditemukan di registry database", targetService), nil)
+			_ = s.PGRepo.UpdateSAPError(ctx, doc.ID, "error_data", fmt.Sprintf("SAP endpoint for service '%s' not found", targetService), nil)
 			continue
 		}
 
 		if !ep.IsActive {
-			reason := fmt.Sprintf("Layanan SAP '%s' berstatus NONAKTIF di registry", ep.ServiceCode)
+			reason := fmt.Sprintf("SAP service '%s' is INACTIVE", ep.ServiceCode)
 			log.Printf("[SKIP] Dokumen %s (%s) dilewati: %s", doc.DocumentNo, doc.DocType, reason)
 			_ = s.PGRepo.MarkDocumentSkipped(ctx, doc.ID, reason)
 			continue
@@ -1508,7 +1508,7 @@ func (s *SyncService) PushDocumentsToSAPFiltered(ctx context.Context, onlyTypes,
 				// Tanpa nomor Material Document SAP yang valid, Cancel tidak dikirim (sebelumnya payload cancel
 				// ter-POST ke A_MaterialDocumentHeader dan pasti ditolak SAP).
 				if !isSAPMatDoc(targetMatDoc) || !isYear(targetDocYear) {
-					reason := fmt.Sprintf("Cancel GRN %s: nomor Material Document SAP tidak ditemukan/valid (doc=%q, tahun=%q)", doc.DocumentNo, targetMatDoc, targetDocYear)
+					reason := fmt.Sprintf("Cancel GRN %s: SAP material document number missing or invalid (doc=%q, year=%q)", doc.DocumentNo, targetMatDoc, targetDocYear)
 					log.Printf("[WARN] %s", reason)
 					_ = s.PGRepo.UpdateSAPError(ctx, doc.ID, "error_data", reason, nil)
 					_ = s.PGRepo.InsertIntegrationLog(ctx, doc.GroupID, "MIDDLEWARE", "SAP GROW", doc.DocType, doc.DocumentNo, "FAILED", reason, reason)
@@ -1520,7 +1520,7 @@ func (s *SyncService) PushDocumentsToSAPFiltered(ctx context.Context, onlyTypes,
 					cancelPath, pErr := client.ServicePath(ep, fmt.Sprintf("Cancel?MaterialDocumentYear='%s'&MaterialDocument='%s'", targetDocYear, targetMatDoc))
 					csrfPath, cErr := client.ServicePath(ep, "A_MaterialDocumentHeader")
 					if pErr != nil || cErr != nil {
-						_ = s.PGRepo.UpdateSAPError(ctx, doc.ID, "error_data", fmt.Sprintf("Path Cancel GRN tidak bisa disusun: %v", firstErr(pErr, cErr)), nil)
+						_ = s.PGRepo.UpdateSAPError(ctx, doc.ID, "error_data", fmt.Sprintf("Cannot build Cancel GRN path: %v", firstErr(pErr, cErr)), nil)
 						continue
 					}
 					cancelEP.EndpointPath = cancelPath
@@ -1560,7 +1560,7 @@ func (s *SyncService) PushDocumentsToSAPFiltered(ctx context.Context, onlyTypes,
 				continue
 			}
 
-			successMsg := fmt.Sprintf("PO Change (%s) berhasil diposting ke SAP (Doc: %s)", doc.DocumentNo, sapDocNo)
+			successMsg := fmt.Sprintf("PO change (%s) posted to SAP (doc %s)", doc.DocumentNo, sapDocNo)
 			log.Printf("[SUCCESS] %s", successMsg)
 			_ = s.PGRepo.UpdateSAPSuccess(ctx, doc.ID, sapDocNo, toJSONResponse(respBody))
 			_ = s.PGRepo.InsertIntegrationLog(ctx, doc.GroupID, "MIDDLEWARE", "SAP GROW", doc.DocType, doc.DocumentNo, "SUCCESS", "", successMsg)
@@ -1578,13 +1578,13 @@ func (s *SyncService) PushDocumentsToSAPFiltered(ctx context.Context, onlyTypes,
 					statusType = "error_data"
 				}
 				log.Printf("[WARN] Validasi PO Change gagal untuk %s (SAP PO %s): %v", doc.DocumentNo, sapPONum, vErr)
-				_ = s.PGRepo.UpdateSAPError(ctx, doc.ID, statusType, fmt.Sprintf("Gagal validasi status Material Document di SAP: %v", vErr), nil)
+				_ = s.PGRepo.UpdateSAPError(ctx, doc.ID, statusType, fmt.Sprintf("Could not validate material document status in SAP: %v", vErr), nil)
 				continue
 			}
 			if !canChange {
 				log.Printf("[BLOCK] Perubahan PO %s dibatalkan: %s", doc.DocumentNo, reason)
-				_ = s.PGRepo.UpdateSAPError(ctx, doc.ID, "error_data", fmt.Sprintf("PO Change Ditolak: %s", reason), nil)
-				errMsg := fmt.Sprintf("Perubahan PO ditolak oleh middleware: %s", reason)
+				_ = s.PGRepo.UpdateSAPError(ctx, doc.ID, "error_data", fmt.Sprintf("PO change rejected: %s", reason), nil)
+				errMsg := fmt.Sprintf("PO change rejected by the middleware: %s", reason)
 				_ = s.PGRepo.InsertIntegrationLog(ctx, doc.GroupID, "MIDDLEWARE", "SAP GROW", doc.DocType, doc.DocumentNo, "BLOCKED", reason, errMsg)
 				continue
 			}

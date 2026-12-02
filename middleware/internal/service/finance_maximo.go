@@ -94,7 +94,7 @@ func glHasGlobalAmount(it model.GLLineItem) bool {
 // COSTLINENUM = nomor dokumen SAP; TRANSSEQ = 0.
 func BuildMxInvoiceFromGL(sourceType string, items []model.GLLineItem) (model.MaximoExportMessage, error) {
 	if len(items) == 0 {
-		return model.MaximoExportMessage{}, fmt.Errorf("dokumen tanpa line item")
+		return model.MaximoExportMessage{}, fmt.Errorf("document has no line items")
 	}
 	sort.SliceStable(items, func(i, j int) bool { return items[i].LedgerGLLineItem < items[j].LedgerGLLineItem })
 	first := items[0]
@@ -104,7 +104,7 @@ func BuildMxInvoiceFromGL(sourceType string, items []model.GLLineItem) (model.Ma
 	for i := range items {
 		extras[i] = glExtras(items[i])
 		if !glHasGlobalAmount(items[i]) {
-			msg.Warnings = append(msg.Warnings, fmt.Sprintf("baris %s tanpa AmountInGlobalCurrency; memakai nilai mata uang company code", extras[i].LineNo))
+			msg.Warnings = append(msg.Warnings, fmt.Sprintf("line %s has no AmountInGlobalCurrency; using company code currency amount", extras[i].LineNo))
 		}
 	}
 
@@ -131,7 +131,7 @@ func BuildMxInvoiceFromGL(sourceType string, items []model.GLLineItem) (model.Ma
 	}
 	if site == "" {
 		site = maximoSiteID()
-		msg.Warnings = append(msg.Warnings, "dokumen tanpa Profit Center; SITEID memakai FIN_MAXIMO_SITEID")
+		msg.Warnings = append(msg.Warnings, "document has no profit center; SITEID uses FIN_MAXIMO_SITEID")
 	}
 	if currency == "" {
 		currency = envOr("FIN_MAXIMO_GLOBAL_CURRENCY", "USD")
@@ -170,7 +170,7 @@ func BuildMxInvoiceFromGL(sourceType string, items []model.GLLineItem) (model.Ma
 			}
 		}
 		if ap < 0 {
-			return msg, fmt.Errorf("invoice %s tanpa baris supplier", msg.SourceKey)
+			return msg, fmt.Errorf("invoice %s has no supplier line", msg.SourceKey)
 		}
 
 		apItem, apX := items[ap], extras[ap]
@@ -223,7 +223,7 @@ func BuildMxInvoiceFromGL(sourceType string, items []model.GLLineItem) (model.Ma
 		}
 		row.UnitCost = round2f(row.LineCost / row.InvoiceQty)
 		if len(row.InvoiceNum) > mxInvoiceNumMaxLen {
-			msg.Warnings = append(msg.Warnings, fmt.Sprintf("INVOICENUM %s lebih dari %d karakter (batas di dokumen mapping)", row.InvoiceNum, mxInvoiceNumMaxLen))
+			msg.Warnings = append(msg.Warnings, fmt.Sprintf("INVOICENUM %s is longer than %d characters (mapping limit)", row.InvoiceNum, mxInvoiceNumMaxLen))
 		}
 		msg.Rows = []model.MxInvoiceRow{row}
 		return msg, nil
@@ -237,7 +237,7 @@ func BuildMxInvoiceFromGL(sourceType string, items []model.GLLineItem) (model.Ma
 			}
 		}
 		if len(journalIndices) == 0 {
-			return msg, fmt.Errorf("jurnal %s tanpa baris cost center", msg.SourceKey)
+			return msg, fmt.Errorf("journal %s has no cost center line", msg.SourceKey)
 		}
 
 		for lineIdx, i := range journalIndices {
@@ -266,13 +266,13 @@ func BuildMxInvoiceFromGL(sourceType string, items []model.GLLineItem) (model.Ma
 			r.LineCost = round2f(math.Abs(x.AmountGlobal))
 			r.UnitCost = r.LineCost
 			if len(r.InvoiceNum) > mxInvoiceNumMaxLen {
-				msg.Warnings = append(msg.Warnings, fmt.Sprintf("INVOICENUM %s lebih dari %d karakter (batas di dokumen mapping)", r.InvoiceNum, mxInvoiceNumMaxLen))
+				msg.Warnings = append(msg.Warnings, fmt.Sprintf("INVOICENUM %s is longer than %d characters (mapping limit)", r.InvoiceNum, mxInvoiceNumMaxLen))
 			}
 			msg.Rows = append(msg.Rows, r)
 		}
 		return msg, nil
 	default:
-		return msg, fmt.Errorf("source type %q tidak dikenal", sourceType)
+		return msg, fmt.Errorf("unknown source type %q", sourceType)
 	}
 }
 
@@ -312,7 +312,7 @@ func wantType(types []string, t string) bool {
 // Maximo dan mencatat hasilnya. Dokumen yang gagal dicatat FAILED dan dicoba lagi pada proses berikutnya.
 func (f *FinanceService) ExportToMaximo(ctx context.Context, o MaximoExportOptions) (*MaximoExportResult, error) {
 	if !o.DryRun && f.MaximoWriter == nil {
-		return nil, newValidation("SQL Server Maximo tidak dikonfigurasi; jalankan dengan dry_run untuk pratinjau")
+		return nil, newValidation("Maximo SQL Server is not configured; use dry_run to preview")
 	}
 	res := &MaximoExportResult{DryRun: o.DryRun}
 	var msgs []model.MaximoExportMessage
@@ -346,7 +346,7 @@ func (f *FinanceService) ExportToMaximo(ctx context.Context, o MaximoExportOptio
 	}
 
 	if len(msgs) == 0 && (len(o.DocKeys) > 0 || len(o.DocNumbers) > 0) {
-		res.Errors = append(res.Errors, "Dokumen yang dipilih sudah pernah berhasil dikirim ke Maximo (status EXPORTED) atau tidak memenuhi kriteria ekspor. Gunakan opsi Kirim Ulang untuk memperbarui.")
+		res.Errors = append(res.Errors, "The selected documents were already sent to Maximo (EXPORTED) or do not meet the export rules. Use Resend to update them.")
 		return res, nil
 	}
 
@@ -359,7 +359,7 @@ func (f *FinanceService) ExportToMaximo(ctx context.Context, o MaximoExportOptio
 		// Double check: lewati jika dokumen sudah tercatat EXPORTED dan BUKAN mode replace
 		exportRec, _ := f.PGRepo.GetMaximoExport(ctx, msg.SourceType, msg.SourceKey)
 		if !o.Replace && exportRec != nil && exportRec.Status == "EXPORTED" {
-			res.Errors = append(res.Errors, fmt.Sprintf("%s %s: sudah pernah dikirim ke Maximo pada %s, dilewati agar tidak duplikat (gunakan Kirim Ulang untuk me-replace)", msg.SourceType, msg.SourceKey, exportRec.UpdatedAt.Format("2006-01-02 15:04:05")))
+			res.Errors = append(res.Errors, fmt.Sprintf("%s %s: already sent to Maximo on %s; skipped to avoid duplicates (use Resend to replace)", msg.SourceType, msg.SourceKey, exportRec.UpdatedAt.Format("2006-01-02 15:04:05")))
 			continue
 		}
 
@@ -377,12 +377,12 @@ func (f *FinanceService) ExportToMaximo(ctx context.Context, o MaximoExportOptio
 			}
 			rec.Status, rec.TransIDs = "EXPORTED", strings.Join(strIDs, ",")
 			res.Exported++
-			actionWord := "ditulis"
+			actionWord := "written"
 			if o.Replace {
-				actionWord = "di-replace & diperbarui"
+				actionWord = "replaced"
 			}
 			_ = f.PGRepo.InsertIntegrationLog(ctx, "MXINV-"+msg.SourceKey, "SAP GROW", "MAXIMO", "MX_"+msg.SourceType, msg.SourceKey, "SUCCESS", "",
-				fmt.Sprintf("%d baris %s ke dbo.mxinvoice (transid %s)", len(ids), actionWord, rec.TransIDs))
+				fmt.Sprintf("%d row(s) %s to dbo.mxinvoice (transid %s)", len(ids), actionWord, rec.TransIDs))
 		}
 		if err := f.PGRepo.RecordMaximoExport(ctx, rec); err != nil {
 			return nil, err

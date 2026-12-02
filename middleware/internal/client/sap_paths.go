@@ -34,11 +34,11 @@ func ServiceRoot(endpointPath string) string {
 // ServicePath menggabungkan root layanan endpoint dengan suffix (entity set/navigasi/query).
 func ServicePath(ep *model.SAPEndpoint, suffix string) (string, error) {
 	if ep == nil {
-		return "", fmt.Errorf("endpoint SAP kosong")
+		return "", fmt.Errorf("SAP endpoint is empty")
 	}
 	root := ServiceRoot(ep.EndpointPath)
 	if root == "" {
-		return "", fmt.Errorf("endpoint_path '%s' untuk %s tidak valid (harus /<root layanan>/<entity set>)", ep.EndpointPath, ep.ServiceCode)
+		return "", fmt.Errorf("endpoint_path '%s' for %s is invalid (must be /<service root>/<entity set>)", ep.EndpointPath, ep.ServiceCode)
 	}
 	return root + "/" + strings.TrimLeft(suffix, "/"), nil
 }
@@ -70,7 +70,7 @@ func PatchKeySuffix(endpointPath string, payload []byte) (string, error) {
 	lit := func(s string) string { return url.PathEscape(strings.ReplaceAll(s, "'", "''")) }
 	po := val("PurchaseOrder")
 	if po == "" {
-		return "", fmt.Errorf("PATCH %s butuh field PurchaseOrder di payload untuk key entity", entity)
+		return "", fmt.Errorf("PATCH %s needs a PurchaseOrder field in the payload for the entity key", entity)
 	}
 	if entity == "PurchaseOrder" {
 		return "('" + lit(po) + "')", nil

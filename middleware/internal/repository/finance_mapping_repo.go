@@ -337,7 +337,7 @@ func (r *PostgresRepository) seedValuationClassGLMappings(ctx context.Context) e
 func (r *PostgresRepository) GetValuationClassGLMapping(ctx context.Context, valClass string) (*model.ValuationClassGLMapping, error) {
 	clean := strings.ToUpper(strings.TrimSpace(valClass))
 	if clean == "" {
-		return nil, fmt.Errorf("valuation class kosong")
+		return nil, fmt.Errorf("valuation class is empty")
 	}
 
 	if r != nil && r.Pool != nil {
@@ -377,7 +377,7 @@ func (r *PostgresRepository) GetValuationClassGLMapping(ctx context.Context, val
 		}
 	}
 
-	return nil, fmt.Errorf("mapping untuk valuation class '%s' tidak ditemukan", clean)
+	return nil, fmt.Errorf("no mapping for valuation class '%s'", clean)
 }
 
 // GetAllValuationClassGLMappings mengambil semua mapping untuk tampilan Web Panel.
@@ -415,7 +415,7 @@ func (r *PostgresRepository) UpsertValuationClassGLMapping(ctx context.Context, 
 	}
 	cleanVC := strings.ToUpper(strings.TrimSpace(m.ValuationClass))
 	if cleanVC == "" {
-		return fmt.Errorf("valuation class tidak boleh kosong")
+		return fmt.Errorf("valuation class is required")
 	}
 	_, err := r.Pool.Exec(ctx, `
 		INSERT INTO valuation_class_gl_mappings (valuation_class, inventory_posting_gl, goods_issue_gl, stock_adj_gl, cost_center, description, is_active, updated_at)

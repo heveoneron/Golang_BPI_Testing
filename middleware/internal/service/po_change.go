@@ -151,7 +151,7 @@ func (s *SyncService) fetchExistingSAPPOItems(ep *model.SAPEndpoint, root, sapPO
 		}
 	}
 
-	return nil, fmt.Errorf("gagal query item PO existing: %s", strings.Join(allErrors, "; "))
+	return nil, fmt.Errorf("could not query existing PO items: %s", strings.Join(allErrors, "; "))
 }
 
 // fetchPOItemPricingElements mengambil daftar pricing element aktif dari SAP untuk mendapatkan PricingDocument.
@@ -177,7 +177,7 @@ func (s *SyncService) fetchPOItemPricingElements(ep *model.SAPEndpoint, root, sa
 		}
 	}
 
-	return nil, fmt.Errorf("gagal query PricingDocument: %s", strings.Join(allErrors, "; "))
+	return nil, fmt.Errorf("could not query PricingDocument: %s", strings.Join(allErrors, "; "))
 }
 
 // classifyPOChangeItems membandingkan line item revisi terbaru dengan line item yang aktif di SAP
@@ -248,7 +248,7 @@ func (s *SyncService) classifyPOChangeItems(ctx context.Context, ep *model.SAPEn
 //   - Item existing: Seq 1 Header -> Seq 2 Delete DRG1 & Change PO Item (+NetPriceAmount) -> Seq 3 Harga -> Seq 4 Post DRG1 -> Seq 5/6 Note -> Seq 7 Cost Center.
 func (s *SyncService) executePOChangePipeline(ctx context.Context, ep *model.SAPEndpoint, doc model.Document) (int, string, string, error) {
 	if ep == nil {
-		return 0, "", "", fmt.Errorf("endpoint SAP PO kosong")
+		return 0, "", "", fmt.Errorf("SAP PO endpoint is empty")
 	}
 
 	if s.PGRepo != nil {
@@ -260,7 +260,7 @@ func (s *SyncService) executePOChangePipeline(ctx context.Context, ep *model.SAP
 
 	var poPayload model.SAPGrowPOPayload
 	if err := json.Unmarshal(doc.SAPPayload, &poPayload); err != nil {
-		return 400, "", "", fmt.Errorf("gagal unmarshal SAPPayload: %w", err)
+		return 400, "", "", fmt.Errorf("could not parse SAPPayload: %w", err)
 	}
 
 	var rawMap map[string]interface{}
@@ -285,10 +285,10 @@ func (s *SyncService) executePOChangePipeline(ctx context.Context, ep *model.SAP
 			if strings.Contains(vErr.Error(), "HTTP 4") {
 				code = 400
 			}
-			return code, "", "", fmt.Errorf("validasi Material Document gagal: %w", vErr)
+			return code, "", "", fmt.Errorf("material document validation failed: %w", vErr)
 		}
 		if !canChange {
-			return 400, "", "", fmt.Errorf("PO Change Ditolak: %s", reason)
+			return 400, "", "", fmt.Errorf("PO change rejected: %s", reason)
 		}
 	}
 
@@ -319,14 +319,14 @@ func (s *SyncService) executePOChangePipeline(ctx context.Context, ep *model.SAP
 			}
 			code, err := s.executeClosePOItem(ep, baseURL, root, csrfPath, sapPONum, itemNum, 2, &report)
 			if err != nil {
-				msg := fmt.Sprintf("Seq 2 Close Item %s gagal: %v", itemNum, err)
+				msg := fmt.Sprintf("Seq 2 Close Item %s failed: %v", itemNum, err)
 				lastAudit := report.Sequences[len(report.Sequences)-1]
 				return failPOChangeReport(&report, 2, itemNum, lastAudit.URL, lastAudit.Payload, msg, err, code)
 			}
 			lastCode = code
 		}
 		report.Status = "SUCCESS"
-		report.Message = fmt.Sprintf("PO %s berhasil diclose (IsCompletelyDelivered = true)", sapPONum)
+		report.Message = fmt.Sprintf("PO %s closed (IsCompletelyDelivered = true)", sapPONum)
 		reportBytes, _ := json.Marshal(report)
 		return lastCode, sapPONum, string(reportBytes), nil
 	}
@@ -338,7 +338,7 @@ func (s *SyncService) executePOChangePipeline(ctx context.Context, ep *model.SAP
 	// --- SEQUENCE 1: Change PO Header ---
 	if code, err := s.executeChangePOHeader(ep, baseURL, root, csrfPath, sapPONum, poPayload, &report); err != nil {
 		lastAudit := report.Sequences[len(report.Sequences)-1]
-		msg := fmt.Sprintf("Seq 1 Change PO Header gagal: %v", err)
+		msg := fmt.Sprintf("Seq 1 Change PO Header failed: %v", err)
 		return failPOChangeReport(&report, 1, "-", lastAudit.URL, lastAudit.Payload, msg, err, code)
 	}
 
@@ -349,7 +349,7 @@ func (s *SyncService) executePOChangePipeline(ctx context.Context, ep *model.SAP
 	for _, closeItemNum := range itemsToClose {
 		if code, err := s.executeClosePOItem(ep, baseURL, root, csrfPath, sapPONum, closeItemNum, 1, &report); err != nil {
 			lastAudit := report.Sequences[len(report.Sequences)-1]
-			msg := fmt.Sprintf("Close Line Item %s gagal: %v", closeItemNum, err)
+			msg := fmt.Sprintf("Close Line Item %s failed: %v", closeItemNum, err)
 			return failPOChangeReport(&report, 1, closeItemNum, lastAudit.URL, lastAudit.Payload, msg, err, code)
 		}
 	}
@@ -359,7 +359,7 @@ func (s *SyncService) executePOChangePipeline(ctx context.Context, ep *model.SAP
 		if code, err := s.executeAddPOItem(ep, baseURL, root, csrfPath, sapPONum, addItem, &report); err != nil {
 			lastAudit := report.Sequences[len(report.Sequences)-1]
 			itemNum := strings.TrimSpace(addItem.PurchaseOrderItem)
-			msg := fmt.Sprintf("Nambah Line Item %s gagal: %v", itemNum, err)
+			msg := fmt.Sprintf("Add Line Item %s failed: %v", itemNum, err)
 			return failPOChangeReport(&report, 1, itemNum, lastAudit.URL, lastAudit.Payload, msg, err, code)
 		}
 	}
@@ -373,7 +373,7 @@ func (s *SyncService) executePOChangePipeline(ctx context.Context, ep *model.SAP
 	}
 
 	report.Status = "SUCCESS"
-	report.Message = fmt.Sprintf("PO Change (%s) berhasil diposting ke SAP (Semua Sequence Berhasil)", sapPONum)
+	report.Message = fmt.Sprintf("PO change (%s) posted to SAP (all steps succeeded)", sapPONum)
 	reportBytes, _ := json.Marshal(report)
 	return 200, sapPONum, string(reportBytes), nil
 }
@@ -415,7 +415,7 @@ func (s *SyncService) executeChangePOHeader(ep *model.SAPEndpoint, baseURL, root
 		auditSeq1.Status = "FAILED"
 		auditSeq1.Error = err.Error()
 		report.Sequences = append(report.Sequences, auditSeq1)
-		return code, fmt.Errorf("Seq 1 Change PO Header gagal [PATCH %s]: %w", headerFullURL, err)
+		return code, fmt.Errorf("Seq 1 Change PO Header failed [PATCH %s]: %w", headerFullURL, err)
 	}
 	auditSeq1.Status = "SUCCESS"
 	report.Sequences = append(report.Sequences, auditSeq1)
@@ -598,7 +598,7 @@ func (s *SyncService) executePOItemChangeSequences(ep *model.SAPEndpoint, baseUR
 				auditDel.Status = "FAILED"
 				auditDel.Error = err.Error()
 				report.Sequences = append(report.Sequences, auditDel)
-				return code, 2, delFullURL, nil, fmt.Errorf("Seq 2 Delete DRG1 Item %s gagal [DELETE %s]: %w", itemNum, delFullURL, err)
+				return code, 2, delFullURL, nil, fmt.Errorf("Seq 2 Delete DRG1 Item %s failed [DELETE %s]: %w", itemNum, delFullURL, err)
 			}
 			auditDel.Status = "SUCCESS"
 			report.Sequences = append(report.Sequences, auditDel)
@@ -610,7 +610,7 @@ func (s *SyncService) executePOItemChangeSequences(ep *model.SAPEndpoint, baseUR
 				Method:     "DELETE",
 				StatusCode: 200,
 				Status:     "SKIPPED",
-				Response:   fmt.Sprintf(`{"status":"SKIPPED","message":"Condition DRG1 belum ada di SAP untuk item %s"}`, itemNum),
+				Response:   fmt.Sprintf(`{"status":"SKIPPED","message":"Condition DRG1 does not exist in SAP for item %s"}`, itemNum),
 			})
 		}
 	}
@@ -652,7 +652,7 @@ func (s *SyncService) executePOItemChangeSequences(ep *model.SAPEndpoint, baseUR
 		auditSeq2.Status = "FAILED"
 		auditSeq2.Error = err.Error()
 		report.Sequences = append(report.Sequences, auditSeq2)
-		return code, 2, itemFullURL, itemMap, fmt.Errorf("Seq 2 Change PO Item %s gagal [PATCH %s]: %w", itemNum, itemFullURL, err)
+		return code, 2, itemFullURL, itemMap, fmt.Errorf("Seq 2 Change PO Item %s failed [PATCH %s]: %w", itemNum, itemFullURL, err)
 	}
 	auditSeq2.Status = "SUCCESS"
 	report.Sequences = append(report.Sequences, auditSeq2)
@@ -660,7 +660,7 @@ func (s *SyncService) executePOItemChangeSequences(ep *model.SAPEndpoint, baseUR
 	// --- SEQUENCE 3: Change PO Harga (PATCH) ---
 	if fetchErr != nil {
 		pricingNavURL := fmt.Sprintf("%s%s/PurchaseOrderItem/%s/%s/_PurOrdPricingElement", baseURL, root, sapPONum, itemNum5Digit)
-		return 0, 3, pricingNavURL, nil, fmt.Errorf("Seq 3 Change PO Harga Item %s gagal (GET PricingDocument pada %s): %w", itemNum, pricingNavURL, fetchErr)
+		return 0, 3, pricingNavURL, nil, fmt.Errorf("Seq 3 Change PO Price Item %s failed (GET PricingDocument at %s): %w", itemNum, pricingNavURL, fetchErr)
 	}
 
 	var priceElement *SAPPricingElement
@@ -686,7 +686,7 @@ func (s *SyncService) executePOItemChangeSequences(ep *model.SAPEndpoint, baseUR
 	}
 	if priceElement == nil || priceElement.PricingDocument == "" {
 		pricingNavURL := fmt.Sprintf("%s%s/PurchaseOrderItem/%s/%s/_PurOrdPricingElement", baseURL, root, sapPONum, itemNum5Digit)
-		return 0, 3, pricingNavURL, nil, fmt.Errorf("Seq 3 Change PO Harga Item %s gagal: PricingDocument tidak ditemukan di data SAP [GET %s]", itemNum, pricingNavURL)
+		return 0, 3, pricingNavURL, nil, fmt.Errorf("Seq 3 Change PO Price Item %s failed: PricingDocument not found in SAP [GET %s]", itemNum, pricingNavURL)
 	}
 
 	pDocItem := docItem6Digit
@@ -733,7 +733,7 @@ func (s *SyncService) executePOItemChangeSequences(ep *model.SAPEndpoint, baseUR
 		auditSeq3.Status = "FAILED"
 		auditSeq3.Error = err.Error()
 		report.Sequences = append(report.Sequences, auditSeq3)
-		return code, 3, priceFullURL, priceMap, fmt.Errorf("Seq 3 Change PO Harga Item %s gagal [PATCH %s]: %w", itemNum, priceFullURL, err)
+		return code, 3, priceFullURL, priceMap, fmt.Errorf("Seq 3 Change PO Price Item %s failed [PATCH %s]: %w", itemNum, priceFullURL, err)
 	}
 	auditSeq3.Status = "SUCCESS"
 	report.Sequences = append(report.Sequences, auditSeq3)
@@ -768,7 +768,7 @@ func (s *SyncService) executePOItemChangeSequences(ep *model.SAPEndpoint, baseUR
 		auditSeq4.Status = "FAILED"
 		auditSeq4.Error = err.Error()
 		report.Sequences = append(report.Sequences, auditSeq4)
-		return code, 4, postTaxFullURL, postTaxMap, fmt.Errorf("Seq 4 Post DRG1 Item %s gagal [POST %s]: %w", itemNum, postTaxFullURL, err)
+		return code, 4, postTaxFullURL, postTaxMap, fmt.Errorf("Seq 4 Post DRG1 Item %s failed [POST %s]: %w", itemNum, postTaxFullURL, err)
 	}
 	auditSeq4.Status = "SUCCESS"
 	report.Sequences = append(report.Sequences, auditSeq4)
@@ -840,7 +840,7 @@ func (s *SyncService) executePOItemChangeSequences(ep *model.SAPEndpoint, baseUR
 			auditSeq6.Status = "FAILED"
 			auditSeq6.Error = err.Error()
 			report.Sequences = append(report.Sequences, auditSeq6)
-			return code, 6, postNoteFullURL, postNoteMap, fmt.Errorf("Seq 6 Create PO Note Item %s gagal [POST %s]: %w", itemNum, postNoteFullURL, err)
+			return code, 6, postNoteFullURL, postNoteMap, fmt.Errorf("Seq 6 Create PO Note Item %s failed [POST %s]: %w", itemNum, postNoteFullURL, err)
 		}
 		auditSeq6.Status = "SUCCESS"
 		report.Sequences = append(report.Sequences, auditSeq6)
@@ -898,7 +898,7 @@ func (s *SyncService) executePOItemChangeSequences(ep *model.SAPEndpoint, baseUR
 			auditSeq7.Status = "FAILED"
 			auditSeq7.Error = err.Error()
 			report.Sequences = append(report.Sequences, auditSeq7)
-			return code, 7, auditSeq7.URL, auditSeq7.Payload, fmt.Errorf("Seq 7 Change PO Cost Center Item %s gagal [%s %s]: %w", itemNum, auditSeq7.Method, auditSeq7.URL, err)
+			return code, 7, auditSeq7.URL, auditSeq7.Payload, fmt.Errorf("Seq 7 Change PO Cost Center Item %s failed [%s %s]: %w", itemNum, auditSeq7.Method, auditSeq7.URL, err)
 		}
 		auditSeq7.Status = "SUCCESS"
 		report.Sequences = append(report.Sequences, auditSeq7)

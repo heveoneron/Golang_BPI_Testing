@@ -36,7 +36,7 @@ func NormalizeSAPBaseURL(raw string) (string, error) {
 	}
 	u, err := url.Parse(raw)
 	if err != nil || u.Scheme != "https" || u.Host == "" || strings.Trim(u.Path, "/") != "" || u.RawQuery != "" || u.User != nil {
-		return "", newValidation("base_url harus https://<host> tanpa path, atau MOCK")
+		return "", newValidation("base_url must be https://<host> without a path, or MOCK")
 	}
 	host := strings.ToLower(u.Host)
 	for _, h := range allowedSAPHosts() {
@@ -44,7 +44,7 @@ func NormalizeSAPBaseURL(raw string) (string, error) {
 			return "https://" + host, nil
 		}
 	}
-	return "", newValidation("host " + host + " tidak ada di FIN_SAP_ALLOWED_HOSTS")
+	return "", newValidation("host " + host + " is not in FIN_SAP_ALLOWED_HOSTS")
 }
 
 // GetSAPEnvironment menampilkan base URL yang sedang dipakai endpoint SAP.

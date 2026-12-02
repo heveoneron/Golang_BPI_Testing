@@ -188,7 +188,7 @@ func (c *WebController) IngestManualVendor(ctx *gin.Context) {
 			}
 		}
 		if company == "" {
-			ctx.JSON(http.StatusBadRequest, ErrorResponse{Error: "Field COMPANY / company / BusinessPartner wajib diisi"})
+			ctx.JSON(http.StatusBadRequest, ErrorResponse{Error: "Field COMPANY / company / BusinessPartner is required"})
 			return
 		}
 		docNo = company
@@ -568,7 +568,7 @@ func (c *WebController) endpointTargetURL(ctx context.Context, serviceCode strin
 			return strings.TrimRight(ep.BaseURL, "/") + ep.EndpointPath
 		}
 	}
-	return "(endpoint " + serviceCode + " tidak terdaftar di sap_endpoints)"
+	return "(endpoint " + serviceCode + " is not registered in sap_endpoints)"
 }
 
 func (c *WebController) getSyntheticLogsFromDocuments(ctx context.Context, docType, docNo string) []map[string]interface{} {
@@ -750,7 +750,7 @@ func (c *WebController) TestSAPEndpoint(ctx *gin.Context) {
 
 	ep, err := c.PGRepo.GetSAPEndpointByCode(ctx.Request.Context(), req.ServiceCode)
 	if err != nil || ep == nil {
-		ctx.JSON(http.StatusNotFound, ErrorResponse{Error: fmt.Sprintf("Service code '%s' tidak ditemukan", req.ServiceCode)})
+		ctx.JSON(http.StatusNotFound, ErrorResponse{Error: fmt.Sprintf("Service code '%s' not found", req.ServiceCode)})
 		return
 	}
 
@@ -759,7 +759,7 @@ func (c *WebController) TestSAPEndpoint(ctx *gin.Context) {
 	respMsg := fmt.Sprintf("Handshake Berhasil! CSRF Token didapatkan (Latency: %dms)", latency)
 	if connErr != nil {
 		status = "FAILED"
-		respMsg = fmt.Sprintf("Handshake Gagal: %v (Latency: %dms)", connErr, latency)
+		respMsg = fmt.Sprintf("Handshake failed: %v (latency: %dms)", connErr, latency)
 	}
 
 	_ = c.PGRepo.UpdateSAPEndpointStatus(ctx.Request.Context(), ep.ServiceCode, status, respMsg)
@@ -806,12 +806,12 @@ func (c *WebController) SaveSAPEndpoint(ctx *gin.Context) {
 
 	var ep model.SAPEndpoint
 	if err := ctx.ShouldBindJSON(&ep); err != nil {
-		ctx.JSON(http.StatusBadRequest, ErrorResponse{Error: "Format JSON tidak valid: " + err.Error()})
+		ctx.JSON(http.StatusBadRequest, ErrorResponse{Error: "Invalid JSON: " + err.Error()})
 		return
 	}
 
 	if ep.ServiceCode == "" || ep.Username == "" {
-		ctx.JSON(http.StatusBadRequest, ErrorResponse{Error: "ServiceCode dan Username wajib diisi"})
+		ctx.JSON(http.StatusBadRequest, ErrorResponse{Error: "ServiceCode and Username are required"})
 		return
 	}
 	// Kredensial SAP dikirim ke base_url, jadi host wajib ada di FIN_SAP_ALLOWED_HOSTS (atau MOCK),
@@ -833,7 +833,7 @@ func (c *WebController) SaveSAPEndpoint(ctx *gin.Context) {
 
 	ctx.JSON(http.StatusOK, gin.H{
 		"status":  "success",
-		"message": fmt.Sprintf("Endpoint %s (%s) berhasil disimpan", ep.ServiceCode, ep.Username),
+		"message": fmt.Sprintf("Endpoint %s (%s) saved", ep.ServiceCode, ep.Username),
 	})
 }
 
@@ -860,7 +860,7 @@ func (c *WebController) ExecuteSAPTest(ctx *gin.Context) {
 		Payload     interface{} `json:"payload"`
 	}
 	if err := ctx.ShouldBindJSON(&req); err != nil {
-		ctx.JSON(http.StatusBadRequest, ErrorResponse{Error: "Format request tidak valid: " + err.Error()})
+		ctx.JSON(http.StatusBadRequest, ErrorResponse{Error: "Invalid request: " + err.Error()})
 		return
 	}
 
@@ -873,7 +873,7 @@ func (c *WebController) ExecuteSAPTest(ctx *gin.Context) {
 
 	ep, err := c.PGRepo.GetSAPEndpointByCode(ctx.Request.Context(), req.ServiceCode)
 	if err != nil || ep == nil {
-		ctx.JSON(http.StatusNotFound, ErrorResponse{Error: fmt.Sprintf("Service '%s' tidak ditemukan di database", req.ServiceCode)})
+		ctx.JSON(http.StatusNotFound, ErrorResponse{Error: fmt.Sprintf("Service '%s' not found", req.ServiceCode)})
 		return
 	}
 
@@ -958,7 +958,7 @@ func (c *WebController) ReceiveExchangeRate(ctx *gin.Context) {
 		return
 	}
 	if errs := validateExchangeRatePayload(&payload); len(errs) > 0 {
-		ctx.JSON(http.StatusBadRequest, gin.H{"error": "payload kurs tidak valid", "details": errs})
+		ctx.JSON(http.StatusBadRequest, gin.H{"error": "invalid rate payload", "details": errs})
 		return
 	}
 
@@ -976,7 +976,7 @@ func (c *WebController) ReceiveExchangeRate(ctx *gin.Context) {
 
 	resp := gin.H{
 		"status":          "accepted",
-		"message":         fmt.Sprintf("%d kurs KMK %s tercatat di log (%s)", len(receipt.LogIDs), payload.Period.KMKNumber, receipt.ReceiptNo),
+		"message":         fmt.Sprintf("%d KMK %s rate(s) logged (%s)", len(receipt.LogIDs), payload.Period.KMKNumber, receipt.ReceiptNo),
 		"event":           payload.Event,
 		"kmk_number":      payload.Period.KMKNumber,
 		"valid_from":      payload.Period.ValidFrom,
@@ -989,7 +989,7 @@ func (c *WebController) ReceiveExchangeRate(ctx *gin.Context) {
 		"superseded_logs": receipt.SupersededLog,
 	}
 	if receipt.Duplicate {
-		resp["message"] = fmt.Sprintf("Kiriman identik dengan %s; dicatat sebagai DUPLICATE dan tidak diantre ulang ke SAP", receipt.DuplicateOf)
+		resp["message"] = fmt.Sprintf("Identical to %s; logged as DUPLICATE and not queued again", receipt.DuplicateOf)
 		resp["duplicate_of"] = receipt.DuplicateOf
 	} else if c.OnExchangeRatesSaved != nil {
 		// Hanya membuat dokumen antrean; pengiriman ke SAP dilakukan push worker (async).
@@ -1002,7 +1002,7 @@ func (c *WebController) ReceiveExchangeRate(ctx *gin.Context) {
 			resp["queue"] = qres
 		}
 	} else {
-		resp["queue"] = "auto-queue nonaktif (FIN_EXRATE_AUTO_PUSH=false); antre manual dari panel"
+		resp["queue"] = "auto-queue is off (FIN_EXRATE_AUTO_PUSH=false); queue it from the panel"
 	}
 	ctx.JSON(http.StatusAccepted, resp)
 }
@@ -1011,33 +1011,33 @@ func (c *WebController) ReceiveExchangeRate(ctx *gin.Context) {
 func validateExchangeRatePayload(p *model.MaximoExchangeRatePayload) []string {
 	var errs []string
 	if strings.TrimSpace(p.Period.KMKNumber) == "" {
-		errs = append(errs, "period.kmk_number wajib diisi")
+		errs = append(errs, "period.kmk_number is required")
 	}
 	for _, f := range []struct{ name, val string }{{"period.valid_from", p.Period.ValidFrom}, {"period.valid_to", p.Period.ValidTo}} {
 		if v := strings.TrimSpace(f.val); v != "" {
 			if _, err := time.Parse("2006-01-02", v); err != nil {
-				errs = append(errs, f.name+" harus berformat YYYY-MM-DD")
+				errs = append(errs, f.name+" must be YYYY-MM-DD")
 			}
 		}
 	}
 	if len(p.Rates) == 0 {
-		errs = append(errs, "rates tidak boleh kosong")
+		errs = append(errs, "rates cannot be empty")
 	}
 	seen := map[string]bool{}
 	for i, rt := range p.Rates {
 		ccy := model.NormalizeExchangeRateCurrencyCode(rt.CurrencyCode)
 		switch {
 		case ccy == "":
-			errs = append(errs, fmt.Sprintf("rates[%d].currency_code wajib diisi", i))
+			errs = append(errs, fmt.Sprintf("rates[%d].currency_code is required", i))
 		case seen[ccy]:
 			errs = append(errs, fmt.Sprintf("rates[%d].currency_code %s duplikat dalam satu kiriman", i, ccy))
 		}
 		seen[ccy] = true
 		if rt.Rate <= 0 {
-			errs = append(errs, fmt.Sprintf("rates[%d].rate %s harus lebih dari 0", i, ccy))
+			errs = append(errs, fmt.Sprintf("rates[%d].rate %s must be greater than 0", i, ccy))
 		}
 		if rt.Unit < 0 {
-			errs = append(errs, fmt.Sprintf("rates[%d].unit %s tidak boleh negatif", i, ccy))
+			errs = append(errs, fmt.Sprintf("rates[%d].unit %s cannot be negative", i, ccy))
 		}
 	}
 	return errs
@@ -1120,7 +1120,7 @@ func (c *WebController) GetSAPMaterialDocumentDetail(ctx *gin.Context) {
 
 	if ep == nil {
 		// Host, path & kredensial wajib dari sap_endpoints (Panel), tidak ada fallback literal di kode.
-		ctx.JSON(http.StatusServiceUnavailable, ErrorResponse{Error: "Endpoint SAP MATERIAL_DOC_DETAIL / GR_WITH_PO tidak terdaftar di sap_endpoints"})
+		ctx.JSON(http.StatusServiceUnavailable, ErrorResponse{Error: "SAP endpoint MATERIAL_DOC_DETAIL / GR_WITH_PO is not registered in sap_endpoints"})
 		return
 	}
 
@@ -1338,7 +1338,7 @@ func (c *WebController) GetSystemConnections(ctx *gin.Context) {
 	pgSource := "ENV (PG_CONN_STRING)"
 	if pgRaw == "" {
 		pgRaw = "postgres://postgres:postgres123@localhost:5432/bpi_middleware_db?sslmode=disable"
-		pgSource = "Default (PG_CONN_STRING kosong)"
+		pgSource = "Default (PG_CONN_STRING empty)"
 	}
 	pgInfo := parseConnStringInfo("Engine PostgreSQL (Staging DB)", "PostgreSQL", "postgres", pgRaw, pgSource)
 	if c.PGRepo != nil && c.PGRepo.Pool != nil {
@@ -1360,7 +1360,7 @@ func (c *WebController) GetSystemConnections(ctx *gin.Context) {
 		Driver: "SQL Server",
 	}
 	if sqlRaw == "" {
-		sqlInfo.Source = "Mock Mode (SQL_CONN_STRING kosong)"
+		sqlInfo.Source = "Mock mode (SQL_CONN_STRING empty)"
 		sqlInfo.Status = "mock"
 		sqlInfo.MaskedDSN = "(Mock Mode)"
 	} else {
