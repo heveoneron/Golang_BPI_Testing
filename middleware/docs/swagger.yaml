@@ -518,41 +518,6 @@ paths:
       summary: Mengecek Live Detail Material Document / Goods Receipt dari SAP Grow
       tags:
       - SAP Inspection
-  /scheduler/status:
-    get:
-      description: Memeriksa status aktif/nonaktif fitur penarikan data otomatis dari
-        Maximo (berdasarkan .env dan DB)
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: OK
-          schema:
-            $ref: '#/definitions/controller.SchedulerStatusResponse'
-      summary: Cek Status Pengaturan Auto-Pull
-      tags:
-      - Scheduler
-  /scheduler/toggle:
-    post:
-      consumes:
-      - application/json
-      description: Mengubah status aktif/nonaktif auto get data from Maximo pada database
-        runtime
-      parameters:
-      - description: Status aktif (true/false)
-        in: query
-        name: active
-        type: boolean
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: OK
-          schema:
-            $ref: '#/definitions/controller.SchedulerStatusResponse'
-      summary: Ubah Status On/Off Auto-Pull di Database
-      tags:
-      - Scheduler
   /trigger/pull:
     post:
       description: Memicu eksekusi manual worker pull untuk menarik data antrean mxout_inter_trans

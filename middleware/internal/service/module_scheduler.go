@@ -16,9 +16,9 @@ import (
 
 // ===================== Scheduler per modul integrasi =====================
 //
-// Menggantikan worker env lama (FIN_PULL_*, FIN_INV_*, FIN_MAXIMO_EXPORT_ENABLED, push worker 1 menit).
-// Env lama hanya dipakai sebagai nilai awal saat baris modul pertama kali dibuat; setelah itu diatur dari Panel.
-// Penarikan staging Maximo (Auto Get Data from Maximo) tetap diatur di bagian atas halaman Scheduler.
+// Menggantikan worker env lama (AUTO_PULL_ENABLED/PULL_*, FIN_PULL_*, FIN_INV_*, FIN_MAXIMO_EXPORT_ENABLED,
+// push worker 1 menit). Env & pengaturan lama hanya dipakai sebagai nilai awal saat baris modul pertama kali
+// dibuat; setelah itu semuanya diatur dari Panel > Scheduler.
 
 const (
 	ModeAuto     = "AUTO"
@@ -41,8 +41,10 @@ type ModuleDef struct {
 	Group           string   `json:"group"`               // push / pull / export
 	DocTypes        []string `json:"doc_types,omitempty"` // modul push: tipe dokumen di tabel documents
 	Realtime        bool     `json:"realtime"`            // modul mendukung mode REALTIME
+	Batch           bool     `json:"batch"`               // modul memakai batas record per eksekusi (batch_limit)
 	DefaultMode     string   `json:"-"`
 	DefaultInterval int      `json:"-"`
+	DefaultBatch    int      `json:"-"`
 }
 
 // ModuleStatus adalah definisi + pengaturan + status untuk ditampilkan di Panel.
@@ -81,6 +83,15 @@ func ModuleDefs() []ModuleDef {
 	finPull := modeOf(envBool("FIN_PULL_ENABLED", true))
 	finPullEvery := envInt("FIN_PULL_INTERVAL_MINUTES", 60)
 	defs := []ModuleDef{
+		// Maximo -> Middleware (ambil data sumber)
+		{Code: "MAXIMO_PULL", Name: "Tarik antrean Maximo", Direction: "Maximo → Middleware", Group: "source",
+			Description: "Tarik antrean mxout_inter_trans (PO, item, vendor, receipt) dari SQL Server Maximo lalu masukkan ke antrean kirim",
+			Batch:       true, DefaultMode: modeOf(envBool("AUTO_PULL_ENABLED", true)), DefaultInterval: envInt("PULL_INTERVAL_MINUTES", 3),
+			DefaultBatch: envInt("PULL_BATCH_LIMIT", 1)},
+		{Code: "INVENTORY_JOURNAL", Name: "Baca GI & Stock Adj Maximo", RICEF: "RICEF 2", Direction: "Maximo → Middleware", Group: "source",
+			Description: "Baca staging [axinvissue]/[axinvtrans] lalu antre jurnal (dikirim oleh modul Jurnal Inventory)",
+			DefaultMode: modeOf(envBool("FIN_INV_PULL_ENABLED", false)), DefaultInterval: envInt("FIN_INV_PULL_INTERVAL_MINUTES", 15)},
+
 		// Middleware -> SAP (kirim antrean dokumen)
 		{Code: "PUSH_PO", Name: "Purchase Order", Direction: "Maximo → SAP", Group: "push",
 			Description: "Kirim PO & perubahan PO ke SAP", DocTypes: []string{"PO", "AXMXPO", "PR", "PO_CHANGE", "PO_CHANGE_SEQUENTIAL"},
@@ -111,11 +122,6 @@ func ModuleDefs() []ModuleDef {
 			Description: "Kirim perolehan aset (setelah approve) ke SAP", DocTypes: []string{"ASSET_ACQ"},
 			DefaultMode: ModeAuto, DefaultInterval: 1},
 
-		// Maximo -> Middleware (baca staging lalu antre)
-		{Code: "INVENTORY_JOURNAL", Name: "Baca GI & Stock Adj Maximo", RICEF: "RICEF 2", Direction: "Maximo → Middleware", Group: "pull",
-			Description: "Baca staging [axinvissue]/[axinvtrans] lalu antre jurnal (dikirim oleh modul Jurnal Inventory)",
-			DefaultMode: modeOf(envBool("FIN_INV_PULL_ENABLED", false)), DefaultInterval: envInt("FIN_INV_PULL_INTERVAL_MINUTES", 15)},
-
 		// SAP -> Middleware
 		{Code: "GL_PULL", Name: "Tarik G/L Line Item", RICEF: "RICEF 3/4", Direction: "SAP → Middleware", Group: "pull",
 			Description: "Tarik GLAccountLineItem untuk tipe dokumen aktif di Master Tipe Dokumen G/L",
@@ -130,10 +136,10 @@ func ModuleDefs() []ModuleDef {
 			Description: "Tulis G/L line item (tipe dokumen yang dicentang Ke Maximo) ke mxinvoice Maximo",
 			DefaultMode: modeOf(envBool("FIN_MAXIMO_EXPORT_ENABLED", false)), DefaultInterval: finPullEvery},
 	}
-	// Real time: semua modul kirim (dipicu notifikasi antrean dokumen) dan baca staging Maximo (dibaca ±10 detik).
+	// Real time: semua modul kirim (dipicu notifikasi antrean dokumen) dan ambil data Maximo (dibaca ±10 detik).
 	// Tarik dari SAP & kirim ke Maximo tidak didukung karena sumbernya tidak memberi tahu bila ada data baru.
 	for i := range defs {
-		defs[i].Realtime = defs[i].Group == "push" || defs[i].Code == "INVENTORY_JOURNAL"
+		defs[i].Realtime = defs[i].Group == "push" || defs[i].Group == "source"
 	}
 	return defs
 }
@@ -176,7 +182,16 @@ func NewModuleScheduler(repo *repository.PostgresRepository, syncSvc *SyncServic
 func (s *ModuleScheduler) Migrate(ctx context.Context) error {
 	var defaults []repository.ModuleSchedule
 	for _, d := range s.defs {
-		defaults = append(defaults, repository.ModuleSchedule{Code: d.Code, Mode: d.DefaultMode, IntervalMinutes: d.DefaultInterval})
+		m := repository.ModuleSchedule{Code: d.Code, Mode: d.DefaultMode, IntervalMinutes: d.DefaultInterval, BatchLimit: d.DefaultBatch}
+		if d.Code == "MAXIMO_PULL" && s.Repo != nil {
+			// Nilai awal dari pengaturan lama "Auto Get Data from Maximo" (switch Panel + AUTO_PULL_ENABLED .env).
+			active, limit := s.Repo.IsAutoPullActive(ctx)
+			m.Mode = modeOf(active)
+			if strings.TrimSpace(os.Getenv("PULL_BATCH_LIMIT")) == "" && limit > 0 {
+				m.BatchLimit = limit
+			}
+		}
+		defaults = append(defaults, m)
 	}
 	return s.Repo.EnsureModuleSchedules(ctx, defaults)
 }
@@ -273,8 +288,8 @@ func (s *ModuleScheduler) ModuleName(code string) string {
 	return code
 }
 
-// Update mengubah mode/interval satu modul.
-func (s *ModuleScheduler) Update(ctx context.Context, code, mode string, interval int, by string) (repository.ModuleSchedule, error) {
+// Update mengubah mode/interval (dan batas record untuk modul ber-batch; 0 = tidak diubah) satu modul.
+func (s *ModuleScheduler) Update(ctx context.Context, code, mode string, interval, batch int, by string) (repository.ModuleSchedule, error) {
 	code = strings.ToUpper(strings.TrimSpace(code))
 	if _, ok := s.byCode[code]; !ok {
 		return repository.ModuleSchedule{}, repository.ErrNotFound
@@ -289,6 +304,13 @@ func (s *ModuleScheduler) Update(ctx context.Context, code, mode string, interva
 		errs = append(errs, fmt.Sprintf("modul %s tidak mendukung mode real time (sumber datanya tidak memberi tahu bila ada data baru); pakai Otomatis atau Manual", def.Name))
 	case mode == ModeRealtime && def.Code == "INVENTORY_JOURNAL" && (s.Fin == nil || s.Fin.InventoryReader == nil):
 		errs = append(errs, "mode real time butuh koneksi SQL Server Maximo (SQL_CONN_STRING), saat ini tidak tersedia")
+	case mode == ModeRealtime && def.Code == "MAXIMO_PULL" && !s.maximoReady():
+		errs = append(errs, "mode real time butuh koneksi SQL Server Maximo (SQL_CONN_STRING), saat ini tidak tersedia")
+	}
+	if !def.Batch {
+		batch = 0
+	} else if batch < 0 || batch > 1000 {
+		errs = append(errs, "batas record per tarikan wajib 1 - 1000")
 	}
 	if interval < 1 || interval > 10080 {
 		errs = append(errs, "interval wajib 1 - 10080 menit (maks. 7 hari)")
@@ -296,7 +318,7 @@ func (s *ModuleScheduler) Update(ctx context.Context, code, mode string, interva
 	if len(errs) > 0 {
 		return repository.ModuleSchedule{}, &ValidationError{Messages: errs}
 	}
-	m, err := s.Repo.UpdateModuleSchedule(ctx, code, mode, interval, by)
+	m, err := s.Repo.UpdateModuleSchedule(ctx, code, mode, interval, batch, by)
 	if err == nil && mode == ModeRealtime {
 		s.kick(code) // kirim antrean yang sudah ada sekarang juga
 	}
@@ -361,6 +383,24 @@ func syncMsg(r model.SyncResult) (string, error) {
 	return fmt.Sprintf("%d record disimpan (%d diambil, %d halaman)", r.Upserted, r.Fetched, r.Pages), nil
 }
 
+func (s *ModuleScheduler) maximoReady() bool {
+	return s.Sync != nil && s.Sync.SQLRepo != nil && s.Sync.SQLRepo.DB != nil
+}
+
+// batchLimit membaca batas record modul dari pengaturan (minimal 1).
+func (s *ModuleScheduler) batchLimit(ctx context.Context, def ModuleDef) int {
+	n := def.DefaultBatch
+	if s.Repo != nil && s.Repo.Pool != nil {
+		if settings, err := s.Repo.ListModuleSchedules(ctx); err == nil && settings[def.Code].BatchLimit > 0 {
+			n = settings[def.Code].BatchLimit
+		}
+	}
+	if n < 1 {
+		n = 1
+	}
+	return n
+}
+
 func (s *ModuleScheduler) run(ctx context.Context, def ModuleDef) (string, error) {
 	if def.Group == "push" {
 		if s.Sync == nil {
@@ -375,6 +415,13 @@ func (s *ModuleScheduler) run(ctx context.Context, def ModuleDef) (string, error
 			}
 		}
 		return fmt.Sprintf("%d dokumen terkirim ke SAP", total), nil
+	}
+	if def.Code == "MAXIMO_PULL" {
+		if !s.maximoReady() {
+			return "", fmt.Errorf("SQL Server Maximo tidak tersedia (SQL_CONN_STRING kosong / mock)")
+		}
+		pulled, queued := s.Sync.PullDataFromSQLServer(ctx, s.batchLimit(ctx, def))
+		return fmt.Sprintf("%d record ditarik dari Maximo, %d dokumen masuk antrean", pulled, queued), nil
 	}
 	if s.Fin == nil {
 		return "", fmt.Errorf("service finance belum siap")

@@ -15,7 +15,7 @@ func TestModuleDefsUniqueAndDocTypesDisjoint(t *testing.T) {
 			t.Fatalf("kode modul ganda: %s", d.Code)
 		}
 		codes[d.Code] = true
-		if d.DefaultInterval < 1 || (d.DefaultMode != ModeAuto && d.DefaultMode != ModeManual) {
+		if d.DefaultInterval < 1 || (d.DefaultMode != ModeAuto && d.DefaultMode != ModeManual) || (d.Batch && d.DefaultBatch < 1) {
 			t.Fatalf("default modul %s tidak valid: %q/%d", d.Code, d.DefaultMode, d.DefaultInterval)
 		}
 		if d.Group == "push" && len(d.DocTypes) == 0 {
@@ -34,10 +34,10 @@ func TestModuleDefsUniqueAndDocTypesDisjoint(t *testing.T) {
 func TestModuleSchedulerUpdateValidation(t *testing.T) {
 	s := NewModuleScheduler(nil, nil, nil)
 	var vErr *ValidationError
-	if _, err := s.Update(context.Background(), "GL_PULL", "SOMETIMES", 0, "x"); !errors.As(err, &vErr) || len(vErr.Messages) != 2 {
+	if _, err := s.Update(context.Background(), "GL_PULL", "SOMETIMES", 0, 0, "x"); !errors.As(err, &vErr) || len(vErr.Messages) != 2 {
 		t.Fatalf("mode & interval salah harus 2 pesan validasi, got %v", err)
 	}
-	if _, err := s.Update(context.Background(), "NOPE", "AUTO", 5, "x"); err == nil {
+	if _, err := s.Update(context.Background(), "NOPE", "AUTO", 5, 0, "x"); err == nil {
 		t.Fatal("modul tidak dikenal harus ditolak")
 	}
 }
@@ -45,20 +45,26 @@ func TestModuleSchedulerUpdateValidation(t *testing.T) {
 func TestModuleSchedulerRealtimeSupport(t *testing.T) {
 	s := NewModuleScheduler(nil, nil, nil)
 	for _, d := range ModuleDefs() {
-		want := d.Group == "push" || d.Code == "INVENTORY_JOURNAL"
+		want := d.Group == "push" || d.Group == "source"
 		if d.Realtime != want {
 			t.Fatalf("modul %s realtime=%v, harusnya %v", d.Code, d.Realtime, want)
 		}
 	}
 	var vErr *ValidationError
 	for _, code := range []string{"GL_PULL", "PAYMENT_PULL", "ASSET_PULL", "MAXIMO_EXPORT"} {
-		if _, err := s.Update(context.Background(), code, "realtime", 60, "x"); !errors.As(err, &vErr) {
+		if _, err := s.Update(context.Background(), code, "realtime", 60, 0, "x"); !errors.As(err, &vErr) {
 			t.Fatalf("%s mode REALTIME harus ditolak, got %v", code, err)
 		}
 	}
 	// Tanpa SQL Server Maximo, baca staging tidak boleh real time.
-	if _, err := s.Update(context.Background(), "INVENTORY_JOURNAL", "REALTIME", 15, "x"); !errors.As(err, &vErr) {
-		t.Fatalf("INVENTORY_JOURNAL REALTIME tanpa SQL Server harus ditolak, got %v", err)
+	for _, code := range []string{"INVENTORY_JOURNAL", "MAXIMO_PULL"} {
+		if _, err := s.Update(context.Background(), code, "REALTIME", 15, 0, "x"); !errors.As(err, &vErr) {
+			t.Fatalf("%s REALTIME tanpa SQL Server harus ditolak, got %v", code, err)
+		}
+	}
+	// Batas record di luar 1-1000 ditolak untuk modul ber-batch.
+	if _, err := s.Update(context.Background(), "MAXIMO_PULL", "MANUAL", 3, 5000, "x"); !errors.As(err, &vErr) {
+		t.Fatalf("batch 5000 harus ditolak, got %v", err)
 	}
 }
 

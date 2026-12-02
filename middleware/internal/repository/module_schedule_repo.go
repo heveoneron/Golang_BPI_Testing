@@ -36,8 +36,9 @@ CREATE TABLE IF NOT EXISTS integration_module_schedules (
 // approve aset, atau tombol Retry di Panel. Payload = doc_type (huruf besar). Dipakai mode REALTIME.
 const DocumentQueuedChannel = "documents_queued"
 
-// moduleScheduleRealtimeDDL: izinkan mode REALTIME dan pasang trigger notifikasi antrean dokumen.
+// moduleScheduleRealtimeDDL: izinkan mode REALTIME, kolom batas record per eksekusi, dan trigger notifikasi antrean.
 const moduleScheduleRealtimeDDL = `
+ALTER TABLE integration_module_schedules ADD COLUMN IF NOT EXISTS batch_limit INT;
 ALTER TABLE integration_module_schedules DROP CONSTRAINT IF EXISTS integration_module_schedules_mode_check;
 ALTER TABLE integration_module_schedules ADD CONSTRAINT integration_module_schedules_mode_check
     CHECK (mode IN ('AUTO','MANUAL','REALTIME'));
@@ -105,6 +106,7 @@ type ModuleSchedule struct {
 	LastMessage     string     `json:"last_message,omitempty"`
 	LastTrigger     string     `json:"last_trigger,omitempty"` // AUTO / MANUAL / REALTIME
 	LastDurationMs  int64      `json:"last_duration_ms,omitempty"`
+	BatchLimit      int        `json:"batch_limit,omitempty"` // modul yang membatasi jumlah record per eksekusi
 	UpdatedBy       string     `json:"updated_by,omitempty"`
 	UpdatedAt       time.Time  `json:"updated_at"`
 }
@@ -123,8 +125,8 @@ func (r *PostgresRepository) EnsureModuleSchedules(ctx context.Context, defaults
 	}
 	for _, d := range defaults {
 		if _, err := r.Pool.Exec(ctx, `
-			INSERT INTO integration_module_schedules (code, mode, interval_minutes, updated_by)
-			VALUES ($1, $2, $3, 'seed') ON CONFLICT (code) DO NOTHING`, d.Code, d.Mode, d.IntervalMinutes); err != nil {
+			INSERT INTO integration_module_schedules (code, mode, interval_minutes, batch_limit, updated_by)
+			VALUES ($1, $2, $3, NULLIF($4::int, 0), 'seed') ON CONFLICT (code) DO NOTHING`, d.Code, d.Mode, d.IntervalMinutes, d.BatchLimit); err != nil {
 			return err
 		}
 	}
@@ -132,12 +134,12 @@ func (r *PostgresRepository) EnsureModuleSchedules(ctx context.Context, defaults
 }
 
 const moduleScheduleCols = `code, mode, interval_minutes, last_run_at, COALESCE(last_status, ''), COALESCE(last_message, ''),
-	COALESCE(last_trigger, ''), COALESCE(last_duration_ms, 0), COALESCE(updated_by, ''), updated_at`
+	COALESCE(last_trigger, ''), COALESCE(last_duration_ms, 0), COALESCE(updated_by, ''), updated_at, COALESCE(batch_limit, 0)`
 
 func scanModuleSchedule(row pgx.Row) (ModuleSchedule, error) {
 	var m ModuleSchedule
 	err := row.Scan(&m.Code, &m.Mode, &m.IntervalMinutes, &m.LastRunAt, &m.LastStatus, &m.LastMessage,
-		&m.LastTrigger, &m.LastDurationMs, &m.UpdatedBy, &m.UpdatedAt)
+		&m.LastTrigger, &m.LastDurationMs, &m.UpdatedBy, &m.UpdatedAt, &m.BatchLimit)
 	return m, err
 }
 
@@ -162,16 +164,17 @@ func (r *PostgresRepository) ListModuleSchedules(ctx context.Context) (map[strin
 	return out, rows.Err()
 }
 
-// UpdateModuleSchedule mengubah mode & interval satu modul.
-func (r *PostgresRepository) UpdateModuleSchedule(ctx context.Context, code, mode string, intervalMinutes int, updatedBy string) (ModuleSchedule, error) {
+// UpdateModuleSchedule mengubah mode, interval & batas record (0 = tidak diubah) satu modul.
+func (r *PostgresRepository) UpdateModuleSchedule(ctx context.Context, code, mode string, intervalMinutes, batchLimit int, updatedBy string) (ModuleSchedule, error) {
 	if r.Pool == nil {
 		return ModuleSchedule{}, fmt.Errorf("postgres pool not available")
 	}
 	m, err := scanModuleSchedule(r.Pool.QueryRow(ctx, `
 		UPDATE integration_module_schedules
-		SET mode = $2, interval_minutes = $3, updated_by = NULLIF($4::text, ''), updated_at = NOW()
+		SET mode = $2, interval_minutes = $3, updated_by = NULLIF($4::text, ''), updated_at = NOW(),
+		    batch_limit = COALESCE(NULLIF($5::int, 0), batch_limit)
 		WHERE code = $1
-		RETURNING `+moduleScheduleCols, code, mode, intervalMinutes, updatedBy))
+		RETURNING `+moduleScheduleCols, code, mode, intervalMinutes, updatedBy, batchLimit))
 	if errors.Is(err, pgx.ErrNoRows) {
 		return m, ErrNotFound
 	}

@@ -7,7 +7,6 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
-	"strconv"
 	"strings"
 	"sync"
 	"syscall"
@@ -131,15 +130,14 @@ func main() {
 	}
 
 	// 5. Jalankan Background Worker (Pull Maximo, Push SAP, Finance Pull SAP)
-	// Push ke SAP, tarik finance dari SAP, jurnal inventory & tulis ke Maximo diatur per modul
-	// (mode AUTO/MANUAL + interval) dari Panel > Scheduler; env lama hanya jadi nilai awal.
+	// Tarik antrean Maximo, push ke SAP, tarik finance dari SAP, jurnal inventory & tulis ke Maximo diatur per
+	// modul (mode Otomatis/Real time/Manual + interval) dari Panel > Scheduler; env lama hanya jadi nilai awal.
 	modSched := service.NewModuleScheduler(pgRepo, syncSvc, finSvc)
 	if err := modSched.Migrate(ctx); err != nil {
 		log.Printf("[WARN] Migrasi scheduler per modul gagal: %v", err)
 	}
 	var wg sync.WaitGroup
-	wg.Add(2)
-	go startPullWorker(ctx, syncSvc, pgRepo, &wg)
+	wg.Add(1)
 	go modSched.Start(ctx, &wg)
 
 	// 6. Jalankan HTTP API Server
@@ -194,73 +192,6 @@ func main() {
 }
 
 // Background Worker 1: Pull dari SQL Server & Transform ke Core Documents
-func startPullWorker(ctx context.Context, svc *service.SyncService, pgRepo *repository.PostgresRepository, wg *sync.WaitGroup) {
-	defer wg.Done()
-
-	intervalMin := 3
-	if envInterval := os.Getenv("PULL_INTERVAL_MINUTES"); envInterval != "" {
-		if m, err := strconv.Atoi(envInterval); err == nil && m > 0 {
-			intervalMin = m
-		}
-	}
-
-	initActive, initLimit := pgRepo.IsAutoPullActive(ctx)
-	statusStr := "AKTIF (ON)"
-	if !initActive {
-		statusStr = "NONAKTIF (OFF)"
-	}
-	envPull := strings.TrimSpace(os.Getenv("AUTO_PULL_ENABLED"))
-	if envPull == "" {
-		envPull = strings.TrimSpace(os.Getenv("ENABLE_AUTO_PULL"))
-	}
-	sqlReady := svc != nil && svc.SQLRepo != nil && svc.SQLRepo.DB != nil
-	onlyTables := repository.ParseOnlyIfaceTables()
-	ignoreTables := repository.ParseIgnoredIfaceTables()
-	log.Printf("[WORKER] Pull Worker aktif (Interval: %d Menit, Status Auto-Pull: %s, ENV AUTO_PULL_ENABLED=%q, BatchLimit: %d, SQLServerConfigured: %v, OnlyTables: %v, IgnoreTables: %v)...", intervalMin, statusStr, envPull, initLimit, sqlReady, onlyTables, ignoreTables)
-
-	ticker := time.NewTicker(time.Duration(intervalMin) * time.Minute)
-	defer ticker.Stop()
-
-	for {
-		select {
-		case <-ctx.Done():
-			return
-		case <-ticker.C:
-			if pgRepo.Pool == nil {
-				log.Println("[WARN] [WORKER-PULL] PostgreSQL Staging Pool belum terhubung, siklus dilewati.")
-				continue
-			}
-
-			// Pengecekan status dinamis: Apakah fitur Auto-Pull ON atau OFF (via .env atau Panel)
-			isActive, dbLimit := pgRepo.IsAutoPullActive(ctx)
-			if !isActive {
-				log.Println("[WORKER-PULL] Auto get data dari Maximo sedang NONAKTIF / OFF (via .env atau Panel). Siklus penarikan otomatis dilewati.")
-				continue
-			}
-			if svc == nil || svc.SQLRepo == nil || svc.SQLRepo.DB == nil {
-				log.Println("[WARN] [WORKER-PULL] SQL Server Maximo tidak aktif (Mock Mode / SQL_CONN_STRING kosong), penarikan dilewati.")
-				continue
-			}
-
-			pullLimit := dbLimit
-			if pullLimit <= 0 {
-				pullLimit = 1
-			}
-			if envLimit := os.Getenv("PULL_BATCH_LIMIT"); envLimit != "" {
-				if l, err := strconv.Atoi(envLimit); err == nil && l > 0 {
-					pullLimit = l
-				}
-			}
-
-			pulled, transformed := svc.PullDataFromSQLServer(ctx, pullLimit)
-			if pulled > 0 {
-				log.Printf("[WORKER-PULL] Berhasil menarik %d record dari SQL Server (Transformed: %d).", pulled, transformed)
-			} else {
-				log.Println("[WORKER-PULL] Siklus cek antrean Maximo selesai: 0 record baru.")
-			}
-		}
-	}
-}
 
 
 

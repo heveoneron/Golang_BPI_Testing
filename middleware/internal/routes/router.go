@@ -69,8 +69,6 @@ func SetupRouter(ctrl *controller.WebController) *gin.Engine {
 		api.POST("/sap/endpoints/test", ctrl.TestSAPEndpoint)
 		api.POST("/sap/endpoints", ctrl.SaveSAPEndpoint)
 		api.POST("/sap/execute-test", ctrl.ExecuteSAPTest)
-		api.GET("/scheduler/status", ctrl.GetSchedulerStatus)
-		api.POST("/scheduler/toggle", ctrl.ToggleAutoPull)
 		api.POST("/exchange-rate", ctrl.ReceiveExchangeRate)
 		api.GET("/exchange-rates", ctrl.GetExchangeRates)
 		api.GET("/uom-mappings", ctrl.GetUOMMappings)

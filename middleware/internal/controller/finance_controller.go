@@ -2009,8 +2009,9 @@ func (c *FinanceController) assetTransition(ctx *gin.Context, mode string) {
 // ===================== Scheduler per modul =====================
 
 type moduleScheduleRequest struct {
-	Mode            string `json:"mode" example:"AUTO"` // AUTO / MANUAL
+	Mode            string `json:"mode" example:"AUTO"` // AUTO / MANUAL / REALTIME
 	IntervalMinutes int    `json:"interval_minutes" example:"60"`
+	BatchLimit      int    `json:"batch_limit,omitempty" example:"5"` // khusus modul ber-batch (mis. MAXIMO_PULL); 0 = tidak diubah
 	UpdatedBy       string `json:"updated_by" example:"admin"`
 }
 
@@ -2058,7 +2059,7 @@ func (c *FinanceController) UpdateModuleSchedule(ctx *gin.Context) {
 		ctx.JSON(http.StatusBadRequest, ErrorResponse{Error: "body JSON tidak valid"})
 		return
 	}
-	m, err := c.Scheduler.Update(ctx.Request.Context(), ctx.Param("code"), req.Mode, req.IntervalMinutes, req.UpdatedBy)
+	m, err := c.Scheduler.Update(ctx.Request.Context(), ctx.Param("code"), req.Mode, req.IntervalMinutes, req.BatchLimit, req.UpdatedBy)
 	if err != nil {
 		respondFinanceError(ctx, err)
 		return
