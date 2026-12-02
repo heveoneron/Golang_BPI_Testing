@@ -21,8 +21,14 @@ import (
 // Penarikan staging Maximo (Auto Get Data from Maximo) tetap diatur di bagian atas halaman Scheduler.
 
 const (
-	ModeAuto   = "AUTO"
-	ModeManual = "MANUAL"
+	ModeAuto     = "AUTO"
+	ModeManual   = "MANUAL"
+	ModeRealtime = "REALTIME" // jalan begitu ada data baru (modul kirim) / dibaca tiap ±10 detik (staging Maximo)
+
+	// realtimeDebounce: jeda singkat setelah notifikasi pertama agar dokumen yang masuk bersamaan dikirim sekaligus.
+	realtimeDebounce = 2 * time.Second
+	// realtimePollEvery: modul baca staging (tanpa notifikasi dari sumber) dibaca sesering ini saat mode REALTIME.
+	realtimePollEvery = 10 * time.Second
 )
 
 // ModuleDef mendefinisikan satu modul integrasi yang bisa dijadwalkan.
@@ -34,6 +40,7 @@ type ModuleDef struct {
 	Description     string   `json:"description"`
 	Group           string   `json:"group"`               // push / pull / export
 	DocTypes        []string `json:"doc_types,omitempty"` // modul push: tipe dokumen di tabel documents
+	Realtime        bool     `json:"realtime"`            // modul mendukung mode REALTIME
 	DefaultMode     string   `json:"-"`
 	DefaultInterval int      `json:"-"`
 }
@@ -73,7 +80,7 @@ func modeOf(auto bool) string {
 func ModuleDefs() []ModuleDef {
 	finPull := modeOf(envBool("FIN_PULL_ENABLED", true))
 	finPullEvery := envInt("FIN_PULL_INTERVAL_MINUTES", 60)
-	return []ModuleDef{
+	defs := []ModuleDef{
 		// Middleware -> SAP (kirim antrean dokumen)
 		{Code: "PUSH_PO", Name: "Purchase Order", Direction: "Maximo → SAP", Group: "push",
 			Description: "Kirim PO & perubahan PO ke SAP", DocTypes: []string{"PO", "AXMXPO", "PR", "PO_CHANGE", "PO_CHANGE_SEQUENTIAL"},
@@ -123,6 +130,12 @@ func ModuleDefs() []ModuleDef {
 			Description: "Tulis G/L line item (tipe dokumen yang dicentang Ke Maximo) ke mxinvoice Maximo",
 			DefaultMode: modeOf(envBool("FIN_MAXIMO_EXPORT_ENABLED", false)), DefaultInterval: finPullEvery},
 	}
+	// Real time: semua modul kirim (dipicu notifikasi antrean dokumen) dan baca staging Maximo (dibaca ±10 detik).
+	// Tarik dari SAP & kirim ke Maximo tidak didukung karena sumbernya tidak memberi tahu bila ada data baru.
+	for i := range defs {
+		defs[i].Realtime = defs[i].Group == "push" || defs[i].Code == "INVENTORY_JOURNAL"
+	}
+	return defs
 }
 
 // ModuleScheduler menjalankan modul AUTO sesuai interval dan modul apa pun saat dipicu manual.
@@ -136,15 +149,27 @@ type ModuleScheduler struct {
 	mu      sync.Mutex
 	running map[string]bool
 	started time.Time
+
+	typeToModule map[string]string        // tipe dokumen (huruf besar) -> kode modul push
+	kicks        map[string]chan struct{} // modul push -> sinyal "ada dokumen baru" (buffer 1)
 }
 
 func NewModuleScheduler(repo *repository.PostgresRepository, syncSvc *SyncService, fin *FinanceService) *ModuleScheduler {
 	defs := ModuleDefs()
 	by := map[string]ModuleDef{}
+	types := map[string]string{}
+	kicks := map[string]chan struct{}{}
 	for _, d := range defs {
 		by[d.Code] = d
+		if d.Group == "push" && d.Realtime {
+			kicks[d.Code] = make(chan struct{}, 1)
+			for _, t := range d.DocTypes {
+				types[strings.ToUpper(t)] = d.Code
+			}
+		}
 	}
-	return &ModuleScheduler{Repo: repo, Sync: syncSvc, Fin: fin, defs: defs, byCode: by, running: map[string]bool{}, started: time.Now()}
+	return &ModuleScheduler{Repo: repo, Sync: syncSvc, Fin: fin, defs: defs, byCode: by, running: map[string]bool{},
+		started: time.Now(), typeToModule: types, kicks: kicks}
 }
 
 // Migrate membuat tabel & baris default modul.
@@ -254,10 +279,16 @@ func (s *ModuleScheduler) Update(ctx context.Context, code, mode string, interva
 	if _, ok := s.byCode[code]; !ok {
 		return repository.ModuleSchedule{}, repository.ErrNotFound
 	}
+	def := s.byCode[code]
 	mode = strings.ToUpper(strings.TrimSpace(mode))
 	var errs []string
-	if mode != ModeAuto && mode != ModeManual {
-		errs = append(errs, "mode wajib AUTO (otomatis) atau MANUAL")
+	switch {
+	case mode != ModeAuto && mode != ModeManual && mode != ModeRealtime:
+		errs = append(errs, "mode wajib AUTO (otomatis), MANUAL, atau REALTIME (real time)")
+	case mode == ModeRealtime && !def.Realtime:
+		errs = append(errs, fmt.Sprintf("modul %s tidak mendukung mode real time (sumber datanya tidak memberi tahu bila ada data baru); pakai Otomatis atau Manual", def.Name))
+	case mode == ModeRealtime && def.Code == "INVENTORY_JOURNAL" && (s.Fin == nil || s.Fin.InventoryReader == nil):
+		errs = append(errs, "mode real time butuh koneksi SQL Server Maximo (SQL_CONN_STRING), saat ini tidak tersedia")
 	}
 	if interval < 1 || interval > 10080 {
 		errs = append(errs, "interval wajib 1 - 10080 menit (maks. 7 hari)")
@@ -265,7 +296,11 @@ func (s *ModuleScheduler) Update(ctx context.Context, code, mode string, interva
 	if len(errs) > 0 {
 		return repository.ModuleSchedule{}, &ValidationError{Messages: errs}
 	}
-	return s.Repo.UpdateModuleSchedule(ctx, code, mode, interval, by)
+	m, err := s.Repo.UpdateModuleSchedule(ctx, code, mode, interval, by)
+	if err == nil && mode == ModeRealtime {
+		s.kick(code) // kirim antrean yang sudah ada sekarang juga
+	}
+	return m, err
 }
 
 // RunNow menjalankan satu modul sekarang (dipicu dari Panel), terlepas dari mode-nya.
@@ -283,17 +318,22 @@ func (s *ModuleScheduler) RunNow(ctx context.Context, code, by string) (string, 
 	if by != "" {
 		log.Printf("[SCHEDULER] Modul %s dijalankan manual oleh %s", code, by)
 	}
-	return s.execute(ctx, def, trigger)
+	return s.execute(ctx, def, trigger, false)
 }
 
 // execute menjalankan modul dan mencatat hasilnya. Pemanggil wajib sudah memegang lock modul.
-func (s *ModuleScheduler) execute(ctx context.Context, def ModuleDef, trigger string) (string, error) {
+// quietIfIdle: eksekusi yang tidak memproses apa pun ("0 ...") tidak dicatat sebagai "terakhir jalan"
+// (dipakai pengecekan cadangan mode REALTIME agar hasil kirim real time terakhir tetap terlihat).
+func (s *ModuleScheduler) execute(ctx context.Context, def ModuleDef, trigger string, quietIfIdle bool) (string, error) {
 	start := time.Now()
 	msg, err := s.run(ctx, def)
 	status := "OK"
 	if err != nil {
 		status = "ERROR"
 		msg = err.Error()
+	}
+	if quietIfIdle && err == nil && strings.HasPrefix(msg, "0 ") {
+		return msg, nil
 	}
 	if recErr := s.Repo.RecordModuleRun(context.Background(), def.Code, start, trigger, status, msg); recErr != nil {
 		log.Printf("[WARN] [SCHEDULER] Simpan status modul %s gagal: %v", def.Code, recErr)
@@ -375,16 +415,112 @@ func (s *ModuleScheduler) run(ctx context.Context, def ModuleDef) (string, error
 // Dokumen yang tipenya tidak dimiliki modul mana pun tetap dikirim otomatis tiap menit seperti sebelumnya.
 func (s *ModuleScheduler) Start(ctx context.Context, wg *sync.WaitGroup) {
 	defer wg.Done()
-	log.Printf("[WORKER] Scheduler per modul aktif (%d modul, cek tiap 1 menit). Atur mode di Panel > Scheduler.", len(s.defs))
+	log.Printf("[WORKER] Scheduler per modul aktif (%d modul, cek tiap 1 menit, real time via notifikasi antrean). Atur mode di Panel > Scheduler.", len(s.defs))
+	for _, d := range s.defs {
+		if ch, ok := s.kicks[d.Code]; ok {
+			go s.realtimeWorker(ctx, d, ch)
+		}
+	}
+	go s.Repo.ListenDocumentQueue(ctx, s.Notify)
 	ticker := time.NewTicker(time.Minute)
 	defer ticker.Stop()
+	poll := time.NewTicker(realtimePollEvery)
+	defer poll.Stop()
 	for {
 		select {
 		case <-ctx.Done():
 			return
 		case <-ticker.C:
 			s.tick(ctx)
+		case <-poll.C:
+			s.realtimePoll(ctx)
 		}
+	}
+}
+
+// Notify dipanggil saat dokumen bertipe docType masuk antrean; membangunkan modul push pemiliknya.
+func (s *ModuleScheduler) Notify(docType string) {
+	if code, ok := s.typeToModule[strings.ToUpper(strings.TrimSpace(docType))]; ok {
+		s.kick(code)
+	}
+}
+
+func (s *ModuleScheduler) kick(code string) {
+	if ch, ok := s.kicks[code]; ok {
+		select {
+		case ch <- struct{}{}:
+		default: // sudah ada sinyal menunggu; dokumen ini ikut terkirim di eksekusi itu
+		}
+	}
+}
+
+func (s *ModuleScheduler) modeOf(ctx context.Context, code string) string {
+	settings, err := s.Repo.ListModuleSchedules(ctx)
+	if err != nil {
+		return ""
+	}
+	return settings[code].Mode
+}
+
+// realtimeWorker mengirim antrean modul push begitu ada sinyal dokumen baru, bila modul ber-mode REALTIME.
+// Sinyal yang datang saat modul sedang berjalan tersimpan (buffer 1) sehingga dokumen susulan ikut terkirim.
+func (s *ModuleScheduler) realtimeWorker(ctx context.Context, def ModuleDef, kick <-chan struct{}) {
+	wait := func(d time.Duration) bool {
+		select {
+		case <-ctx.Done():
+			return false
+		case <-time.After(d):
+			return true
+		}
+	}
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-kick:
+		}
+		if !wait(realtimeDebounce) {
+			return
+		}
+		if s.modeOf(ctx, def.Code) != ModeRealtime {
+			continue
+		}
+		for !s.tryLock(def.Code) { // sedang dijalankan (manual / cadangan): tunggu selesai
+			if !wait(realtimeDebounce) {
+				return
+			}
+		}
+		_, _ = s.execute(ctx, def, ModeRealtime, false)
+		s.unlock(def.Code)
+	}
+}
+
+// realtimePoll membaca modul REALTIME yang sumbernya harus dibaca berkala (staging Maximo) tiap ±10 detik.
+func (s *ModuleScheduler) realtimePoll(ctx context.Context) {
+	if s.Repo == nil || s.Repo.Pool == nil {
+		return
+	}
+	var due []ModuleDef
+	for _, d := range s.defs {
+		if d.Realtime && d.Group != "push" {
+			due = append(due, d)
+		}
+	}
+	if len(due) == 0 {
+		return
+	}
+	settings, err := s.Repo.ListModuleSchedules(ctx)
+	if err != nil {
+		return
+	}
+	for _, d := range due {
+		if settings[d.Code].Mode != ModeRealtime || !s.tryLock(d.Code) {
+			continue
+		}
+		go func(def ModuleDef) {
+			defer s.unlock(def.Code)
+			_, _ = s.execute(ctx, def, ModeRealtime, false)
+		}(d)
 	}
 }
 
@@ -400,19 +536,28 @@ func (s *ModuleScheduler) tick(ctx context.Context) {
 	now := time.Now()
 	for _, d := range s.defs {
 		m, ok := settings[d.Code]
-		if !ok || m.Mode != ModeAuto {
+		if !ok {
 			continue
 		}
-		if next := s.nextRun(m); next == nil || now.Before(next.Add(-5*time.Second)) {
+		quiet := false
+		switch {
+		case m.Mode == ModeAuto:
+			if next := s.nextRun(m); next == nil || now.Before(next.Add(-5*time.Second)) {
+				continue
+			}
+		case m.Mode == ModeRealtime && d.Group == "push":
+			// Cadangan tiap menit: kirim ulang yang gagal koneksi (error_conn) / skipped dan yang terlewat notifikasi.
+			quiet = true
+		default:
 			continue
 		}
 		if !s.tryLock(d.Code) {
 			continue
 		}
-		go func(def ModuleDef) {
+		go func(def ModuleDef, quiet bool) {
 			defer s.unlock(def.Code)
-			_, _ = s.execute(ctx, def, "AUTO")
-		}(d)
+			_, _ = s.execute(ctx, def, ModeAuto, quiet)
+		}(d, quiet)
 	}
 	// Tipe dokumen di luar modul (mis. tipe baru) tetap dikirim otomatis.
 	if s.Sync != nil && s.tryLock("_OTHER_PUSH") {

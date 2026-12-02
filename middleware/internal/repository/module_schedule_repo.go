@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -18,7 +19,7 @@ import (
 const moduleScheduleDDL = `
 CREATE TABLE IF NOT EXISTS integration_module_schedules (
     code              VARCHAR(40) PRIMARY KEY,
-    mode              VARCHAR(10) NOT NULL DEFAULT 'AUTO' CHECK (mode IN ('AUTO','MANUAL')),
+    mode              VARCHAR(10) NOT NULL DEFAULT 'AUTO' CHECK (mode IN ('AUTO','MANUAL','REALTIME')),
     interval_minutes  INT NOT NULL DEFAULT 60 CHECK (interval_minutes BETWEEN 1 AND 10080),
     last_run_at       TIMESTAMP WITH TIME ZONE,
     last_status       VARCHAR(10),
@@ -30,15 +31,79 @@ CREATE TABLE IF NOT EXISTS integration_module_schedules (
 );
 `
 
+// DocumentQueuedChannel adalah channel LISTEN/NOTIFY Postgres yang berbunyi setiap ada dokumen baru masuk
+// antrean kirim (status menjadi 'pending'), apa pun jalurnya: tarik staging Maximo, upload KMK/reimbursement,
+// approve aset, atau tombol Retry di Panel. Payload = doc_type (huruf besar). Dipakai mode REALTIME.
+const DocumentQueuedChannel = "documents_queued"
+
+// moduleScheduleRealtimeDDL: izinkan mode REALTIME dan pasang trigger notifikasi antrean dokumen.
+const moduleScheduleRealtimeDDL = `
+ALTER TABLE integration_module_schedules DROP CONSTRAINT IF EXISTS integration_module_schedules_mode_check;
+ALTER TABLE integration_module_schedules ADD CONSTRAINT integration_module_schedules_mode_check
+    CHECK (mode IN ('AUTO','MANUAL','REALTIME'));
+
+CREATE OR REPLACE FUNCTION notify_document_queued() RETURNS trigger AS $$
+BEGIN
+    IF NEW.status = 'pending' AND COALESCE(NEW.is_sent, FALSE) = FALSE
+       AND (TG_OP = 'INSERT' OR OLD.status IS DISTINCT FROM 'pending' OR COALESCE(OLD.is_sent, FALSE) = TRUE) THEN
+        PERFORM pg_notify('` + DocumentQueuedChannel + `', UPPER(NEW.doc_type));
+    END IF;
+    RETURN NULL;
+END $$ LANGUAGE plpgsql;
+
+CREATE OR REPLACE TRIGGER trg_documents_queued
+    AFTER INSERT OR UPDATE OF status, is_sent ON documents
+    FOR EACH ROW EXECUTE FUNCTION notify_document_queued();
+`
+
+// ListenDocumentQueue mendengarkan notifikasi dokumen masuk antrean dan memanggil onQueued(docType) untuk
+// setiap notifikasi. Memakai koneksi khusus (bukan dari pool) dan otomatis menyambung ulang bila putus.
+// Berjalan sampai ctx selesai.
+func (r *PostgresRepository) ListenDocumentQueue(ctx context.Context, onQueued func(docType string)) {
+	if r == nil || r.Pool == nil {
+		return
+	}
+	for ctx.Err() == nil {
+		err := r.listenDocumentQueueOnce(ctx, onQueued)
+		if ctx.Err() != nil {
+			return
+		}
+		log.Printf("[WARN] [SCHEDULER] Listener antrean dokumen terputus: %v (sambung ulang 5 detik lagi)", err)
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(5 * time.Second):
+		}
+	}
+}
+
+func (r *PostgresRepository) listenDocumentQueueOnce(ctx context.Context, onQueued func(string)) error {
+	conn, err := pgx.ConnectConfig(ctx, r.Pool.Config().ConnConfig.Copy())
+	if err != nil {
+		return err
+	}
+	defer conn.Close(context.Background())
+	if _, err := conn.Exec(ctx, "LISTEN "+DocumentQueuedChannel); err != nil {
+		return err
+	}
+	for {
+		n, err := conn.WaitForNotification(ctx)
+		if err != nil {
+			return err
+		}
+		onQueued(n.Payload)
+	}
+}
+
 // ModuleSchedule adalah pengaturan + status terakhir satu modul integrasi.
 type ModuleSchedule struct {
 	Code            string     `json:"code"`
-	Mode            string     `json:"mode"` // AUTO / MANUAL
+	Mode            string     `json:"mode"` // AUTO / MANUAL / REALTIME
 	IntervalMinutes int        `json:"interval_minutes"`
 	LastRunAt       *time.Time `json:"last_run_at,omitempty"`
 	LastStatus      string     `json:"last_status,omitempty"` // OK / ERROR
 	LastMessage     string     `json:"last_message,omitempty"`
-	LastTrigger     string     `json:"last_trigger,omitempty"` // AUTO / MANUAL
+	LastTrigger     string     `json:"last_trigger,omitempty"` // AUTO / MANUAL / REALTIME
 	LastDurationMs  int64      `json:"last_duration_ms,omitempty"`
 	UpdatedBy       string     `json:"updated_by,omitempty"`
 	UpdatedAt       time.Time  `json:"updated_at"`
@@ -52,6 +117,9 @@ func (r *PostgresRepository) EnsureModuleSchedules(ctx context.Context, defaults
 	}
 	if _, err := r.Pool.Exec(ctx, moduleScheduleDDL); err != nil {
 		return err
+	}
+	if _, err := r.Pool.Exec(ctx, moduleScheduleRealtimeDDL); err != nil {
+		return fmt.Errorf("pasang mode realtime: %w", err)
 	}
 	for _, d := range defaults {
 		if _, err := r.Pool.Exec(ctx, `

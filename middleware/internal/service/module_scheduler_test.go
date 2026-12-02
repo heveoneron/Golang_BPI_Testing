@@ -41,3 +41,41 @@ func TestModuleSchedulerUpdateValidation(t *testing.T) {
 		t.Fatal("modul tidak dikenal harus ditolak")
 	}
 }
+
+func TestModuleSchedulerRealtimeSupport(t *testing.T) {
+	s := NewModuleScheduler(nil, nil, nil)
+	for _, d := range ModuleDefs() {
+		want := d.Group == "push" || d.Code == "INVENTORY_JOURNAL"
+		if d.Realtime != want {
+			t.Fatalf("modul %s realtime=%v, harusnya %v", d.Code, d.Realtime, want)
+		}
+	}
+	var vErr *ValidationError
+	for _, code := range []string{"GL_PULL", "PAYMENT_PULL", "ASSET_PULL", "MAXIMO_EXPORT"} {
+		if _, err := s.Update(context.Background(), code, "realtime", 60, "x"); !errors.As(err, &vErr) {
+			t.Fatalf("%s mode REALTIME harus ditolak, got %v", code, err)
+		}
+	}
+	// Tanpa SQL Server Maximo, baca staging tidak boleh real time.
+	if _, err := s.Update(context.Background(), "INVENTORY_JOURNAL", "REALTIME", 15, "x"); !errors.As(err, &vErr) {
+		t.Fatalf("INVENTORY_JOURNAL REALTIME tanpa SQL Server harus ditolak, got %v", err)
+	}
+}
+
+func TestModuleSchedulerNotifyKicksOwnerModule(t *testing.T) {
+	s := NewModuleScheduler(nil, nil, nil)
+	s.Notify("exchange_rate")
+	s.Notify("EXCHANGE_RATE") // sinyal kedua digabung (buffer 1), tidak boleh blok
+	s.Notify("TIPE_BARU")     // tipe di luar modul diabaikan
+	if len(s.kicks["PUSH_KMK"]) != 1 {
+		t.Fatalf("PUSH_KMK harus dapat 1 sinyal, got %d", len(s.kicks["PUSH_KMK"]))
+	}
+	for code, ch := range s.kicks {
+		if code != "PUSH_KMK" && len(ch) != 0 {
+			t.Fatalf("modul %s tidak boleh dapat sinyal", code)
+		}
+	}
+	if _, ok := s.kicks["GL_PULL"]; ok {
+		t.Fatal("modul tarik tidak punya worker real time")
+	}
+}
