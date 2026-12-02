@@ -78,19 +78,19 @@ func (s *backupScheduleService) getBearerToken(apiBaseURL string) (string, error
 func (s *backupScheduleService) ExecuteBackupNow(id int) error {
 	config, err := s.repo.GetByID(id)
 	if err != nil {
-		return errors.New("konfigurasi backup tidak ditemukan")
+		return errors.New("backup configuration not found")
 	}
 
 	apiBaseURL := os.Getenv("BACKUP_API_URL")
 	if apiBaseURL == "" {
-		return errors.New("variabel BACKUP_API_URL belum dikonfigurasi di .env")
+		return errors.New("BACKUP_API_URL is not set in .env")
 	}
 
 	// 1. Ambil Bearer Token terlebih dahulu
 	token, err := s.getBearerToken(apiBaseURL)
 	if err != nil {
 		fmt.Printf("--> [BACKUP ENGINE] Gagal Autentikasi: %v\n", err)
-		return errors.New("gagal mendapatkan otorisasi dari backend API")
+		return errors.New("could not authorize with the backup API")
 	}
 
 	// 2. Persiapan Klien HTTP untuk Backup
@@ -132,7 +132,7 @@ func (s *backupScheduleService) ExecuteBackupNow(id int) error {
 	s.repo.Update(config)
 
 	if status == "FAILED" {
-		return errors.New("proses eksekusi via API gagal, periksa log backend untuk detail")
+		return errors.New("backup run failed; check the backend log")
 	}
 
 	return nil

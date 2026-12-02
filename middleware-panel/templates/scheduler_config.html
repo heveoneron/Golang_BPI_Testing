@@ -9,7 +9,7 @@
     <link href="/static/css/bootstrap.min.css" rel="stylesheet">
     <link href="/static/css/bootstrap-icons.css" rel="stylesheet">
     <link href="/static/css/sidebar.css?v=8" rel="stylesheet">    
-    <link href="/static/css/app.css?v=4" rel="stylesheet">
+    <link href="/static/css/app.css?v=5" rel="stylesheet">
     <link href="/static/css/pages/scheduler_config.css?v=3" rel="stylesheet">
 </head>
 <body class="d-flex">
@@ -66,8 +66,8 @@
             <div class="main-card" id="moduleSchedCard">
                 <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
                     <div>
-                        <h5 class="fw-bold mb-1"><i class="bi bi-diagram-3 text-primary me-2"></i>Jadwal per Modul Integrasi</h5>
-                        <div class="text-muted small">Alur data: <b>ambil dari Maximo</b> → <b>kirim ke SAP</b>; data SAP ditarik terpisah. Atur tiap modul: <b>Otomatis</b> dijalankan sesuai interval, <b>Real time</b> langsung berjalan begitu ada data baru, <b>Manual</b> hanya berjalan saat tombol <i class="bi bi-play-fill"></i> Jalankan ditekan. Dokumen modul manual tetap menunggu di antrean sampai dijalankan.</div>
+                        <h5 class="fw-bold mb-1"><i class="bi bi-diagram-3 text-primary me-2"></i>Integration module schedule</h5>
+                        <div class="text-muted small">Data flows <b>from Maximo</b> → <b>to SAP</b>; SAP data is pulled separately. <b>Auto</b> runs on the interval, <b>Real time</b> runs as soon as new data arrives, <b>Manual</b> runs only when you press <i class="bi bi-play-fill"></i> Run. Documents of a manual module wait in the queue until it runs.</div>
                     </div>
                     <button type="button" class="btn btn-outline-secondary btn-sm" id="btnModRefresh"><i class="bi bi-arrow-clockwise me-1"></i>Refresh</button>
                 </div>
@@ -75,19 +75,19 @@
                     <table class="table table-hover align-middle mb-0 t-base">
                         <thead class="table-light">
                             <tr>
-                                <th>Modul</th>
-                                <th>Arah</th>
+                                <th>Module</th>
+                                <th>Direction</th>
                                 <th class="minw-150">Mode</th>
-                                <th class="minw-120">Interval (menit)</th>
-                                <th class="minw-220">Terakhir jalan</th>
-                                <th>Berikutnya</th>
-                                <th class="text-end minw-170">Aksi</th>
+                                <th class="minw-120">Interval (min)</th>
+                                <th class="minw-220">Last run</th>
+                                <th>Next run</th>
+                                <th class="text-end minw-170">Actions</th>
                             </tr>
                         </thead>
-                        <tbody id="modSchedBody"><tr><td colspan="7" class="text-center text-muted py-4">Memuat...</td></tr></tbody>
+                        <tbody id="modSchedBody"><tr><td colspan="7" class="text-center text-muted py-4">Loading…</td></tr></tbody>
                     </table>
                 </div>
-                <div class="small text-muted mt-2"><i class="bi bi-info-circle me-1"></i>Tipe dokumen baru yang belum masuk modul mana pun tetap dikirim otomatis tiap menit. Mode <b>Real time</b>: modul kirim langsung mengirim dokumen begitu masuk antrean (dicek ulang tiap menit untuk yang gagal koneksi); modul ambil dari Maximo membaca SQL Server tiap ±10 detik. Tarik dari SAP & kirim ke Maximo tidak punya mode real time karena sumbernya tidak memberi tahu bila ada data baru.</div>
+                <div class="small text-muted mt-2"><i class="bi bi-info-circle me-1"></i>Document types not assigned to any module are still sent automatically every minute. <b>Real time</b>: send modules push documents as soon as they are queued (connection failures retry every minute); Maximo read modules check SQL Server about every 10 seconds. SAP pulls and Maximo export have no real-time mode because their source does not signal new data.</div>
             </div>
         </div>
     </div>
@@ -129,10 +129,10 @@
         (function () {
             const body = document.getElementById('modSchedBody');
             const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-            const fmt = v => v ? new Date(v).toLocaleString('id-ID', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) : '-';
-            const groupName = { source: 'Ambil dari Maximo', push: 'Kirim ke SAP', pull: 'Tarik dari SAP', export: 'Kirim ke Maximo' };
-            const triggerName = { AUTO: 'otomatis', MANUAL: 'manual', REALTIME: 'real time' };
-            const realtimeBadge = m => `<span class="badge bg-success-subtle text-success-emphasis"><i class="bi bi-lightning-charge-fill me-1"></i>${m.group === 'push' ? 'Saat ada data' : 'Tiap ±10 detik'}</span>`;
+            const fmt = v => v ? new Date(v).toLocaleString('en-GB', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) : '-';
+            const groupName = { source: 'Read from Maximo', push: 'Send to SAP', pull: 'Pull from SAP', export: 'Send to Maximo' };
+            const triggerName = { AUTO: 'auto', MANUAL: 'manual', REALTIME: 'real time' };
+            const realtimeBadge = m => `<span class="badge bg-success-subtle text-success-emphasis"><i class="bi bi-lightning-charge-fill me-1"></i>${m.group === 'push' ? 'On new data' : 'Every ~10 s'}</span>`;
             let modules = [];
 
             async function call(method, path, payload) {
@@ -148,28 +148,28 @@
 
             function row(m) {
                 const last = m.last_run_at
-                    ? `<div>${fmt(m.last_run_at)} <span class="badge ${m.last_status === 'OK' ? 'bg-success-subtle text-success-emphasis' : 'bg-danger-subtle text-danger-emphasis'}">${esc(m.last_status)}</span> <span class="text-muted">(${triggerName[m.last_trigger] || 'otomatis'})</span></div>`
+                    ? `<div>${fmt(m.last_run_at)} <span class="badge ${m.last_status === 'OK' ? 'bg-success-subtle text-success-emphasis' : 'bg-danger-subtle text-danger-emphasis'}">${esc(m.last_status)}</span> <span class="text-muted">(${triggerName[m.last_trigger] || 'auto'})</span></div>`
                       + (m.last_message ? `<div class="small ${m.last_status === 'OK' ? 'text-muted' : 'text-danger'}" ${m.last_status === 'OK' ? '' : 'data-ux-error'}>${esc(m.last_message)}</div>` : '')
-                    : '<span class="text-muted">Belum pernah</span>';
-                const next = m.running ? '<span class="badge bg-primary-subtle text-primary-emphasis"><span class="spinner-border spinner-border-sm me-1" style="width:.7rem;height:.7rem"></span>Berjalan</span>'
+                    : '<span class="text-muted">Never</span>';
+                const next = m.running ? '<span class="badge bg-primary-subtle text-primary-emphasis"><span class="spinner-border spinner-border-sm me-1" style="width:.7rem;height:.7rem"></span>Running</span>'
                     : m.mode === 'REALTIME' ? realtimeBadge(m)
-                    : (m.mode === 'AUTO' && m.next_run_at ? fmt(m.next_run_at) : '<span class="text-muted">Saat dijalankan</span>');
-                const pending = m.group === 'push' ? `<div class="small mt-1"><span class="badge ${m.pending ? 'bg-warning-subtle text-warning-emphasis' : 'bg-light text-secondary border'}">${m.pending || 0} dokumen antre</span></div>` : '';
+                    : (m.mode === 'AUTO' && m.next_run_at ? fmt(m.next_run_at) : '<span class="text-muted">When run</span>');
+                const pending = m.group === 'push' ? `<div class="small mt-1"><span class="badge ${m.pending ? 'bg-warning-subtle text-warning-emphasis' : 'bg-light text-secondary border'}">${m.pending || 0} queued</span></div>` : '';
                 return `<tr data-code="${esc(m.code)}">
                     <td><div class="fw-semibold">${esc(m.name)} ${m.ricef ? `<span class="badge bg-light text-secondary border">${esc(m.ricef)}</span>` : ''}</div>
                         <div class="small text-muted">${esc(m.description)}</div>${pending}</td>
                     <td class="text-nowrap small">${esc(m.direction)}</td>
                     <td><select class="form-select form-select-sm" data-f="mode">
-                        <option value="AUTO" ${m.mode === 'AUTO' ? 'selected' : ''}>Otomatis</option>
+                        <option value="AUTO" ${m.mode === 'AUTO' ? 'selected' : ''}>Auto</option>
                         ${m.realtime ? `<option value="REALTIME" ${m.mode === 'REALTIME' ? 'selected' : ''}>Real time</option>` : ''}
                         <option value="MANUAL" ${m.mode === 'MANUAL' ? 'selected' : ''}>Manual</option></select></td>
-                    <td><input type="number" class="form-control form-control-sm" data-f="interval" min="1" max="10080" value="${esc(m.interval_minutes)}" ${m.mode === 'REALTIME' ? 'disabled title="Tidak dipakai di mode Real time"' : ''}>
-                        ${m.batch ? `<div class="input-group input-group-sm mt-1" title="Jumlah record per tarikan"><input type="number" class="form-control" data-f="batch" min="1" max="1000" value="${esc(m.batch_limit || 1)}"><span class="input-group-text">record</span></div>` : ''}</td>
+                    <td><input type="number" class="form-control form-control-sm" data-f="interval" min="1" max="10080" value="${esc(m.interval_minutes)}" ${m.mode === 'REALTIME' ? 'disabled title="Not used in real-time mode"' : ''}>
+                        ${m.batch ? `<div class="input-group input-group-sm mt-1" title="Records per run"><input type="number" class="form-control" data-f="batch" min="1" max="1000" value="${esc(m.batch_limit || 1)}"><span class="input-group-text">records</span></div>` : ''}</td>
                     <td>${last}</td>
                     <td class="small text-nowrap">${next}</td>
                     <td class="text-end text-nowrap">
-                        <button type="button" class="btn btn-primary btn-sm" data-act="save"><i class="bi bi-save me-1"></i>Simpan</button>
-                        <button type="button" class="btn btn-outline-success btn-sm" data-act="run" ${m.running ? 'disabled' : ''}><i class="bi bi-play-fill me-1"></i>Jalankan</button>
+                        <button type="button" class="btn btn-primary btn-sm" data-act="save"><i class="bi bi-save me-1"></i>Save</button>
+                        <button type="button" class="btn btn-outline-success btn-sm" data-act="run" ${m.running ? 'disabled' : ''}><i class="bi bi-play-fill me-1"></i>Run</button>
                     </td></tr>`;
             }
 
@@ -182,9 +182,9 @@
                         if (m.group !== g) { g = m.group; html += `<tr class="table-light"><td colspan="7" class="fw-bold small text-secondary">${esc(groupName[g] || g)}</td></tr>`; }
                         html += row(m);
                     });
-                    body.innerHTML = html || '<tr><td colspan="7" class="text-center text-muted py-4">Belum ada modul</td></tr>';
+                    body.innerHTML = html || '<tr><td colspan="7" class="text-center text-muted py-4">No modules</td></tr>';
                 } catch (e) {
-                    body.innerHTML = `<tr><td colspan="7" class="text-danger py-3">Gagal memuat modul: ${esc(e.message)}</td></tr>`;
+                    body.innerHTML = `<tr><td colspan="7" class="text-danger py-3">Could not load modules: ${esc(e.message)}</td></tr>`;
                 }
             }
 
@@ -202,10 +202,10 @@
                     catch (e) { showToast(esc(e.message), 'danger'); }
                     finally { btn.disabled = false; }
                 } else {
-                    const target = m.group === 'push' ? 'mengirim dokumen antrean ke SAP' : (m.group === 'export' ? 'menulis data ke Maximo' : 'menarik/membaca data');
-                    if (!confirm(`Jalankan modul "${m.name}" sekarang? Ini akan ${target}.`)) return;
+                    const target = m.group === 'push' ? 'send queued documents to SAP' : (m.group === 'export' ? 'write data to Maximo' : 'pull or read data');
+                    if (!confirm(`Run "${m.name}" now? This will ${target}.`)) return;
                     btn.disabled = true;
-                    btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Berjalan';
+                    btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Running';
                     try { const r = await call('POST', '/' + encodeURIComponent(code) + '/run', {}); showToast(esc(m.name + ': ' + r.message), 'success'); }
                     catch (e) { showToast(esc(m.name + ': ' + e.message), 'danger'); }
                     finally { load(); }
@@ -222,7 +222,7 @@
                 if (!sel) return;
                 const iv = sel.closest('tr').querySelector('[data-f="interval"]');
                 iv.disabled = sel.value === 'REALTIME';
-                iv.title = iv.disabled ? 'Tidak dipakai di mode Real time' : '';
+                iv.title = iv.disabled ? 'Not used in real-time mode' : '';
             });
             document.getElementById('btnModRefresh').addEventListener('click', load);
             load();

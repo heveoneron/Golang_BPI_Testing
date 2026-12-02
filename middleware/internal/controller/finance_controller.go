@@ -2017,7 +2017,7 @@ type moduleScheduleRequest struct {
 
 func (c *FinanceController) schedulerReady(ctx *gin.Context) bool {
 	if c.Scheduler == nil || c.Svc == nil || c.Svc.PGRepo == nil || c.Svc.PGRepo.Pool == nil {
-		ctx.JSON(http.StatusServiceUnavailable, ErrorResponse{Error: "scheduler per modul belum siap (PostgreSQL tidak terhubung)"})
+		ctx.JSON(http.StatusServiceUnavailable, ErrorResponse{Error: "module scheduler is not ready (PostgreSQL not connected)"})
 		return false
 	}
 	return true
@@ -2064,7 +2064,7 @@ func (c *FinanceController) UpdateModuleSchedule(ctx *gin.Context) {
 		respondFinanceError(ctx, err)
 		return
 	}
-	ctx.JSON(http.StatusOK, gin.H{"status": "success", "message": "Pengaturan modul " + c.Scheduler.ModuleName(m.Code) + " disimpan", "data": m})
+	ctx.JSON(http.StatusOK, gin.H{"status": "success", "message": c.Scheduler.ModuleName(m.Code) + " saved", "data": m})
 }
 
 // RunModuleNow godoc

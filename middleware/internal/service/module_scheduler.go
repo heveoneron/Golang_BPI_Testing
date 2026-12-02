@@ -84,56 +84,56 @@ func ModuleDefs() []ModuleDef {
 	finPullEvery := envInt("FIN_PULL_INTERVAL_MINUTES", 60)
 	defs := []ModuleDef{
 		// Maximo -> Middleware (ambil data sumber)
-		{Code: "MAXIMO_PULL", Name: "Tarik antrean Maximo", Direction: "Maximo → Middleware", Group: "source",
-			Description: "Tarik antrean mxout_inter_trans (PO, item, vendor, receipt) dari SQL Server Maximo lalu masukkan ke antrean kirim",
+		{Code: "MAXIMO_PULL", Name: "Maximo queue", Direction: "Maximo → Middleware", Group: "source",
+			Description: "Read mxout_inter_trans (PO, item, vendor, receipt) from Maximo SQL Server and queue it for sending",
 			Batch:       true, DefaultMode: modeOf(envBool("AUTO_PULL_ENABLED", true)), DefaultInterval: envInt("PULL_INTERVAL_MINUTES", 3),
 			DefaultBatch: envInt("PULL_BATCH_LIMIT", 1)},
-		{Code: "INVENTORY_JOURNAL", Name: "Baca GI & Stock Adj Maximo", RICEF: "RICEF 2", Direction: "Maximo → Middleware", Group: "source",
-			Description: "Baca staging [axinvissue]/[axinvtrans] lalu antre jurnal (dikirim oleh modul Jurnal Inventory)",
+		{Code: "INVENTORY_JOURNAL", Name: "Maximo GI & stock adjustment", RICEF: "RICEF 2", Direction: "Maximo → Middleware", Group: "source",
+			Description: "Read [axinvissue]/[axinvtrans] staging and queue journals (sent by the Inventory journal module)",
 			DefaultMode: modeOf(envBool("FIN_INV_PULL_ENABLED", false)), DefaultInterval: envInt("FIN_INV_PULL_INTERVAL_MINUTES", 15)},
 
 		// Middleware -> SAP (kirim antrean dokumen)
 		{Code: "PUSH_PO", Name: "Purchase Order", Direction: "Maximo → SAP", Group: "push",
-			Description: "Kirim PO & perubahan PO ke SAP", DocTypes: []string{"PO", "AXMXPO", "PR", "PO_CHANGE", "PO_CHANGE_SEQUENTIAL"},
+			Description: "Send POs and PO changes to SAP", DocTypes: []string{"PO", "AXMXPO", "PR", "PO_CHANGE", "PO_CHANGE_SEQUENTIAL"},
 			DefaultMode: ModeAuto, DefaultInterval: 1},
 		{Code: "PUSH_GRN", Name: "Goods Receipt", Direction: "Maximo → SAP", Group: "push",
-			Description: "Kirim GRN / service receipt / pembatalan GR ke SAP",
+			Description: "Send GRNs, service receipts and GR cancellations to SAP",
 			DocTypes:    []string{"GRN", "AXRECEIPT", "MATRECTRANS", "RECEIPT", "AXSERVICERECEIPT", "SERVICERECEIPT"},
 			DefaultMode: ModeAuto, DefaultInterval: 1},
 		{Code: "PUSH_PRODUCT", Name: "Product / Item", Direction: "Maximo → SAP", Group: "push",
-			Description: "Kirim master material ke SAP", DocTypes: []string{"PRODUCT", "ITEM", "AXITEM"},
+			Description: "Send material master to SAP", DocTypes: []string{"PRODUCT", "ITEM", "AXITEM"},
 			DefaultMode: ModeAuto, DefaultInterval: 1},
 		{Code: "PUSH_BP", Name: "Business Partner", Direction: "Maximo → SAP", Group: "push",
-			Description: "Kirim vendor (BP) ke SAP", DocTypes: []string{"BP", "AXVENDOR", "VENDOR", "COMPANIES"},
+			Description: "Send vendors (BP) to SAP", DocTypes: []string{"BP", "AXVENDOR", "VENDOR", "COMPANIES"},
 			DefaultMode: ModeAuto, DefaultInterval: 1},
 		{Code: "PUSH_BUDGET", Name: "Budget", RICEF: "RICEF 1", Direction: "Maximo → SAP", Group: "push",
-			Description: "Kirim penambahan/transfer budget ke SAP", DocTypes: []string{"BUDGET", "AXMXBUDGET"},
+			Description: "Send budget supplements and transfers to SAP", DocTypes: []string{"BUDGET", "AXMXBUDGET"},
 			DefaultMode: ModeAuto, DefaultInterval: 1},
-		{Code: "PUSH_JOURNAL", Name: "Jurnal Inventory", RICEF: "RICEF 2", Direction: "Maximo → SAP", Group: "push",
-			Description: "Kirim jurnal goods issue & stock adjustment ke SAP", DocTypes: []string{"JOURNAL_GI", "JOURNAL_ADJ"},
+		{Code: "PUSH_JOURNAL", Name: "Inventory journal", RICEF: "RICEF 2", Direction: "Maximo → SAP", Group: "push",
+			Description: "Send goods issue and stock adjustment journals to SAP", DocTypes: []string{"JOURNAL_GI", "JOURNAL_ADJ"},
 			DefaultMode: ModeAuto, DefaultInterval: 1},
-		{Code: "PUSH_KMK", Name: "Kurs KMK", RICEF: "RICEF 6", Direction: "Middleware → SAP", Group: "push",
-			Description: "Kirim kurs KMK (bulk $batch) ke SAP", DocTypes: []string{"EXCHANGE_RATE"},
+		{Code: "PUSH_KMK", Name: "KMK rates", RICEF: "RICEF 6", Direction: "Middleware → SAP", Group: "push",
+			Description: "Send KMK rates ($batch) to SAP", DocTypes: []string{"EXCHANGE_RATE"},
 			DefaultMode: ModeAuto, DefaultInterval: 1},
 		{Code: "PUSH_REIMBURSEMENT", Name: "Reimbursement", RICEF: "RICEF 7", Direction: "Middleware → SAP", Group: "push",
-			Description: "Kirim supplier invoice reimbursement ke SAP", DocTypes: []string{"SUPPLIER_INVOICE"},
+			Description: "Send reimbursement supplier invoices to SAP", DocTypes: []string{"SUPPLIER_INVOICE"},
 			DefaultMode: ModeAuto, DefaultInterval: 1},
-		{Code: "PUSH_ASSET_ACQ", Name: "Perolehan Aset", RICEF: "RICEF 8", Direction: "Middleware → SAP", Group: "push",
-			Description: "Kirim perolehan aset (setelah approve) ke SAP", DocTypes: []string{"ASSET_ACQ"},
+		{Code: "PUSH_ASSET_ACQ", Name: "Asset acquisition", RICEF: "RICEF 8", Direction: "Middleware → SAP", Group: "push",
+			Description: "Send approved asset acquisitions to SAP", DocTypes: []string{"ASSET_ACQ"},
 			DefaultMode: ModeAuto, DefaultInterval: 1},
 
 		// SAP -> Middleware
-		{Code: "GL_PULL", Name: "Tarik G/L Line Item", RICEF: "RICEF 3/4", Direction: "SAP → Middleware", Group: "pull",
-			Description: "Tarik GLAccountLineItem untuk tipe dokumen aktif di Master Tipe Dokumen G/L",
+		{Code: "GL_PULL", Name: "G/L line items", RICEF: "RICEF 3/4", Direction: "SAP → Middleware", Group: "pull",
+			Description: "Pull GLAccountLineItem for active G/L document types",
 			DefaultMode: finPull, DefaultInterval: finPullEvery},
-		{Code: "PAYMENT_PULL", Name: "Tarik Payment Proposal", RICEF: "RICEF 5", Direction: "SAP → Middleware", Group: "pull",
-			Description: "Tarik payment proposal dari SAP", DefaultMode: finPull, DefaultInterval: finPullEvery},
-		{Code: "ASSET_PULL", Name: "Tarik Fixed Asset", RICEF: "RICEF 9", Direction: "SAP → Middleware", Group: "pull",
-			Description: "Tarik master aset tetap dari SAP", DefaultMode: finPull, DefaultInterval: finPullEvery},
+		{Code: "PAYMENT_PULL", Name: "Payment proposals", RICEF: "RICEF 5", Direction: "SAP → Middleware", Group: "pull",
+			Description: "Pull payment proposals from SAP", DefaultMode: finPull, DefaultInterval: finPullEvery},
+		{Code: "ASSET_PULL", Name: "Fixed assets", RICEF: "RICEF 9", Direction: "SAP → Middleware", Group: "pull",
+			Description: "Pull fixed asset master from SAP", DefaultMode: finPull, DefaultInterval: finPullEvery},
 
 		// Middleware -> Maximo
-		{Code: "MAXIMO_EXPORT", Name: "Kirim G/L ke Maximo", RICEF: "RICEF 3/4", Direction: "Middleware → Maximo", Group: "export",
-			Description: "Tulis G/L line item (tipe dokumen yang dicentang Ke Maximo) ke mxinvoice Maximo",
+		{Code: "MAXIMO_EXPORT", Name: "G/L to Maximo", RICEF: "RICEF 3/4", Direction: "Middleware → Maximo", Group: "export",
+			Description: "Write G/L line items (types marked Send to Maximo) to Maximo mxinvoice",
 			DefaultMode: modeOf(envBool("FIN_MAXIMO_EXPORT_ENABLED", false)), DefaultInterval: finPullEvery},
 	}
 	// Real time: semua modul kirim (dipicu notifikasi antrean dokumen) dan ambil data Maximo (dibaca ±10 detik).
@@ -299,21 +299,21 @@ func (s *ModuleScheduler) Update(ctx context.Context, code, mode string, interva
 	var errs []string
 	switch {
 	case mode != ModeAuto && mode != ModeManual && mode != ModeRealtime:
-		errs = append(errs, "mode wajib AUTO (otomatis), MANUAL, atau REALTIME (real time)")
+		errs = append(errs, "mode must be AUTO, MANUAL or REALTIME")
 	case mode == ModeRealtime && !def.Realtime:
-		errs = append(errs, fmt.Sprintf("modul %s tidak mendukung mode real time (sumber datanya tidak memberi tahu bila ada data baru); pakai Otomatis atau Manual", def.Name))
+		errs = append(errs, fmt.Sprintf("%s does not support real-time mode (its source does not signal new data); use Auto or Manual", def.Name))
 	case mode == ModeRealtime && def.Code == "INVENTORY_JOURNAL" && (s.Fin == nil || s.Fin.InventoryReader == nil):
-		errs = append(errs, "mode real time butuh koneksi SQL Server Maximo (SQL_CONN_STRING), saat ini tidak tersedia")
+		errs = append(errs, "real-time mode needs the Maximo SQL Server connection (SQL_CONN_STRING), which is not available")
 	case mode == ModeRealtime && def.Code == "MAXIMO_PULL" && !s.maximoReady():
-		errs = append(errs, "mode real time butuh koneksi SQL Server Maximo (SQL_CONN_STRING), saat ini tidak tersedia")
+		errs = append(errs, "real-time mode needs the Maximo SQL Server connection (SQL_CONN_STRING), which is not available")
 	}
 	if !def.Batch {
 		batch = 0
 	} else if batch < 0 || batch > 1000 {
-		errs = append(errs, "batas record per tarikan wajib 1 - 1000")
+		errs = append(errs, "records per run must be 1–1000")
 	}
 	if interval < 1 || interval > 10080 {
-		errs = append(errs, "interval wajib 1 - 10080 menit (maks. 7 hari)")
+		errs = append(errs, "interval must be 1–10080 minutes (max 7 days)")
 	}
 	if len(errs) > 0 {
 		return repository.ModuleSchedule{}, &ValidationError{Messages: errs}
@@ -333,7 +333,7 @@ func (s *ModuleScheduler) RunNow(ctx context.Context, code, by string) (string, 
 		return "", repository.ErrNotFound
 	}
 	if !s.tryLock(code) {
-		return "", &ValidationError{Messages: []string{fmt.Sprintf("modul %s sedang berjalan, tunggu sampai selesai", def.Name)}}
+		return "", &ValidationError{Messages: []string{fmt.Sprintf("%s is already running; wait until it finishes", def.Name)}}
 	}
 	defer s.unlock(code)
 	trigger := "MANUAL"
@@ -380,7 +380,7 @@ func syncMsg(r model.SyncResult) (string, error) {
 	if r.Error != "" {
 		return "", fmt.Errorf("%s", r.Error)
 	}
-	return fmt.Sprintf("%d record disimpan (%d diambil, %d halaman)", r.Upserted, r.Fetched, r.Pages), nil
+	return fmt.Sprintf("%d record(s) saved (%d fetched, %d page(s))", r.Upserted, r.Fetched, r.Pages), nil
 }
 
 func (s *ModuleScheduler) maximoReady() bool {
@@ -404,7 +404,7 @@ func (s *ModuleScheduler) batchLimit(ctx context.Context, def ModuleDef) int {
 func (s *ModuleScheduler) run(ctx context.Context, def ModuleDef) (string, error) {
 	if def.Group == "push" {
 		if s.Sync == nil {
-			return "", fmt.Errorf("service push belum siap")
+			return "", fmt.Errorf("push service is not ready")
 		}
 		total := 0
 		for round := 0; round < 10; round++ { // maks. 200 dokumen per eksekusi
@@ -414,17 +414,17 @@ func (s *ModuleScheduler) run(ctx context.Context, def ModuleDef) (string, error
 				break
 			}
 		}
-		return fmt.Sprintf("%d dokumen terkirim ke SAP", total), nil
+		return fmt.Sprintf("%d document(s) sent to SAP", total), nil
 	}
 	if def.Code == "MAXIMO_PULL" {
 		if !s.maximoReady() {
-			return "", fmt.Errorf("SQL Server Maximo tidak tersedia (SQL_CONN_STRING kosong / mock)")
+			return "", fmt.Errorf("Maximo SQL Server is not available (SQL_CONN_STRING empty or mock)")
 		}
 		pulled, queued := s.Sync.PullDataFromSQLServer(ctx, s.batchLimit(ctx, def))
-		return fmt.Sprintf("%d record ditarik dari Maximo, %d dokumen masuk antrean", pulled, queued), nil
+		return fmt.Sprintf("%d record(s) read from Maximo, %d document(s) queued", pulled, queued), nil
 	}
 	if s.Fin == nil {
-		return "", fmt.Errorf("service finance belum siap")
+		return "", fmt.Errorf("finance service is not ready")
 	}
 	switch def.Code {
 	case "GL_PULL":
@@ -438,24 +438,24 @@ func (s *ModuleScheduler) run(ctx context.Context, def ModuleDef) (string, error
 		if err != nil {
 			return "", err
 		}
-		msg := fmt.Sprintf("%d sukses, %d gagal ditulis ke Maximo", res.Exported, res.Failed)
+		msg := fmt.Sprintf("%d written to Maximo, %d failed", res.Exported, res.Failed)
 		if res.Failed > 0 && len(res.Errors) > 0 {
 			return "", fmt.Errorf("%s: %s", msg, strings.Join(res.Errors, "; "))
 		}
 		return msg, nil
 	case "INVENTORY_JOURNAL":
 		if s.Fin.InventoryReader == nil {
-			return "", fmt.Errorf("SQL Server Maximo tidak tersedia (SQL_CONN_STRING kosong / mock)")
+			return "", fmt.Errorf("Maximo SQL Server is not available (SQL_CONN_STRING empty or mock)")
 		}
 		lookback := envInt("FIN_INV_LOOKBACK_DAYS", 7)
 		res := s.Fin.SyncInventoryJournals(ctx, s.Fin.InventoryReader, time.Now().AddDate(0, 0, -lookback), 500)
-		msg := fmt.Sprintf("%d dibaca, %d diantre, %d dilewati, %d gagal", res.Fetched, res.Queued, res.Skipped, res.Failed)
+		msg := fmt.Sprintf("%d read, %d queued, %d skipped, %d failed", res.Fetched, res.Queued, res.Skipped, res.Failed)
 		if res.Failed > 0 && len(res.Errors) > 0 {
 			return "", fmt.Errorf("%s: %s", msg, strings.Join(res.Errors, "; "))
 		}
 		return msg, nil
 	}
-	return "", fmt.Errorf("modul %s belum punya eksekutor", def.Code)
+	return "", fmt.Errorf("module %s has no runner", def.Code)
 }
 
 // Start menjalankan loop scheduler (cek tiap menit) sampai ctx selesai.

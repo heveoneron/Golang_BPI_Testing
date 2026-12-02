@@ -10,7 +10,7 @@
     <link href="/static/css/bootstrap-icons.css" rel="stylesheet">
     <link href="/static/css/sidebar.css?v=8" rel="stylesheet">    
     
-    <link href="/static/css/app.css?v=4" rel="stylesheet">
+    <link href="/static/css/app.css?v=5" rel="stylesheet">
     <link href="/static/css/pages/gl_mapping.css?v=3" rel="stylesheet">
 </head>
 <body class="d-flex">
@@ -86,7 +86,7 @@
                                 {{ end }}
                             </td>
                             <td class="text-end">
-                                <button class="btn-ghost-primary" title="Edit Data" 
+                                <button class="btn-ghost-primary" title="Edit" 
                                     data-id="{{ .ID }}" data-ctg="{{ .CtgItem }}" 
                                     data-gl="{{ .GlAccount }}" data-desc="{{ .Description }}" 
                                     data-active="{{ .IsActive }}" onclick="editData(this)">
@@ -201,7 +201,7 @@
         }
 
         function editData(btn) {
-            document.getElementById('modalTitle').innerText = 'Edit Mapping Data';
+            document.getElementById('modalTitle').innerText = 'Edit mapping';
             document.getElementById('mappingId').value = btn.getAttribute('data-id');
             document.getElementById('ctgItem').value = btn.getAttribute('data-ctg');
             document.getElementById('glAccount').value = btn.getAttribute('data-gl');

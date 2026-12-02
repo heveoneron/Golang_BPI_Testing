@@ -39,7 +39,7 @@ func (c *DefaultValueController) ShowDefaultValues(ctx *gin.Context) {
 	loadErr := ""
 	if err != nil {
 		values = []models.DefaultValue{}
-		loadErr = "Tabel sap_default_values belum tersedia. Jalankan Engine sekali agar tabel dibuat dan di-seed."
+		loadErr = "Table sap_default_values does not exist yet. Start the engine once to create and seed it."
 	}
 	changed := 0
 	categories := []string{}
@@ -76,14 +76,14 @@ func (c *DefaultValueController) HandleSave(ctx *gin.Context) {
 		Value string `json:"value"`
 	}
 	if err := ctx.ShouldBindJSON(&req); err != nil || req.Key == "" {
-		ctx.JSON(http.StatusBadRequest, gin.H{"status": "error", "message": "key wajib diisi"})
+		ctx.JSON(http.StatusBadRequest, gin.H{"status": "error", "message": "key is required"})
 		return
 	}
 	if err := c.repo.UpdateValue(req.Key, req.Value, username); err != nil {
 		ctx.JSON(http.StatusBadRequest, gin.H{"status": "error", "message": err.Error()})
 		return
 	}
-	ctx.JSON(http.StatusOK, gin.H{"status": "success", "message": "Default value " + req.Key + " disimpan. Engine memakai nilai baru paling lambat 1 menit."})
+	ctx.JSON(http.StatusOK, gin.H{"status": "success", "message": "Default value " + req.Key + " saved. The engine uses it within 1 minute."})
 }
 
 func (c *DefaultValueController) HandleReset(ctx *gin.Context) {
@@ -97,5 +97,5 @@ func (c *DefaultValueController) HandleReset(ctx *gin.Context) {
 		ctx.JSON(http.StatusBadRequest, gin.H{"status": "error", "message": err.Error()})
 		return
 	}
-	ctx.JSON(http.StatusOK, gin.H{"status": "success", "message": "Default value " + key + " dikembalikan ke nilai awal."})
+	ctx.JSON(http.StatusOK, gin.H{"status": "success", "message": "Default value " + key + " reset to default."})
 }

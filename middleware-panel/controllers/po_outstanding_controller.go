@@ -26,7 +26,7 @@ func engineBaseURL() string {
 func engineProxy(ctx *gin.Context, enginePath string) {
 	username, ok := sessionUser(ctx)
 	if !ok {
-		ctx.JSON(http.StatusUnauthorized, gin.H{"status": "error", "message": "Unauthorized. Silakan login kembali."})
+		ctx.JSON(http.StatusUnauthorized, gin.H{"status": "error", "message": "Session expired. Please sign in again."})
 		return
 	}
 	target := engineBaseURL() + enginePath
@@ -44,7 +44,7 @@ func engineProxy(ctx *gin.Context, enginePath string) {
 	req.Header.Set("X-Panel-User", username)
 	resp, err := (&http.Client{Timeout: 10 * time.Minute}).Do(req)
 	if err != nil {
-		ctx.JSON(http.StatusBadGateway, gin.H{"status": "error", "message": fmt.Sprintf("Gagal menghubungi Middleware Engine: %v", err)})
+		ctx.JSON(http.StatusBadGateway, gin.H{"status": "error", "message": fmt.Sprintf("Could not reach the middleware engine: %v", err)})
 		return
 	}
 	defer resp.Body.Close()
@@ -84,7 +84,7 @@ func (c *POOutstandingController) Proxy(ctx *gin.Context) {
 	case "template", "upload", "sync":
 		engineProxy(ctx, "/po-outstanding/"+p)
 	default:
-		ctx.JSON(http.StatusNotFound, gin.H{"status": "error", "message": "endpoint tidak dikenal"})
+		ctx.JSON(http.StatusNotFound, gin.H{"status": "error", "message": "unknown endpoint"})
 	}
 }
 

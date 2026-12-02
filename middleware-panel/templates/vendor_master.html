@@ -9,7 +9,7 @@
     <link href="/static/css/bootstrap.min.css" rel="stylesheet">
     <link href="/static/css/bootstrap-icons.css" rel="stylesheet">
     <link href="/static/css/sidebar.css?v=8" rel="stylesheet">    
-    <link href="/static/css/app.css?v=4" rel="stylesheet">
+    <link href="/static/css/app.css?v=5" rel="stylesheet">
     <link href="/static/css/pages/vendor_master.css?v=3" rel="stylesheet">
 </head>
 <body class="d-flex">
@@ -32,14 +32,14 @@
         <div class="top-nav">
             <div class="top-nav-title">
                 <h3><i class="bi bi-person-lines-fill text-primary"></i> Vendor Master Data</h3>
-                <div class="text-muted small">Outbound Master Data Vendor (Maximo &amp; SAP S/4HANA): CIP/Non-CIP, Email, Bank Key, Bank Account, dan Account Holder</div>
+                <div class="text-muted small">Vendor master (Maximo &amp; SAP S/4HANA): CIP status, email, bank key, bank account and account holder</div>
             </div>
             <div class="d-flex gap-2">
                 <button type="button" class="btn btn-outline-primary fw-bold d-flex align-items-center gap-2 shadow-sm" id="btnSyncSAP" onclick="syncFromSAP()">
-                    <i class="bi bi-cloud-arrow-down" id="iconSync"></i> <span id="textSync">Sync Data dari SAP</span>
+                    <i class="bi bi-cloud-arrow-down" id="iconSync"></i> <span id="textSync">Sync from SAP</span>
                 </button>
                 <button type="button" class="btn btn-primary fw-bold d-flex align-items-center gap-2 shadow-sm" onclick="openAddModal()">
-                    <i class="bi bi-plus-circle"></i> Tambah Vendor
+                    <i class="bi bi-plus-circle"></i> Add vendor
                 </button>
             </div>
         </div>
@@ -50,7 +50,7 @@
                 <div class="stat-card">
                     <div class="text-muted small fw-bold">Total Vendor</div>
                     <div class="stat-val text-dark">{{ .Total }}</div>
-                    <div class="text-muted small mt-1"><i class="bi bi-check-circle-fill text-success me-1"></i>{{ .ActiveCount }} Aktif</div>
+                    <div class="text-muted small mt-1"><i class="bi bi-check-circle-fill text-success me-1"></i>{{ .ActiveCount }} active</div>
                 </div>
             </div>
             <div class="col-md-3">
@@ -64,14 +64,14 @@
                 <div class="stat-card">
                     <div class="text-muted small fw-bold">Vendor Non-CIP</div>
                     <div class="stat-val text-secondary">{{ .NonCIPCount }}</div>
-                    <div class="text-muted small mt-1">Operasional Standard</div>
+                    <div class="text-muted small mt-1">Standard operations</div>
                 </div>
             </div>
             <div class="col-md-3">
                 <div class="stat-card">
-                    <div class="text-muted small fw-bold">Rekening Bank Terdaftar</div>
+                    <div class="text-muted small fw-bold">Registered bank accounts</div>
                     <div class="stat-val text-primary">{{ .BankCount }}</div>
-                    <div class="text-muted small mt-1">Data rekening aktif</div>
+                    <div class="text-muted small mt-1">Active bank accounts</div>
                 </div>
             </div>
         </div>
@@ -81,11 +81,11 @@
             <div class="p-4 border-bottom bg-white d-flex justify-content-between align-items-center flex-wrap gap-2">
                 <div class="input-group maxw-380">
                     <span class="input-group-text bg-white border-end-0"><i class="bi bi-search text-muted"></i></span>
-                    <input type="text" id="searchVendor" class="form-control border-start-0 ps-0" placeholder="Cari Kode Vendor, Email, Bank, No Rekening, Account Holder...">
+                    <input type="text" id="searchVendor" class="form-control border-start-0 ps-0" placeholder="Search vendor code, email, bank, account no. or holder">
                 </div>
                 <div class="d-flex gap-2 align-items-center">
                     <select id="filterCIP" class="form-select form-select-sm wpx-140" onchange="applyFilters()">
-                        <option value="">Semua CIP</option>
+                        <option value="">All CIP</option>
                         <option value="CIP">CIP</option>
                         <option value="NON_CIP">Non CIP</option>
                     </select>
@@ -100,10 +100,10 @@
                             <th class="wpx-160">Vendor Code</th>
                             <th class="wpx-120">CIP / Non CIP</th>
                             <th>Email</th>
-                            <th class="minw-220">Rekening Bank</th>
-                            <th>Keterangan</th>
+                            <th class="minw-220">Bank accounts</th>
+                            <th>Notes</th>
                             <th class="text-center wpx-90">Status</th>
-                            <th class="text-end wpx-140">Aksi</th>
+                            <th class="text-end wpx-140">Actions</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -129,10 +129,10 @@
                                 {{ $bCount := len $v.BankAccounts }}
                                 {{ if gt $bCount 1 }}
                                     <span class="badge bg-primary-subtle text-primary border border-primary-subtle px-2 py-1">
-                                        <i class="bi bi-bank me-1"></i>{{ $bCount }} Rekening
+                                        <i class="bi bi-bank me-1"></i>{{ $bCount }} accounts
                                     </span>
                                     <button type="button" class="btn btn-sm btn-link text-primary text-decoration-none p-0 ms-1 fw-bold" onclick="showBankDetail('{{ $v.VendorCode }}')">
-                                        Lihat
+                                        View
                                     </button>
                                 {{ else if eq $bCount 1 }}
                                     {{ $b := index $v.BankAccounts 0 }}
@@ -153,20 +153,20 @@
                                 </div>
                             </td>
                             <td class="text-end">
-                                <button class="btn btn-sm btn-outline-primary py-1 px-2" onclick="showBankDetail('{{ $v.VendorCode }}')" title="Lihat Detail Rekening Bank">
+                                <button class="btn btn-sm btn-outline-primary py-1 px-2" onclick="showBankDetail('{{ $v.VendorCode }}')" title="View bank accounts">
                                     <i class="bi bi-eye"></i> Detail
                                 </button>
-                                <button class="btn btn-sm btn-outline-secondary py-1 px-2 ms-1" onclick="openEditModal('{{ $v.VendorCode }}')" title="Edit Vendor">
+                                <button class="btn btn-sm btn-outline-secondary py-1 px-2 ms-1" onclick="openEditModal('{{ $v.VendorCode }}')" title="Edit vendor">
                                     <i class="bi bi-pencil"></i>
                                 </button>
-                                <button class="btn btn-sm btn-outline-danger py-1 px-2 ms-1" onclick="deleteVendor('{{ $v.VendorCode }}')" title="Hapus">
+                                <button class="btn btn-sm btn-outline-danger py-1 px-2 ms-1" onclick="deleteVendor('{{ $v.VendorCode }}')" title="Delete">
                                     <i class="bi bi-trash"></i>
                                 </button>
                             </td>
                         </tr>
                         {{ else }}
                         <tr>
-                            <td colspan="8" class="text-center text-muted py-4">Belum ada data Vendor Master</td>
+                            <td colspan="8" class="text-center text-muted py-4">No vendors yet</td>
                         </tr>
                         {{ end }}
                     </tbody>
@@ -174,7 +174,7 @@
             </div>
 
             <div class="d-flex justify-content-between align-items-center p-3 border-top flex-wrap gap-2">
-                <div class="text-muted small" id="infoVendor">Menampilkan data</div>
+                <div class="text-muted small" id="infoVendor">Loading…</div>
                 <nav>
                     <ul class="pagination pagination-sm mb-0 gap-1" id="paginationVendor"></ul>
                 </nav>
@@ -182,7 +182,7 @@
         </div>
     </div>
 
-    <!-- Modal Detail Rekening Bank (11 Field OData to_BusinessPartnerBank) -->
+    <!-- Modal Detail Bank accounts (11 Field OData to_BusinessPartnerBank) -->
     <div class="modal fade" id="modalBankDetail" tabindex="-1" aria-hidden="true">
         <div class="modal-dialog modal-dialog-centered modal-xl">
             <div class="modal-content border-0 shadow-lg r-lg">
@@ -190,8 +190,8 @@
                     <div class="d-flex align-items-center gap-2">
                         <i class="bi bi-bank2 text-primary fs-5"></i>
                         <div>
-                            <h5 class="modal-title fw-bold fs-6 mb-0">Detail Rekening Bank Vendor</h5>
-                            <div class="text-muted small">Informasi rekening bank SAP OData (to_BusinessPartnerBank)</div>
+                            <h5 class="modal-title fw-bold fs-6 mb-0">Vendor bank accounts</h5>
+                            <div class="text-muted small">Bank accounts from SAP OData (to_BusinessPartnerBank)</div>
                         </div>
                     </div>
                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
@@ -204,7 +204,7 @@
                             <span class="vendor-code-badge mt-1" id="detailVendorCode"><i class="bi bi-building me-1"></i>-</span>
                         </div>
                         <div>
-                            <span class="text-muted small fw-bold d-block">Status CIP:</span>
+                            <span class="text-muted small fw-bold d-block">CIP status:</span>
                             <span id="detailVendorCIP" class="mt-1 d-inline-block">-</span>
                         </div>
                         <div>
@@ -212,12 +212,12 @@
                             <span id="detailVendorEmail" class="fw-semibold text-primary mt-1 d-inline-block">-</span>
                         </div>
                         <div class="ms-auto">
-                            <span class="text-muted small fw-bold d-block">Total Rekening:</span>
-                            <span id="detailVendorBankCount" class="badge bg-primary fs-6 mt-1">0 Rekening</span>
+                            <span class="text-muted small fw-bold d-block">Total accounts:</span>
+                            <span id="detailVendorBankCount" class="badge bg-primary fs-6 mt-1">0 accounts</span>
                         </div>
                     </div>
 
-                    <!-- 11 Kolom Table Rekening Bank -->
+                    <!-- 11 Kolom Table Bank accounts -->
                     <div class="table-responsive border rounded maxh-420 overflow-y-auto">
                         <table class="table table-hover table-striped align-middle mb-0 t-base">
                             <thead class="table-light text-muted small sticky-top">
@@ -243,10 +243,10 @@
                     </div>
                 </div>
                 <div class="modal-footer border-top px-4 py-3 bg-light d-flex justify-content-between">
-                    <span class="text-muted small"><i class="bi bi-info-circle me-1"></i>Data ditarik dari sinkronisasi OData SAP Business Partner</span>
+                    <span class="text-muted small"><i class="bi bi-info-circle me-1"></i>Synced from the SAP Business Partner OData service</span>
                     <div class="d-flex gap-2">
-                        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Tutup</button>
-                        <button type="button" class="btn btn-primary fw-bold" onclick="editCurrentVendor()"><i class="bi bi-pencil me-1"></i>Edit Data Vendor</button>
+                        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Close</button>
+                        <button type="button" class="btn btn-primary fw-bold" onclick="editCurrentVendor()"><i class="bi bi-pencil me-1"></i>Edit vendor</button>
                     </div>
                 </div>
             </div>
@@ -258,7 +258,7 @@
         <div class="modal-dialog modal-dialog-centered modal-xl">
             <div class="modal-content border-0 shadow-lg r-lg">
                 <div class="modal-header border-bottom px-4 py-3">
-                    <h5 class="modal-title fw-bold fs-6" id="modalTitle">Tambah Vendor Master</h5>
+                    <h5 class="modal-title fw-bold fs-6" id="modalTitle">Add vendor</h5>
                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                 </div>
                 <div class="modal-body px-4 py-3">
@@ -266,42 +266,42 @@
                         <div class="row g-3 mb-3">
                             <div class="col-md-4">
                                 <label class="form-label fw-bold small text-muted">Vendor Code (BusinessPartner) <span class="text-danger">*</span></label>
-                                <input type="text" id="vendorCode" class="form-control font-monospace" placeholder="Contoh: VND-0009" required>
+                                <input type="text" id="vendorCode" class="form-control font-monospace" placeholder="e.g. VND-0009" required>
                             </div>
                             <div class="col-md-4">
-                                <label class="form-label fw-bold small text-muted">Status CIP / Non CIP <span class="text-danger">*</span></label>
+                                <label class="form-label fw-bold small text-muted">CIP / non-CIP <span class="text-danger">*</span></label>
                                 <select id="cipFlag" class="form-select" required>
-                                    <option value="NON_CIP">Non CIP (Operasional Standard)</option>
+                                    <option value="NON_CIP">Non-CIP (standard operations)</option>
                                     <option value="CIP">CIP (Capital in Progress)</option>
                                 </select>
                             </div>
                             <div class="col-md-4">
                                 <label class="form-label fw-bold small text-muted">Email Vendor</label>
-                                <input type="email" id="email" class="form-control" placeholder="Contoh: vendor@company.com">
+                                <input type="email" id="email" class="form-control" placeholder="e.g. vendor@company.com">
                             </div>
                         </div>
 
                         <div class="row g-3 mb-3">
                             <div class="col-md-8">
-                                <label class="form-label fw-bold small text-muted">Keterangan / Deskripsi</label>
-                                <input type="text" id="description" class="form-control" placeholder="Catatan tambahan untuk vendor">
+                                <label class="form-label fw-bold small text-muted">Description</label>
+                                <input type="text" id="description" class="form-control" placeholder="Notes about this vendor">
                             </div>
                             <div class="col-md-4 d-flex align-items-end">
                                 <div class="form-check form-switch mb-2">
                                     <input class="form-check-input" type="checkbox" id="isActive" checked>
-                                    <label class="form-check-label small fw-bold" for="isActive">Status Aktif</label>
+                                    <label class="form-check-label small fw-bold" for="isActive">Active</label>
                                 </div>
                             </div>
                         </div>
 
-                        <!-- Card Rekening Bank Multiple (to_BusinessPartnerBank) -->
+                        <!-- Card Bank accounts Multiple (to_BusinessPartnerBank) -->
                         <div class="card border border-primary-subtle shadow-none mb-2">
                             <div class="card-header bg-light d-flex justify-content-between align-items-center py-2 px-3">
                                 <span class="fw-bold small text-primary">
-                                    <i class="bi bi-bank me-1"></i>Daftar Rekening Bank Vendor (to_BusinessPartnerBank - 11 Kolom OData)
+                                    <i class="bi bi-bank me-1"></i>Vendor bank accounts (to_BusinessPartnerBank)
                                 </span>
                                 <button type="button" class="btn btn-sm btn-outline-primary fw-bold" onclick="addBankRow()">
-                                    <i class="bi bi-plus-circle me-1"></i>Tambah Rekening Bank
+                                    <i class="bi bi-plus-circle me-1"></i>Add bank account
                                 </button>
                             </div>
                             <div class="card-body p-0">
@@ -320,7 +320,7 @@
                                                 <th class="minw-110">Reference</th>
                                                 <th class="minw-120">Account Holder</th>
                                                 <th class="minw-120">Account Name</th>
-                                                <th class="text-center wpx-50">Aksi</th>
+                                                <th class="text-center wpx-50">Actions</th>
                                             </tr>
                                         </thead>
                                         <tbody id="bankAccountsBody">
@@ -333,8 +333,8 @@
                     </form>
                 </div>
                 <div class="modal-footer border-top px-4 py-3">
-                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Batal</button>
-                    <button type="button" class="btn btn-primary fw-bold px-4" onclick="saveVendor()">Simpan Vendor</button>
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="button" class="btn btn-primary fw-bold px-4" onclick="saveVendor()">Save vendor</button>
                 </div>
             </div>
         </div>
@@ -398,9 +398,9 @@
 
             const infoEl = document.getElementById('infoVendor');
             if (total === 0) {
-                infoEl.innerText = 'Tidak ada entri yang cocok';
+                infoEl.innerText = 'No matching entries';
             } else {
-                infoEl.innerHTML = `Menampilkan <b class="text-dark">${startIdx + 1}–${endIdx}</b> dari <b class="text-dark">${total}</b> entri (20 per halaman)`;
+                infoEl.innerHTML = `<b class="text-dark">${startIdx + 1}–${endIdx}</b> of <b class="text-dark">${total}</b>`;
             }
 
             renderPagination(totalPages);
@@ -448,7 +448,7 @@
         function showBankDetail(code) {
             currentDetailVendorCode = code;
             const tbody = document.getElementById('detailBankTableBody');
-            tbody.innerHTML = '<tr><td colspan="12" class="text-center py-4 text-muted"><span class="spinner-border spinner-border-sm me-2"></span>Memuat rincian rekening...</td></tr>';
+            tbody.innerHTML = '<tr><td colspan="12" class="text-center py-4 text-muted"><span class="spinner-border spinner-border-sm me-2"></span>Loading bank accounts…</td></tr>';
 
             document.getElementById('detailVendorCode').innerHTML = `<i class="bi bi-building me-1"></i>${code}`;
             document.getElementById('detailVendorCIP').innerHTML = '-';
@@ -462,7 +462,7 @@
                 .then(res => {
                     const v = res.data;
                     if (!v) {
-                        tbody.innerHTML = '<tr><td colspan="12" class="text-center py-4 text-danger">Data vendor tidak ditemukan</td></tr>';
+                        tbody.innerHTML = '<tr><td colspan="12" class="text-center py-4 text-danger">Vendor not found</td></tr>';
                         return;
                     }
 
@@ -483,10 +483,10 @@
                         }];
                     }
 
-                    document.getElementById('detailVendorBankCount').innerText = `${banks.length} Rekening`;
+                    document.getElementById('detailVendorBankCount').innerText = `${banks.length} accounts`;
 
                     if (banks.length === 0) {
-                        tbody.innerHTML = '<tr><td colspan="12" class="text-center py-4 text-muted">Belum ada rekening bank yang tersimpan untuk vendor ini</td></tr>';
+                        tbody.innerHTML = '<tr><td colspan="12" class="text-center py-4 text-muted">No bank accounts for this vendor</td></tr>';
                         return;
                     }
 
@@ -511,7 +511,7 @@
                     });
                 })
                 .catch(err => {
-                    tbody.innerHTML = '<tr><td colspan="12" class="text-center py-4 text-danger">Gagal memuat rincian rekening dari server</td></tr>';
+                    tbody.innerHTML = '<tr><td colspan="12" class="text-center py-4 text-danger">Could not load bank accounts</td></tr>';
                 });
         }
 
@@ -550,9 +550,9 @@
                 <td><input type="text" class="form-control form-control-sm font-monospace bank-id" value="${bId}" required></td>
                 <td><input type="text" class="form-control form-control-sm bank-country" value="${bCountry}"></td>
                 <td><input type="text" class="form-control form-control-sm bank-num" value="${bNum}" placeholder="Bank Key"></td>
-                <td><input type="text" class="form-control form-control-sm font-monospace fw-bold bank-acc" value="${bAcc}" placeholder="No Rek" required></td>
+                <td><input type="text" class="form-control form-control-sm font-monospace fw-bold bank-acc" value="${bAcc}" placeholder="Account no." required></td>
                 <td><input type="text" class="form-control form-control-sm font-monospace bank-swift" value="${bSwift}" placeholder="SWIFT"></td>
-                <td><input type="text" class="form-control form-control-sm bank-name" value="${bName}" placeholder="Nama Bank"></td>
+                <td><input type="text" class="form-control form-control-sm bank-name" value="${bName}" placeholder="Bank name"></td>
                 <td><input type="text" class="form-control form-control-sm bank-control" value="${bControl}" placeholder="Control"></td>
                 <td><input type="text" class="form-control form-control-sm font-monospace bank-iban" value="${bIban}" placeholder="IBAN"></td>
                 <td><input type="text" class="form-control form-control-sm bank-ref" value="${bRef}" placeholder="Reference"></td>
@@ -574,7 +574,7 @@
 
         function openAddModal() {
             isEditing = false;
-            document.getElementById('modalTitle').innerHTML = '<i class="bi bi-plus-circle text-primary me-2"></i>Tambah Vendor Master';
+            document.getElementById('modalTitle').innerHTML = '<i class="bi bi-plus-circle text-primary me-2"></i>Add vendor';
             const codeInput = document.getElementById('vendorCode');
             codeInput.value = '';
             codeInput.disabled = false;
@@ -592,7 +592,7 @@
 
         function openEditModal(code) {
             isEditing = true;
-            document.getElementById('modalTitle').innerHTML = '<i class="bi bi-pencil-square text-primary me-2"></i>Edit Vendor Master';
+            document.getElementById('modalTitle').innerHTML = '<i class="bi bi-pencil-square text-primary me-2"></i>Edit vendor';
             const codeInput = document.getElementById('vendorCode');
             codeInput.value = code;
             codeInput.disabled = true;
@@ -603,7 +603,7 @@
                 .then(res => {
                     const v = res.data;
                     if (!v) {
-                        showToast('Gagal memuat data vendor', false);
+                        showToast('Could not load vendor', false);
                         return;
                     }
                     document.getElementById('cipFlag').value = (v.cip_flag === 'CIP' ? 'CIP' : 'NON_CIP');
@@ -630,7 +630,7 @@
                     new bootstrap.Modal(document.getElementById('vendorModal')).show();
                 })
                 .catch(err => {
-                    showToast('Gagal memuat detail vendor', false);
+                    showToast('Could not load vendor details', false);
                 });
         }
 
@@ -642,7 +642,7 @@
             const isActive = document.getElementById('isActive').checked;
 
             if (!vendorCode) {
-                showToast('Vendor Code wajib diisi', false);
+                showToast('Vendor code is required', false);
                 return;
             }
 
@@ -686,14 +686,14 @@
             .then(res => res.json())
             .then(data => {
                 if (data.status === 'success') {
-                    showToast('Vendor berhasil disimpan', true);
+                    showToast('Vendor saved', true);
                     setTimeout(() => location.reload(), 700);
                 } else {
-                    showToast(data.message || 'Gagal menyimpan vendor', false);
+                    showToast(data.message || 'Could not save vendor', false);
                 }
             })
             .catch(err => {
-                showToast('Terjadi kesalahan jaringan', false);
+                showToast('Network error', false);
             });
         }
 
@@ -704,29 +704,29 @@
             .then(res => res.json())
             .then(data => {
                 if (data.status === 'success') {
-                    showToast('Status vendor diperbarui', true);
+                    showToast('Vendor status updated', true);
                 } else {
-                    showToast(data.message || 'Gagal mengubah status', false);
+                    showToast(data.message || 'Could not change status', false);
                 }
             })
-            .catch(() => showToast('Gagal mengubah status', false));
+            .catch(() => showToast('Could not change status', false));
         }
 
         function deleteVendor(code) {
-            if (!confirm('Yakin ingin menghapus vendor ' + code + '?')) return;
+            if (!confirm('Delete vendor ' + code + '?')) return;
             fetch('/api/vendor-master/' + encodeURIComponent(code), {
                 method: 'DELETE'
             })
             .then(res => res.json())
             .then(data => {
                 if (data.status === 'success') {
-                    showToast('Vendor ' + code + ' berhasil dihapus', true);
+                    showToast('Vendor ' + code + ' deleted', true);
                     setTimeout(() => location.reload(), 700);
                 } else {
-                    showToast(data.message || 'Gagal menghapus vendor', false);
+                    showToast(data.message || 'Could not delete vendor', false);
                 }
             })
-            .catch(() => showToast('Gagal menghapus vendor', false));
+            .catch(() => showToast('Could not delete vendor', false));
         }
 
         function syncFromSAP() {
@@ -736,7 +736,7 @@
 
             btn.disabled = true;
             icon.className = 'spinner-border spinner-border-sm';
-            text.innerText = 'Menarik dari SAP...';
+            text.innerText = 'Pulling from SAP…';
 
             fetch('/api/vendor-master/sync-sap', {
                 method: 'POST',
@@ -745,20 +745,20 @@
             .then(res => res.json())
             .then(data => {
                 if (data.status === 'success') {
-                    showToast(data.message || 'Sinkronisasi SAP berhasil', true);
+                    showToast(data.message || 'Synced from SAP', true);
                     setTimeout(() => location.reload(), 1000);
                 } else {
-                    showToast(data.message || 'Gagal sinkronisasi dari SAP', false);
+                    showToast(data.message || 'Could not sync from SAP', false);
                     btn.disabled = false;
                     icon.className = 'bi bi-cloud-arrow-down';
-                    text.innerText = 'Sync Data dari SAP';
+                    text.innerText = 'Sync from SAP';
                 }
             })
             .catch(err => {
-                showToast('Terjadi kesalahan jaringan ke SAP', false);
+                showToast('Network error reaching SAP', false);
                 btn.disabled = false;
                 icon.className = 'bi bi-cloud-arrow-down';
-                text.innerText = 'Sync Data dari SAP';
+                text.innerText = 'Sync from SAP';
             });
         }
     </script>

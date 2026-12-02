@@ -10,7 +10,7 @@ import (
 )
 
 // ErrMasterInUse dipakai dengan errors.Is untuk mengenali master yang tidak boleh dihapus.
-var ErrMasterInUse = errors.New("master sudah dipakai")
+var ErrMasterInUse = errors.New("master data in use")
 
 // MasterInUseError: master data sudah dipakai dokumen/transaksi sehingga tidak boleh dihapus (cukup dinonaktifkan).
 type MasterInUseError struct {
@@ -21,9 +21,9 @@ type MasterInUseError struct {
 func (e *MasterInUseError) Error() string {
 	ex := ""
 	if e.Example != "" {
-		ex = " (contoh: " + e.Example + ")"
+		ex = " (e.g. " + e.Example + ")"
 	}
-	return fmt.Sprintf("%s %s tidak bisa dihapus karena sudah dipakai di %d %s%s. Nonaktifkan saja bila tidak ingin dipakai lagi.",
+	return fmt.Sprintf("%s %s cannot be deleted because it is used in %d %s%s. Deactivate it instead.",
 		e.Master, e.Key, e.Count, e.Where, ex)
 }
 
@@ -76,7 +76,7 @@ func docPayloadUsage(master, table, column, fieldPattern string, id uint) error 
 		return err
 	}
 	re := jsonValueRe(fieldPattern, val)
-	return usage(master, val, "dokumen integrasi", `
+	return usage(master, val, "integration documents", `
 		SELECT COUNT(*) AS n, COALESCE(MIN(doc_type || ' ' || document_no), '') AS example FROM documents
 		WHERE raw_payload::text ~* ? OR sap_payload::text ~* ?`, re, re)
 }
@@ -107,7 +107,7 @@ func CheckVendorUsage(code string) error {
 	code = strings.TrimSpace(code)
 	clean := strings.TrimPrefix(code, "VND-")
 	re := jsonValueRe(`[A-Za-z_]+`, code)
-	return usage("Vendor", code, "data reimbursement / dokumen integrasi", `
+	return usage("Vendor", code, "reimbursement data / integration documents", `
 		SELECT (SELECT COUNT(*) FROM reimbursement_requests WHERE employee_id IN (?, ?))
 		     + (SELECT COUNT(*) FROM documents WHERE sap_payload::text ~* ? OR raw_payload::text ~* ?) AS n,
 		       COALESCE((SELECT MIN('reimbursement ' || transaction_id) FROM reimbursement_requests WHERE employee_id IN (?, ?)),
@@ -119,9 +119,9 @@ func CheckVendorUsage(code string) error {
 func CheckSAPEndpointUsage(code string) error {
 	code = strings.ToUpper(strings.TrimSpace(code))
 	if builtinSAPServices[code] {
-		return &MasterInUseError{Master: "Layanan SAP", Key: code, Where: "modul integrasi bawaan Engine", Count: 1, Example: "dipanggil langsung oleh Engine"}
+		return &MasterInUseError{Master: "SAP service", Key: code, Where: "built-in engine modules", Count: 1, Example: "called directly by the engine"}
 	}
-	return usage("Layanan SAP", code, "mapping / dokumen", `
+	return usage("SAP service", code, "mappings / documents", `
 		SELECT (SELECT COUNT(*) FROM table_api_mappings WHERE deleted_at IS NULL AND UPPER(target_service_code) = ?)
 		     + (SELECT COUNT(*) FROM documents WHERE UPPER(doc_type) = ?) AS n,
 		       COALESCE((SELECT MIN('mapping ' || source_table) FROM table_api_mappings WHERE deleted_at IS NULL AND UPPER(target_service_code) = ?),
@@ -139,7 +139,7 @@ func CheckTableAPIMappingUsage(id uint) error {
 		return err
 	}
 	src = strings.ToUpper(src)
-	return usage("Mapping tabel", src, "dokumen", `
+	return usage("Table mapping", src, "documents", `
 		SELECT (SELECT COUNT(*) FROM documents WHERE UPPER(doc_type) = ?)
 		     + (SELECT COUNT(*) FROM staging_documents WHERE UPPER(doc_type) = ?) AS n,
 		       COALESCE((SELECT MIN(doc_type || ' ' || document_no) FROM documents WHERE UPPER(doc_type) = ?),

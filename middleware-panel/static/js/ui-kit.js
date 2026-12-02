@@ -45,7 +45,7 @@
         if (l && l.textContent.trim()) return l.textContent.trim();
         const ph = sel.options[0];
         if (ph && ph.value === '' && ph.textContent.trim()) return ph.textContent.trim();
-        return sel.getAttribute('aria-label') || sel.name || 'Pilih nilai';
+        return sel.getAttribute('aria-label') || sel.name || 'Choose a value';
     }
 
     function optionsOf(sel) {
@@ -102,14 +102,14 @@
         clearBtn.type = 'button';
         clearBtn.className = 'lk-clear';
         clearBtn.tabIndex = -1;
-        clearBtn.title = 'Kosongkan';
+        clearBtn.title = 'Clear';
         clearBtn.innerHTML = '&times;';
 
         const btn = document.createElement('button');
         btn.type = 'button';
         btn.className = 'btn lk-btn' + (sm ? ' btn-sm' : '');
-        btn.title = 'Lihat daftar nilai';
-        btn.setAttribute('aria-label', 'Lihat daftar nilai');
+        btn.title = 'Browse values';
+        btn.setAttribute('aria-label', 'Browse values');
         btn.innerHTML = '<i class="bi bi-search"></i>';
 
         sel.parentNode.insertBefore(wrap, sel);
@@ -166,7 +166,7 @@
                 if (nq && active < 0 && items.length) active = 0;
                 el.innerHTML = items.length
                     ? items.map((o, i) => `<div class="lk-item${i === active ? ' active' : ''}${o.value === cur ? ' selected' : ''}" data-i="${i}" role="option"><span>${highlight(o.label, nq)}${o.group ? ` <small>${esc(o.group)}</small>` : ''}</span>${codeHint(o) ? `<small>${esc(codeHint(o))}</small>` : ''}</div>`).join('')
-                    : '<div class="lk-empty">Tidak ada nilai yang cocok</div>';
+                    : '<div class="lk-empty">No matching values</div>';
                 scrollActive();
             };
             const place = () => {
@@ -280,13 +280,13 @@
             <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
                 <div class="modal-content border-0 shadow-lg rounded-4">
                     <div class="modal-header py-2 px-3">
-                        <h6 class="modal-title fw-bold"><i class="bi bi-list-ul text-primary me-2"></i><span class="lk-modal-title">Pilih nilai</span></h6>
-                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
+                        <h6 class="modal-title fw-bold"><i class="bi bi-list-ul text-primary me-2"></i><span class="lk-modal-title">Choose a value</span></h6>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                     </div>
                     <div class="modal-body p-3">
                         <div class="input-group input-group-sm mb-2">
                             <span class="input-group-text bg-white"><i class="bi bi-search"></i></span>
-                            <input type="text" class="form-control lk-modal-search" placeholder="Cari nilai..." autocomplete="off">
+                            <input type="text" class="form-control lk-modal-search" placeholder="Search values" autocomplete="off">
                         </div>
                         <div class="small text-muted mb-2 lk-modal-count"></div>
                         <div class="list-group lk-modal-list"></div>
@@ -304,10 +304,10 @@
             const all = optionsOf(lkCurrent.sel);
             shown = q ? all.filter(o => norm(o.label).includes(q) || norm(o.value).includes(q) || norm(o.group).includes(q)) : all;
             const cur = nativeValue.get.call(lkCurrent.sel);
-            count.textContent = `${shown.length} dari ${all.length} nilai`;
+            count.textContent = `${shown.length} of ${all.length} values`;
             list.innerHTML = shown.length
                 ? shown.map((o, i) => `<button type="button" class="list-group-item list-group-item-action${o.value === cur ? ' selected' : ''}" data-i="${i}"><span>${highlight(o.label, q)}${o.group ? ` <small>${esc(o.group)}</small>` : ''}</span>${codeHint(o) ? `<small>${esc(codeHint(o))}</small>` : ''}</button>`).join('')
-                : '<div class="text-center text-muted small py-4">Tidak ada nilai yang cocok</div>';
+                : '<div class="text-center text-muted small py-4">No matching values</div>';
         };
         search.addEventListener('input', render);
         search.addEventListener('keydown', e => {
@@ -382,8 +382,8 @@
         if (prefix.length > 120) prefix = prefix.slice(0, 120) + '…';
         if (!msgs.length) return t.length > 220 ? t.slice(0, 220) + '…' : t;
         let out = (prefix ? prefix + ': ' : '') + msgs.slice(0, 4).join('; ');
-        if (msgs.length > 4) out += ` (+${msgs.length - 4} pesan lain)`;
-        if (dependent) out = out.replace(/[.\s]+$/, '') + `. ${dependent} item lain tidak diproses karena bergantung pada item yang gagal.`;
+        if (msgs.length > 4) out += ` (+${msgs.length - 4} more)`;
+        if (dependent) out = out.replace(/[.\s]+$/, '') + `. ${dependent} other item(s) skipped because they depend on the failed item.`;
         return out;
     }
     window.uxFriendlyError = friendlyError;
@@ -409,15 +409,15 @@
                 <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
                     <div class="modal-content border-0 shadow-lg rounded-4">
                         <div class="modal-header py-2 px-3 bg-danger-subtle">
-                            <h6 class="modal-title fw-bold text-danger-emphasis"><i class="bi bi-exclamation-octagon me-2"></i>Detail error</h6>
-                            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
+                            <h6 class="modal-title fw-bold text-danger-emphasis"><i class="bi bi-exclamation-octagon me-2"></i>Error details</h6>
+                            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                         </div>
                         <div class="modal-body p-3">
-                            <div class="fw-semibold mb-1">Ringkasan</div>
+                            <div class="fw-semibold mb-1">Summary</div>
                             <div class="ux-err-sum mb-3"></div>
                             <div class="d-flex justify-content-between align-items-center mb-1">
-                                <span class="fw-semibold">Detail teknis</span>
-                                <button type="button" class="btn btn-outline-secondary btn-sm py-0 ux-err-copy"><i class="bi bi-clipboard me-1"></i>Salin</button>
+                                <span class="fw-semibold">Technical details</span>
+                                <button type="button" class="btn btn-outline-secondary btn-sm py-0 ux-err-copy"><i class="bi bi-clipboard me-1"></i>Copy</button>
                             </div>
                             <pre class="ux-err-raw mb-0"></pre>
                         </div>
@@ -427,7 +427,7 @@
             div.querySelector('.ux-err-copy').addEventListener('click', e => {
                 const raw = div.querySelector('.ux-err-raw').textContent;
                 (navigator.clipboard ? navigator.clipboard.writeText(raw) : Promise.reject()).then(
-                    () => { e.target.closest('button').innerHTML = '<i class="bi bi-check2 me-1"></i>Tersalin'; },
+                    () => { e.target.closest('button').innerHTML = '<i class="bi bi-check2 me-1"></i>Copied'; },
                     () => { }
                 );
             });
@@ -435,7 +435,7 @@
         }
         errModal.querySelector('.ux-err-sum').textContent = friendlyError(full);
         errModal.querySelector('.ux-err-raw').textContent = prettyRaw(full);
-        errModal.querySelector('.ux-err-copy').innerHTML = '<i class="bi bi-clipboard me-1"></i>Salin';
+        errModal.querySelector('.ux-err-copy').innerHTML = '<i class="bi bi-clipboard me-1"></i>Copy';
         bootstrap.Modal.getOrCreateInstance(errModal).show();
     }
     window.uxShowErrorDetail = showErrorDetail;
@@ -456,7 +456,7 @@
         if (full.length < ERR_MIN && !/[{\[]\s*"/.test(full)) return;
         const summary = friendlyError(full);
         el.classList.add('ux-err');
-        el.innerHTML = `<span class="ux-err-summary">${esc(summary)}</span><a role="button" tabindex="0" class="ux-err-more">Lihat detail</a>`;
+        el.innerHTML = `<span class="ux-err-summary">${esc(summary)}</span><a role="button" tabindex="0" class="ux-err-more">View details</a>`;
         el._uxFull = full;
         el._uxRendered = el.textContent;
     }

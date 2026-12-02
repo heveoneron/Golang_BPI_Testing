@@ -18,7 +18,7 @@ type DashboardService interface {
 }
 
 // ErrDocumentLocked: dokumen sudah terkirim ke SAP atau sedang diproses Engine (PRD Idempotency).
-var ErrDocumentLocked = errors.New("dokumen sudah terkirim ke SAP atau sedang diproses; perubahan/kirim ulang ditolak untuk mencegah posting ganda")
+var ErrDocumentLocked = errors.New("document already sent to SAP or in progress; changes and resends are blocked to prevent double posting")
 
 type dashboardService struct {
 	repo repository.DashboardRepository

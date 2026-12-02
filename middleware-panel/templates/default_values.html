@@ -9,7 +9,7 @@
     <link href="/static/css/bootstrap.min.css" rel="stylesheet">
     <link href="/static/css/bootstrap-icons.css" rel="stylesheet">
     <link href="/static/css/sidebar.css?v=8" rel="stylesheet">
-    <link href="/static/css/app.css?v=4" rel="stylesheet">
+    <link href="/static/css/app.css?v=5" rel="stylesheet">
     <link href="/static/css/pages/default_values.css?v=3" rel="stylesheet">
 </head>
 <body class="d-flex">
@@ -29,7 +29,7 @@
         <div class="top-nav">
             <div class="top-nav-title">
                 <h3><i class="bi bi-ui-checks-grid text-primary"></i> Default Value</h3>
-                <span class="text-muted t-base">Nilai tetap yang dipakai Engine saat membentuk payload SAP (CompanyCode, TaxCode V0, PurchasingGroup, movement type, dll)</span>
+                <span class="text-muted t-base">Fixed values the engine uses when building SAP payloads (company code, tax code V0, purchasing group, movement type, etc.)</span>
             </div>
             <button class="btn btn-outline-secondary btn-sm rounded-3" onclick="location.reload()">
                 <i class="bi bi-arrow-clockwise me-1"></i> Refresh
@@ -49,14 +49,14 @@
             </div>
             <div class="col-md-4">
                 <div class="stat-card">
-                    <div class="stat-label">Diubah dari Nilai Awal</div>
+                    <div class="stat-label">Changed from default</div>
                     <div class="stat-val text-warning">{{ .ChangedCount }}</div>
                 </div>
             </div>
             <div class="col-md-4">
                 <div class="stat-card">
-                    <div class="stat-label">Berlaku di Engine</div>
-                    <div class="stat-val text-dark" style="font-size: 18px; margin-top: 10px;">&le; 1 menit, tanpa restart</div>
+                    <div class="stat-label">Takes effect in engine</div>
+                    <div class="stat-val text-dark" style="font-size: 18px; margin-top: 10px;">&le; 1 minute, no restart</div>
                 </div>
             </div>
         </div>
@@ -64,9 +64,9 @@
         <div class="alert alert-info border-0 shadow-sm d-flex align-items-center gap-3 py-2 px-3 mb-4 rounded-3 t-base">
             <i class="bi bi-info-circle-fill fs-5 text-primary"></i>
             <div>
-                Mapping (UOM, Recon &amp; BP Grouping, Material Config) tetap diutamakan; nilai di sini dipakai bila mapping tidak ditemukan atau data Maximo kosong.
-                Mengosongkan <code>PO_DEFAULT_MATERIAL</code> / <code>PO_DEFAULT_COST_CENTER</code> membuat dokumen tanpa nilai tersebut ditolak sebagai error data.
-                Company code: <code>FIN_COMPANY_CODE</code> (finance), <code>PO_COMPANY_CODE</code> dan <code>BP_COMPANY_CODE</code> (Maximo &rarr; SAP). Tenant my445160 = <code>1000</code>, my446174 = <code>5110</code>; sesuaikan juga purchasing org bila pindah tenant.
+                Mappings (UOM, Recon &amp; BP Grouping, Material Config) win; these values are used when no mapping matches or Maximo data is empty.
+                If <code>PO_DEFAULT_MATERIAL</code> / <code>PO_DEFAULT_COST_CENTER</code> is empty, documents missing that value are rejected as data errors.
+                Company code: <code>FIN_COMPANY_CODE</code> (finance), <code>PO_COMPANY_CODE</code> and <code>BP_COMPANY_CODE</code> (Maximo &rarr; SAP). Tenant my445160 = <code>1000</code>, my446174 = <code>5110</code>; update the purchasing org too when switching tenant.
             </div>
         </div>
 
@@ -74,10 +74,10 @@
             <div class="d-flex gap-2 mb-3 flex-wrap">
                 <div class="input-group maxw-320">
                     <span class="input-group-text bg-white border-end-0"><i class="bi bi-search text-muted"></i></span>
-                    <input type="text" id="searchDV" class="form-control border-start-0 ps-0" placeholder="Cari key / deskripsi / nilai...">
+                    <input type="text" id="searchDV" class="form-control border-start-0 ps-0" placeholder="Search key, description or value">
                 </div>
                 <select id="filterCategory" class="form-select maxw-200">
-                    <option value="">Semua kategori</option>
+                    <option value="">All categories</option>
                     {{ range .Categories }}<option value="{{ . }}">{{ . }}</option>{{ end }}
                 </select>
             </div>
@@ -85,11 +85,11 @@
                 <table class="table table-custom mb-0 align-middle" id="tableDV">
                     <thead>
                         <tr>
-                            <th class="wpx-90">Kategori</th>
-                            <th>Key &amp; Deskripsi</th>
-                            <th class="wpx-260">Nilai</th>
-                            <th class="wpx-150">Nilai Awal</th>
-                            <th class="wpx-150">Diubah</th>
+                            <th class="wpx-90">Category</th>
+                            <th>Key &amp; description</th>
+                            <th class="wpx-260">Value</th>
+                            <th class="wpx-150">Default</th>
+                            <th class="wpx-150">Updated</th>
                             <th class="wpx-120"></th>
                         </tr>
                     </thead>
@@ -105,15 +105,15 @@
                                 <input type="text" class="form-control form-control-sm value-input {{ if ne .Value .DefaultValue }}changed{{ end }}"
                                        value="{{ .Value }}" data-original="{{ .Value }}" data-default="{{ .DefaultValue }}">
                             </td>
-                            <td><span class="default-hint">{{ if .DefaultValue }}{{ .DefaultValue }}{{ else }}(kosong){{ end }}</span></td>
+                            <td><span class="default-hint">{{ if .DefaultValue }}{{ .DefaultValue }}{{ else }}(empty){{ end }}</span></td>
                             <td class="text-muted t-sm">{{ if .UpdatedBy }}{{ .UpdatedBy }}<br>{{ end }}{{ .UpdatedAt.Format "2006-01-02 15:04" }}</td>
                             <td class="text-end">
-                                <button class="btn btn-sm btn-primary" title="Simpan" onclick="saveValue(this)"><i class="bi bi-check-lg"></i></button>
-                                <button class="btn btn-sm btn-outline-secondary" title="Kembalikan ke nilai awal" onclick="resetValue(this)"><i class="bi bi-arrow-counterclockwise"></i></button>
+                                <button class="btn btn-sm btn-primary" title="Save" onclick="saveValue(this)"><i class="bi bi-check-lg"></i></button>
+                                <button class="btn btn-sm btn-outline-secondary" title="Reset to default" onclick="resetValue(this)"><i class="bi bi-arrow-counterclockwise"></i></button>
                             </td>
                         </tr>
                         {{ else }}
-                        <tr><td colspan="6" class="text-center text-muted py-4">Belum ada data default value.</td></tr>
+                        <tr><td colspan="6" class="text-center text-muted py-4">No default values yet.</td></tr>
                         {{ end }}
                     </tbody>
                 </table>
@@ -148,7 +148,7 @@
             const tr = rowOf(btn);
             const input = tr.querySelector('.value-input');
             const key = tr.dataset.key;
-            if (input.value.trim() === '' && !confirm('Simpan ' + key + ' dengan nilai KOSONG?')) return;
+            if (input.value.trim() === '' && !confirm('Save ' + key + ' as EMPTY?')) return;
             try {
                 const data = await post('/api/default-values', { key: key, value: input.value });
                 input.dataset.original = input.value.trim();
@@ -162,7 +162,7 @@
             const tr = rowOf(btn);
             const input = tr.querySelector('.value-input');
             const key = tr.dataset.key;
-            if (!confirm('Kembalikan ' + key + ' ke nilai awal "' + input.dataset.default + '"?')) return;
+            if (!confirm('Reset ' + key + ' to default "' + input.dataset.default + '"?')) return;
             try {
                 const data = await post('/api/default-values/reset/' + encodeURIComponent(key));
                 input.value = input.dataset.default;

@@ -9,7 +9,7 @@
     <link href="/static/css/bootstrap.min.css" rel="stylesheet">
     <link href="/static/css/bootstrap-icons.css" rel="stylesheet">
     <link href="/static/css/sidebar.css?v=8" rel="stylesheet">    
-    <link href="/static/css/app.css?v=4" rel="stylesheet">
+    <link href="/static/css/app.css?v=5" rel="stylesheet">
     <link href="/static/css/pages/exchange_rates.css?v=3" rel="stylesheet">
 </head>
 <body class="d-flex">
@@ -31,18 +31,18 @@
     <div class="flex-grow-1 p-4 mw-full">
         <div class="top-nav">
             <div class="top-nav-title">
-                <h3><i class="bi bi-currency-exchange text-primary"></i> Master Data Exchange Rate (Kurs Pajak)</h3>
-                <span class="text-muted t-base">Penerimaan kurs valuta asing dari Maximo / Kemenkeu untuk konversi transaksi operasional PLTU</span>
+                <h3><i class="bi bi-currency-exchange text-primary"></i> Exchange rates (tax rates)</h3>
+                <span class="text-muted t-base">Foreign exchange rates received from Maximo / Ministry of Finance for plant transaction conversion</span>
             </div>
             <div class="d-flex gap-2">
                 <a href="/finance?tab=kurs" class="btn btn-outline-primary btn-sm rounded-3">
-                    <i class="bi bi-send-check me-1"></i> Kirim Bulk KMK (RICEF 6)
+                    <i class="bi bi-send-check me-1"></i> Send KMK to SAP (RICEF 6)
                 </a>
                 <button class="btn btn-outline-secondary btn-sm rounded-3" onclick="location.reload()">
                     <i class="bi bi-arrow-clockwise me-1"></i> Refresh
                 </button>
                 <button class="btn btn-primary btn-sm rounded-3 d-flex align-items-center gap-2" data-bs-toggle="modal" data-bs-target="#uploadKursModal">
-                    <i class="bi bi-cloud-arrow-up-fill"></i> Upload / Test Kurs JSON
+                    <i class="bi bi-cloud-arrow-up-fill"></i> Upload rate JSON
                 </button>
             </div>
         </div>
@@ -51,30 +51,30 @@
         <div class="row g-3 mb-4">
             <div class="col-md-3">
                 <div class="stat-card">
-                    <div class="stat-label">Log Rate Masuk</div>
+                    <div class="stat-label">Rates received</div>
                     <div class="stat-val text-primary">{{ .Summary.TotalLogs }}</div>
-                    <div class="text-muted mt-1 t-sm"><i class="bi bi-hourglass-split me-1"></i> {{ .Summary.PendingCount }} menunggu / antre ke SAP</div>
+                    <div class="text-muted mt-1 t-sm"><i class="bi bi-hourglass-split me-1"></i> {{ .Summary.PendingCount }} waiting for SAP</div>
                 </div>
             </div>
             <div class="col-md-3">
                 <div class="stat-card">
-                    <div class="stat-label">Transaksi SAP</div>
+                    <div class="stat-label">SAP transactions</div>
                     <div class="stat-val text-success">{{ .Summary.TotalTransactions }}</div>
-                    <div class="text-muted mt-1 t-sm"><i class="bi bi-globe2 me-1"></i> {{ .Summary.TotalCurrencies }} mata uang terkonfirmasi SAP</div>
+                    <div class="text-muted mt-1 t-sm"><i class="bi bi-globe2 me-1"></i> {{ .Summary.TotalCurrencies }} currencies confirmed by SAP</div>
                 </div>
             </div>
             <div class="col-md-3">
                 <div class="stat-card">
-                    <div class="stat-label">Gagal Dikirim</div>
+                    <div class="stat-label">Failed</div>
                     <div class="stat-val {{ if gt .Summary.FailedCount 0 }}text-danger{{ else }}text-secondary{{ end }}">{{ .Summary.FailedCount }}</div>
-                    <div class="text-muted mt-1 t-sm"><a href="/exchange-rates?view=log&status=FAILED" class="text-decoration-none"><i class="bi bi-exclamation-triangle me-1"></i> Lihat log FAILED</a></div>
+                    <div class="text-muted mt-1 t-sm"><a href="/exchange-rates?view=log&status=FAILED" class="text-decoration-none"><i class="bi bi-exclamation-triangle me-1"></i> View failed rates</a></div>
                 </div>
             </div>
             <div class="col-md-3">
                 <div class="stat-card">
-                    <div class="stat-label">KMK Terakhir Diterima</div>
+                    <div class="stat-label">Last KMK received</div>
                     <div class="stat-val text-dark t-lg text-break">{{ .Summary.LatestKMK }}</div>
-                    <div class="text-muted mt-1 t-sm"><i class="bi bi-clock-history me-1"></i> {{ if .Summary.HasData }}{{ .Summary.LastReceived.Format "02 Jan 2006 15:04" }}{{ else }}Belum ada kiriman{{ end }}</div>
+                    <div class="text-muted mt-1 t-sm"><i class="bi bi-clock-history me-1"></i> {{ if .Summary.HasData }}{{ .Summary.LastReceived.Format "02 Jan 2006 15:04" }}{{ else }}Nothing received yet{{ end }}</div>
                 </div>
             </div>
         </div>
@@ -85,38 +85,38 @@
                 <button type="button" class="api-spec-toggle collapsed" data-bs-toggle="collapse" data-bs-target="#apiSpecBody" aria-expanded="false" aria-controls="apiSpecBody">
                     <i class="bi bi-chevron-right api-spec-chevron"></i>
                     <i class="bi bi-cpu text-primary"></i>
-                    <span class="fw-semibold">Endpoint API untuk Maximo</span>
+                    <span class="fw-semibold">API endpoint for Maximo</span>
                     <code class="api-spec-url d-none d-md-inline">POST /api/v1/exchange-rate</code>
                 </button>
                 <div class="d-flex gap-2">
                     <button class="btn btn-sm btn-outline-primary fw-bold" onclick="copyApiUrl()">
-                        <i class="bi bi-clipboard me-1"></i> Salin URL Endpoint
+                        <i class="bi bi-clipboard me-1"></i> Copy endpoint URL
                     </button>
                     <button class="btn btn-sm btn-primary fw-bold" data-bs-toggle="modal" data-bs-target="#uploadKursModal">
-                        <i class="bi bi-play-circle-fill me-1"></i> Uji Coba Hit API
+                        <i class="bi bi-play-circle-fill me-1"></i> Test the API
                     </button>
                 </div>
             </div>
             <div class="collapse" id="apiSpecBody">
             <div class="p-3 bg-white border-top">
-                <p class="text-muted t-sm mb-3">Maximo / Automation Script mengirim kurs pajak ke Middleware lewat HTTP POST ke alamat ini.</p>
+                <p class="text-muted t-sm mb-3">Maximo (automation script) posts tax rates to this address.</p>
                 <div class="row g-3 align-items-center">
                     <div class="col-md-7">
                         <div class="d-flex align-items-center gap-2 p-2 rounded-2 bg-light border">
                             <span class="badge bg-success fw-bold px-2 py-1 t-xs">POST</span>
                             <code class="text-primary fw-bold t-base" id="exchangeRateApiUrl">http://localhost:8085/api/v1/exchange-rate</code>
-                            <button class="btn btn-link btn-sm text-secondary p-0 ms-auto" onclick="copyApiUrl()" title="Salin URL"><i class="bi bi-files"></i></button>
+                            <button class="btn btn-link btn-sm text-secondary p-0 ms-auto" onclick="copyApiUrl()" title="Copy URL"><i class="bi bi-files"></i></button>
                         </div>
                         <div class="d-flex flex-wrap gap-3 mt-2 text-muted t-sm">
                             <span><i class="bi bi-check-circle-fill text-success me-1"></i><strong>Content-Type:</strong> application/json</span>
-                            <span><i class="bi bi-database-check text-info me-1"></i><strong>Penyimpanan:</strong> PostgreSQL <code>exchange_rate_logs</code></span>
+                            <span><i class="bi bi-database-check text-info me-1"></i><strong>Storage:</strong> PostgreSQL <code>exchange_rate_logs</code></span>
                             <span><i class="bi bi-journal-text text-warning me-1"></i><strong>Audit Trail:</strong> <code>integration_logs</code></span>
                         </div>
                     </div>
                     <div class="col-md-5">
                         <div class="d-flex justify-content-md-end gap-2">
                             <button class="btn btn-sm btn-outline-secondary" onclick="toggleApiDetails()">
-                                <i class="bi bi-code-slash me-1"></i> <span id="toggleApiText">Lihat Contoh Payload &amp; cURL</span>
+                                <i class="bi bi-code-slash me-1"></i> <span id="toggleApiText">Show sample payload &amp; cURL</span>
                             </button>
                             <a href="http://localhost:8085/swagger/index.html#/Exchange%20Rate/post_exchange_rate" onclick="this.href='http://'+window.location.hostname+':8085/swagger/index.html#/Exchange%20Rate/post_exchange_rate'" target="_blank" class="btn btn-sm btn-outline-info">
                                 <i class="bi bi-box-arrow-up-right me-1"></i> Swagger Docs
@@ -130,8 +130,8 @@
                     <div class="row g-3">
                         <div class="col-md-6">
                             <div class="d-flex justify-content-between align-items-center mb-1">
-                                <span class="fw-bold small text-secondary"><i class="bi bi-file-earmark-code me-1"></i>Contoh Payload JSON (Maximo / Kemenkeu):</span>
-                                <button class="btn btn-link btn-sm p-0 text-decoration-none small text-primary fw-bold" onclick="copySampleJSON()"><i class="bi bi-clipboard me-1"></i>Salin JSON</button>
+                                <span class="fw-bold small text-secondary"><i class="bi bi-file-earmark-code me-1"></i>Sample JSON payload:</span>
+                                <button class="btn btn-link btn-sm p-0 text-decoration-none small text-primary fw-bold" onclick="copySampleJSON()"><i class="bi bi-clipboard me-1"></i>Copy JSON</button>
                             </div>
                             <pre class="m-0 p-2 rounded-2" style="background-color: #0F172A; color: #38BDF8; font-size: 11.5px; max-height: 220px; overflow-y: auto;" id="samplePayloadBlock">{
   "event": "kurs.updated",
@@ -146,7 +146,7 @@
   "rates": [
     {
       "currency_code": "USD",
-      "currency_name": "Dolar Amerika Serikat",
+      "currency_name": "US Dollar",
       "rate": 16500,
       "unit": 1,
       "rate_per_unit": "16500.000000",
@@ -154,7 +154,7 @@
     },
     {
       "currency_code": "JPY",
-      "currency_name": "Yen Jepang",
+      "currency_name": "Japanese Yen",
       "rate": 11000,
       "unit": 100,
       "rate_per_unit": "110.000000",
@@ -165,8 +165,8 @@
                         </div>
                         <div class="col-md-6">
                             <div class="d-flex justify-content-between align-items-center mb-1">
-                                <span class="fw-bold small text-secondary"><i class="bi bi-terminal me-1"></i>Contoh cURL Command:</span>
-                                <button class="btn btn-link btn-sm p-0 text-decoration-none small text-primary fw-bold" onclick="copyCurlCommand()"><i class="bi bi-clipboard me-1"></i>Salin cURL</button>
+                                <span class="fw-bold small text-secondary"><i class="bi bi-terminal me-1"></i>Sample cURL:</span>
+                                <button class="btn btn-link btn-sm p-0 text-decoration-none small text-primary fw-bold" onclick="copyCurlCommand()"><i class="bi bi-clipboard me-1"></i>Copy cURL</button>
                             </div>
                             <pre class="m-0 p-2 rounded-2" style="background-color: #0F172A; color: #A7F3D0; font-size: 11.5px; max-height: 220px; overflow-y: auto;" id="sampleCurlBlock">curl -X POST http://localhost:8085/api/v1/exchange-rate \
   -H "Content-Type: application/json" \
@@ -182,7 +182,7 @@
     "rates": [
       {
         "currency_code": "USD",
-        "currency_name": "Dolar Amerika Serikat",
+        "currency_name": "US Dollar",
         "rate": 16500,
         "unit": 1,
         "rate_per_unit": "16500.000000",
@@ -201,20 +201,20 @@
         <ul class="nav nav-tabs kurs-tabs mb-3">
             <li class="nav-item">
                 <a class="nav-link {{ if eq .View "log" }}active{{ end }}" href="/exchange-rates?view=log{{ if .SelectedKMK }}&kmk={{ .SelectedKMK }}{{ end }}">
-                    <i class="bi bi-journal-text me-1"></i> Log Masuk
+                    <i class="bi bi-journal-text me-1"></i> Received log
                 </a>
             </li>
             <li class="nav-item">
                 <a class="nav-link {{ if eq .View "trans" }}active{{ end }}" href="/exchange-rates?view=trans{{ if .SelectedKMK }}&kmk={{ .SelectedKMK }}{{ end }}">
-                    <i class="bi bi-check2-circle me-1"></i> Transaksi SAP
+                    <i class="bi bi-check2-circle me-1"></i> SAP transactions
                 </a>
             </li>
         </ul>
         <div class="text-muted mb-3 t-sm">
             {{ if eq .View "log" }}
-            Setiap kiriman webhook / upload panel dicatat per rate (tidak pernah ditimpa), lalu diantre ke SAP oleh push worker. Kolom <strong>Transaksi SAP</strong> menunjukkan baris transaksi yang dihasilkan rate tersebut.
+            Every webhook call or panel upload is logged per rate (never overwritten), then queued for SAP. The <strong>SAP transactions</strong> column shows the rows each rate produced.
             {{ else }}
-            Hanya kurs yang sudah dikonfirmasi SAP. Kolom <strong>Log ID</strong> adalah identitas baris rate asal di log; klik untuk melihat kiriman asalnya. Baris <em>IDR→USD</em> adalah baris balik otomatis dari rate USD.
+            Only rates confirmed by SAP. <strong>Log ID</strong> links to the received rate. <em>IDR→USD</em> rows are generated automatically from the USD rate.
             {{ end }}
         </div>
 
@@ -226,12 +226,12 @@
                 <div class="col-md-3">
                     <div class="input-group input-group-sm">
                         <span class="input-group-text bg-white border-end-0 text-muted"><i class="bi bi-search"></i></span>
-                        <input type="text" name="q" class="form-control border-start-0" placeholder="Cari mata uang, KMK, atau receipt..." value="{{ .Search }}">
+                        <input type="text" name="q" class="form-control border-start-0" placeholder="Search currency, KMK or receipt" value="{{ .Search }}">
                     </div>
                 </div>
                 <div class="col-md-3">
                     <select name="kmk" class="form-select form-select-sm" onchange="this.form.submit()">
-                        <option value="">Semua Nomor KMK</option>
+                        <option value="">All KMK numbers</option>
                         {{ range .KMKList }}
                         <option value="{{ . }}" {{ if eq $.SelectedKMK . }}selected{{ end }}>{{ . }}</option>
                         {{ end }}
@@ -240,7 +240,7 @@
                 {{ if eq .View "log" }}
                 <div class="col-md-2">
                     <select name="status" class="form-select form-select-sm" onchange="this.form.submit()">
-                        <option value="">Semua status</option>
+                        <option value="">All statuses</option>
                         {{ range .Statuses }}
                         <option value="{{ . }}" {{ if eq $.SelectedStatus . }}selected{{ end }}>{{ . }}</option>
                         {{ end }}
@@ -250,7 +250,7 @@
                 <div class="col-md-auto">
                     <select name="page_size" class="form-select form-select-sm" onchange="this.form.submit()">
                         {{ range .PageSizes }}
-                        <option value="{{ . }}" {{ if eq $.PageSize . }}selected{{ end }}>{{ . }} / halaman</option>
+                        <option value="{{ . }}" {{ if eq $.PageSize . }}selected{{ end }}>{{ . }} / page</option>
                         {{ end }}
                     </select>
                 </div>
@@ -264,8 +264,8 @@
                 </div>
                 <div class="col text-end text-muted t-sm">
                     {{ if .LogID }}<span class="badge bg-primary-subtle text-primary-emphasis me-2">Log ID #{{ .LogID }}</span>{{ end }}
-                    {{ if .HeaderID }}<span class="badge bg-primary-subtle text-primary-emphasis me-2">Kiriman #{{ .HeaderID }}</span>{{ end }}
-                    Menampilkan <strong>{{ .StartItem }}–{{ .EndItem }}</strong> dari <strong>{{ .TotalCount }}</strong> baris
+                    {{ if .HeaderID }}<span class="badge bg-primary-subtle text-primary-emphasis me-2">Submission #{{ .HeaderID }}</span>{{ end }}
+                    <strong>{{ .StartItem }}–{{ .EndItem }}</strong> of <strong>{{ .TotalCount }}</strong>
                 </div>
             </form>
         </div>
@@ -278,15 +278,15 @@
                     <thead>
                         <tr>
                             <th>Log ID</th>
-                            <th>Kiriman</th>
-                            <th>Mata Uang</th>
-                            <th class="text-end">Kurs (IDR)</th>
+                            <th>Submission</th>
+                            <th>Currency</th>
+                            <th class="text-end">Rate (IDR)</th>
                             <th class="text-center">Unit</th>
-                            <th class="text-end">Per Satuan</th>
-                            <th class="text-center">Perubahan</th>
-                            <th>KMK &amp; Periode</th>
+                            <th class="text-end">Per unit</th>
+                            <th class="text-center">Change</th>
+                            <th>KMK &amp; period</th>
                             <th>Status</th>
-                            <th>Transaksi SAP</th>
+                            <th>SAP transactions</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -294,7 +294,7 @@
                         <tr>
                             <td><span class="id-link text-dark">#{{ .ID }}</span></td>
                             <td>
-                                <a class="id-link" href="/exchange-rates?view=log&header_id={{ .HeaderID }}" title="Semua rate dalam kiriman ini">{{ .ReceiptNo }}</a>
+                                <a class="id-link" href="/exchange-rates?view=log&header_id={{ .HeaderID }}" title="All rates in this submission">{{ .ReceiptNo }}</a>
                                 <div class="text-muted t-xs">{{ .ReceivedVia }}{{ if .ReceivedBy }} · {{ .ReceivedBy }}{{ end }} · {{ .ReceivedAt.Format "2006-01-02 15:04" }}</div>
                             </td>
                             <td>
@@ -324,7 +324,7 @@
                             <td class="text-nowrap">
                                 {{ $logID := .ID }}
                                 {{ range .TransactionIDList }}
-                                <a class="id-link me-1" href="/exchange-rates?view=trans&log_id={{ $logID }}" title="Transaksi SAP dari log #{{ $logID }}">#{{ . }}</a>
+                                <a class="id-link me-1" href="/exchange-rates?view=trans&log_id={{ $logID }}" title="SAP transactions from log #{{ $logID }}">#{{ . }}</a>
                                 {{ else }}<span class="text-muted">-</span>{{ end }}
                             </td>
                         </tr>
@@ -332,7 +332,7 @@
                         <tr>
                             <td colspan="10" class="text-center py-5 text-muted">
                                 <i class="bi bi-inbox fs-1 d-block mb-2 text-secondary"></i>
-                                Belum ada log kurs. Kirim lewat webhook atau klik <strong>Upload / Test Kurs JSON</strong>.
+                                No rates received yet. Send through the webhook or use <strong>Upload rate JSON</strong>.
                             </td>
                         </tr>
                         {{ end }}
@@ -344,14 +344,14 @@
                         <tr>
                             <th>Trans ID</th>
                             <th>Log ID (asal)</th>
-                            <th>Mata Uang</th>
-                            <th class="text-end">Kurs KMK</th>
-                            <th class="text-end">Kurs dikirim ke SAP</th>
+                            <th>Currency</th>
+                            <th class="text-end">KMK rate</th>
+                            <th class="text-end">Rate sent to SAP</th>
                             <th>Type / Quot.</th>
-                            <th>Berlaku</th>
+                            <th>Valid</th>
                             <th>KMK</th>
-                            <th>Dokumen</th>
-                            <th>Diposting</th>
+                            <th>Document</th>
+                            <th>Posted</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -364,7 +364,7 @@
                             </td>
                             <td class="text-nowrap">
                                 <span class="curr-badge">{{ .SourceCurrency }} → {{ .TargetCurrency }}</span>
-                                {{ if .IsReverse }}<div class="text-muted t-xs">baris balik dari {{ .CurrencyCode }}</div>{{ end }}
+                                {{ if .IsReverse }}<div class="text-muted t-xs">reverse of {{ .CurrencyCode }}</div>{{ end }}
                             </td>
                             <td class="text-end text-nowrap">Rp {{ printf "%.2f" .KMKRate }}{{ if gt .KMKUnit 1 }} <span class="text-muted">/ {{ .KMKUnit }}</span>{{ end }}</td>
                             <td class="text-end fw-bold text-nowrap">{{ printf "%.5f" .SAPRate }}</td>
@@ -381,7 +381,7 @@
                         <tr>
                             <td colspan="10" class="text-center py-5 text-muted">
                                 <i class="bi bi-inbox fs-1 d-block mb-2 text-secondary"></i>
-                                Belum ada kurs yang dikonfirmasi SAP.
+                                No rates confirmed by SAP yet.
                             </td>
                         </tr>
                         {{ end }}
@@ -392,7 +392,7 @@
             {{ if gt .TotalCount 0 }}
             <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 px-3 py-3 bg-light border-top">
                 <div class="text-muted t-sm">
-                    Halaman <strong>{{ .Page }}</strong> dari <strong>{{ .TotalPages }}</strong> · Total <strong>{{ .TotalCount }}</strong> baris
+                    Page <strong>{{ .Page }}</strong> of <strong>{{ .TotalPages }}</strong> · <strong>{{ .TotalCount }}</strong> rows
                 </div>
                 <nav>
                     <ul class="pagination pagination-sm mb-0">
@@ -426,12 +426,12 @@
                 </div>
                 <div class="modal-body px-4 py-3">
                     <p class="text-muted t-base">
-                        Tempelkan struktur payload webhook <code>kurs.updated</code> yang dikirim oleh Maximo / Kemenkeu untuk diteruskan ke webhook Middleware: dicatat di log, lalu diantre ke SAP. Kurs yang dikonfirmasi SAP masuk ke tab <strong>Transaksi SAP</strong>.
+                        Paste a <code>kurs.updated</code> webhook payload. It is logged, then queued for SAP; confirmed rates appear under <strong>SAP transactions</strong>.
                     </p>
                     <div class="d-flex justify-content-between align-items-center mb-2">
-                        <label class="form-label fw-bold mb-0 t-base">Payload JSON (kurs.updated):</label>
+                        <label class="form-label fw-bold mb-0 t-base">JSON payload (kurs.updated):</label>
                         <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2 t-xs" onclick="loadSampleKurs()">
-                            <i class="bi bi-magic me-1"></i> Muat Template Default
+                            <i class="bi bi-magic me-1"></i> Load sample
                         </button>
                     </div>
                     <textarea id="kursPayloadTextarea" class="form-control font-monospace" rows="14" style="font-size: 12.5px; background-color: #0F172A; color: #38BDF8; border-radius: 8px;"></textarea>
@@ -439,9 +439,9 @@
                     <div id="uploadFeedbackAlert" class="alert d-none mt-3 mb-0 py-2 px-3 t-base"></div>
                 </div>
                 <div class="modal-footer border-top px-4 py-3">
-                    <button type="button" class="btn btn-light rounded-3" data-bs-dismiss="modal">Tutup</button>
+                    <button type="button" class="btn btn-light rounded-3" data-bs-dismiss="modal">Close</button>
                     <button type="button" class="btn btn-primary rounded-3 px-4" id="btnSubmitKurs" onclick="submitKursJSON()">
-                        <i class="bi bi-send-fill me-1"></i> Kirim ke Middleware
+                        <i class="bi bi-send-fill me-1"></i> Send
                     </button>
                 </div>
             </div>
@@ -463,7 +463,7 @@
             "rates": [
                 {
                     "currency_code": "USD",
-                    "currency_name": "Dolar Amerika Serikat",
+                    "currency_name": "US Dollar",
                     "rate": 16500,
                     "unit": 1,
                     "rate_per_unit": "16500.000000",
@@ -471,7 +471,7 @@
                 },
                 {
                     "currency_code": "JPY",
-                    "currency_name": "Yen Jepang",
+                    "currency_name": "Japanese Yen",
                     "rate": 11000,
                     "unit": 100,
                     "rate_per_unit": "110.000000",
@@ -479,7 +479,7 @@
                 },
                 {
                     "currency_code": "EUR",
-                    "currency_name": "Euro Eropa",
+                    "currency_name": "Euro",
                     "rate": 17850,
                     "unit": 1,
                     "rate_per_unit": "17850.000000",
@@ -487,7 +487,7 @@
                 },
                 {
                     "currency_code": "SGD",
-                    "currency_name": "Dolar Singapura",
+                    "currency_name": "Singapore Dollar",
                     "rate": 12450,
                     "unit": 1,
                     "rate_per_unit": "12450.000000",
@@ -521,7 +521,7 @@
             let raw = textarea.value.trim();
             if (!raw) {
                 alertBox.className = 'alert alert-danger mt-3 py-2 px-3';
-                alertBox.innerText = 'Payload JSON tidak boleh kosong';
+                alertBox.innerText = 'JSON payload is empty';
                 alertBox.classList.remove('d-none');
                 return;
             }
@@ -530,13 +530,13 @@
                 JSON.parse(raw);
             } catch (e) {
                 alertBox.className = 'alert alert-danger mt-3 py-2 px-3';
-                alertBox.innerText = 'Format JSON tidak valid: ' + e.message;
+                alertBox.innerText = 'Invalid JSON: ' + e.message;
                 alertBox.classList.remove('d-none');
                 return;
             }
 
             btn.disabled = true;
-            btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Menyimpan...';
+            btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Saving…';
             alertBox.classList.add('d-none');
 
             try {
@@ -557,7 +557,7 @@
                         location.reload();
                     }, 1200);
                 } else {
-                    const err = data.message || 'Gagal menyimpan data';
+                    const err = data.message || 'Could not save';
                     alertBox.className = 'alert alert-danger mt-3 py-2 px-3';
                     alertBox.innerText = err;
                     alertBox.classList.remove('d-none');
@@ -570,34 +570,34 @@
                 showToast('Network error: ' + err.message, false);
             } finally {
                 btn.disabled = false;
-                btn.innerHTML = '<i class="bi bi-send-fill me-1"></i> Kirim ke Middleware';
+                btn.innerHTML = '<i class="bi bi-send-fill me-1"></i> Send';
             }
         }
 
         function copyApiUrl() {
             const url = document.getElementById('exchangeRateApiUrl').innerText.trim();
             navigator.clipboard.writeText(url).then(() => {
-                showToast('URL Endpoint berhasil disalin ke clipboard: ' + url, true);
+                showToast('Endpoint URL copied: ' + url, true);
             }).catch(() => {
-                showToast('Gagal menyalin URL otomatis', false);
+                showToast('Could not copy the URL', false);
             });
         }
 
         function copySampleJSON() {
             const jsonText = document.getElementById('samplePayloadBlock').innerText.trim();
             navigator.clipboard.writeText(jsonText).then(() => {
-                showToast('Contoh Payload JSON berhasil disalin!', true);
+                showToast('Sample payload copied', true);
             }).catch(() => {
-                showToast('Gagal menyalin JSON', false);
+                showToast('Could not copy JSON', false);
             });
         }
 
         function copyCurlCommand() {
             const curlText = document.getElementById('sampleCurlBlock').innerText.trim();
             navigator.clipboard.writeText(curlText).then(() => {
-                showToast('Contoh cURL command berhasil disalin!', true);
+                showToast('cURL copied', true);
             }).catch(() => {
-                showToast('Gagal menyalin cURL', false);
+                showToast('Could not copy cURL', false);
             });
         }
 
@@ -606,10 +606,10 @@
             const label = document.getElementById('toggleApiText');
             if (section.style.display === 'none' || section.style.display === '') {
                 section.style.display = 'block';
-                label.innerText = 'Sembunyikan Contoh Payload & cURL';
+                label.innerText = 'Hide sample payload & cURL';
             } else {
                 section.style.display = 'none';
-                label.innerText = 'Lihat Contoh Payload & cURL';
+                label.innerText = 'Show sample payload & cURL';
             }
         }
     </script>

@@ -16,7 +16,7 @@
     <!-- Daterangepicker CSS -->
     <link rel="stylesheet" type="text/css" href="/static/css/daterangepicker.css" />
 
-    <link href="/static/css/app.css?v=4" rel="stylesheet">
+    <link href="/static/css/app.css?v=5" rel="stylesheet">
     <link href="/static/css/pages/dashboard.css?v=3" rel="stylesheet">
 </head>
 
@@ -34,7 +34,7 @@
                 <button type="button" class="btn btn-outline-primary fw-bold"
                     style="border-radius: 10px; font-size: 13px; height: 38px; display: inline-flex; align-items: center; gap: 6px;"
                     data-bs-toggle="modal" data-bs-target="#ingestPOModal">
-                    <i class="bi bi-file-earmark-plus"></i> Simulasi Kirim PO
+                    <i class="bi bi-file-earmark-plus"></i> Test PO
                 </button>
                 <button type="button" class="btn btn-primary fw-bold"
                     style="border-radius: 10px; font-size: 13px; height: 38px; display: inline-flex; align-items: center; gap: 6px;"
@@ -44,7 +44,7 @@
                 <button type="button" class="btn btn-outline-danger fw-bold"
                     style="border-radius: 10px; font-size: 13px; height: 38px; display: inline-flex; align-items: center; gap: 6px;"
                     data-bs-toggle="modal" data-bs-target="#clearAllModal" onclick="openClearAllModal()"
-                    title="Hapus seluruh data tracking, staging, dan log">
+                    title="Delete all tracking, staging and log data">
                     <i class="bi bi-trash3-fill"></i> Clear All Data
                 </button>
 
@@ -223,7 +223,7 @@
 
                         path.setAttribute('d', svgPath.trim());
                     } catch (e) {
-                        console.error("Gagal merender grafik:", e);
+                        console.error("Could not render chart:", e);
                     }
                 });
             };
@@ -245,7 +245,7 @@
                         </form>
 
                         <button type="button" id="btnBulkDelete" class="btn-bulk-delete" disabled
-                            onclick="openBulkDeleteModal()" title="Hapus dokumen yang dipilih">
+                            onclick="openBulkDeleteModal()" title="Delete selected documents">
                             <i class="bi bi-trash3"></i> Delete (<span id="bulkDeleteCount">0</span>)
                         </button>
                     </div>
@@ -274,12 +274,12 @@
                             <select name="status" id="statusSelect" data-no-lookup class="form-select w-100">
                                 <option value=""></option>
                                 <option value="success" {{ if eq .status "success" }}selected{{ end }}>Success</option>
-                                <option value="error" {{ if eq .status "error" }}selected{{ end }}>All Error / Failed
+                                <option value="error" {{ if eq .status "error" }}selected{{ end }}>All errors
                                 </option>
                                 <option value="error_conn" {{ if eq .status "error_conn" }}selected{{ end }}>
-                                    &nbsp;&nbsp;&nbsp;&nbsp;â””â”€ Error: Connection</option>
+                                    &nbsp;&nbsp;↳ Connection error</option>
                                 <option value="error_data" {{ if eq .status "error_data" }}selected{{ end }}>
-                                    &nbsp;&nbsp;&nbsp;&nbsp;â””â”€ Error: Data Validation</option>
+                                    &nbsp;&nbsp;↳ Data validation error</option>
                                 <option value="sent" {{ if eq .status "sent" }}selected{{ end }}>Sent / Processing
                                 </option>
                                 <option value="pending" {{ if eq .status "pending" }}selected{{ end }}>Pending /
@@ -319,7 +319,7 @@
                         <button type="submit" class="btn btn-dark px-3 fw-bold flex-shrink-0"
                             style="border-radius: 10px; height: 40px; font-size: 13.5px;">Filter</button>
                         <button type="button" id="btnRefreshData" class="btn-refresh-custom flex-shrink-0"
-                            onclick="refreshTableData()" title="Refresh Data">
+                            onclick="refreshTableData()" title="Refresh">
                             <i class="bi bi-arrow-clockwise fs-5"></i>
                         </button>
                     </form>
@@ -528,7 +528,7 @@
                                     <div class="action-synced"><i class="bi bi-check2-all"></i> Synced</div>
                                     {{ end }}
                                     <button type="button" class="btn-delete-row" data-doctype="{{ .DocType }}"
-                                        data-docno="{{ .DocumentNo }}" title="Hapus Dokumen {{ .DocumentNo }}"
+                                        data-docno="{{ .DocumentNo }}" title="Delete document {{ .DocumentNo }}"
                                         onclick="openDeleteModal('{{ .DocType }}', '{{ .DocumentNo }}')">
                                         <i class="bi bi-trash3"></i>
                                     </button>
@@ -701,19 +701,19 @@
                         <li class="nav-item flex-fill" role="presentation">
                             <button class="nav-link active fw-bold text-center w-100 py-2" id="tab-maximo-btn"
                                 data-bs-toggle="pill" data-bs-target="#tab-maximo-pane" type="button" role="tab">
-                                <i class="bi bi-database me-1 text-primary"></i> 1. Sumber: Maximo ERP (Staging)
+                                <i class="bi bi-database me-1 text-primary"></i> 1. Source: Maximo (staging)
                             </button>
                         </li>
                         <li class="nav-item flex-fill" role="presentation">
                             <button class="nav-link fw-bold text-center w-100 py-2" id="tab-sap-btn"
                                 data-bs-toggle="pill" data-bs-target="#tab-sap-pane" type="button" role="tab">
-                                <i class="bi bi-cloud-arrow-up me-1 text-success"></i> 2. Dikirim ke SAP (OData Payload)
+                                <i class="bi bi-cloud-arrow-up me-1 text-success"></i> 2. Sent to SAP (OData payload)
                             </button>
                         </li>
                         <li class="nav-item flex-fill" role="presentation">
                             <button class="nav-link fw-bold text-center w-100 py-2" id="tab-response-btn"
                                 data-bs-toggle="pill" data-bs-target="#tab-response-pane" type="button" role="tab">
-                                <i class="bi bi-reply-fill me-1 text-info"></i> 3. Respon Balik dari SAP (Return Body)
+                                <i class="bi bi-reply-fill me-1 text-info"></i> 3. SAP response
                             </button>
                         </li>
                     </ul>
@@ -726,10 +726,8 @@
                                     class="card-header bg-white py-3 px-4 d-flex align-items-center justify-content-between border-bottom flex-wrap gap-2">
                                     <div>
                                         <div class="fw-bold text-dark t-base"><i
-                                                class="bi bi-hdd-network text-primary me-1"></i> Data Mentah Sumber (IBM
-                                            Maximo ERP)</div>
-                                        <div class="text-muted t-xs">Payload mentah (Raw JSON)
-                                            ditarik dari database SQL Server Maximo ke PostgreSQL staging</div>
+                                                class="bi bi-hdd-network text-primary me-1"></i> Raw source data (Maximo)</div>
+                                        <div class="text-muted t-xs">Raw JSON read from Maximo SQL Server into PostgreSQL staging</div>
                                     </div>
                                     <div class="d-flex align-items-center gap-2 flex-wrap">
                                         <span id="stgPreviewStatus" class="small text-muted" role="status" aria-live="polite"></span>
@@ -767,10 +765,8 @@
                                     class="card-header bg-white py-3 px-4 d-flex align-items-center justify-content-between border-bottom flex-wrap gap-2">
                                     <div>
                                         <div class="fw-bold text-dark t-base"><i
-                                                class="bi bi-cloud-check text-success me-1"></i> Payload Ditransformasi
-                                            untuk SAP S/4HANA Grow</div>
-                                        <div class="text-muted t-xs">Payload JSON yang sudah
-                                            disesuaikan dengan skema OData SAP Cloud dan diposting ke endpoint target
+                                                class="bi bi-cloud-check text-success me-1"></i> Payload transformed for SAP S/4HANA Grow</div>
+                                        <div class="text-muted t-xs">JSON mapped to the SAP OData schema and posted to the target endpoint
                                         </div>
                                     </div>
                                     <div class="d-flex align-items-center gap-2">
@@ -780,7 +776,7 @@
                                         </button>
                                         <button type="button" class="btn btn-sm btn-outline-success"
                                             onclick="copyCustomJSON('sap-json-container', this)">
-                                            <i class="bi bi-clipboard me-1"></i> Salin JSON SAP
+                                            <i class="bi bi-clipboard me-1"></i> Copy SAP JSON
                                         </button>
                                     </div>
                                 </div>
@@ -795,8 +791,8 @@
                                                 <code id="sap-endpoint-url" class="text-dark fw-bold text-truncate font-monospace t-sm" title="Target Endpoint URL">https://my446666-api.s4hana.cloud.sap/sap/opu/odata/sap/API_MATERIAL_DOCUMENT_SRV/A_MaterialDocumentHeader</code>
                                             </div>
                                         </div>
-                                        <button type="button" class="btn btn-sm btn-outline-secondary py-1 px-2 t-xs" onclick="copyEndpointUrl(this)" title="Salin Target Endpoint URL">
-                                            <i class="bi bi-link-45deg me-1"></i> Salin URL
+                                        <button type="button" class="btn btn-sm btn-outline-secondary py-1 px-2 t-xs" onclick="copyEndpointUrl(this)" title="Copy endpoint URL">
+                                            <i class="bi bi-link-45deg me-1"></i> Copy URL
                                         </button>
                                     </div>
 
@@ -829,15 +825,11 @@
                                                 style="font-size: 12.5px; height: 380px; border-radius: 12px; background: #0F172A; color: #38BDF8; line-height: 1.5;"></textarea>
                                             <div class="d-flex justify-content-end gap-2 mt-3">
                                                 <button type="button" class="btn btn-sm btn-secondary"
-                                                    onclick="cancelEditSapJson()"><i class="bi bi-x-circle me-1"></i>
-                                                    Batal</button>
+                                                    onclick="cancelEditSapJson()"><i class="bi bi-x-circle me-1"></i> Cancel</button>
                                                 <button type="button" class="btn btn-sm btn-primary text-white"
-                                                    onclick="saveSapJson(false)"><i class="bi bi-save me-1"></i> Simpan
-                                                    Saja</button>
+                                                    onclick="saveSapJson(false)"><i class="bi bi-save me-1"></i> Save only</button>
                                                 <button type="button" class="btn btn-sm btn-success fw-bold"
-                                                    onclick="saveSapJson(true)"><i
-                                                        class="bi bi-send-check-fill me-1"></i> Simpan &amp; Repost ke
-                                                    SAP</button>
+                                                    onclick="saveSapJson(true)"><i class="bi bi-send-check-fill me-1"></i> Save &amp; resend to SAP</button>
                                             </div>
                                         </div>
                                     </div>
@@ -852,14 +844,12 @@
                                     class="card-header bg-white py-3 px-4 d-flex align-items-center justify-content-between border-bottom flex-wrap gap-2">
                                     <div>
                                         <div class="fw-bold text-dark t-base"><i
-                                                class="bi bi-arrow-return-left text-info me-1"></i> Respon Asli dari SAP
-                                            Cloud API</div>
-                                        <div class="text-muted t-xs">HTTP Response Body resmi yang
-                                            dikembalikan oleh SAP S/4HANA Cloud saat dokumen diproses</div>
+                                                class="bi bi-arrow-return-left text-info me-1"></i> SAP API response</div>
+                                        <div class="text-muted t-xs">HTTP response body returned by SAP S/4HANA Cloud</div>
                                     </div>
                                     <button type="button" class="btn btn-sm btn-outline-primary"
                                         onclick="copyCustomJSON('sap-response-container', this)">
-                                        <i class="bi bi-clipboard me-1"></i> Salin Respon SAP
+                                        <i class="bi bi-clipboard me-1"></i> Copy SAP response
                                     </button>
                                 </div>
                                 <div class="card-body p-4 bg-white">
@@ -882,10 +872,8 @@
                 <div class="modal-header border-bottom-0 pt-4 px-4 pb-2">
                     <div>
                         <h5 class="modal-title fw-bold t-lg text-ink"><i
-                                class="bi bi-file-earmark-plus-fill text-primary me-2"></i>Simulasi Kirim PO (Testing
-                            Manual)</h5>
-                        <p class="text-muted mb-0 t-base">Kirim sampel data Purchase Order format
-                            Maximo ke middleware untuk menguji validasi, budget reservation, dan transformasi ke SAP.
+                                class="bi bi-file-earmark-plus-fill text-primary me-2"></i>Send a test PO</h5>
+                        <p class="text-muted mb-0 t-base">Send a sample Maximo purchase order to the middleware to test validation, budget reservation and SAP mapping.
                         </p>
                     </div>
                     <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
@@ -893,8 +881,7 @@
                 <div class="modal-body px-4 py-2">
                     <div class="mb-3">
                         <div class="d-flex justify-content-between align-items-center mb-2">
-                            <label class="form-label fw-bold text-secondary mb-0 t-xs ls-wide">CONTOH PAYLOAD JSON (FORMAT
-                                MAXIMO)</label>
+                            <label class="form-label fw-bold text-secondary mb-0 t-xs ls-wide">Sample JSON payload (Maximo format)</label>
                             <span class="badge bg-light text-muted border t-xs">Maximo PO
                                 Format</span>
                         </div>
@@ -922,10 +909,10 @@
                     </div>
                 </div>
                 <div class="modal-footer border-top-0 px-4 pb-4">
-                    <button type="button" class="btn btn-light fw-bold px-3 r-md t-base" data-bs-dismiss="modal">Batal</button>
+                    <button type="button" class="btn btn-light fw-bold px-3 r-md t-base" data-bs-dismiss="modal">Cancel</button>
                     <button type="button" class="btn btn-primary fw-bold px-4 r-md t-base" id="btnSubmitIngest"
                         onclick="submitIngestPO(this)">
-                        <i class="bi bi-send-fill me-1"></i> Kirim PO Percobaan
+                        <i class="bi bi-send-fill me-1"></i> Send test PO
                     </button>
                 </div>
             </div>
@@ -941,17 +928,16 @@
                         style="width: 56px; height: 56px; border-radius: 50%; background-color: #FEE2E2; color: #DC2626; font-size: 26px;">
                         <i class="bi bi-trash3-fill"></i>
                     </div>
-                    <h5 class="fw-bold mb-2 text-dark">Hapus Record Dokumen?</h5>
+                    <h5 class="fw-bold mb-2 text-dark">Delete document?</h5>
                     <p class="text-muted mb-3 t-base lh-relaxed">
-                        Dokumen <strong id="deleteTargetDocNo" class="text-dark font-monospace"></strong> (<span
-                            id="deleteTargetDocType" class="badge-soft-primary"></span>) beserta riwayat staging dan log
-                        integrasinya akan dihapus permanen.
+                        Document <strong id="deleteTargetDocNo" class="text-dark font-monospace"></strong> (<span
+                            id="deleteTargetDocType" class="badge-soft-primary"></span>) and its staging history and integration logs will be deleted permanently.
                     </p>
                     <div class="d-flex gap-2 justify-content-center mt-4">
-                        <button type="button" class="btn btn-light fw-bold px-4 r-md t-base" data-bs-dismiss="modal">Batal</button>
+                        <button type="button" class="btn btn-light fw-bold px-4 r-md t-base" data-bs-dismiss="modal">Cancel</button>
                         <button type="button" class="btn btn-danger fw-bold px-4 r-md t-base" id="btnConfirmDeleteSingle"
                             onclick="executeDeleteSingle(this)">
-                            <i class="bi bi-trash3 me-1"></i> Ya, Hapus Data
+                            <i class="bi bi-trash3 me-1"></i> Delete
                         </button>
                     </div>
                 </div>
@@ -968,16 +954,15 @@
                         style="width: 56px; height: 56px; border-radius: 50%; background-color: #FEE2E2; color: #DC2626; font-size: 26px;">
                         <i class="bi bi-trash3-fill"></i>
                     </div>
-                    <h5 class="fw-bold mb-2 text-dark">Hapus Dokumen Terpilih?</h5>
+                    <h5 class="fw-bold mb-2 text-dark">Delete selected documents?</h5>
                     <p class="text-muted mb-3 t-base lh-relaxed">
-                        Anda akan menghapus <strong id="deleteBulkCountText" class="text-danger fw-bold">0</strong>
-                        dokumen terpilih beserta seluruh data staging dan log auditnya.
+                        <strong id="deleteBulkCountText" class="text-danger fw-bold">0</strong> selected documents and all their staging data and audit logs will be deleted.
                     </p>
                     <div class="d-flex gap-2 justify-content-center mt-4">
-                        <button type="button" class="btn btn-light fw-bold px-4 r-md t-base" data-bs-dismiss="modal">Batal</button>
+                        <button type="button" class="btn btn-light fw-bold px-4 r-md t-base" data-bs-dismiss="modal">Cancel</button>
                         <button type="button" class="btn btn-danger fw-bold px-4 r-md t-base" id="btnConfirmDeleteBulk"
                             onclick="executeDeleteBulk(this)">
-                            <i class="bi bi-trash3 me-1"></i> Ya, Hapus Terpilih
+                            <i class="bi bi-trash3 me-1"></i> Delete selected
                         </button>
                     </div>
                 </div>
@@ -994,29 +979,28 @@
                         style="width: 60px; height: 60px; border-radius: 50%; background-color: #FEF2F2; color: #DC2626; font-size: 28px; border: 2px solid #FCA5A5;">
                         <i class="bi bi-exclamation-triangle-fill"></i>
                     </div>
-                    <h5 class="fw-bold mb-2 text-dark">Bersihkan Seluruh Data Uji?</h5>
+                    <h5 class="fw-bold mb-2 text-dark">Clear all test data?</h5>
                     <p class="text-muted mb-2 t-base lh-relaxed">
-                        Tindakan ini akan <strong>mengosongkan seluruh tabel</strong>:
+                        This <strong>empties these tables</strong>:
                     </p>
                     <div class="text-start p-3 mb-3"
                         style="background: #F8FAFC; border-radius: 10px; font-size: 12.5px; border: 1px solid #E2E8F0;">
-                        <div class="text-danger fw-semibold"><i class="bi bi-x-circle me-1"></i> Tabel
-                            <code>documents</code> (Tracking Utama)
+                        <div class="text-danger fw-semibold"><i class="bi bi-x-circle me-1"></i> Table
+                            <code>documents</code> (tracking)
                         </div>
-                        <div class="text-danger fw-semibold mt-1"><i class="bi bi-x-circle me-1"></i> Tabel
+                        <div class="text-danger fw-semibold mt-1"><i class="bi bi-x-circle me-1"></i> Table
                             <code>staging_documents</code> (Staging Maximo)
                         </div>
-                        <div class="text-danger fw-semibold mt-1"><i class="bi bi-x-circle me-1"></i> Tabel
+                        <div class="text-danger fw-semibold mt-1"><i class="bi bi-x-circle me-1"></i> Table
                             <code>integration_logs</code> (Audit Trail)
                         </div>
                     </div>
-                    <p class="small text-muted mb-4">Gunakan fitur ini jika ingin mereset pengujian dari awal tanpa data
-                        sisa.</p>
+                    <p class="small text-muted mb-4">Use this to restart testing from a clean slate.</p>
                     <div class="d-flex gap-2 justify-content-center">
-                        <button type="button" class="btn btn-light fw-bold px-4 r-md t-base" data-bs-dismiss="modal">Batal</button>
+                        <button type="button" class="btn btn-light fw-bold px-4 r-md t-base" data-bs-dismiss="modal">Cancel</button>
                         <button type="button" class="btn btn-danger fw-bold px-4 r-md t-base" id="btnConfirmClearAll"
                             onclick="executeClearAll(this)">
-                            <i class="bi bi-trash-fill me-1"></i> Ya, Reset Semua Data
+                            <i class="bi bi-trash-fill me-1"></i> Clear all data
                         </button>
                     </div>
                 </div>
@@ -1053,7 +1037,7 @@
             const onSuccess = () => {
                 if (!btn) return;
                 const orig = btn.innerHTML;
-                btn.innerHTML = '<i class="bi bi-check2 text-success me-1"></i> Tersalin!';
+                btn.innerHTML = '<i class="bi bi-check2 text-success me-1"></i> Copied';
                 btn.classList.add('btn-success', 'text-white');
                 btn.classList.remove('btn-outline-secondary', 'btn-outline-primary');
                 setTimeout(() => {
@@ -1083,7 +1067,7 @@
                 } catch (e) {
                     console.warn('execCommand copy failed:', e);
                 }
-                window.prompt('Salin URL ini secara manual (Tekan Ctrl+C lalu Enter):', text);
+                window.prompt('Copy this URL (Ctrl+C, then Enter):', text);
             };
 
             if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
@@ -1318,7 +1302,7 @@
                     initSmartErrorCells(document.querySelectorAll('.child-of-' + parentNo + ' .smart-error-cell'));
                     renderProcessingTimes();
                 }
-            } catch (e) { alert("Gagal memuat dokumen turunan."); icon.className = 'bi bi-chevron-right'; }
+            } catch (e) { alert("Could not load child documents."); icon.className = 'bi bi-chevron-right'; }
         }
 
         function createChildRowHTML(child, parentNo) {
@@ -1402,7 +1386,7 @@
                     <td class="text-center">
                         <div class="d-flex align-items-center justify-content-center gap-1">
                             ${actionHtml}
-                            <button type="button" class="btn-delete-row" title="Hapus Dokumen ${child.DocumentNo}" onclick="openDeleteModal('${child.DocType}', '${child.DocumentNo}')">
+                            <button type="button" class="btn-delete-row" title="Delete document ${child.DocumentNo}" onclick="openDeleteModal('${child.DocType}', '${child.DocumentNo}')">
                                 <i class="bi bi-trash3"></i>
                             </button>
                         </div>
@@ -1534,7 +1518,7 @@
             if (wrapper.style.display === 'none') {
                 container.style.display = 'none';
                 wrapper.style.display = 'block';
-                btnEdit.innerHTML = '<i class="bi bi-eye me-1"></i> Lihat Viewer';
+                btnEdit.innerHTML = '<i class="bi bi-eye me-1"></i> View';
             } else {
                 cancelEditSapJson();
             }
@@ -1552,19 +1536,19 @@
         function saveSapJson(repost) {
             const newJsonStr = document.getElementById('sap-json-editor').value.trim();
             if (!newJsonStr) {
-                alert('Payload JSON tidak boleh kosong');
+                alert('JSON payload is empty');
                 return;
             }
             try {
                 JSON.parse(newJsonStr);
             } catch (e) {
-                alert('Format JSON tidak valid: ' + e.message);
+                alert('Invalid JSON: ' + e.message);
                 return;
             }
 
             const confirmMsg = repost
-                ? 'Simpan perubahan payload dan segera repost ulang dokumen ini ke SAP Grow?'
-                : 'Simpan perubahan payload ini ke database?';
+                ? 'Save the payload and resend this document to SAP Grow now?'
+                : 'Save this payload?';
             if (!confirm(confirmMsg)) return;
 
             fetch('/api/documents/update-payload', {
@@ -1584,9 +1568,9 @@
                         data = JSON.parse(text);
                     } catch (e) {
                         if (!res.ok) {
-                            throw new Error(`Server status ${res.status}: ${text.trim() || res.statusText}. Pastikan server middleware-panel sudah direstart setelah perubahan kode.`);
+                            throw new Error(`Server status ${res.status}: ${text.trim() || res.statusText}`);
                         }
-                        throw new Error('Respon server bukan format JSON: ' + text);
+                        throw new Error('Server response is not JSON: ' + text);
                     }
                     if (!res.ok) {
                         throw new Error(data.message || `Server status ${res.status}`);
@@ -1610,17 +1594,17 @@
                             }
                         }
                         cancelEditSapJson();
-                        alert(repost ? 'Payload berhasil diperbarui dan dokumen sedang diposting ke SAP!' : 'Payload berhasil disimpan!');
+                        alert(repost ? 'Payload saved; the document is being sent to SAP' : 'Payload saved');
                         const modalEl = document.getElementById('globalPayloadModal');
                         const modalInstance = bootstrap.Modal.getInstance(modalEl);
                         if (modalInstance) modalInstance.hide();
                         loadDashboardSPA(window.location.href);
                     } else {
-                        alert('Gagal: ' + (data.message || 'Terjadi kesalahan'));
+                        alert('Failed: ' + (data.message || 'unknown error'));
                     }
                 })
                 .catch(err => {
-                    alert('Kesalahan: ' + err.message);
+                    alert('Error: ' + err.message);
                 });
         }
 
@@ -1658,7 +1642,7 @@
 
             // Set Title & Subtitle
             document.getElementById('payloadModalTitle').innerText = `Payload: ${docNo}`;
-            document.getElementById('payloadModalSubtitle').innerText = `${docType} | Maximo ERP Staging âž” SAP Cloud Dispatcher`;
+            document.getElementById('payloadModalSubtitle').innerText = `${docType} | Maximo ERP Staging → SAP Cloud Dispatcher`;
 
             // Tab 1: Render Sumber Maximo ERP
             let maximoObj = null;
@@ -1670,7 +1654,7 @@
             }
             const fioriContainer = document.getElementById('fiori-view-container');
             initStagingEditor(docType, docNo, maximoObj, sapJson);
-            fioriContainer.innerHTML = maximoObj ? buildEditableStaging(maximoObj, stgEdit.locked) : `<div class="alert alert-secondary m-3">Data payload mentah Maximo kosong atau tidak valid.</div>`;
+            fioriContainer.innerHTML = maximoObj ? buildEditableStaging(maximoObj, stgEdit.locked) : `<div class="alert alert-secondary m-3">The raw Maximo payload is empty or invalid.</div>`;
             fioriContainer.querySelectorAll('.stg-input').forEach(inp => inp.addEventListener('input', onStagingEdit));
             switchMaximoView('form');
 
@@ -1794,7 +1778,7 @@
                     if (btnEdit) btnEdit.style.display = 'inline-block';
                 }
             } else {
-                sapContainer.innerHTML = `<div class="p-4 text-center text-muted" style="background:#F8FAFC; border-radius:10px;"><i class="bi bi-clock-history fs-2 text-secondary mb-2 d-block"></i><div class="fw-bold">Belum Ada Payload SAP OData</div><div class="small mt-1">Dokumen ini belum ditransformasikan atau belum pernah diproses kirim ke SAP.</div></div>`;
+                sapContainer.innerHTML = `<div class="p-4 text-center text-muted" style="background:#F8FAFC; border-radius:10px;"><i class="bi bi-clock-history fs-2 text-secondary mb-2 d-block"></i><div class="fw-bold">No SAP payload yet</div><div class="small mt-1">This document has not been mapped or sent to SAP yet.</div></div>`;
                 if (btnEdit) btnEdit.style.display = 'none';
             }
 
@@ -1810,14 +1794,14 @@
                             <div>
                                 <div class="fw-bold ${isSuccess ? 'text-success' : 'text-danger'} t-base">
                                     <i class="bi ${isSuccess ? 'bi-check-circle-fill' : 'bi-exclamation-triangle-fill'} me-1"></i>
-                                    PO Change Sequential Report: ${isSuccess ? 'SUKSES' : 'GAGAL'}
+                                    PO Change Sequential Report: ${isSuccess ? 'SUCCESS' : 'FAILED'}
                                 </div>
                                 <div class="text-muted small mt-1">
                                     PO: <strong>${escapeHtml(respObj.purchase_order || docNo)}</strong> &bull; Host: <strong>${escapeHtml(respObj.base_url || APP_GLOBAL_BASE_URL)}</strong> &bull; Info: ${escapeHtml(respObj.message || '-')}
                                 </div>
                             </div>
                             <span class="badge ${isSuccess ? 'bg-success text-white' : 'bg-danger text-white'} font-monospace px-2 py-1">
-                                ${isSuccess ? 'Semua Sequence Sukses' : 'Gagal di Seq ' + (respObj.failed_sequence || '')}
+                                ${isSuccess ? 'All steps succeeded' : 'Failed at step ' + (respObj.failed_sequence || '')}
                             </span>
                         </div>`;
                         respContainer.innerHTML = summaryHtml + syntaxHighlight(JSON.stringify(respObj, null, 4));
@@ -1828,7 +1812,7 @@
                     respContainer.innerHTML = syntaxHighlight(respJson);
                 }
             } else {
-                respContainer.innerHTML = `<div class="p-4 text-center text-muted" style="background:#F8FAFC; border-radius:10px;"><i class="bi bi-cloud-slash fs-2 text-secondary mb-2 d-block"></i><div class="fw-bold">Belum Ada Respon dari Server SAP</div><div class="small mt-1">Belum ada respon HTTP yang tercatat dari server SAP S/4HANA Cloud untuk dokumen ini.</div></div>`;
+                respContainer.innerHTML = `<div class="p-4 text-center text-muted" style="background:#F8FAFC; border-radius:10px;"><i class="bi bi-cloud-slash fs-2 text-secondary mb-2 d-block"></i><div class="fw-bold">No SAP response yet</div><div class="small mt-1">No HTTP response from SAP S/4HANA Cloud is recorded for this document.</div></div>`;
             }
 
             // Default ke Tab 1 (Maximo)
@@ -1983,10 +1967,10 @@
             if (badgeEl) {
                 if (reportObj) {
                     if (reportObj.status === 'SUCCESS') {
-                        badgeEl.innerHTML = `<span class="badge bg-success text-white font-monospace"><i class="bi bi-check-circle-fill me-1"></i> Semua Line Item Sukses</span>`;
+                        badgeEl.innerHTML = `<span class="badge bg-success text-white font-monospace"><i class="bi bi-check-circle-fill me-1"></i> All line items succeeded</span>`;
                     } else {
                         const lineFailInfo = reportObj.failed_line_item ? ` (Line ${reportObj.failed_line_item})` : '';
-                        badgeEl.innerHTML = `<span class="badge bg-danger text-white font-monospace"><i class="bi bi-exclamation-triangle-fill me-1"></i> Gagal di Seq ${reportObj.failed_sequence || ''}${lineFailInfo}</span>`;
+                        badgeEl.innerHTML = `<span class="badge bg-danger text-white font-monospace"><i class="bi bi-exclamation-triangle-fill me-1"></i> Failed at step ${reportObj.failed_sequence || ''}${lineFailInfo}</span>`;
                     }
                 } else {
                     const totalItems = (sapObj && Array.isArray(sapObj._PurchaseOrderItem)) ? sapObj._PurchaseOrderItem.length : 1;
@@ -2040,8 +2024,8 @@
                                 <span class="text-muted small fw-semibold"><i class="bi bi-link-45deg"></i> Target URL:</span>
                                 <code class="text-dark font-monospace text-truncate small" title="${escapeHtml(seq.url)}">${escapeHtml(seq.url)}</code>
                             </div>
-                            <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2 t-xs text-nowrap" data-copy-url="${escapeHtml(seq.url)}" onclick="copyFromDataAttr(this)" title="Salin Target URL Sequence">
-                                <i class="bi bi-clipboard me-1"></i> Salin URL
+                            <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2 t-xs text-nowrap" data-copy-url="${escapeHtml(seq.url)}" onclick="copyFromDataAttr(this)" title="Copy step URL">
+                                <i class="bi bi-clipboard me-1"></i> Copy URL
                             </button>
                         </div>
                         <!-- Payload JSON -->
@@ -2049,18 +2033,18 @@
                             <div class="d-flex align-items-center justify-content-between mb-1">
                                 <span class="text-muted small fw-semibold"><i class="bi bi-file-earmark-code text-primary me-1"></i> Payload JSON:</span>
                                 <button type="button" class="btn btn-xs btn-outline-primary py-0 px-2 t-xs" onclick="copyCustomJSON('seq-json-view-${idx}', this)">
-                                    <i class="bi bi-clipboard me-1"></i> Salin JSON
+                                    <i class="bi bi-clipboard me-1"></i> Copy JSON
                                 </button>
                             </div>
                             <pre id="seq-json-view-${idx}" class="json-viewer m-0 p-2 font-monospace small" style="max-height: 200px; overflow-y: auto; background: #0F172A; border-radius: 8px;">${syntaxHighlight(JSON.stringify(seq.payload || {}, null, 4))}</pre>
                         </div>
                         ${seq.error ? `
                         <div class="mt-2 p-2 rounded bg-danger-subtle text-danger border border-danger-subtle small">
-                            <strong><i class="bi bi-exclamation-octagon-fill me-1"></i> Error dari SAP:</strong> ${escapeHtml(seq.error)}
+                            <strong><i class="bi bi-exclamation-octagon-fill me-1"></i> SAP error:</strong> ${escapeHtml(seq.error)}
                         </div>` : ''}
                         ${seq.response ? `
                         <div class="mt-2">
-                            <div class="text-muted small fw-semibold mb-1"><i class="bi bi-reply text-success me-1"></i> Respon Server SAP:</div>
+                            <div class="text-muted small fw-semibold mb-1"><i class="bi bi-reply text-success me-1"></i> SAP response:</div>
                             <pre class="json-viewer m-0 p-2 font-monospace small" style="max-height: 140px; overflow-y: auto; background: #1E293B; border-radius: 8px;">${syntaxHighlight(seq.response)}</pre>
                         </div>` : ''}
                     </div>
@@ -2171,10 +2155,10 @@
             if (!el) return;
             const map = {
                 '': '',
-                locked: '<i class="bi bi-lock-fill me-1"></i>Dokumen sudah terkirim / sedang diproses: hanya baca',
-                loading: '<span class="spinner-border spinner-border-sm me-1"></span>Menyusun ulang payload SAP...',
-                ok: '<i class="bi bi-check-circle-fill text-success me-1"></i>Payload SAP (Tab 2) diperbarui',
-                error: '<i class="bi bi-exclamation-triangle-fill text-danger me-1"></i>Mapping gagal: ' + escapeHtml(msg || '')
+                locked: '<i class="bi bi-lock-fill me-1"></i>Already sent or in progress: read only',
+                loading: '<span class="spinner-border spinner-border-sm me-1"></span>Rebuilding SAP payload…',
+                ok: '<i class="bi bi-check-circle-fill text-success me-1"></i>SAP payload (tab 2) updated',
+                error: '<i class="bi bi-exclamation-triangle-fill text-danger me-1"></i>Mapping failed: ' + escapeHtml(msg || '')
             };
             el.innerHTML = map[state] || '';
         }
@@ -2197,7 +2181,7 @@
                         data-type="${v === null ? 'null' : typeof v}" value="${escapeHtml(stgBlank(v))}" placeholder="-" ${dis}></div>`;
             });
             html += `</div>`;
-            if (others.length) html += `<div class="small text-muted mb-2">Field bertingkat tidak bisa diedit di sini: ${others.map(escapeHtml).join(', ')} (tetap dikirim apa adanya).</div>`;
+            if (others.length) html += `<div class="small text-muted mb-2">Nested fields cannot be edited here: ${others.map(escapeHtml).join(', ')} (sent unchanged).</div>`;
 
             function getStgColWidth(col) {
                 const c = (col || '').toUpperCase();
@@ -2237,7 +2221,7 @@
                         return `<td style="width: ${w}px; min-width: ${w}px;"><input class="form-control form-control-sm stg-input" style="min-width: ${w - 16}px;" data-scope="array" data-array="${escapeHtml(ak)}"
                             data-index="${i}" data-key="${escapeHtml(c)}" data-type="${colType[c] || 'string'}" data-missing="${has ? '0' : '1'}"
                             data-orignull="${v === null ? '1' : '0'}" value="${escapeHtml(stgBlank(v))}" placeholder="-"
-                            aria-label="${escapeHtml(ak)} baris ${i + 1} ${escapeHtml(c)}" ${dis}></td>`;
+                            aria-label="${escapeHtml(ak)} row ${i + 1} ${escapeHtml(c)}" ${dis}></td>`;
                     }).join('') + `</tr>`;
                 });
                 html += `</tbody></table></div>`;
@@ -2318,10 +2302,10 @@
         async function saveStagingEdits(repost) {
             if (!stgEdit || stgEdit.locked || !stgEdit.dirty) return;
             if (stgPreviewTimer) await runStagingPreview();
-            if (!stgEdit.previewOk || !stgEdit.sapPayload) { alert('Payload SAP belum valid. Perbaiki data sampai mapping berhasil.'); return; }
+            if (!stgEdit.previewOk || !stgEdit.sapPayload) { alert('The SAP payload is not valid yet. Fix the data until mapping succeeds.'); return; }
             const msg = repost
-                ? 'Simpan perubahan staging & payload SAP, lalu kirim ulang dokumen ini ke SAP?'
-                : 'Simpan perubahan staging & payload SAP ke database? (Dokumen tidak dikirim sampai Retry.)';
+                ? 'Save staging and SAP payload changes, then resend this document to SAP?'
+                : 'Save staging and SAP payload changes? (Not sent until you retry.)';
             if (!confirm(msg)) return;
             const rawStr = JSON.stringify(stgEdit.current);
             try {
@@ -2335,12 +2319,12 @@
                 if (rawEl) rawEl.innerText = rawStr;
                 const sapEl = document.getElementById(`sap-payload-${stgEdit.docType}-${stgEdit.docNo}`);
                 if (sapEl) sapEl.innerText = stgEdit.sapPayload;
-                alert(repost ? 'Perubahan tersimpan dan dokumen dikirim ulang ke SAP.' : 'Perubahan tersimpan.');
+                alert(repost ? 'Saved and resent to SAP.' : 'Saved.');
                 const modalInstance = bootstrap.Modal.getInstance(document.getElementById('globalPayloadModal'));
                 if (modalInstance) modalInstance.hide();
                 loadDashboardSPA(window.location.href);
             } catch (err) {
-                alert('Gagal menyimpan: ' + err.message);
+                alert('Could not save: ' + err.message);
             }
         }
 
@@ -2435,7 +2419,7 @@
                     <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-2">
                         <div class="d-flex align-items-center gap-2">
                             <span class="badge bg-danger text-white font-monospace px-2 py-1 t-xs">
-                                <i class="bi bi-exclamation-octagon-fill me-1"></i> Gagal di Tahap: ${escapeHtml(seqText || 'Sequence SAP')}
+                                <i class="bi bi-exclamation-octagon-fill me-1"></i> Failed at step: ${escapeHtml(seqText || 'Sequence SAP')}
                             </span>
                         </div>
                         <span class="badge bg-light text-danger border border-danger-subtle font-monospace t-xs">PO Change Pipeline</span>
@@ -2449,8 +2433,8 @@
                                 <code class="text-dark fw-bold text-truncate font-monospace t-sm" title="${escapeHtml(targetUrl)}">${escapeHtml(targetUrl)}</code>
                             </div>
                         </div>
-                        <button type="button" class="btn btn-sm btn-outline-secondary py-1 px-2 t-xs text-nowrap" data-copy-url="${escapeHtml(targetUrl)}" onclick="copyFromDataAttr(this)" title="Salin Target Endpoint URL">
-                            <i class="bi bi-link-45deg me-1"></i> Salin URL
+                        <button type="button" class="btn btn-sm btn-outline-secondary py-1 px-2 t-xs text-nowrap" data-copy-url="${escapeHtml(targetUrl)}" onclick="copyFromDataAttr(this)" title="Copy endpoint URL">
+                            <i class="bi bi-link-45deg me-1"></i> Copy URL
                         </button>
                     </div>
                     ` : ''}
@@ -2824,7 +2808,7 @@
         function executeDeleteSingle(btn) {
             const originalText = btn.innerHTML;
             btn.disabled = true;
-            btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Menghapus...';
+            btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Deleting…';
 
             fetch('/documents/delete', {
                 method: 'POST',
@@ -2835,18 +2819,18 @@
                 .then(data => {
                     hideModalSafe('deleteSingleModal');
                     if (data.status === 'success') {
-                        showToastMessage(data.message || 'Dokumen berhasil dihapus.');
+                        showToastMessage(data.message || 'Document deleted.');
                         if (typeof loadDashboardSPA === 'function') {
                             loadDashboardSPA(window.location.href);
                         } else {
                             window.location.reload();
                         }
                     } else {
-                        alert(data.message || 'Gagal menghapus dokumen.');
+                        alert(data.message || 'Could not delete document.');
                     }
                 })
                 .catch(err => {
-                    alert('Terjadi kesalahan jaringan.');
+                    alert('Network error.');
                 })
                 .finally(() => {
                     btn.disabled = false;
@@ -2859,7 +2843,7 @@
         function openBulkDeleteModal() {
             const checkedBoxes = document.querySelectorAll('.row-checkbox:checked');
             if (checkedBoxes.length === 0) {
-                alert("Pilih minimal satu dokumen terlebih dahulu dengan mencentang kotak di tabel.");
+                alert("Tick at least one document in the table.");
                 return;
             }
             const cntEl = document.getElementById('deleteBulkCountText');
@@ -2875,7 +2859,7 @@
 
             const originalText = btn.innerHTML;
             btn.disabled = true;
-            btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Menghapus ' + items.length + ' data...';
+            btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Deleting ' + items.length + '…';
 
             fetch('/documents/delete-bulk', {
                 method: 'POST',
@@ -2886,18 +2870,18 @@
                 .then(data => {
                     hideModalSafe('deleteBulkModal');
                     if (data.status === 'success') {
-                        showToastMessage(data.message || 'Dokumen terpilih berhasil dihapus.');
+                        showToastMessage(data.message || 'Selected documents deleted.');
                         if (typeof loadDashboardSPA === 'function') {
                             loadDashboardSPA(window.location.href);
                         } else {
                             window.location.reload();
                         }
                     } else {
-                        alert(data.message || 'Gagal menghapus dokumen.');
+                        alert(data.message || 'Could not delete document.');
                     }
                 })
                 .catch(err => {
-                    alert('Terjadi kesalahan jaringan.');
+                    alert('Network error.');
                 })
                 .finally(() => {
                     btn.disabled = false;
@@ -2915,7 +2899,7 @@
         function executeClearAll(btn) {
             const originalText = btn.innerHTML;
             btn.disabled = true;
-            btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Mereset...';
+            btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Clearing…';
 
             fetch('/documents/clear-all', {
                 method: 'POST',
@@ -2925,18 +2909,18 @@
                 .then(data => {
                     hideModalSafe('clearAllModal');
                     if (data.status === 'success') {
-                        showToastMessage(data.message || 'Seluruh data berhasil dibersihkan.');
+                        showToastMessage(data.message || 'All data cleared.');
                         if (typeof loadDashboardSPA === 'function') {
                             loadDashboardSPA(window.location.href);
                         } else {
                             window.location.reload();
                         }
                     } else {
-                        alert(data.message || 'Gagal membersihkan data.');
+                        alert(data.message || 'Could not clear data.');
                     }
                 })
                 .catch(err => {
-                    alert('Terjadi kesalahan jaringan.');
+                    alert('Network error.');
                 })
                 .finally(() => {
                     btn.disabled = false;
@@ -2953,7 +2937,7 @@
             const originalHtml = btn ? btn.innerHTML : '';
             if (btn) {
                 btn.disabled = true;
-                btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span> Mengirim ke SAP...';
+                btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span> Sending to SAP…';
             }
 
             fetch('/api/trigger-push', {
@@ -2963,16 +2947,16 @@
                 .then(async res => {
                     const data = await res.json();
                     if (!res.ok) {
-                        throw new Error(data.message || data.error || 'Gagal memicu push ke SAP');
+                        throw new Error(data.message || data.error || 'Could not start sending to SAP');
                     }
                     return data;
                 })
                 .then(data => {
                     const count = (data && data.pushed_count !== undefined) ? data.pushed_count : 0;
                     if (count > 0) {
-                        showToastMessage(`Berhasil! ${count} dokumen berhasil diproses & dikirim ke SAP Grow.`, true);
+                        showToastMessage(`${count} document(s) sent to SAP Grow`, true);
                     } else {
-                        showToastMessage('Tidak ada dokumen berstatus PENDING untuk dikirim ke SAP.', false);
+                        showToastMessage('No PENDING documents to send.', false);
                     }
                     if (typeof loadDashboardSPA === 'function') {
                         loadDashboardSPA(window.location.href);
@@ -2981,7 +2965,7 @@
                     }
                 })
                 .catch(err => {
-                    showToastMessage(err.message || 'Gagal mengirim ke SAP', false);
+                    showToastMessage(err.message || 'Could not send to SAP', false);
                 })
                 .finally(() => {
                     if (btn) {
@@ -3000,21 +2984,21 @@
             if (!inputEl) return;
             const rawJson = inputEl.value.trim();
             if (!rawJson) {
-                alert('Payload JSON tidak boleh kosong!');
+                alert('JSON payload is empty');
                 return;
             }
 
             try {
                 JSON.parse(rawJson); // Validasi format JSON
             } catch (e) {
-                alert('Format JSON tidak valid: ' + e.message);
+                alert('Invalid JSON: ' + e.message);
                 return;
             }
 
             const originalHtml = btn ? btn.innerHTML : '';
             if (btn) {
                 btn.disabled = true;
-                btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span> Mengirim data...';
+                btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span> Sending…';
             }
 
             fetch('/api/ingest-po', {
@@ -3025,14 +3009,14 @@
                 .then(async res => {
                     const data = await res.json();
                     if (!res.ok) {
-                        throw new Error(data.message || data.error || 'Gagal mengirim data PO');
+                        throw new Error(data.message || data.error || 'Could not send PO');
                     }
                     return data;
                 })
                 .then(data => {
                     hideModalSafe('ingestPOModal');
                     const docNo = data.document_no || 'PO Testing';
-                    showToastMessage(`Sukses! ${docNo} berhasil disuntikkan ke middleware dan siap diproses ke SAP!`, true);
+                    showToastMessage(`${docNo} received and queued for SAP`, true);
                     if (typeof loadDashboardSPA === 'function') {
                         loadDashboardSPA(window.location.href);
                     } else {
@@ -3040,7 +3024,7 @@
                     }
                 })
                 .catch(err => {
-                    alert('Error: ' + (err.message || 'Gagal mengirim simulasi PO'));
+                    alert('Error: ' + (err.message || 'Could not send test PO'));
                 })
                 .finally(() => {
                     if (btn) {
@@ -3286,7 +3270,7 @@
                 if ($(this).hasClass('is-submitting')) { e.preventDefault(); return; } $(this).addClass('is-submitting');
                 const toastEl = document.getElementById('syncToast');
                 if (toastEl) {
-                    document.getElementById('toastMessage').innerText = `Mengirim ${document.getElementById('selectedCount').innerText} dokumen ke SAP Grow...`;
+                    document.getElementById('toastMessage').innerText = `Sending ${document.getElementById('selectedCount').innerText} document(s) to SAP Grow…`;
                     new bootstrap.Toast(toastEl, { autohide: false }).show();
                 }
                 const btn = document.getElementById('btnBulkSend');
@@ -3300,7 +3284,7 @@
                 form.addClass('is-submitting');
 
                 const toastEl = document.getElementById('syncToast');
-                if (toastEl) { document.getElementById('toastMessage').innerText = "Mengirim data ke SAP Grow..."; new bootstrap.Toast(toastEl, { autohide: false }).show(); }
+                if (toastEl) { document.getElementById('toastMessage').innerText = "Sending to SAP Grow…"; new bootstrap.Toast(toastEl, { autohide: false }).show(); }
 
                 const btn = form.find('.action-btn');
                 const originalBtnHtml = btn.html();
@@ -3315,8 +3299,8 @@
                     // konfirmasi keras (ketik ulang nomor dokumen).
                     if (res.status === 409 && !force) {
                         const docNo = form.attr('data-docno');
-                        const typed = prompt('PERINGATAN: ' + data.message + '\n\nMengirim ulang dapat membuat dokumen GANDA di SAP. ' +
-                            'Ketik nomor dokumen "' + docNo + '" untuk tetap mengirim paksa:');
+                        const typed = prompt('Warning: ' + data.message + '\n\nResending can create a DUPLICATE document in SAP. ' +
+                            'Type document number "' + docNo + '" to send anyway:');
                         if (typed !== null && typed.trim() === docNo) return sendDoc(true);
                         return { status: 'cancelled' };
                     }
@@ -3333,7 +3317,7 @@
                     if (data.status === 'success' || data.status === 'ok') {
                         loadDashboardSPA(window.location.href);
                     } else if (data.status !== 'cancelled') {
-                        alert(data.message || "Gagal mengirim dokumen.");
+                        alert(data.message || "Could not send document.");
                     }
                 }).catch(err => {
                     const toastEl = document.getElementById('syncToast');
@@ -3341,7 +3325,7 @@
                         const t = bootstrap.Toast.getInstance(toastEl);
                         if (t) t.hide();
                     }
-                    alert("Kesalahan jaringan: " + err.message);
+                    alert("Network error: " + err.message);
                     form.removeClass('is-submitting');
                     btn.html(originalBtnHtml).prop('disabled', false);
                 });

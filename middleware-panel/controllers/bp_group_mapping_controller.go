@@ -73,7 +73,7 @@ func (c *BPGroupMappingController) HandleSave(ctx *gin.Context) {
 	}
 
 	if m.VendorGroup == "" || m.BPGrouping == "" {
-		ctx.JSON(http.StatusBadRequest, gin.H{"status": "error", "message": "Maximo Vendor Group dan SAP BP Grouping wajib diisi"})
+		ctx.JSON(http.StatusBadRequest, gin.H{"status": "error", "message": "Maximo vendor group and SAP BP grouping are required"})
 		return
 	}
 
@@ -84,7 +84,7 @@ func (c *BPGroupMappingController) HandleSave(ctx *gin.Context) {
 
 	ctx.JSON(http.StatusOK, gin.H{
 		"status":  "success",
-		"message": "Data BP Group Mapping berhasil disimpan",
+		"message": "BP group mapping saved",
 		"data":    m,
 	})
 }
@@ -99,7 +99,7 @@ func (c *BPGroupMappingController) HandleToggleActive(ctx *gin.Context) {
 	idStr := ctx.Param("id")
 	id, err := strconv.Atoi(idStr)
 	if err != nil {
-		ctx.JSON(http.StatusBadRequest, gin.H{"status": "error", "message": "ID tidak valid"})
+		ctx.JSON(http.StatusBadRequest, gin.H{"status": "error", "message": "Invalid ID"})
 		return
 	}
 
@@ -108,7 +108,7 @@ func (c *BPGroupMappingController) HandleToggleActive(ctx *gin.Context) {
 		return
 	}
 
-	ctx.JSON(http.StatusOK, gin.H{"status": "success", "message": "Status BP Group mapping berhasil diubah"})
+	ctx.JSON(http.StatusOK, gin.H{"status": "success", "message": "BP group mapping status changed"})
 }
 
 func (c *BPGroupMappingController) HandleDelete(ctx *gin.Context) {
@@ -121,7 +121,7 @@ func (c *BPGroupMappingController) HandleDelete(ctx *gin.Context) {
 	idStr := ctx.Param("id")
 	id, err := strconv.Atoi(idStr)
 	if err != nil {
-		ctx.JSON(http.StatusBadRequest, gin.H{"status": "error", "message": "ID tidak valid"})
+		ctx.JSON(http.StatusBadRequest, gin.H{"status": "error", "message": "Invalid ID"})
 		return
 	}
 
@@ -130,5 +130,5 @@ func (c *BPGroupMappingController) HandleDelete(ctx *gin.Context) {
 		return
 	}
 
-	ctx.JSON(http.StatusOK, gin.H{"status": "success", "message": "BP Group mapping berhasil dihapus"})
+	ctx.JSON(http.StatusOK, gin.H{"status": "success", "message": "BP group mapping deleted"})
 }

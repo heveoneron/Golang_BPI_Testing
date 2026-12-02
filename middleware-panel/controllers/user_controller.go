@@ -105,7 +105,7 @@ func (c *UserController) CreateUser(ctx *gin.Context) {
 
 	ctx.JSON(http.StatusOK, gin.H{
 		"status":  "success",
-		"message": "Pengguna baru [" + user.Username + "] berhasil ditambahkan!",
+		"message": "User " + user.Username + " added",
 	})
 }
 
@@ -138,7 +138,7 @@ func (c *UserController) UpdateUser(ctx *gin.Context) {
 	}
 
 	if req.ID <= 0 {
-		ctx.JSON(http.StatusBadRequest, gin.H{"status": "error", "message": "ID Pengguna tidak valid"})
+		ctx.JSON(http.StatusBadRequest, gin.H{"status": "error", "message": "Invalid user ID"})
 		return
 	}
 
@@ -160,7 +160,7 @@ func (c *UserController) UpdateUser(ctx *gin.Context) {
 
 	ctx.JSON(http.StatusOK, gin.H{
 		"status":  "success",
-		"message": "Data pengguna berhasil diperbarui!",
+		"message": "User updated",
 	})
 }
 
@@ -174,7 +174,7 @@ func (c *UserController) ToggleActive(ctx *gin.Context) {
 	idStr := ctx.Param("id")
 	id, err := strconv.Atoi(idStr)
 	if err != nil || id <= 0 {
-		ctx.JSON(http.StatusBadRequest, gin.H{"status": "error", "message": "ID tidak valid"})
+		ctx.JSON(http.StatusBadRequest, gin.H{"status": "error", "message": "Invalid ID"})
 		return
 	}
 
@@ -185,7 +185,7 @@ func (c *UserController) ToggleActive(ctx *gin.Context) {
 
 	ctx.JSON(http.StatusOK, gin.H{
 		"status":  "success",
-		"message": "Status aktif pengguna berhasil diubah",
+		"message": "User status changed",
 	})
 }
 
@@ -204,7 +204,7 @@ func (c *UserController) DeleteUser(ctx *gin.Context) {
 	idStr := ctx.Param("id")
 	id, err := strconv.Atoi(idStr)
 	if err != nil || id <= 0 {
-		ctx.JSON(http.StatusBadRequest, gin.H{"status": "error", "message": "ID tidak valid"})
+		ctx.JSON(http.StatusBadRequest, gin.H{"status": "error", "message": "Invalid ID"})
 		return
 	}
 
@@ -215,6 +215,6 @@ func (c *UserController) DeleteUser(ctx *gin.Context) {
 
 	ctx.JSON(http.StatusOK, gin.H{
 		"status":  "success",
-		"message": "Pengguna berhasil dihapus",
+		"message": "User deleted",
 	})
 }

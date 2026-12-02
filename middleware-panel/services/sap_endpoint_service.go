@@ -67,7 +67,7 @@ func (s *sapEndpointService) TestHandshake(code string) (map[string]interface{},
 	client := &http.Client{Timeout: 30 * time.Second}
 	resp, err := client.Post(endpoint, "application/json", bytes.NewReader(reqBody))
 	if err != nil {
-		return nil, fmt.Errorf("gagal menghubungi middleware engine: %w", err)
+		return nil, fmt.Errorf("could not reach the middleware engine: %w", err)
 	}
 	defer resp.Body.Close()
 
@@ -96,7 +96,7 @@ func (s *sapEndpointService) ExecuteSandbox(code, method, customPath string, pay
 	client := &http.Client{Timeout: 35 * time.Second}
 	resp, err := client.Post(endpoint, "application/json", bytes.NewReader(reqBody))
 	if err != nil {
-		return nil, fmt.Errorf("gagal eksekusi ke middleware engine: %w", err)
+		return nil, fmt.Errorf("middleware engine call failed: %w", err)
 	}
 	defer resp.Body.Close()
 
@@ -118,7 +118,7 @@ func (s *sapEndpointService) GetMaterialDocumentDetail(docNo, year string) (map[
 	client := &http.Client{Timeout: 35 * time.Second}
 	resp, err := client.Get(endpoint)
 	if err != nil {
-		return nil, fmt.Errorf("gagal menghubungi middleware engine: %w", err)
+		return nil, fmt.Errorf("could not reach the middleware engine: %w", err)
 	}
 	defer resp.Body.Close()
 

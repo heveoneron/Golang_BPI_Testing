@@ -109,7 +109,7 @@ func (c *AppConfigController) collectSystemEnvView() SystemEnvView {
 
 	panelDBSrc := "ENV (DB_HOST / DB_NAME)"
 	if hostSrc == "Default" && nameSrc == "Default" {
-		panelDBSrc = "Default (DB_* kosong)"
+		panelDBSrc = "Default (DB_* empty)"
 	}
 
 	panelDB := EnvDBCard{
@@ -239,7 +239,7 @@ func (c *AppConfigController) SaveConfig(ctx *gin.Context) {
 
 	//Agar password tidak tertimpa kosong jika form dikosongkan
 	if (req.Key == "sap_password" || req.Key == "admin_password") && req.Value == "" {
-		ctx.JSON(http.StatusOK, gin.H{"status": "success", "message": "Password dipertahankan (tidak diubah)"})
+		ctx.JSON(http.StatusOK, gin.H{"status": "success", "message": "Password kept (unchanged)"})
 		return
 	}
 
@@ -252,7 +252,7 @@ func (c *AppConfigController) SaveConfig(ctx *gin.Context) {
 		_, _ = c.sapSvc.UpdateGlobalBaseURL(req.Value)
 	}
 
-	ctx.JSON(http.StatusOK, gin.H{"status": "success", "message": "Konfigurasi berhasil disimpan"})
+	ctx.JSON(http.StatusOK, gin.H{"status": "success", "message": "Configuration saved"})
 }
 
 // API Delete Config
@@ -260,7 +260,7 @@ func (c *AppConfigController) DeleteConfig(ctx *gin.Context) {
 	key := ctx.Param("key")
 
 	if key == "" {
-		ctx.JSON(http.StatusBadRequest, gin.H{"status": "error", "message": "Key tidak valid"})
+		ctx.JSON(http.StatusBadRequest, gin.H{"status": "error", "message": "Invalid key"})
 		return
 	}
 
@@ -269,5 +269,5 @@ func (c *AppConfigController) DeleteConfig(ctx *gin.Context) {
 		return
 	}
 
-	ctx.JSON(http.StatusOK, gin.H{"status": "success", "message": "Konfigurasi berhasil dihapus"})
+	ctx.JSON(http.StatusOK, gin.H{"status": "success", "message": "Configuration deleted"})
 }

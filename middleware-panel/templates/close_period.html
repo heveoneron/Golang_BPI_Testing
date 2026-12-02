@@ -9,7 +9,7 @@
     <link href="/static/css/bootstrap.min.css" rel="stylesheet">
     <link href="/static/css/bootstrap-icons.css" rel="stylesheet">
     <link href="/static/css/sidebar.css?v=8" rel="stylesheet">
-    <link href="/static/css/app.css?v=4" rel="stylesheet">
+    <link href="/static/css/app.css?v=5" rel="stylesheet">
     <link href="/static/css/pages/close_period.css?v=3" rel="stylesheet">
 </head>
 <body class="d-flex">
@@ -29,10 +29,10 @@
         <div class="top-nav">
             <div class="top-nav-title">
                 <h3><i class="bi bi-calendar2-x text-primary"></i> Close Period</h3>
-                <span class="text-muted t-base">Tutup buku bulanan untuk PostingDate Goods Receipt (GRN POST / PATCH dari AXreceipt / Maximo)</span>
+                <span class="text-muted t-base">Monthly close for goods receipt posting dates (GRN POST / PATCH from AXreceipt / Maximo)</span>
             </div>
             <div class="d-flex gap-2 align-items-center">
-                <label for="yearSelect" class="text-muted small fw-bold">Tahun</label>
+                <label for="yearSelect" class="text-muted small fw-bold">Year</label>
                 <select id="yearSelect" class="form-select form-select-sm wpx-110" onchange="location.href='/close-period?year=' + this.value">
                     {{ range .Years }}<option value="{{ . }}" {{ if eq . $.Year }}selected{{ end }}>{{ . }}</option>{{ end }}
                 </select>
@@ -49,9 +49,7 @@
         <div class="alert alert-info border-0 shadow-sm d-flex align-items-start gap-3 py-2 px-3 mb-4 rounded-3 t-base">
             <i class="bi bi-info-circle-fill fs-5 text-primary"></i>
             <div>
-                Bulan <b>Closed</b>: GRN dengan <code>actualdate</code> di bulan itu memakai <b>PostingDate = tanggal 1 bulan terbuka berikutnya</b>
-                (bulan tutup berikutnya ikut dilewati, termasuk ke tahun berikutnya). Bulan <b>Open</b>: PostingDate = <code>actualdate</code>.
-                Berlaku untuk GRN yang ditransformasi setelah disimpan. <span id="closedSummary">{{ .ClosedCount }}</span> dari 12 bulan tahun {{ .Year }} berstatus Closed.
+                <b>Closed</b> month: a GRN whose <code>actualdate</code> falls in it is posted on <b>the 1st of the next open month</b> (later closed months are skipped, into the next year if needed). <b>Open</b> month: PostingDate = <code>actualdate</code>. Applies to GRNs transformed after saving. <span id="closedSummary">{{ .ClosedCount }}</span> of 12 months in {{ .Year }} are closed.
             </div>
         </div>
 
@@ -65,7 +63,7 @@
                             <th class="wpx-110">Year</th>
                             <th class="wpx-140">Close Period</th>
                             <th class="wpx-120">Status</th>
-                            <th class="wpx-220">Diubah</th>
+                            <th class="wpx-220">Updated</th>
                         </tr>
                     </thead>
                     <tbody>

@@ -9,7 +9,7 @@
     <link href="/static/css/bootstrap.min.css" rel="stylesheet">
     <link href="/static/css/bootstrap-icons.css" rel="stylesheet">
     <link href="/static/css/sidebar.css?v=8" rel="stylesheet">
-    <link href="/static/css/app.css?v=4" rel="stylesheet">
+    <link href="/static/css/app.css?v=5" rel="stylesheet">
     <link href="/static/css/pages/po_outstanding.css?v=3" rel="stylesheet">
 </head>
 <body class="d-flex">
@@ -29,7 +29,7 @@
         <div class="top-nav">
             <div class="top-nav-title">
                 <h3><i class="bi bi-archive text-primary"></i> PO Outstanding &lt; 2025</h3>
-                <span class="text-muted t-base">Migrasi PO terbuka historis (orderdate sebelum 2025) dari Maximo &amp; AX ke SAP</span>
+                <span class="text-muted t-base">Migrate historical open POs (order date before 2025) from Maximo &amp; AX to SAP</span>
             </div>
             <div class="d-flex gap-2">
                 <a class="btn btn-outline-secondary btn-sm rounded-3" href="/api/po-outstanding/template"><i class="bi bi-download me-1"></i> Download Template</a>
@@ -40,7 +40,7 @@
         <div class="main-card p-3 mb-3">
             <form id="uploadForm" class="row g-2 align-items-end" onsubmit="upload(event)">
                 <div class="col-md-3">
-                    <label class="form-label small fw-bold text-muted mb-1" for="sourceSystem">Sumber</label>
+                    <label class="form-label small fw-bold text-muted mb-1" for="sourceSystem">Source</label>
                     <select id="sourceSystem" name="source_system" class="form-select form-select-sm" required>
                         <option value="MAXIMO">Maximo</option>
                         <option value="AX">AX (Dynamics)</option>
@@ -55,8 +55,8 @@
                 </div>
             </form>
             <div class="text-muted mt-2 t-sm">
-                Semua baris divalidasi dulu (format, orderdate &lt; 2025-01-01, duplikat PO/line, header satu PO harus sama). Bila ada error, tidak ada baris yang disimpan.
-                PO yang sudah SYNCED tidak bisa diubah atau ditambah barisnya.
+                Every row is validated first (format, order date &lt; 2025-01-01, duplicate PO/line, same header within a PO). If any row fails, nothing is saved.
+                SYNCED POs cannot be changed or extended.
             </div>
             <div id="uploadResult" class="mt-2"></div>
         </div>
@@ -71,8 +71,8 @@
 
         <div class="main-card">
             <div class="d-flex flex-wrap gap-2 align-items-center p-3 border-bottom">
-                <input type="search" id="searchBox" class="form-control form-control-sm maxw-280" placeholder="Cari PO / vendor / item...">
-                <span class="text-muted small ms-1" id="selInfo">0 baris dipilih</span>
+                <input type="search" id="searchBox" class="form-control form-control-sm maxw-280" placeholder="Search PO, vendor or item">
+                <span class="text-muted small ms-1" id="selInfo">0 rows selected</span>
                 <div class="ms-auto d-flex gap-2">
                     <button class="btn btn-outline-primary btn-sm" id="btnSyncSel" onclick="syncSelected()" disabled><i class="bi bi-cloud-upload me-1"></i> Sync Selected to SAP</button>
                     <button class="btn btn-primary btn-sm" id="btnSyncAll" onclick="syncAllPending()"><i class="bi bi-cloud-upload-fill me-1"></i> Sync All Pending</button>
@@ -82,17 +82,17 @@
                 <table class="table table-hover grid mb-0 align-middle">
                     <thead>
                         <tr>
-                            <th><input type="checkbox" class="form-check-input" id="chkAll" aria-label="Pilih semua"></th>
+                            <th><input type="checkbox" class="form-check-input" id="chkAll" aria-label="Select all"></th>
                             <th>Status</th><th>Source</th><th>PONUM</th><th>Line</th><th>Order Date</th><th>Vendor</th><th>Site</th>
                             <th>Item</th><th>Description</th><th>Qty</th><th>Unit</th><th>Unit Cost</th><th>Curr</th><th>Tax</th>
                             <th>Budget</th><th>DP %</th><th>SAP PO</th><th>Error</th><th>Batch</th>
                         </tr>
                     </thead>
-                    <tbody id="gridBody"><tr><td colspan="20" class="text-center text-muted py-4">Memuat...</td></tr></tbody>
+                    <tbody id="gridBody"><tr><td colspan="20" class="text-center text-muted py-4">Loading…</td></tr></tbody>
                 </table>
             </div>
             <div class="p-2 px-3 text-muted small border-top">
-                Sync bekerja per PO: memilih satu baris mengirim seluruh baris PO tersebut. PO dikunci atomik selama dikirim; baris SYNCED tidak dapat dikirim ulang.
+                Sync works per PO: selecting one row sends every line of that PO. A PO is locked while sending; SYNCED rows cannot be sent again.
             </div>
         </div>
     </div>
@@ -134,11 +134,11 @@
 
         function renderGrid() {
             const body = document.getElementById('gridBody');
-            if (!rows.length) { body.innerHTML = `<tr><td colspan="20" class="text-center text-muted py-4">Belum ada data. Upload template untuk memulai.</td></tr>`; updateSel(); return; }
+            if (!rows.length) { body.innerHTML = `<tr><td colspan="20" class="text-center text-muted py-4">No data yet. Upload the template to start.</td></tr>`; updateSel(); return; }
             body.innerHTML = rows.map(r => {
                 const locked = r.is_sent || r.is_processing;
                 return `<tr>
-                    <td><input type="checkbox" class="form-check-input row-chk" value="${r.id}" ${locked ? 'disabled title="Sudah terkirim / sedang diproses"' : ''} aria-label="Pilih ${esc(r.ponum)} line ${r.polinenum}"></td>
+                    <td><input type="checkbox" class="form-check-input row-chk" value="${r.id}" ${locked ? 'disabled title="Already sent or in progress"' : ''} aria-label="Select ${esc(r.ponum)} line ${r.polinenum}"></td>
                     <td><span class="st st-${esc(r.sync_status)}">${esc(r.sync_status)}</span></td>
                     <td>${esc(r.source_system)}</td><td class="fw-semibold">${esc(r.ponum)}</td><td class="num">${r.polinenum}</td>
                     <td>${esc(r.orderdate)}</td><td>${esc(r.vendor)}</td><td>${esc(r.siteid)}</td><td>${esc(r.itemnum)}</td>
@@ -156,7 +156,7 @@
         function selectedIds() { return [...document.querySelectorAll('.row-chk:checked')].map(c => parseInt(c.value, 10)); }
         function updateSel() {
             const n = selectedIds().length;
-            document.getElementById('selInfo').textContent = n + ' baris dipilih';
+            document.getElementById('selInfo').textContent = n + ' rows selected';
             document.getElementById('btnSyncSel').disabled = n === 0;
         }
         document.getElementById('chkAll').addEventListener('change', e => {
@@ -181,11 +181,11 @@
                 const r = await api('/api/po-outstanding/upload', { method: 'POST', body: new FormData(document.getElementById('uploadForm')) });
                 const d = r.data.data || {};
                 if (r.ok) {
-                    out.innerHTML = `<div class="alert alert-success py-2 mb-0 small">Batch <b>${esc(d.batch_id)}</b>: ${d.saved} baris (${d.po_count} PO) tersimpan sebagai PENDING.</div>`;
+                    out.innerHTML = `<div class="alert alert-success py-2 mb-0 small">Batch <b>${esc(d.batch_id)}</b>: ${d.saved} rows (${d.po_count} POs) saved as PENDING.</div>`;
                     document.getElementById('fileInput').value = '';
                     loadList();
                 } else {
-                    const errs = (d.errors || []).map(x => `<li>Baris ${x.row} &middot; <b>${esc(x.field)}</b>: ${esc(x.message)}</li>`).join('');
+                    const errs = (d.errors || []).map(x => `<li>Row ${x.row} &middot; <b>${esc(x.field)}</b>: ${esc(x.message)}</li>`).join('');
                     out.innerHTML = `<div class="alert alert-danger py-2 mb-0 small"><div class="fw-bold mb-1">${esc(r.data.message)}</div>${errs ? `<ul class="upload-errors mb-0 ps-3">${errs}</ul>` : ''}</div>`;
                 }
             } catch (err) { showToast(err.message, false); }
@@ -195,12 +195,12 @@
         async function runSync(body, label) {
             const btns = [document.getElementById('btnSyncSel'), document.getElementById('btnSyncAll')];
             btns.forEach(b => b.disabled = true);
-            showToast(label + ' sedang diproses...', true);
+            showToast(label + ' in progress…', true);
             try {
                 const r = await api('/api/po-outstanding/sync', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
-                if (!r.ok) { showToast(r.data.message || 'Sync gagal', false); return; }
+                if (!r.ok) { showToast(r.data.message || 'Sync failed', false); return; }
                 const d = r.data.data;
-                showToast(`Selesai: ${d.synced} PO synced, ${d.failed} gagal, ${d.skipped} dilewati (sudah terkirim / sedang diproses).`, d.failed === 0);
+                showToast(`Done: ${d.synced} POs synced, ${d.failed} failed, ${d.skipped} skipped (already sent or in progress).`, d.failed === 0);
             } catch (err) { showToast(err.message, false); }
             finally { btns[1].disabled = false; loadList(); }
         }
@@ -208,12 +208,12 @@
         function syncSelected() {
             const ids = selectedIds();
             const pos = new Set(rows.filter(r => ids.includes(r.id)).map(r => r.source_system + '|' + r.ponum));
-            if (!confirm(`Kirim ${pos.size} PO (seluruh baris PO tersebut) ke SAP?`)) return;
+            if (!confirm(`Send ${pos.size} PO(s), all lines, to SAP?`)) return;
             runSync({ ids: ids }, 'Sync Selected');
         }
         function syncAllPending() {
             const pending = document.getElementById('stat-PENDING').textContent;
-            if (!confirm(`Kirim semua baris PENDING (${pending} baris) ke SAP? Maksimal 200 PO per proses.`)) return;
+            if (!confirm(`Send all PENDING rows (${pending}) to SAP? Up to 200 POs per run.`)) return;
             runSync({ all_pending: true }, 'Sync All Pending');
         }
 

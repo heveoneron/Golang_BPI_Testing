@@ -9,7 +9,7 @@
     <link href="/static/css/bootstrap.min.css" rel="stylesheet">
     <link href="/static/css/bootstrap-icons.css" rel="stylesheet">
     <link href="/static/css/sidebar.css?v=8" rel="stylesheet">    
-    <link href="/static/css/app.css?v=4" rel="stylesheet">
+    <link href="/static/css/app.css?v=5" rel="stylesheet">
     <link href="/static/css/pages/bp_group_mapping.css?v=3" rel="stylesheet">
 </head>
 <body class="d-flex">
@@ -32,14 +32,14 @@
         <div class="top-nav">
             <div class="top-nav-title">
                 <h3><i class="bi bi-person-badge text-primary"></i> Master Data BP Group Mapping</h3>
-                <span class="text-muted t-base">Konfigurasi pemetaan Vendor Group Maximo (<code>bpivendorgroup</code>) ke BusinessPartnerGrouping SAP Grow (<code>BPAB</code>, dll)</span>
+                <span class="text-muted t-base">Maps Maximo vendor groups (<code>bpivendorgroup</code>) to SAP Grow BusinessPartnerGrouping (<code>BPAB</code>, etc.)</span>
             </div>
             <div class="d-flex gap-2">
                 <button class="btn btn-outline-secondary btn-sm rounded-3" onclick="location.reload()">
                     <i class="bi bi-arrow-clockwise me-1"></i> Refresh
                 </button>
                 <button class="btn btn-primary btn-sm rounded-3 d-flex align-items-center gap-2" onclick="openAddModal()">
-                    <i class="bi bi-plus-circle-fill"></i> Tambah BP Grouping
+                    <i class="bi bi-plus-circle-fill"></i> Add BP grouping
                 </button>
             </div>
         </div>
@@ -48,23 +48,23 @@
         <div class="row g-3 mb-4">
             <div class="col-md-4">
                 <div class="stat-card">
-                    <div class="stat-label">Total Aturan Pemetaan</div>
+                    <div class="stat-label">Total rules</div>
                     <div class="stat-val text-primary">{{ .Total }}</div>
-                    <div class="text-muted mt-1 t-sm"><i class="bi bi-layers me-1"></i> Entri BP Grouping</div>
+                    <div class="text-muted mt-1 t-sm"><i class="bi bi-layers me-1"></i> BP grouping entries</div>
                 </div>
             </div>
             <div class="col-md-4">
                 <div class="stat-card">
-                    <div class="stat-label">Aturan Aktif</div>
+                    <div class="stat-label">Active rules</div>
                     <div class="stat-val text-success">{{ .ActiveCount }}</div>
-                    <div class="text-muted mt-1 t-sm"><i class="bi bi-check2-circle text-success me-1"></i> Siap ditransformasikan</div>
+                    <div class="text-muted mt-1 t-sm"><i class="bi bi-check2-circle text-success me-1"></i> Ready for mapping</div>
                 </div>
             </div>
             <div class="col-md-4">
                 <div class="stat-card">
                     <div class="stat-label">Default Fallback Grouping</div>
                     <div class="stat-val text-dark" style="font-size: 20px; margin-top: 10px;">BPAB</div>
-                    <div class="text-muted mt-1 t-sm"><i class="bi bi-shield-check text-info me-1"></i> Jika grup tidak terdaftar</div>
+                    <div class="text-muted mt-1 t-sm"><i class="bi bi-shield-check text-info me-1"></i> If the group is not listed</div>
                 </div>
             </div>
         </div>
@@ -72,9 +72,9 @@
         <!-- Table Card -->
         <div class="main-card">
             <div class="p-3 border-bottom d-flex justify-content-between align-items-center">
-                <div class="fw-bold t-md"><i class="bi bi-list-check me-1"></i> Daftar Pemetaan Vendor Group &rarr; SAP Business Partner Grouping</div>
+                <div class="fw-bold t-md"><i class="bi bi-list-check me-1"></i> Vendor group &rarr; SAP business partner grouping</div>
                 <div class="wpx-250">
-                    <input type="text" id="searchInput" class="form-control form-control-sm rounded-3" placeholder="Cari Vendor Group / SAP..." onkeyup="filterTable()">
+                    <input type="text" id="searchInput" class="form-control form-control-sm rounded-3" placeholder="Search vendor group or SAP value" onkeyup="filterTable()">
                 </div>
             </div>
             <div class="table-responsive">
@@ -82,11 +82,11 @@
                     <thead>
                         <tr>
                             <th class="wpx-70">No</th>
-                            <th>Maximo Vendor Group (Sumber)</th>
+                            <th>Maximo vendor group (source)</th>
                             <th>SAP BP Grouping (Target)</th>
-                            <th>Keterangan / Deskripsi</th>
+                            <th>Description</th>
                             <th class="wpx-120">Status</th>
-                            <th class="wpx-140 text-end">Aksi</th>
+                            <th class="wpx-140 text-end">Actions</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -108,11 +108,11 @@
                                 <td>
                                     {{ if $m.IsActive }}
                                         <span class="badge bg-success-subtle text-success border border-success-subtle px-2 py-1 rounded-pill t-xs">
-                                            <i class="bi bi-check-circle-fill me-1"></i> Aktif
+                                            <i class="bi bi-check-circle-fill me-1"></i> Active
                                         </span>
                                     {{ else }}
                                         <span class="badge bg-secondary-subtle text-secondary border border-secondary-subtle px-2 py-1 rounded-pill t-xs">
-                                            <i class="bi bi-dash-circle me-1"></i> Nonaktif
+                                            <i class="bi bi-dash-circle me-1"></i> Inactive
                                         </span>
                                     {{ end }}
                                 </td>
@@ -120,10 +120,10 @@
                                     <button class="btn btn-sm btn-outline-primary rounded-2 px-2 py-1 me-1" onclick="openEditModal({{ $m.ID }}, '{{ $m.VendorGroup }}', '{{ $m.BPGrouping }}', '{{ $m.Description }}', {{ $m.IsActive }})" title="Edit">
                                         <i class="bi bi-pencil-square"></i>
                                     </button>
-                                    <button class="btn btn-sm btn-outline-warning rounded-2 px-2 py-1 me-1" onclick="toggleActive({{ $m.ID }})" title="Toggle Status">
+                                    <button class="btn btn-sm btn-outline-warning rounded-2 px-2 py-1 me-1" onclick="toggleActive({{ $m.ID }})" title="Activate / deactivate">
                                         <i class="bi bi-power"></i>
                                     </button>
-                                    <button class="btn btn-sm btn-outline-danger rounded-2 px-2 py-1" onclick="deleteMapping({{ $m.ID }})" title="Hapus">
+                                    <button class="btn btn-sm btn-outline-danger rounded-2 px-2 py-1" onclick="deleteMapping({{ $m.ID }})" title="Delete">
                                         <i class="bi bi-trash"></i>
                                     </button>
                                 </td>
@@ -133,7 +133,7 @@
                             <tr>
                                 <td colspan="6" class="text-center py-5 text-muted">
                                     <i class="bi bi-inbox fs-2 d-block mb-2 text-secondary"></i>
-                                    Belum ada aturan pemetaan BP Grouping. Silakan klik "Tambah BP Grouping".
+                                    No BP grouping rules yet. Use Add BP grouping.
                                 </td>
                             </tr>
                         {{ end }}
@@ -148,7 +148,7 @@
         <div class="modal-dialog modal-dialog-centered">
             <div class="modal-content border-0 shadow-lg rounded-4">
                 <div class="modal-header border-bottom px-4 py-3">
-                    <h5 class="modal-title fw-bold" id="modalTitle"><i class="bi bi-plus-circle text-primary me-2"></i> Tambah BP Group Mapping</h5>
+                    <h5 class="modal-title fw-bold" id="modalTitle"><i class="bi bi-plus-circle text-primary me-2"></i> Add BP group mapping</h5>
                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                 </div>
                 <form id="mappingForm" onsubmit="submitForm(event)">
@@ -156,26 +156,26 @@
                     <div class="modal-body px-4 py-3">
                         <div class="mb-3">
                             <label class="form-label fw-bold small text-muted">Maximo Vendor Group (bpivendorgroup) <span class="text-danger">*</span></label>
-                            <input type="text" class="form-control rounded-3" id="vendorGroupInput" name="vendor_group" placeholder="Contoh: 01, 02, LOCAL, FOREIGN" required>
-                            <div class="form-text t-xs">Kode grup vendor yang tersimpan di kolom <code>bpivendorgroup</code> tabel <code>axvendor</code> Maximo.</div>
+                            <input type="text" class="form-control rounded-3" id="vendorGroupInput" name="vendor_group" placeholder="e.g. 01, 02, LOCAL, FOREIGN" required>
+                            <div class="form-text t-xs">Vendor group code stored in column <code>bpivendorgroup</code> of Maximo table <code>axvendor</code>.</div>
                         </div>
                         <div class="mb-3">
                             <label class="form-label fw-bold small text-muted">SAP Business Partner Grouping <span class="text-danger">*</span></label>
-                            <input type="text" class="form-control rounded-3" id="bpGroupingInput" name="bp_grouping" placeholder="Contoh: BPAB, BPIV, BPD1" required>
-                            <div class="form-text t-xs">Nilai grouping resmi di SAP S/4HANA (field <code>BusinessPartnerGrouping</code> pada OData BP).</div>
+                            <input type="text" class="form-control rounded-3" id="bpGroupingInput" name="bp_grouping" placeholder="e.g. BPAB, BPIV, BPD1" required>
+                            <div class="form-text t-xs">Grouping value in SAP S/4HANA (field <code>BusinessPartnerGrouping</code> in the BP OData).</div>
                         </div>
                         <div class="mb-3">
-                            <label class="form-label fw-bold small text-muted">Deskripsi / Keterangan</label>
-                            <input type="text" class="form-control rounded-3" id="descInput" name="description" placeholder="Contoh: Vendor Lokal Operasional BPI">
+                            <label class="form-label fw-bold small text-muted">Description</label>
+                            <input type="text" class="form-control rounded-3" id="descInput" name="description" placeholder="e.g. BPI local operating vendor">
                         </div>
                         <div class="form-check form-switch mt-2">
                             <input class="form-check-input" type="checkbox" id="isActiveInput" name="is_active" checked>
-                            <label class="form-check-label fw-semibold" for="isActiveInput">Aturan Pemetaan Aktif</label>
+                            <label class="form-check-label fw-semibold" for="isActiveInput">Rule is active</label>
                         </div>
                     </div>
                     <div class="modal-footer border-top px-4 py-3 bg-light rounded-bottom-4">
-                        <button type="button" class="btn btn-secondary btn-sm rounded-3" data-bs-dismiss="modal">Batal</button>
-                        <button type="submit" class="btn btn-primary btn-sm rounded-3 px-3" id="btnSaveMapping">Simpan Pemetaan</button>
+                        <button type="button" class="btn btn-secondary btn-sm rounded-3" data-bs-dismiss="modal">Cancel</button>
+                        <button type="submit" class="btn btn-primary btn-sm rounded-3 px-3" id="btnSaveMapping">Save mapping</button>
                     </div>
                 </form>
             </div>
@@ -199,7 +199,7 @@
         }
 
         function openAddModal() {
-            document.getElementById('modalTitle').innerHTML = '<i class="bi bi-plus-circle text-primary me-2"></i> Tambah BP Group Mapping';
+            document.getElementById('modalTitle').innerHTML = '<i class="bi bi-plus-circle text-primary me-2"></i> Add BP group mapping';
             document.getElementById('mappingId').value = '';
             document.getElementById('vendorGroupInput').value = '';
             document.getElementById('bpGroupingInput').value = '';
@@ -209,7 +209,7 @@
         }
 
         function openEditModal(id, vGroup, bpGroup, desc, isActive) {
-            document.getElementById('modalTitle').innerHTML = '<i class="bi bi-pencil-square text-primary me-2"></i> Edit BP Group Mapping';
+            document.getElementById('modalTitle').innerHTML = '<i class="bi bi-pencil-square text-primary me-2"></i> Edit BP group mapping';
             document.getElementById('mappingId').value = id;
             document.getElementById('vendorGroupInput').value = vGroup;
             document.getElementById('bpGroupingInput').value = bpGroup;
@@ -222,7 +222,7 @@
             e.preventDefault();
             const btn = document.getElementById('btnSaveMapping');
             btn.disabled = true;
-            btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Menyimpan...';
+            btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Saving…';
 
             const payload = {
                 id: document.getElementById('mappingId').value ? parseInt(document.getElementById('mappingId').value) : 0,
@@ -240,16 +240,16 @@
                 });
                 const data = await res.json();
                 if (!res.ok || data.status === 'error') {
-                    throw new Error(data.message || 'Gagal menyimpan pemetaan');
+                    throw new Error(data.message || 'Could not save mapping');
                 }
                 modalInstance.hide();
-                showToast(data.message || 'Pemetaan berhasil disimpan!', 'success');
+                showToast(data.message || 'Mapping saved', 'success');
                 setTimeout(() => location.reload(), 800);
             } catch (err) {
                 showToast(err.message, 'danger');
             } finally {
                 btn.disabled = false;
-                btn.innerHTML = 'Simpan Pemetaan';
+                btn.innerHTML = 'Save mapping';
             }
         }
 
@@ -257,7 +257,7 @@
             try {
                 const res = await fetch(`/api/bp-group-mapping/toggle/${id}`, { method: 'POST' });
                 const data = await res.json();
-                if (!res.ok) throw new Error(data.message || 'Gagal mengubah status');
+                if (!res.ok) throw new Error(data.message || 'Could not change status');
                 showToast(data.message, 'success');
                 setTimeout(() => location.reload(), 600);
             } catch (err) {
@@ -266,11 +266,11 @@
         }
 
         async function deleteMapping(id) {
-            if (!confirm('Apakah Anda yakin ingin menghapus aturan BP Grouping ini?')) return;
+            if (!confirm('Delete this BP grouping rule?')) return;
             try {
                 const res = await fetch(`/api/bp-group-mapping/${id}`, { method: 'DELETE' });
                 const data = await res.json();
-                if (!res.ok) throw new Error(data.message || 'Gagal menghapus aturan');
+                if (!res.ok) throw new Error(data.message || 'Could not delete rule');
                 showToast(data.message, 'success');
                 setTimeout(() => location.reload(), 600);
             } catch (err) {

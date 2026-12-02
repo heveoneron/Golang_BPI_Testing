@@ -55,7 +55,7 @@ func (c *GLMappingController) Save(ctx *gin.Context) {
 		return
 	}
 
-	ctx.JSON(http.StatusOK, gin.H{"status": "success", "message": "Data berhasil disimpan"})
+	ctx.JSON(http.StatusOK, gin.H{"status": "success", "message": "Saved"})
 }
 
 // API: Delete
@@ -63,7 +63,7 @@ func (c *GLMappingController) Delete(ctx *gin.Context) {
 	idStr := ctx.Param("id")
 	id, err := strconv.Atoi(idStr)
 	if err != nil {
-		ctx.JSON(http.StatusBadRequest, gin.H{"status": "error", "message": "ID tidak valid"})
+		ctx.JSON(http.StatusBadRequest, gin.H{"status": "error", "message": "Invalid ID"})
 		return
 	}
 
@@ -72,5 +72,5 @@ func (c *GLMappingController) Delete(ctx *gin.Context) {
 		return
 	}
 
-	ctx.JSON(http.StatusOK, gin.H{"status": "success", "message": "Data berhasil dihapus"})
+	ctx.JSON(http.StatusOK, gin.H{"status": "success", "message": "Deleted"})
 }

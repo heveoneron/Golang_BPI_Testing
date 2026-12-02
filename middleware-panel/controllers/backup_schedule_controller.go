@@ -85,7 +85,7 @@ func (c *BackupScheduleController) UpdateSchedule(ctx *gin.Context) {
 
 	if err := c.service.SaveSchedule(schedule); err != nil {
 		ctx.HTML(http.StatusInternalServerError, "backup_config.html", gin.H{
-			"Error": "Gagal menyimpan konfigurasi: " + err.Error(),
+			"Error": "Could not save configuration: " + err.Error(),
 		})
 		return
 	}

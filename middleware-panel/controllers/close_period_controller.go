@@ -34,7 +34,7 @@ func (c *ClosePeriodController) ShowClosePeriod(ctx *gin.Context) {
 	periods, err := c.repo.GetYear(year)
 	loadErr := ""
 	if err != nil {
-		loadErr = "Tabel close_periods belum bisa dibaca: " + err.Error()
+		loadErr = "Cannot read close_periods table: " + err.Error()
 	}
 	type row struct {
 		repository.ClosePeriod
@@ -75,12 +75,12 @@ func (c *ClosePeriodController) HandleSave(ctx *gin.Context) {
 		ClosedMonths []int `json:"closed_months"`
 	}
 	if err := ctx.ShouldBindJSON(&req); err != nil {
-		ctx.JSON(http.StatusBadRequest, gin.H{"status": "error", "message": "Format tidak valid"})
+		ctx.JSON(http.StatusBadRequest, gin.H{"status": "error", "message": "Invalid format"})
 		return
 	}
 	if err := c.repo.SaveYear(req.Year, req.ClosedMonths, username); err != nil {
 		ctx.JSON(http.StatusBadRequest, gin.H{"status": "error", "message": err.Error()})
 		return
 	}
-	ctx.JSON(http.StatusOK, gin.H{"status": "success", "message": "Close Period " + strconv.Itoa(req.Year) + " disimpan. Berlaku untuk GRN yang ditransformasi berikutnya."})
+	ctx.JSON(http.StatusOK, gin.H{"status": "success", "message": "Close Period " + strconv.Itoa(req.Year) + " saved. Applies to GRNs transformed from now on."})
 }

@@ -222,3 +222,22 @@ body {
 
 /* Label kartu statistik (sentence case, bukan HURUF BESAR) */
 .stat-label { color: var(--muted); font-size: var(--fs-sm); font-weight: 500; }
+
+/* ---------- Filter bar: filters grow on the left, actions stay together on the right ---------- */
+.filter-bar { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px 12px; margin-bottom: 16px; }
+.filter-bar .fb-field { flex: 1 1 150px; min-width: 140px; max-width: 240px; }
+.filter-bar .fb-field.fb-date { flex: 0 1 150px; min-width: 136px; }
+.filter-bar .fb-field.fb-wide { flex: 2 1 200px; max-width: 320px; }
+.filter-bar .fb-field .form-label { display: block; white-space: nowrap; }
+.filter-bar .fb-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-left: auto; }
+.filter-bar .fb-actions .btn { height: 31px; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.filter-bar .fb-sep { width: 1px; align-self: stretch; background: var(--line, #E3E8EF); margin: 2px 2px; }
+.btn .btn-count { display: inline-block; min-width: 20px; padding: 1px 6px; border-radius: 10px; background: rgba(255,255,255,.25); font-size: 11.5px; font-weight: 600; line-height: 1.5; text-align: center; font-variant-numeric: tabular-nums; }
+.btn-outline-success .btn-count, .btn-outline-primary .btn-count { background: rgba(15,23,42,.06); }
+@media (max-width: 767.98px) {
+  .filter-bar .fb-field, .filter-bar .fb-field.fb-date { flex: 1 1 calc(50% - 6px); max-width: none; min-width: 0; }
+  .filter-bar .fb-field.fb-wide { flex-basis: 100%; max-width: none; }
+  .filter-bar .fb-actions { width: 100%; margin-left: 0; }
+  .filter-bar .fb-actions .btn { flex: 1 1 auto; justify-content: center; }
+  .filter-bar .fb-sep { display: none; }
+}

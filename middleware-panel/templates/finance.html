@@ -8,7 +8,7 @@
     <link href="/static/css/bootstrap.min.css" rel="stylesheet">
     <link href="/static/css/bootstrap-icons.css" rel="stylesheet">
     <link href="/static/css/sidebar.css?v=8" rel="stylesheet">
-    <link href="/static/css/app.css?v=4" rel="stylesheet">
+    <link href="/static/css/app.css?v=5" rel="stylesheet">
     <link href="/static/css/pages/finance.css?v=3" rel="stylesheet">
 </head>
 <body class="d-flex">
@@ -25,7 +25,7 @@
         <div class="top-nav">
             <div class="top-nav-title">
                 <h3><i class="bi bi-bank2 text-primary"></i> Finance Integration</h3>
-                <span class="text-muted t-base">RICEF 3–9: data GL/payment/aset dari SAP, kurs KMK, reimbursement, dan parking aset</span>
+                <span class="text-muted t-base">RICEF 3–9: GL, payments and assets from SAP, KMK rates, reimbursements and asset parking</span>
             </div>
             <span class="text-muted small"><i class="bi bi-person-circle me-1"></i>{{ .Username }}</span>
         </div>
@@ -33,9 +33,9 @@
         <ul class="nav nav-tabs mb-3" role="tablist">
             <li class="nav-item"><button class="nav-link active" data-bs-toggle="tab" data-bs-target="#tab-gl" data-load="gl">GL Line Item (3/4)</button></li>
             <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-payment" data-load="payment">Payment (5)</button></li>
-            <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-kurs" data-load="kurs">Kurs KMK (6)</button></li>
+            <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-kurs" data-load="kurs">KMK rates (6)</button></li>
             <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-invoice" data-load="invoice">Reimbursement (7)</button></li>
-            <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-asset" data-load="asset">Aset (8/9)</button></li>
+            <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-asset" data-load="asset">Assets (8/9)</button></li>
             <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-maximo" data-load="maximo">SAP → Maximo</button></li>
         </ul>
 
@@ -43,16 +43,17 @@
             <!-- RICEF 3/4 -->
             <div class="tab-pane fade show active" id="tab-gl">
                 <div class="main-card">
-                    <form id="formGL" class="row g-2 align-items-end mb-3">
-                        <div class="col-6 col-md-4 col-xl-2"><label class="form-label">Kategori</label><select class="form-select form-select-sm" name="category"><option value="">Semua</option><option value="journal">Jurnal (RICEF 3)</option><option value="invoice">Invoice non-PO (RICEF 4)</option></select></div>
-                        <div class="col-6 col-md-4 col-xl-2"><label class="form-label">Tipe Dokumen</label><select class="form-select form-select-sm" name="doc_type" id="glDocTypeFilter" title="Dipakai untuk filter daftar dan untuk Tarik dari SAP"><option value="">Semua tipe</option></select></div>
-                        <div class="col-6 col-md-4 col-xl-2"><label class="form-label">Dari</label><input class="form-control form-control-sm" type="date" name="from"></div>
-                        <div class="col-6 col-md-4 col-xl-2"><label class="form-label">Sampai</label><input class="form-control form-control-sm" type="date" name="to"></div>
-                        <div class="col-12 col-md-4 col-xl-2"><label class="form-label">Cari</label><input class="form-control form-control-sm" name="q" placeholder="No. dokumen / GL / teks"></div>
-                        <div class="col-12 col-md-4 col-xl-2 d-flex gap-2 justify-content-end flex-wrap">
-                            <button class="btn btn-outline-primary btn-sm">Tampilkan</button>
-                            <button type="button" class="btn btn-primary btn-sm" data-sync="gl"><i class="bi bi-cloud-download"></i> Tarik dari SAP</button>
-                            <button type="button" class="btn btn-success btn-sm shadow-sm" id="btnExportGL"><i class="bi bi-send-fill me-1"></i> Kirim ke Maximo (<span id="countSelectedGL">0</span>)</button>
+                    <form id="formGL" class="filter-bar">
+                        <div class="fb-field"><label class="form-label">Category</label><select class="form-select form-select-sm" name="category"><option value="">All</option><option value="journal">Journal (RICEF 3)</option><option value="invoice">Non-PO invoice (RICEF 4)</option></select></div>
+                        <div class="fb-field"><label class="form-label">Document type</label><select class="form-select form-select-sm" name="doc_type" id="glDocTypeFilter" title="Filters the list and limits Pull from SAP"><option value="">All types</option></select></div>
+                        <div class="fb-field fb-date"><label class="form-label">From</label><input class="form-control form-control-sm" type="date" name="from"></div>
+                        <div class="fb-field fb-date"><label class="form-label">To</label><input class="form-control form-control-sm" type="date" name="to"></div>
+                        <div class="fb-field fb-wide"><label class="form-label">Search</label><input class="form-control form-control-sm" name="q" placeholder="Document no., GL or text"></div>
+                        <div class="fb-actions">
+                            <button class="btn btn-outline-secondary btn-sm"><i class="bi bi-funnel"></i> Apply</button>
+                            <span class="fb-sep" aria-hidden="true"></span>
+                            <button type="button" class="btn btn-outline-primary btn-sm" data-sync="gl" title="Pull GL line items for the selected dates and type"><i class="bi bi-cloud-download"></i> Pull from SAP</button>
+                            <button type="button" class="btn btn-success btn-sm" id="btnExportGL" disabled title="Tick documents in the table first"><i class="bi bi-send"></i> Send to Maximo <span class="btn-count" id="countSelectedGL">0</span></button>
                         </div>
                     </form>
                     <div class="table-wrap"><table class="table table-custom mb-0" id="tblGL"></table></div>
@@ -60,22 +61,22 @@
                 <div class="main-card">
                     <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-2">
                         <div>
-                            <div class="section-title">Master Tipe Dokumen G/L</div>
-                            <div class="section-hint mb-0">Tipe dokumen akuntansi SAP (AccountingDocumentType) yang dipetakan di middleware. Hanya tipe <strong>aktif</strong> yang ditarik dari SAP (<em>Tarik</em>) dan dikirim ke Maximo (<em>Ke Maximo</em>). Bila SAP/Maximo menambah tipe baru, cukup tambahkan di sini tanpa ubah kode.</div>
+                            <div class="section-title">G/L document types</div>
+                            <div class="section-hint mb-0">SAP accounting document types used by the middleware. Only <strong>active</strong> types are pulled from SAP and sent to Maximo. Add new types here; no code change needed.</div>
                         </div>
                     </div>
                     <form id="formGLDocType" class="row g-2 align-items-end mb-3">
-                        <div class="col-6 col-md-1"><label class="form-label">Kode</label><input class="form-control form-control-sm text-uppercase" name="code" maxlength="4" required placeholder="KR"></div>
-                        <div class="col-6 col-md-3"><label class="form-label">Deskripsi</label><input class="form-control form-control-sm" name="description" maxlength="120" placeholder="Vendor Invoice"></div>
-                        <div class="col-12 col-md-3"><label class="form-label">Kategori</label><select class="form-select form-select-sm" name="category" required><option value="journal">Jurnal (RICEF 3)</option><option value="invoice">Invoice non-PO (RICEF 4)</option></select></div>
+                        <div class="col-6 col-md-1"><label class="form-label">Code</label><input class="form-control form-control-sm text-uppercase" name="code" maxlength="4" required placeholder="KR"></div>
+                        <div class="col-6 col-md-3"><label class="form-label">Description</label><input class="form-control form-control-sm" name="description" maxlength="120" placeholder="Vendor Invoice"></div>
+                        <div class="col-12 col-md-3"><label class="form-label">Category</label><select class="form-select form-select-sm" name="category" required><option value="journal">Journal (RICEF 3)</option><option value="invoice">Non-PO invoice (RICEF 4)</option></select></div>
                         <div class="col-12 col-md-3 d-flex flex-wrap gap-3 pb-1">
-                            <div class="form-check m-0"><input class="form-check-input" type="checkbox" name="pull_from_sap" id="gdtPull" checked><label class="form-check-label small" for="gdtPull">Tarik dari SAP</label></div>
-                            <div class="form-check m-0"><input class="form-check-input" type="checkbox" name="export_to_maximo" id="gdtExport" checked><label class="form-check-label small" for="gdtExport">Ke Maximo</label></div>
-                            <div class="form-check m-0"><input class="form-check-input" type="checkbox" name="is_active" id="gdtActive" checked><label class="form-check-label small" for="gdtActive">Aktif</label></div>
+                            <div class="form-check m-0"><input class="form-check-input" type="checkbox" name="pull_from_sap" id="gdtPull" checked><label class="form-check-label small" for="gdtPull">Pull from SAP</label></div>
+                            <div class="form-check m-0"><input class="form-check-input" type="checkbox" name="export_to_maximo" id="gdtExport" checked><label class="form-check-label small" for="gdtExport">Send to Maximo</label></div>
+                            <div class="form-check m-0"><input class="form-check-input" type="checkbox" name="is_active" id="gdtActive" checked><label class="form-check-label small" for="gdtActive">Active</label></div>
                         </div>
                         <div class="col-12 col-md-2 d-flex gap-2 justify-content-md-end">
-                            <button type="button" class="btn btn-outline-secondary btn-sm" id="btnGLDocTypeReset">Batal</button>
-                            <button class="btn btn-primary btn-sm"><i class="bi bi-save me-1"></i>Simpan</button>
+                            <button type="button" class="btn btn-outline-secondary btn-sm" id="btnGLDocTypeReset">Cancel</button>
+                            <button class="btn btn-primary btn-sm"><i class="bi bi-save me-1"></i>Save</button>
                         </div>
                     </form>
                     <div class="table-wrap"><table class="table table-custom mb-0" id="tblGLDocTypes"></table></div>
@@ -85,18 +86,19 @@
             <!-- RICEF 5 -->
             <div class="tab-pane fade" id="tab-payment">
                 <div class="main-card">
-                    <form id="formPayment" class="d-flex flex-wrap gap-2 mb-3 align-items-center">
-                        <input class="form-control form-control-sm maxw-280" name="q" placeholder="Cari run ID / supplier / dokumen / acct doc">
-                        <button class="btn btn-outline-primary btn-sm">Tampilkan</button>
-                        <div class="input-group input-group-sm maxw-260">
-                            <input type="text" class="form-control form-control-sm" id="syncPaymentRunID" placeholder="Run ID (opsional)">
-                            <button type="button" class="btn btn-primary btn-sm" data-sync="payment"><i class="bi bi-cloud-download"></i> Tarik SAP</button>
+                    <form id="formPayment" class="filter-bar mb-2">
+                        <div class="fb-field fb-wide"><label class="form-label">Search</label><input class="form-control form-control-sm" name="q" placeholder="Run ID, supplier or document"></div>
+                        <div class="fb-field"><label class="form-label">Payment run ID</label><input type="text" class="form-control form-control-sm" id="syncPaymentRunID" placeholder="Optional, for pull"></div>
+                        <div class="fb-field fb-date"><label class="form-label">Bank value date</label><input type="date" class="form-control form-control-sm" id="bankValueDate" title="Empty = payment run date"></div>
+                        <div class="fb-actions">
+                            <button class="btn btn-outline-secondary btn-sm"><i class="bi bi-funnel"></i> Apply</button>
+                            <span class="fb-sep" aria-hidden="true"></span>
+                            <button type="button" class="btn btn-outline-primary btn-sm" data-sync="payment"><i class="bi bi-cloud-download"></i> Pull from SAP</button>
+                            <button type="button" class="btn btn-success btn-sm" id="btnFileBTMU" onclick="finBankFile('BTMU')"><i class="bi bi-filetype-csv"></i> BTMU file <span id="countSelectedBTMU" class="btn-count">0</span></button>
+                            <button type="button" class="btn btn-primary btn-sm" id="btnFileBRI" onclick="finBankFile('BRI')"><i class="bi bi-filetype-csv"></i> BRI file <span id="countSelectedBRI" class="btn-count">0</span></button>
                         </div>
-                        <input type="date" class="form-control form-control-sm maxw-140" id="bankValueDate" title="Value date (kosong = tanggal payment run)">
-                        <button type="button" class="btn btn-success btn-sm" id="btnFileBTMU" onclick="finBankFile('BTMU')"><i class="bi bi-filetype-csv"></i> File BTMU <span id="countSelectedBTMU" class="badge bg-white text-success ms-1">0</span></button>
-                        <button type="button" class="btn btn-primary btn-sm" id="btnFileBRI" onclick="finBankFile('BRI')"><i class="bi bi-filetype-csv"></i> File BRI <span id="countSelectedBRI" class="badge bg-white text-primary ms-1">0</span></button>
-                        <span class="small text-muted ms-1" id="paymentSelectionNote">0 dipilih (klik tombol untuk generate terpilih atau semua)</span>
                     </form>
+                    <div class="small text-muted mb-3" id="paymentSelectionNote">None selected: the bank file will include every proposal in the list.</div>
                     <div class="table-wrap"><table class="table table-custom mb-0" id="tblPayment"></table></div>
                 </div>
             </div>
@@ -106,21 +108,21 @@
                 <div class="main-card">
                     <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-3">
                         <div>
-                            <div class="section-title mb-1"><i class="bi bi-layers-fill text-primary me-1"></i>Kirim Kurs KMK ke SAP (Bulk OData v4 <code>$batch</code>)</div>
-                            <div class="section-hint mb-0">Seluruh mata uang pada 1 Nomor KMK digabung ke dalam <strong>1 dokumen batch (<code>$batch</code>)</strong> dan dikirim ke <code>.../0001/$batch</code>. KMK yang sudah sukses tidak dikirim ulang.</div>
+                            <div class="section-title mb-1"><i class="bi bi-layers-fill text-primary me-1"></i>Send KMK rates to SAP (OData v4 <code>$batch</code>)</div>
+                            <div class="section-hint mb-0">All currencies of one KMK number go to SAP as <strong>one <code>$batch</code> request</strong> (<code>.../0001/$batch</code>). A KMK that already succeeded is not sent again.</div>
                         </div>
-                        <a href="/exchange-rates" class="btn btn-outline-secondary btn-sm"><i class="bi bi-table me-1"></i>Master Data Exchange Rate</a>
+                        <a href="/exchange-rates" class="btn btn-outline-secondary btn-sm"><i class="bi bi-table me-1"></i>Exchange rate master</a>
                     </div>
                     <form id="formKurs" class="row g-2 align-items-end">
                         <div class="col-12 col-md-5 col-lg-4">
-                            <label class="form-label">Pilih Nomor KMK</label>
+                            <label class="form-label">KMK number</label>
                             <select class="form-select form-select-sm" name="kmk_number" id="selectKursKMK">
-                                <option value="">Otomatis KMK Terbaru</option>
+                                <option value="">Latest KMK</option>
                             </select>
                         </div>
                         <div class="col-12 col-md-auto d-flex flex-wrap gap-2">
-                            <button type="submit" class="btn btn-primary btn-sm px-3"><i class="bi bi-send-fill me-1"></i> Antre Kirim Bulk KMK</button>
-                            <button type="button" class="btn btn-outline-secondary btn-sm" id="btnKursPreviewBatch"><i class="bi bi-code-square me-1"></i> Preview $batch JSON</button>
+                            <button type="submit" class="btn btn-primary btn-sm px-3"><i class="bi bi-send me-1"></i> Queue for SAP</button>
+                            <button type="button" class="btn btn-outline-secondary btn-sm" id="btnKursPreviewBatch"><i class="bi bi-code-square me-1"></i> Preview $batch</button>
                             <button type="button" class="btn btn-outline-dark btn-sm" id="btnKursRefresh"><i class="bi bi-arrow-clockwise me-1"></i> Refresh</button>
                         </div>
                     </form>
@@ -128,11 +130,11 @@
 
                 <div class="main-card">
                     <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
-                        <div class="section-title mb-0">Antrean &amp; Status Pengiriman Kurs KMK</div>
+                        <div class="section-title mb-0">KMK send queue</div>
                         <div class="d-flex flex-wrap gap-2 align-items-center">
-                            <input type="text" id="kursSearchInput" class="form-control form-control-sm wpx-210" placeholder="Cari KMK / No. Dokumen...">
+                            <input type="text" id="kursSearchInput" class="form-control form-control-sm wpx-210" placeholder="Search KMK or document no.">
                             <select id="kursStatusFilter" class="form-select form-select-sm wpx-140">
-                                <option value="">Semua Status</option>
+                                <option value="">All statuses</option>
                                 <option value="pending">pending</option>
                                 <option value="processing">processing</option>
                                 <option value="success">success</option>
@@ -140,9 +142,9 @@
                                 <option value="error_conn">error_conn</option>
                             </select>
                             <select id="kursPageSize" class="form-select form-select-sm wpx-120">
-                                <option value="10" selected>10 / hal</option>
-                                <option value="25">25 / hal</option>
-                                <option value="50">50 / hal</option>
+                                <option value="10" selected>10 / page</option>
+                                <option value="25">25 / page</option>
+                                <option value="50">50 / page</option>
                             </select>
                         </div>
                     </div>
@@ -155,18 +157,18 @@
                 <div class="main-card">
                     <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-3">
                         <div>
-                            <div class="section-title mb-1"><i class="bi bi-funnel-fill text-success me-1"></i>Master Filter Mata Uang &amp; Skala Rate ke SAP</div>
-                            <div class="section-hint mb-0">Hanya mata uang yang berstatus <strong>Aktif</strong> di tabel ini yang akan diantrekan/dikirim ke SAP. Atur <strong>Scale Divisor</strong> (mis. <code>1000</code> agar rate &ge; 10.000 tidak overflow batas SAP <code>DEC(9,5)</code>, atau <code>1</code> untuk 1:1) serta <strong>Quotation</strong> (<code>D</code> Direct / <code>I</code> Indirect).</div>
+                            <div class="section-title mb-1"><i class="bi bi-funnel-fill text-success me-1"></i>Currencies sent to SAP</div>
+                            <div class="section-hint mb-0">Only <strong>active</strong> currencies are queued for SAP. <strong>Scale divisor</strong> keeps large rates within SAP <code>DEC(9,5)</code> (e.g. <code>1000</code> for rates &ge; 10,000, <code>1</code> for 1:1). <strong>Quotation</strong>: <code>D</code> direct, <code>I</code> indirect.</div>
                         </div>
                     </div>
                     <form id="formKursAllowed" class="row g-2 align-items-end mb-3">
                         <div class="col-6 col-md-2">
-                            <label class="form-label">Kode Mata Uang <span class="text-danger">*</span></label>
+                            <label class="form-label">Currency code <span class="text-danger">*</span></label>
                             <input class="form-control form-control-sm text-uppercase" name="currency_code" maxlength="10" placeholder="USD / EUR" required>
                         </div>
                         <div class="col-6 col-md-3">
-                            <label class="form-label">Nama Mata Uang</label>
-                            <input class="form-control form-control-sm" name="currency_name" maxlength="100" placeholder="Dolar Amerika Serikat">
+                            <label class="form-label">Currency name</label>
+                            <input class="form-control form-control-sm" name="currency_name" maxlength="100" placeholder="US Dollar">
                         </div>
                         <div class="col-6 col-md-2">
                             <label class="form-label">Quotation</label>
@@ -176,18 +178,18 @@
                             </select>
                         </div>
                         <div class="col-6 col-md-2">
-                            <label class="form-label">Scale Divisor</label>
+                            <label class="form-label">Scale divisor</label>
                             <input class="form-control form-control-sm" name="scale_divisor" type="number" step="any" min="0.0001" value="1000" required>
                         </div>
                         <div class="col-6 col-md-1">
                             <div class="form-check mb-1">
                                 <input class="form-check-input" type="checkbox" name="is_active" id="kursAllowedActive" checked>
-                                <label class="form-check-label small" for="kursAllowedActive">Aktif</label>
+                                <label class="form-check-label small" for="kursAllowedActive">Active</label>
                             </div>
                         </div>
                         <div class="col-12 col-md-2 d-flex gap-1">
-                            <button type="submit" class="btn btn-success btn-sm w-100" id="btnKursAllowedSave"><i class="bi bi-plus-circle me-1"></i> Simpan</button>
-                            <button type="button" class="btn btn-outline-secondary btn-sm d-none" id="btnKursAllowedCancel">Batal</button>
+                            <button type="submit" class="btn btn-success btn-sm w-100" id="btnKursAllowedSave"><i class="bi bi-plus-circle me-1"></i> Save</button>
+                            <button type="button" class="btn btn-outline-secondary btn-sm d-none" id="btnKursAllowedCancel">Cancel</button>
                         </div>
                     </form>
                     <div class="table-responsive">
@@ -199,37 +201,39 @@
             <!-- RICEF 7 -->
             <div class="tab-pane fade" id="tab-invoice">
                 <div class="main-card">
-                    <div class="section-title">Upload Excel Talenta / Mekari (Reimbursement &amp; Business Trip)</div>
-                    <div class="section-hint">Unggah file ekspor Talenta <strong>Reimbursement</strong> (contoh: <code>Form_Template_Reimbursement_1008.xlsx</code>) atau <strong>Business Trip</strong> (contoh: <code>Form_Template_Bussiness_Trip_BT1008.xlsx</code>) maupun template standar. <strong>Hanya file Excel <code>.xlsx</code> yang diterima</strong> (file <code>.xls</code> / <code>.csv</code> akan ditolak; simpan ulang sebagai <em>Excel Workbook (.xlsx)</em> bila perlu). Sistem otomatis membaca kolom transaksi, mengekstrak Vendor/Employee ID, dan mencocokkan Policy Name / Trip Type ke tabel mapping GL &amp; Cost Center untuk dikirimkan ke SAP S/4HANA via OData v2 <code>A_SupplierInvoice</code>.</div>
-                    <form id="formUpload" class="d-flex gap-2 mb-2">
-                        <input class="form-control form-control-sm maxw-360" type="file" name="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" required>
-                        <button class="btn btn-primary btn-sm"><i class="bi bi-cloud-arrow-up me-1"></i>Upload &amp; Proses</button>
-                        <a href="/api/finance/supplier-invoices/template" class="btn btn-outline-success btn-sm text-nowrap" id="btnTemplate"><i class="bi bi-file-earmark-excel"></i> Template Excel (.xlsx)</a>
+                    <div class="section-title">Upload Talenta / Mekari export (reimbursement &amp; business trip)</div>
+                    <div class="section-hint">Upload a Talenta <strong>Reimbursement</strong> or <strong>Business Trip</strong> export, or the standard template. <strong>Only <code>.xlsx</code> is accepted</strong>; re-save <code>.xls</code> or <code>.csv</code> as Excel Workbook. Each row is matched by policy or trip type to a GL account and cost center, then posted to SAP as <code>A_SupplierInvoice</code>.</div>
+                    <form id="formUpload" class="filter-bar mb-2">
+                        <div class="fb-field fb-wide"><label class="form-label">Excel file (.xlsx)</label><input class="form-control form-control-sm" type="file" name="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" required></div>
+                        <div class="fb-actions">
+                            <a href="/api/finance/supplier-invoices/template" class="btn btn-outline-success btn-sm" id="btnTemplate"><i class="bi bi-file-earmark-excel"></i> Download template</a>
+                            <button class="btn btn-primary btn-sm"><i class="bi bi-cloud-arrow-up"></i> Upload</button>
+                        </div>
                     </form>
                     <div id="uploadErrors"></div>
                 </div>
                 <div class="main-card">
-                    <div class="section-title mb-2">Daftar Pengajuan Supplier Invoice (Reimbursement &amp; Business Trip)</div>
+                    <div class="section-title mb-2">Supplier invoices (reimbursement &amp; business trip)</div>
                     <div id="batchFilterNotice"></div>
                     <div class="table-wrap"><table class="table table-custom mb-0" id="tblInvoice"></table></div>
                 </div>
-                <div class="main-card"><div class="section-title mb-2">Riwayat upload</div><div class="table-wrap"><table class="table table-custom mb-0" id="tblBatches"></table></div></div>
+                <div class="main-card"><div class="section-title mb-2">Upload history</div><div class="table-wrap"><table class="table table-custom mb-0" id="tblBatches"></table></div></div>
                 <div class="row g-3">
                     <div class="col-12"><div class="main-card">
                         <div class="d-flex justify-content-between align-items-center mb-2 flex-wrap gap-2">
-                            <div class="section-title mb-0">Mapping kebijakan → GL &amp; budget code</div>
+                            <div class="section-title mb-0">Policy → GL &amp; budget code</div>
                             <span class="badge bg-primary-subtle text-primary border border-primary-subtle p-2">
-                                <i class="bi bi-info-circle me-1"></i>Master Data Vendor &amp; Status CIP dipusatkan di menu <a href="/vendor-master" class="text-primary text-decoration-underline fw-bold">Master Data &rarr; Vendor Master Data</a>
+                                <i class="bi bi-info-circle me-1"></i>Vendors and CIP status are managed in <a href="/vendor-master" class="text-primary text-decoration-underline fw-bold">Vendor Master Data</a>
                             </span>
                         </div>
-                        <div class="section-hint">Sumber: MainAccount Mapping Rmb &amp; BT new V1.0. Klik Edit untuk mengubah baris tertentu, atau simpan langsung ke database.</div>
+                        <div class="section-hint">Source: MainAccount Mapping Rmb &amp; BT V1.0. Use Edit to change a row.</div>
                         <form id="formReimbMap" class="d-flex flex-wrap gap-2 mb-2">
-                            <input class="form-control form-control-sm wpx-220" name="policy_name" placeholder="Nama kebijakan" required>
+                            <input class="form-control form-control-sm wpx-220" name="policy_name" placeholder="Policy name" required>
                             <select class="form-select form-select-sm wpx-110" name="cip_flag"><option value="CIP">CIP</option><option value="NON_CIP">Non CIP</option></select>
                             <input class="form-control form-control-sm wpx-110" name="gl_account" placeholder="GL account" required>
                             <input class="form-control form-control-sm wpx-110" name="budget_code" placeholder="Budget code" required>
-                            <button class="btn btn-outline-primary btn-sm" id="btnReimbMapSave" type="submit">Simpan</button>
-                            <button class="btn btn-outline-secondary btn-sm d-none" id="btnReimbMapCancel" type="button">Batal</button>
+                            <button class="btn btn-outline-primary btn-sm" id="btnReimbMapSave" type="submit">Save</button>
+                            <button class="btn btn-outline-secondary btn-sm d-none" id="btnReimbMapCancel" type="button">Cancel</button>
                         </form>
                         <div class="table-wrap"><table class="table table-custom mb-0" id="tblReimbMap"></table></div>
                     </div></div>
@@ -239,22 +243,22 @@
             <!-- RICEF 8/9 -->
             <div class="tab-pane fade" id="tab-asset">
                 <div class="main-card">
-                    <div class="section-title">Parking jurnal pengakuan aset (RICEF 8)</div>
-                    <div class="section-hint">Aset wajib sudah tersinkron dari SAP (RICEF 9). Cetak Print Form dulu, baru tombol Approve muncul. Approve harus oleh user berbeda dari pembuat/pengubah parking; setelah approve, dokumen diposting ke SAP. Edit mengubah data parking dan mewajibkan cetak ulang.</div>
+                    <div class="section-title">Asset recognition journal parking (RICEF 8)</div>
+                    <div class="section-hint">The asset must already be synced from SAP (RICEF 9). Print the form first; Approve then appears. A different user from the one who parked or edited must approve, which posts the document to SAP. Editing requires printing again.</div>
                     
                     <div id="assetViewNotice" class="alert alert-secondary py-2 px-3 d-none d-flex justify-content-between align-items-center mb-3">
-                        <span><i class="bi bi-lock-fill me-1 text-primary"></i> <strong>Mode Pratinjau Dokumen POSTED:</strong> Dokumen ini sudah berhasil diposting ke SAP S/4HANA (Read-Only). Semua field dikunci berwarna abu-abu agar data historis transaksi aman.</span>
-                        <button type="button" class="btn btn-sm btn-outline-dark" id="btnAssetCloseView"><i class="bi bi-x-circle me-1"></i> Tutup Pratinjau</button>
+                        <span><i class="bi bi-lock-fill me-1 text-primary"></i> <strong>Viewing a posted document.</strong> It is already in SAP, so all fields are read-only.</span>
+                        <button type="button" class="btn btn-sm btn-outline-dark" id="btnAssetCloseView"><i class="bi bi-x-circle me-1"></i> Close</button>
                     </div>
 
                     <form id="formAsset" class="row g-3">
                         <div class="col-12 col-md-6 col-lg-2">
                             <label class="form-label fw-semibold">Document Number</label>
-                            <input class="form-control form-control-sm bg-light font-monospace" name="document_number" readonly placeholder="Otomatis oleh sistem">
+                            <input class="form-control form-control-sm bg-light font-monospace" name="document_number" readonly placeholder="Assigned automatically">
                         </div>
                         <div class="col-12 col-md-6 col-lg-2">
                             <label class="form-label fw-semibold">Reference <span class="text-danger">*</span></label>
-                            <input class="form-control form-control-sm" name="reference" maxlength="18" placeholder="Contoh: 1800000001" required>
+                            <input class="form-control form-control-sm" name="reference" maxlength="18" placeholder="e.g. 1800000001" required>
                         </div>
                         <div class="col-12 col-md-6 col-lg-2">
                             <label class="form-label fw-semibold">Company Code</label>
@@ -262,7 +266,7 @@
                         </div>
                         <div class="col-12 col-md-8 col-lg-4">
                             <label class="form-label fw-semibold">Master Fixed Asset <span class="text-danger">*</span></label>
-                            <input class="form-control form-control-sm" name="master_fixed_asset" required list="assetList" placeholder="Ketik nomor atau nama aset...">
+                            <input class="form-control form-control-sm" name="master_fixed_asset" required list="assetList" placeholder="Type asset number or name">
                         </div>
                         <div class="col-12 col-md-4 col-lg-2">
                             <label class="form-label fw-semibold">Sub Number</label>
@@ -287,26 +291,26 @@
                         </div>
 
                         <div class="col-12 col-md-6 col-lg-4">
-                            <label class="form-label fw-semibold">Jumlah (Amount) <span class="text-danger">*</span></label>
+                            <label class="form-label fw-semibold">Amount <span class="text-danger">*</span></label>
                             <input class="form-control form-control-sm" type="number" step="0.01" min="0.01" name="amount" required placeholder="0.00">
                         </div>
                         <div class="col-12 col-md-6 col-lg-8">
                             <label class="form-label fw-semibold">Offsetting Account <span class="text-danger">*</span></label>
-                            <input class="form-control form-control-sm" name="offsetting_account" required list="listOffsetting" placeholder="Pilih akun offsetting...">
+                            <input class="form-control form-control-sm" name="offsetting_account" required list="listOffsetting" placeholder="Choose offsetting account">
                         </div>
 
                         <div class="col-12 col-md-6">
                             <label class="form-label fw-semibold">Header Text</label>
-                            <input class="form-control form-control-sm" name="document_header_text" maxlength="100" placeholder="Header text dokumen SAP">
+                            <input class="form-control form-control-sm" name="document_header_text" maxlength="100" placeholder="SAP document header text">
                         </div>
                         <div class="col-12 col-md-6">
                             <label class="form-label fw-semibold">Item Text</label>
-                            <input class="form-control form-control-sm" name="item_text" maxlength="50" placeholder="Keterangan baris">
+                            <input class="form-control form-control-sm" name="item_text" maxlength="50" placeholder="Line text">
                         </div>
 
                         <div class="col-12 d-flex justify-content-end gap-2 mt-2">
-                            <button type="button" class="btn btn-outline-secondary btn-sm d-none" id="btnAssetCancel">Batal</button>
-                            <button class="btn btn-primary btn-sm px-4" id="btnAssetSave"><i class="bi bi-save me-1"></i> Simpan Parking</button>
+                            <button type="button" class="btn btn-outline-secondary btn-sm d-none" id="btnAssetCancel">Cancel</button>
+                            <button class="btn btn-primary btn-sm px-4" id="btnAssetSave"><i class="bi bi-save me-1"></i> Save parking</button>
                         </div>
                     </form>
                     <datalist id="assetList"></datalist>
@@ -315,8 +319,8 @@
 
                 <div class="main-card">
                     <div class="d-flex justify-content-between align-items-center mb-2 flex-wrap gap-2">
-                        <div class="section-title mb-0">Parking aset</div>
-                        <a href="/api/finance/assets/acquisitions/export" class="btn btn-outline-success btn-sm"><i class="bi bi-file-earmark-excel me-1"></i> Export Excel (.xlsx)</a>
+                        <div class="section-title mb-0">Parked assets</div>
+                        <a href="/api/finance/assets/acquisitions/export" class="btn btn-outline-success btn-sm"><i class="bi bi-file-earmark-excel me-1"></i> Export to Excel</a>
                     </div>
                     <div class="table-wrap"><table class="table table-custom mb-0" id="tblAcq"></table></div>
                 </div>
@@ -324,22 +328,22 @@
                 <div class="main-card">
                     <div class="d-flex justify-content-between align-items-center mb-2 flex-wrap gap-2">
                         <div>
-                            <div class="section-title mb-0">Master Data Offsetting Account</div>
-                            <div class="section-hint mb-0">Kelola master akun lawan (Offsetting Account) yang digunakan untuk jurnal pengakuan aset. Akun yang didaftarkan di sini akan otomatis muncul sebagai opsi lookup pada form di atas.</div>
+                            <div class="section-title mb-0">Offsetting accounts</div>
+                            <div class="section-hint mb-0">Offsetting accounts for asset recognition journals. Accounts added here appear as options in the form above.</div>
                         </div>
                     </div>
                     <form id="formOffsetting" class="row g-2 align-items-end mb-3">
                         <div class="col-12 col-sm-4 col-md-3">
-                            <label class="form-label small fw-semibold">Nomor Akun GL <span class="text-danger">*</span></label>
-                            <input class="form-control form-control-sm" name="account_no" placeholder="Contoh: 11110001" required>
+                            <label class="form-label small fw-semibold">GL account <span class="text-danger">*</span></label>
+                            <input class="form-control form-control-sm" name="account_no" placeholder="e.g. 11110001" required>
                         </div>
                         <div class="col-12 col-sm-6 col-md-6">
-                            <label class="form-label small fw-semibold">Deskripsi Akun <span class="text-danger">*</span></label>
-                            <input class="form-control form-control-sm" name="description" placeholder="Contoh: Kas / Bank Operasional" required>
+                            <label class="form-label small fw-semibold">Description <span class="text-danger">*</span></label>
+                            <input class="form-control form-control-sm" name="description" placeholder="e.g. Operating cash / bank" required>
                         </div>
                         <div class="col-12 col-sm-2 col-md-3 d-flex gap-1">
-                            <button class="btn btn-outline-primary btn-sm w-100" id="btnOffSave" type="submit"><i class="bi bi-plus-circle me-1"></i> Tambah Akun</button>
-                            <button class="btn btn-outline-secondary btn-sm d-none" id="btnOffCancel" type="button">Batal</button>
+                            <button class="btn btn-outline-primary btn-sm w-100" id="btnOffSave" type="submit"><i class="bi bi-plus-circle me-1"></i> Add account</button>
+                            <button class="btn btn-outline-secondary btn-sm d-none" id="btnOffCancel" type="button">Cancel</button>
                         </div>
                     </form>
                     <div class="table-wrap"><table class="table table-custom mb-0" id="tblOffsetting"></table></div>
@@ -347,8 +351,8 @@
 
                 <div class="main-card">
                     <div class="d-flex justify-content-between align-items-center mb-2">
-                        <div class="section-title mb-0">Master fixed asset dari SAP (RICEF 9)</div>
-                        <button type="button" class="btn btn-primary btn-sm" data-sync="asset"><i class="bi bi-cloud-download"></i> Tarik dari SAP</button>
+                        <div class="section-title mb-0">Fixed assets from SAP (RICEF 9)</div>
+                        <button type="button" class="btn btn-outline-primary btn-sm" data-sync="asset"><i class="bi bi-cloud-download"></i> Pull from SAP</button>
                     </div>
                     <div class="table-wrap"><table class="table table-custom mb-0" id="tblAssets"></table></div>
                 </div>
@@ -357,20 +361,22 @@
             <!-- SAP -> Maximo -->
             <div class="tab-pane fade" id="tab-maximo">
                 <div class="main-card">
-                    <div class="section-title">Invoice &amp; jurnal SAP → Maximo (dbo.mxinvoice)</div>
-                    <div class="section-hint">1) Tarik GL Line Item invoice (RE/KR) dari SAP; jurnal (SA) ikut tarikan GL biasa. 2) Pratinjau baris yang akan ditulis: satu baris per dokumen SAP sesuai dokumen mapping (SITEID = Profit Center, BUDGETNUM = Cost Center + tahun, nilai dalam Global Currency). 3) Tulis ke Maximo: baris masuk dbo.mxinvoice + dbo.mxin_inter_trans. Dokumen yang sudah tertulis tidak ditulis ulang.</div>
-                    <form id="formMxPull" class="d-flex flex-wrap gap-2 align-items-end mb-2">
-                        <div><label class="form-label">Posting dari</label><input class="form-control form-control-sm" type="date" name="from"></div>
-                        <div><label class="form-label">Sampai</label><input class="form-control form-control-sm" type="date" name="to"></div>
-                        <button class="btn btn-outline-primary btn-sm"><i class="bi bi-cloud-download"></i> Tarik invoice dari SAP</button>
-                        <button type="button" class="btn btn-outline-secondary btn-sm" id="btnMxPreview"><i class="bi bi-eye"></i> Pratinjau</button>
-                        <button type="button" class="btn btn-primary btn-sm" id="btnMxExport"><i class="bi bi-box-arrow-in-right"></i> Tulis ke Maximo</button>
-                        <span class="small text-muted" id="mxWriterState"></span>
+                    <div class="section-title">SAP invoices &amp; journals → Maximo (dbo.mxinvoice)</div>
+                    <div class="section-hint">Pull invoice line items (RE/KR) from SAP; journals (SA) come with the regular GL pull. Preview shows one row per SAP document (SITEID = profit center, BUDGETNUM = cost center + year, amounts in global currency). Write inserts into dbo.mxinvoice and dbo.mxin_inter_trans; documents already written are skipped.</div>
+                    <form id="formMxPull" class="filter-bar mb-2">
+                        <div class="fb-field fb-date"><label class="form-label">Posted from</label><input class="form-control form-control-sm" type="date" name="from"></div>
+                        <div class="fb-field fb-date"><label class="form-label">To</label><input class="form-control form-control-sm" type="date" name="to"></div>
+                        <div class="fb-actions">
+                            <button class="btn btn-outline-primary btn-sm"><i class="bi bi-cloud-download"></i> 1. Pull invoices</button>
+                            <button type="button" class="btn btn-outline-secondary btn-sm" id="btnMxPreview"><i class="bi bi-eye"></i> 2. Preview</button>
+                            <button type="button" class="btn btn-primary btn-sm" id="btnMxExport"><i class="bi bi-box-arrow-in-right"></i> 3. Write to Maximo</button>
+                        </div>
                     </form>
+                    <div class="small text-muted mb-2" id="mxWriterState"></div>
                     <div id="mxWarnings"></div>
                     <div class="table-wrap"><table class="table table-custom mb-0" id="tblMxPreview"></table></div>
                 </div>
-                <div class="main-card"><div class="section-title mb-2">Riwayat tulis ke Maximo</div><div class="table-wrap"><table class="table table-custom mb-0" id="tblMxExports"></table></div></div>
+                <div class="main-card"><div class="section-title mb-2">Write history</div><div class="table-wrap"><table class="table table-custom mb-0" id="tblMxExports"></table></div></div>
             </div>
         </div>
     </div>
@@ -387,9 +393,9 @@
                 <div class="modal-header border-bottom px-4 py-3 bg-light d-flex justify-content-between align-items-center">
                     <div>
                         <h6 class="modal-title fw-bold fs-6 mb-0 text-dark" id="glDetailModalTitle">
-                            <i class="bi bi-table text-primary me-2"></i>Detail Line Items SAP (RICEF 3/4)
+                            <i class="bi bi-table text-primary me-2"></i>SAP line items (RICEF 3/4)
                         </h6>
-                        <div class="small text-muted mt-1" id="glDetailModalSubtitle">Menampilkan daftar line items akuntansi</div>
+                        <div class="small text-muted mt-1" id="glDetailModalSubtitle">Accounting line items</div>
                     </div>
                     <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
                 </div>
@@ -437,8 +443,8 @@
                     </div>
                 </div>
                 <div class="modal-footer border-top px-4 py-2 bg-light d-flex justify-content-between align-items-center">
-                    <span class="small text-muted fw-bold" id="glDetailCountInfo">0 item ditemukan</span>
-                    <button type="button" class="btn btn-secondary btn-sm px-3" data-bs-dismiss="modal">Tutup</button>
+                    <span class="small text-muted fw-bold" id="glDetailCountInfo">0 items</span>
+                    <button type="button" class="btn btn-secondary btn-sm px-3" data-bs-dismiss="modal">Close</button>
                 </div>
             </div>
         </div>
@@ -450,7 +456,7 @@
             <div class="modal-content">
                 <form id="formEditInvoice">
                     <div class="modal-header">
-                        <h6 class="modal-title fw-bold mb-0"><i class="bi bi-pencil-square text-primary me-1"></i> Edit Data Invoice <span id="editInvTitleRef" class="font-monospace text-primary"></span></h6>
+                        <h6 class="modal-title fw-bold mb-0"><i class="bi bi-pencil-square text-primary me-1"></i> Edit invoice <span id="editInvTitleRef" class="font-monospace text-primary"></span></h6>
                         <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
                     </div>
                     <div class="modal-body">
@@ -465,11 +471,11 @@
                                 <input class="form-control form-control-sm" name="employee_id" id="editInvEmpId" required>
                             </div>
                             <div class="col-12 col-md-4">
-                                <label class="form-label">Nama Karyawan</label>
+                                <label class="form-label">Employee name</label>
                                 <input class="form-control form-control-sm" name="employee_name" id="editInvEmpName">
                             </div>
                             <div class="col-12 col-md-6">
-                                <label class="form-label">Kebijakan / Trip Type</label>
+                                <label class="form-label">Policy / trip type</label>
                                 <input class="form-control form-control-sm" name="policy_or_trip_type" id="editInvPolicy">
                             </div>
                             <div class="col-6 col-md-2">
@@ -512,17 +518,17 @@
                                 <input class="form-control form-control-sm" name="benefit_or_destination" id="editInvBenefit">
                             </div>
                             <div class="col-12 col-md-7">
-                                <label class="form-label">Keterangan / Item Text</label>
+                                <label class="form-label">Item text</label>
                                 <input class="form-control form-control-sm" name="description_or_notes" id="editInvText">
                             </div>
                         </div>
-                        <div class="form-text mt-2">Kosongkan <code>GL Account</code> bila ingin sistem resolve ulang otomatis dari tabel mapping kebijakan.</div>
+                        <div class="form-text mt-2">Leave <code>GL Account</code> empty to resolve it again from the policy mapping.</div>
                     </div>
                     <div class="modal-footer d-flex justify-content-between">
-                        <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Batal</button>
+                        <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
                         <div class="d-flex gap-2">
-                            <button type="submit" class="btn btn-outline-primary btn-sm" id="btnEditInvSave"><i class="bi bi-save me-1"></i>Simpan ke Antrean</button>
-                            <button type="button" class="btn btn-warning btn-sm fw-semibold text-dark" id="btnEditInvSaveRetry"><i class="bi bi-arrow-repeat me-1"></i>Simpan &amp; Kirim ke SAP</button>
+                            <button type="submit" class="btn btn-outline-primary btn-sm" id="btnEditInvSave"><i class="bi bi-save me-1"></i>Save</button>
+                            <button type="button" class="btn btn-warning btn-sm fw-semibold text-dark" id="btnEditInvSaveRetry"><i class="bi bi-arrow-repeat me-1"></i>Save &amp; send to SAP</button>
                         </div>
                     </div>
                 </form>
@@ -567,7 +573,7 @@
             const head = '<thead><tr>' + cols.map(c => `<th>${c[0].startsWith('<') ? c[0] : esc(c[0])}</th>`).join('') + '</tr></thead>';
             const body = (rows && rows.length)
                 ? rows.map(r => '<tr>' + cols.map(c => `<td>${c[1](r)}</td>`).join('') + '</tr>').join('')
-                : `<tr><td colspan="${cols.length}" class="text-center text-muted py-4">${esc(empty || 'Belum ada data')}</td></tr>`;
+                : `<tr><td colspan="${cols.length}" class="text-center text-muted py-4">${esc(empty || 'No data yet')}</td></tr>`;
             el.innerHTML = head + '<tbody>' + body + '</tbody>';
         }
 
@@ -596,10 +602,10 @@
             const tbody = document.getElementById('tblGLDetailBody');
             const infoEl = document.getElementById('glDetailCountInfo');
 
-            titleEl.innerHTML = `<i class="bi bi-table text-primary me-2"></i>Detail Line Items SAP — Dokumen <span class="font-monospace text-primary">${esc(doc)}</span> (${esc(year)})`;
-            subEl.innerText = `Company Code: ${comp || '-'} | Fiscal Year: ${year || '-'} | Nomor Dokumen SAP: ${doc}`;
-            tbody.innerHTML = `<tr><td colspan="30" class="text-center py-4 text-muted"><div class="spinner-border spinner-border-sm text-primary me-2"></div>Memuat rincian 30 kolom line items dari database/SAP...</td></tr>`;
-            infoEl.innerText = 'Memuat...';
+            titleEl.innerHTML = `<i class="bi bi-table text-primary me-2"></i>SAP line items — document <span class="font-monospace text-primary">${esc(doc)}</span> (${esc(year)})`;
+            subEl.innerText = `Company Code: ${comp || '-'} | Fiscal Year: ${year || '-'} | SAP document: ${doc}`;
+            tbody.innerHTML = `<tr><td colspan="30" class="text-center py-4 text-muted"><div class="spinner-border spinner-border-sm text-primary me-2"></div>Loading line items…</td></tr>`;
+            infoEl.innerText = 'Loading…';
 
             bootstrap.Modal.getOrCreateInstance(document.getElementById('modalGLDetail')).show();
 
@@ -609,12 +615,12 @@
                 const items = res.data || [];
                 
                 if (!Array.isArray(items) || items.length === 0) {
-                    tbody.innerHTML = `<tr><td colspan="30" class="text-center py-4 text-muted">Tidak ada rincian line item untuk dokumen ini.</td></tr>`;
-                    infoEl.innerText = '0 baris ditemukan';
+                    tbody.innerHTML = `<tr><td colspan="30" class="text-center py-4 text-muted">No line items for this document.</td></tr>`;
+                    infoEl.innerText = '0 items';
                     return;
                 }
 
-                infoEl.innerText = `${items.length} baris line item ditemukan`;
+                infoEl.innerText = `${items.length} items`;
                 tbody.innerHTML = items.map(it => {
                     const dkBadge = it.debit_credit_code === 'S'
                         ? '<span class="badge bg-success-subtle text-success border border-success-subtle fw-bold">Debit (S)</span>'
@@ -654,7 +660,7 @@
                     </tr>`;
                 }).join('');
             } catch (err) {
-                tbody.innerHTML = `<tr><td colspan="30" class="text-center py-4 text-danger">Gagal memuat line items: ${esc(err.message)}</td></tr>`;
+                tbody.innerHTML = `<tr><td colspan="30" class="text-center py-4 text-danger">Could not load line items: ${esc(err.message)}</td></tr>`;
                 infoEl.innerText = 'Error';
             }
         }
@@ -664,54 +670,56 @@
             const cnt = checked.length;
             const badge = document.getElementById('countSelectedGL');
             if (badge) badge.textContent = cnt;
+            const sendBtn = document.getElementById('btnExportGL');
+            if (sendBtn) sendBtn.disabled = cnt === 0;
         }
 
         async function sendGLDocsToMaximo(docNumbers, replace) {
             if (!docNumbers || docNumbers.length === 0) {
-                alert('Silakan pilih minimal satu dokumen dengan mencentang kotak di tabel.');
+                alert('Tick at least one document in the table.');
                 return;
             }
-            const actionText = replace ? 'Replace & Kirim Ulang' : 'Kirim';
+            const actionText = replace ? 'Resending' : 'Sending';
             const btn = document.getElementById('btnExportGL');
             if (btn) btn.disabled = true;
             try {
-                toast(`${actionText} ${docNumbers.length} dokumen ke Maximo...`, true);
+                toast(`${actionText} ${docNumbers.length} document(s) to Maximo…`, true);
                 const res = await api('POST', '/maximo/export', {
                     dry_run: false,
                     doc_numbers: docNumbers,
                     replace: !!replace
                 });
                 if (res.exported > 0) {
-                    toast(`Sukses! ${res.exported} dokumen berhasil ${replace ? 'di-replace & dikirim ulang' : 'ditulis'} ke Maximo.`, true);
+                    toast(`${res.exported} document(s) ${replace ? 'resent' : 'sent'} to Maximo`, true);
                 } else if (res.errors && res.errors.length > 0) {
-                    toast(`Perhatian: ${res.errors.join('; ')}`, false);
+                    toast(`Not sent: ${res.errors.join('; ')}`, false);
                 } else {
-                    toast(`Selesai, tidak ada baris baru yang diproses.`, true);
+                    toast(`Nothing new to send`, true);
                 }
                 await loadGL();
             } catch (err) {
-                toast(`Gagal kirim ke Maximo: ${err.message}`, false);
+                toast(`Could not send to Maximo: ${err.message}`, false);
             } finally {
-                if (btn) btn.disabled = false;
+                updateSelectedGLCount();
             }
         }
 
         // ---------- Master tipe dokumen G/L (RICEF 3/4) ----------
-        const yesNo = v => v ? '<span class="badge bg-success-subtle text-success-emphasis">Ya</span>' : '<span class="badge bg-light text-secondary border">Tidak</span>';
+        const yesNo = v => v ? '<span class="badge bg-success-subtle text-success-emphasis">Yes</span>' : '<span class="badge bg-light text-secondary border">No</span>';
         async function loadGLDocTypes() {
             try {
                 const d = await api('GET', '/gl-document-types');
                 store.gldoctypes = d.data || [];
                 table('tblGLDocTypes', [
-                    ['Kode', r => `<span class="fw-bold font-monospace">${esc(r.code)}</span>`],
-                    ['Deskripsi', r => esc(r.description)],
-                    ['Kategori', r => r.category === 'journal' ? 'Jurnal (RICEF 3)' : 'Invoice non-PO (RICEF 4)'],
-                    ['Tarik dari SAP', r => yesNo(r.pull_from_sap)],
-                    ['Ke Maximo', r => yesNo(r.export_to_maximo)],
-                    ['Aktif', r => yesNo(r.is_active)],
-                    ['Diubah', r => dt(r.updated_at) + (r.updated_by ? `<div class="small text-muted">${esc(r.updated_by)}</div>` : '')],
-                    ['', r => `<button type="button" class="btn btn-link btn-sm p-0 me-2" data-gdt-edit="${esc(r.code)}">Ubah</button><button type="button" class="btn btn-link btn-sm p-0 text-danger" data-gdt-del="${esc(r.code)}">Hapus</button>`]
-                ], store.gldoctypes, 'Belum ada tipe dokumen. Tanpa tipe aktif, tarikan G/L dibatalkan.');
+                    ['Code', r => `<span class="fw-bold font-monospace">${esc(r.code)}</span>`],
+                    ['Description', r => esc(r.description)],
+                    ['Category', r => r.category === 'journal' ? 'Journal (RICEF 3)' : 'Non-PO invoice (RICEF 4)'],
+                    ['Pull from SAP', r => yesNo(r.pull_from_sap)],
+                    ['Send to Maximo', r => yesNo(r.export_to_maximo)],
+                    ['Active', r => yesNo(r.is_active)],
+                    ['Updated', r => dt(r.updated_at) + (r.updated_by ? `<div class="small text-muted">${esc(r.updated_by)}</div>` : '')],
+                    ['', r => `<button type="button" class="btn btn-link btn-sm p-0 me-2" data-gdt-edit="${esc(r.code)}">Edit</button><button type="button" class="btn btn-link btn-sm p-0 text-danger" data-gdt-del="${esc(r.code)}">Delete</button>`]
+                ], store.gldoctypes, 'No document types yet. Without an active type, the G/L pull is skipped.');
                 fillGLDocTypeFilter();
             } catch (e) { toast(e.message, false); }
         }
@@ -721,8 +729,8 @@
             const cat = document.getElementById('formGL').category.value;
             const cur = sel.value;
             const list = (store.gldoctypes || []).filter(t => !cat || t.category === cat);
-            sel.innerHTML = '<option value="">Semua tipe</option>' + list.map(t => {
-                const note = (!t.is_active || !t.pull_from_sap) ? ' (tidak ditarik dari SAP)' : '';
+            sel.innerHTML = '<option value="">All types</option>' + list.map(t => {
+                const note = (!t.is_active || !t.pull_from_sap) ? ' (not pulled)' : '';
                 return `<option value="${esc(t.code)}">${esc(t.code)}${t.description ? ' - ' + esc(t.description) : ''}${note}</option>`;
             }).join('');
             sel.value = list.some(t => t.code === cur) ? cur : '';
@@ -750,8 +758,8 @@
                     f.pull_from_sap.checked = r.pull_from_sap; f.export_to_maximo.checked = r.export_to_maximo; f.is_active.checked = r.is_active;
                     f.scrollIntoView({ behavior: 'smooth', block: 'center' });
                 } else if (del) {
-                    if (!confirm('Hapus tipe dokumen ' + del + '? Data G/L yang sudah ditarik tidak ikut terhapus, tapi tipe ini tidak akan ditarik/dikirim lagi.')) return;
-                    try { await api('DELETE', '/gl-document-types/' + encodeURIComponent(del)); toast('Tipe dokumen ' + del + ' dihapus', true); loadGLDocTypes(); }
+                    if (!confirm('Delete document type ' + del + '? G/L data already pulled stays, but this type will no longer be pulled or sent.')) return;
+                    try { await api('DELETE', '/gl-document-types/' + encodeURIComponent(del)); toast('Document type ' + del + ' deleted', true); loadGLDocTypes(); }
                     catch (e) { toast(e.message, false); }
                 }
             });
@@ -764,11 +772,11 @@
             try {
                 const d = await api('GET', '/gl-line-items?' + p.toString());
                 table('tblGL', [
-                    ['<div class="form-check m-0 d-flex justify-content-center"><input type="checkbox" id="checkAllGL" class="form-check-input" title="Pilih Semua"></div>',
+                    ['<div class="form-check m-0 d-flex justify-content-center"><input type="checkbox" id="checkAllGL" class="form-check-input" title="Select all"></div>',
                         r => {
                             const isSent = (r.flagging_send_to_maximo === 'Y');
                             return `<div class="form-check m-0 d-flex justify-content-center">
-                                <input type="checkbox" class="form-check-input gl-check" data-doc="${esc(r.accounting_document)}" data-comp="${esc(r.company_code)}" data-year="${esc(r.fiscal_year)}" data-sent="${isSent ? '1' : '0'}" title="${isSent ? 'Dokumen sudah terkirim (pilih untuk Kirim Ulang / Replace)' : 'Pilih dokumen'}">
+                                <input type="checkbox" class="form-check-input gl-check" data-doc="${esc(r.accounting_document)}" data-comp="${esc(r.company_code)}" data-year="${esc(r.fiscal_year)}" data-sent="${isSent ? '1' : '0'}" title="${isSent ? 'Already sent (select to resend)' : 'Select document'}">
                             </div>`;
                         }],
                     ['Company Code', r => esc(r.company_code || '')],
@@ -787,23 +795,23 @@
                     ['Flagging Send to Maximo', r => {
                         const isSent = (r.flagging_send_to_maximo === 'Y');
                         return isSent
-                            ? `<span class="badge bg-success-subtle text-success border border-success-subtle fw-bold"><i class="bi bi-check-circle-fill me-1"></i>Terkirim (Y)</span>`
-                            : `<span class="badge bg-secondary-subtle text-muted border border-secondary-subtle"><i class="bi bi-clock me-1"></i>Belum Kirim (X)</span>`;
+                            ? `<span class="badge bg-success-subtle text-success border border-success-subtle fw-bold"><i class="bi bi-check-circle-fill me-1"></i>Sent</span>`
+                            : `<span class="badge bg-secondary-subtle text-muted border border-secondary-subtle"><i class="bi bi-clock me-1"></i>Not sent</span>`;
                     }],
                     ['Time Stamp Send to Maximo', r => r.time_stamp_send_to_maximo ? `<span class="small font-monospace text-dark fw-semibold">${esc(r.time_stamp_send_to_maximo)}</span>` : '<span class="text-muted">-</span>'],
-                    ['Action', r => {
+                    ['Actions', r => {
                         const isSent = (r.flagging_send_to_maximo === 'Y');
                         const sendBtn = isSent
-                            ? `<button type="button" class="btn btn-outline-warning btn-sm py-0 px-2 fw-semibold d-inline-flex align-items-center gap-1 btn-gl-resend-single shadow-sm" data-doc="${esc(r.accounting_document)}" data-comp="${esc(r.company_code)}" data-year="${esc(r.fiscal_year)}" title="Kirim ulang dokumen ini ke Maximo (Replace data di Maximo)"><i class="bi bi-arrow-repeat"></i> Kirim Ulang</button>`
-                            : `<button type="button" class="btn btn-outline-success btn-sm py-0 px-2 fw-semibold d-inline-flex align-items-center gap-1 btn-gl-send-single shadow-sm" data-doc="${esc(r.accounting_document)}" data-comp="${esc(r.company_code)}" data-year="${esc(r.fiscal_year)}" title="Kirim dokumen ini ke Maximo"><i class="bi bi-send"></i> Kirim</button>`;
+                            ? `<button type="button" class="btn btn-outline-warning btn-sm py-0 px-2 fw-semibold d-inline-flex align-items-center gap-1 btn-gl-resend-single shadow-sm" data-doc="${esc(r.accounting_document)}" data-comp="${esc(r.company_code)}" data-year="${esc(r.fiscal_year)}" title="Resend to Maximo (replaces the existing rows)"><i class="bi bi-arrow-repeat"></i> Resend</button>`
+                            : `<button type="button" class="btn btn-outline-success btn-sm py-0 px-2 fw-semibold d-inline-flex align-items-center gap-1 btn-gl-send-single shadow-sm" data-doc="${esc(r.accounting_document)}" data-comp="${esc(r.company_code)}" data-year="${esc(r.fiscal_year)}" title="Send this document to Maximo"><i class="bi bi-send"></i> Send</button>`;
                         return `<div class="d-flex gap-1 justify-content-center">
                             ${sendBtn}
-                            <button type="button" class="btn btn-primary btn-sm py-0 px-2 fw-semibold d-inline-flex align-items-center gap-1 shadow-sm btn-gl-detail" data-doc="${esc(r.accounting_document)}" data-comp="${esc(r.company_code)}" data-year="${esc(r.fiscal_year)}" title="Lihat detail baris GL">
+                            <button type="button" class="btn btn-primary btn-sm py-0 px-2 fw-semibold d-inline-flex align-items-center gap-1 shadow-sm btn-gl-detail" data-doc="${esc(r.accounting_document)}" data-comp="${esc(r.company_code)}" data-year="${esc(r.fiscal_year)}" title="View GL line items">
                                 <i class="bi bi-table"></i> Detail SAP
                             </button>
                         </div>`;
                     }]
-                ], d.data, 'Belum ada data dokumen. Klik "Tarik dari SAP".');
+                ], d.data, 'No documents yet. Use Pull from SAP.');
                 updateSelectedGLCount();
             } catch (e) { toast(e.message, false); }
         }
@@ -821,7 +829,7 @@
             if (btnResend) {
                 const doc = btnResend.getAttribute('data-doc');
                 if (doc) {
-                    const ok = confirm(`PERINGATAN / ALERT:\n\nDokumen [${doc}] sudah pernah dikirim ke Maximo!\n\nKirim ulang akan me-REPLACE data yang ada di Maximo dan menambahkan data atau baris detail terbarunya.\n\nApakah Anda yakin ingin melanjutkan kirim ulang?`);
+                    const ok = confirm(`Document ${doc} was already sent to Maximo.\n\nResending replaces its rows in Maximo with the latest data. Resend?`);
                     if (ok) {
                         await sendGLDocsToMaximo([doc], true);
                     }
@@ -832,7 +840,7 @@
             if (btnSend) {
                 const doc = btnSend.getAttribute('data-doc');
                 if (doc) {
-                    if (confirm(`Kirim dokumen [${doc}] ke Maximo (dbo.mxinvoice)?`)) {
+                    if (confirm(`Send document ${doc} to Maximo (dbo.mxinvoice)?`)) {
                         await sendGLDocsToMaximo([doc], false);
                     }
                 }
@@ -859,17 +867,17 @@
             btnExpGL.addEventListener('click', async () => {
                 const checkedBoxes = Array.from(document.querySelectorAll('.gl-check:checked'));
                 if (checkedBoxes.length === 0) {
-                    alert('Silakan pilih minimal satu dokumen di tabel dengan mencentang kotaknya.');
+                    alert('Tick at least one document in the table.');
                     return;
                 }
                 const checkedDocs = checkedBoxes.map(cb => cb.getAttribute('data-doc')).filter(Boolean);
                 const hasSent = checkedBoxes.some(cb => cb.getAttribute('data-sent') === '1');
                 if (hasSent) {
-                    const ok = confirm(`PERINGATAN / ALERT:\n\nBeberapa dokumen yang Anda pilih sudah pernah dikirim ke Maximo!\n\nKirim ulang akan me-REPLACE data yang ada di Maximo dan menambahkan data atau baris detail terbarunya.\n\nApakah Anda yakin ingin melanjutkan kirim ulang?`);
+                    const ok = confirm(`Some selected documents were already sent to Maximo.\n\nResending replaces their rows in Maximo with the latest data. Resend?`);
                     if (!ok) return;
                     await sendGLDocsToMaximo(checkedDocs, true);
                 } else {
-                    if (!confirm(`Kirim ${checkedDocs.length} dokumen (${checkedDocs.join(', ')}) ke Maximo (dbo.mxinvoice)?`)) return;
+                    if (!confirm(`Send ${checkedDocs.length} document(s) (${checkedDocs.join(', ')}) to Maximo (dbo.mxinvoice)?`)) return;
                     await sendGLDocsToMaximo(checkedDocs, false);
                 }
             });
@@ -886,10 +894,10 @@
             if (bBRI) bBRI.textContent = cnt;
             if (note) {
                 if (cnt > 0) {
-                    note.textContent = cnt + ' proposal dipilih (akan di-generate)';
+                    note.textContent = cnt + ' selected: the bank file will include only these.';
                     note.className = 'small fw-bold text-success ms-1';
                 } else {
-                    note.textContent = 'Semua proposal di list akan di-generate jika tidak ada yang dicentang';
+                    note.textContent = 'None selected: the bank file will include every proposal in the list.';
                     note.className = 'small text-muted ms-1';
                 }
             }
@@ -916,8 +924,8 @@
                 const d = await api('GET', '/payment-proposals?q=' + encodeURIComponent(q));
                 store.payment = d.data || [];
                 table('tblPayment', [
-                    ['<div class="form-check m-0 d-flex justify-content-center"><input type="checkbox" class="form-check-input" id="checkAllPayment" title="Pilih Semua"></div>', 
-                        r => `<div class="form-check m-0 d-flex justify-content-center"><input type="checkbox" class="form-check-input pay-check" data-key="${esc(r.record_key)}" data-doc="${esc(r.payment_document)}" title="Pilih proposal ini"></div>`],
+                    ['<div class="form-check m-0 d-flex justify-content-center"><input type="checkbox" class="form-check-input" id="checkAllPayment" title="Select all"></div>', 
+                        r => `<div class="form-check m-0 d-flex justify-content-center"><input type="checkbox" class="form-check-input pay-check" data-key="${esc(r.record_key)}" data-doc="${esc(r.payment_document)}" title="Select proposal"></div>`],
                     ['Run Date', r => esc(r.payment_run_date || '-')],
                     ['Run ID', r => `<span class="badge bg-secondary-subtle text-dark border font-monospace fw-bold">${esc(r.payment_run_id)}</span>`],
                     ['Company', r => `<span class="font-monospace">${esc(r.company_code)}</span>`],
@@ -926,21 +934,21 @@
                         return `<span class="fw-semibold font-monospace text-dark">${esc(r.supplier || '-')}</span>` + 
                             (bpName ? `<br><span class="small text-muted text-truncate d-inline-block maxw-180" title="${esc(bpName)}">${esc(bpName)}</span>` : '');
                     }],
-                    ['Dokumen Bayar', r => `<span class="font-monospace fw-bold text-dark">${esc(r.payment_document || '-')}</span>`],
+                    ['Payment document', r => `<span class="font-monospace fw-bold text-dark">${esc(r.payment_document || '-')}</span>`],
                     ['Accounting Doc', r => {
                         const accDoc = r.accounting_document || (r.raw && (r.raw.AccountingDocument || r.raw.BELNR || r.raw.DocumentReferenceID)) || '-';
                         return `<span class="badge bg-primary-subtle text-primary border border-primary-subtle font-monospace fw-bold px-2 py-1">${esc(accDoc)}</span>`;
                     }],
-                    ['Jumlah', r => `<span class="fw-bold font-monospace">${num(r.amount)}</span> <span class="small text-muted">${esc(r.currency || 'IDR')}</span>`],
-                    ['Status Bank', r => {
+                    ['Amount', r => `<span class="fw-bold font-monospace">${num(r.amount)}</span> <span class="small text-muted">${esc(r.currency || 'IDR')}</span>`],
+                    ['Bank file', r => {
                         let badges = '';
-                        if (r.is_generated_btmu) badges += '<span class="badge bg-success me-1 shadow-sm" title="BTMU di-generate: ' + esc(dt(r.generated_btmu_at)) + '"><i class="bi bi-check2"></i> BTMU</span>';
-                        if (r.is_generated_bri) badges += '<span class="badge bg-primary me-1 shadow-sm" title="BRI di-generate: ' + esc(dt(r.generated_bri_at)) + '"><i class="bi bi-check2"></i> BRI</span>';
-                        if (!badges) badges = '<span class="badge bg-light text-muted border">Belum</span>';
+                        if (r.is_generated_btmu) badges += '<span class="badge bg-success me-1 shadow-sm" title="BTMU generated: ' + esc(dt(r.generated_btmu_at)) + '"><i class="bi bi-check2"></i> BTMU</span>';
+                        if (r.is_generated_bri) badges += '<span class="badge bg-primary me-1 shadow-sm" title="BRI generated: ' + esc(dt(r.generated_bri_at)) + '"><i class="bi bi-check2"></i> BRI</span>';
+                        if (!badges) badges = '<span class="badge bg-light text-muted border">Not yet</span>';
                         return badges;
                     }],
-                    ['Aksi', r => `<button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2 fw-semibold" onclick="finShow('payment', ${store.payment.indexOf(r)})" title="Lihat detail JSON mentah SAP"><i class="bi bi-code-slash"></i> Raw</button>`]
-                ], store.payment, 'Belum ada data proposal pembayaran. Klik "Tarik dari SAP".');
+                    ['Actions', r => `<button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2 fw-semibold" onclick="finShow('payment', ${store.payment.indexOf(r)})" title="Raw SAP JSON"><i class="bi bi-code-slash"></i> Raw</button>`]
+                ], store.payment, 'No payment proposals yet. Use Pull from SAP.');
                 updateSelectedPayCount();
             } catch (e) { toast(e.message, false); }
         }
@@ -963,7 +971,7 @@
             try {
                 const res = await fetch(url, { credentials: 'same-origin' });
                 if (!res.ok) {
-                    let msg = 'Gagal membuat file ' + bank;
+                    let msg = 'Could not create ' + bank + ' file';
                     try {
                         const errData = await res.json();
                         if (errData.details && errData.details.length) {
@@ -993,10 +1001,10 @@
                     URL.revokeObjectURL(blobUrl);
                 }, 1000);
 
-                toast('File ' + bank + ' (' + filename + ') berhasil di-generate ' + (checked.length > 0 ? '(' + checked.length + ' dipilih)' : ''), true);
+                toast(bank + ' file ready: ' + filename + (checked.length > 0 ? ' (' + checked.length + ' selected)' : ''), true);
                 setTimeout(loadPayment, 600);
             } catch (err) {
-                alert('Terjadi kesalahan saat mengunduh file ' + bank + ': ' + (err.message || err));
+                alert('Could not download the ' + bank + ' file: ' + (err.message || err));
             }
         };
 
@@ -1028,8 +1036,8 @@
             try {
                 const d = await api('GET', '/exchange-rates/kmk-list');
                 const items = d.data || [];
-                sel.innerHTML = '<option value="">Otomatis KMK Terbaru</option>' +
-                    items.map(k => `<option value="${esc(k.kmk_number)}">${esc(k.kmk_number)} (${k.currency_count} kurs · ${esc(k.valid_from || '-')} s/d ${esc(k.valid_to || '-')})</option>`).join('');
+                sel.innerHTML = '<option value="">Latest KMK</option>' +
+                    items.map(k => `<option value="${esc(k.kmk_number)}">${esc(k.kmk_number)} (${k.currency_count} rates · ${esc(k.valid_from || '-')} – ${esc(k.valid_to || '-')})</option>`).join('');
                 if (prev && items.some(k => k.kmk_number === prev)) sel.value = prev;
             } catch (e) { /* ignore optional dropdown error */ }
         }
@@ -1055,46 +1063,46 @@
             const pageRows = filtered.slice(startIdx, startIdx + pageSize);
 
             table('tblKurs', [
-                ['Dokumen Batch', r => {
+                ['Batch document', r => {
                     const sapObj = parseJSONSafe(r.sap_payload);
                     const rawObj = parseJSONSafe(r.raw_payload) || {};
                     const reqCount = (sapObj && Array.isArray(sapObj.requests)) ? sapObj.requests.length : (rawObj.total_requests || 1);
                     return `<span class="fw-bold font-monospace text-nowrap">${esc(r.document_no)}</span>` +
                         ` <span class="badge bg-primary-subtle text-primary border border-primary-subtle ms-1">${reqCount} item</span>`;
                 }],
-                ['Nomor KMK & Periode', r => {
+                ['KMK & period', r => {
                     const rawObj = parseJSONSafe(r.raw_payload) || {};
                     const kmk = rawObj.kmk_number || rawObj.period?.kmk_number || '-';
                     const vf = rawObj.valid_from || rawObj.period?.valid_from || '';
                     const vt = rawObj.valid_to || rawObj.period?.valid_to || '';
                     return `<div class="fw-semibold text-nowrap">${esc(kmk)}</div>` +
-                        (vf ? `<div class="small text-muted text-nowrap">${esc(vf)} s/d ${esc(vt || '~')}</div>` : '');
+                        (vf ? `<div class="small text-muted text-nowrap">${esc(vf)} – ${esc(vt || '~')}</div>` : '');
                 }],
                 ['Status', r => badge(r.status)],
-                ['Hasil SAP', r => `<span class="font-monospace small text-nowrap">${esc(r.sap_document_no || '-')}</span>`],
-                ['Ringkasan Pesan', r => {
+                ['SAP document', r => `<span class="font-monospace small text-nowrap">${esc(r.sap_document_no || '-')}</span>`],
+                ['Message', r => {
                     if (!r.error_message) return '<span class="text-muted small">-</span>';
                     // Ringkasan + "Lihat detail" (popup pesan lengkap) dibuat oleh /static/js/ui-kit.js.
                     return `<div class="small text-danger maxw-340" data-ux-error data-ux-full="${esc(r.error_message)}">${esc(r.error_message)}</div>`;
                 }],
                 ['Update', r => `<span class="text-nowrap small text-muted">${dt(r.updated_at)}</span>`],
-                ['Aksi', r => {
+                ['Actions', r => {
                     const idx = all.indexOf(r);
                     const retryBtn = r.status !== 'success'
-                        ? `<button type="button" class="btn btn-outline-warning btn-sm py-0 px-2" onclick="kursRetry('${esc(r.id)}')" title="Kirim ulang ke SAP"><i class="bi bi-arrow-repeat"></i> Retry</button> `
+                        ? `<button type="button" class="btn btn-outline-warning btn-sm py-0 px-2" onclick="kursRetry('${esc(r.id)}')" title="Send to SAP again"><i class="bi bi-arrow-repeat"></i> Retry</button> `
                         : '';
                     return `<div class="d-flex gap-1 text-nowrap">` +
                         `<button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2" onclick="finShow('kurs', ${idx})"><i class="bi bi-code-slash"></i> Detail</button>` +
                         retryBtn +
-                        `<button type="button" class="btn btn-outline-danger btn-sm py-0 px-2" onclick="kursDelete('${esc(r.id)}', '${esc(r.document_no)}')" title="Hapus dari antrean"><i class="bi bi-trash"></i></button>` +
+                        `<button type="button" class="btn btn-outline-danger btn-sm py-0 px-2" onclick="kursDelete('${esc(r.id)}', '${esc(r.document_no)}')" title="Remove from queue"><i class="bi bi-trash"></i></button>` +
                         `</div>`;
                 }]
-            ], pageRows, 'Belum ada dokumen kurs KMK di antrean. Pilih KMK di atas lalu klik "Antre Kirim Bulk KMK".');
+            ], pageRows, 'Queue is empty. Choose a KMK above and use Queue for SAP.');
 
             const pagEl = document.getElementById('kursPagination');
             if (!pagEl) return;
             if (total === 0) {
-                pagEl.innerHTML = '<span>Menampilkan 0 dokumen</span>';
+                pagEl.innerHTML = '<span>0 documents</span>';
                 return;
             }
             const showFrom = startIdx + 1;
@@ -1106,22 +1114,22 @@
                 btns += `<li class="page-item ${p === kursPage ? 'active' : ''}"><button class="page-link" type="button" onclick="window.kursGoPage(${p})">${p}</button></li>`;
             }
             btns += `<li class="page-item ${kursPage >= totalPages ? 'disabled' : ''}"><button class="page-link" type="button" onclick="window.kursGoPage(${kursPage + 1})">Next</button></li>`;
-            pagEl.innerHTML = `<div>Menampilkan <strong>${showFrom}–${showTo}</strong> dari <strong>${total}</strong> dokumen · Hal ${kursPage}/${totalPages}</div>` +
+            pagEl.innerHTML = `<div><strong>${showFrom}–${showTo}</strong> of <strong>${total}</strong> documents</div>` +
                 `<ul class="pagination pagination-sm mb-0">${btns}</ul>`;
         }
         window.kursGoPage = p => { kursPage = Math.max(1, p); renderKursTable(); };
         window.kursRetry = async id => {
             try {
                 const r = await api('POST', '/exchange-rates/documents/' + encodeURIComponent(id) + '/retry');
-                toast(r.message || 'Diantre ulang', true);
+                toast(r.message || 'Queued again', true);
                 loadKurs();
             } catch (e) { toast(e.message, false); }
         };
         window.kursDelete = async (id, docNo) => {
-            if (!confirm('Hapus dokumen ' + docNo + ' dari antrean pengiriman?')) return;
+            if (!confirm('Remove document ' + docNo + ' from the queue?')) return;
             try {
                 const r = await api('DELETE', '/exchange-rates/documents/' + encodeURIComponent(id));
-                toast(r.message || 'Dihapus', true);
+                toast(r.message || 'Deleted', true);
                 loadKurs();
             } catch (e) { toast(e.message, false); }
         };
@@ -1141,7 +1149,7 @@
             f.currency_code.readOnly = false;
             f.scale_divisor.value = '1000';
             f.is_active.checked = true;
-            document.getElementById('btnKursAllowedSave').innerHTML = '<i class="bi bi-plus-circle me-1"></i> Simpan';
+            document.getElementById('btnKursAllowedSave').innerHTML = '<i class="bi bi-plus-circle me-1"></i> Save';
             document.getElementById('btnKursAllowedCancel').classList.add('d-none');
         }
         document.getElementById('btnKursAllowedCancel')?.addEventListener('click', resetKursAllowedForm);
@@ -1151,18 +1159,18 @@
                 const rows = d.data || [];
                 store.kursAllowed = rows;
                 table('tblKursAllowed', [
-                    ['Kode', r => `<span class="badge bg-primary-subtle text-primary border border-primary-subtle font-monospace fw-bold">${esc(r.currency_code)}</span>`],
-                    ['Nama Mata Uang', r => esc(r.currency_name || '-')],
+                    ['Code', r => `<span class="badge bg-primary-subtle text-primary border border-primary-subtle font-monospace fw-bold">${esc(r.currency_code)}</span>`],
+                    ['Currency name', r => esc(r.currency_name || '-')],
                     ['Quotation', r => `<span class="font-monospace">${r.quotation === 'I' ? 'I (Indirect)' : 'D (Direct)'}</span>`],
-                    ['Scale Divisor', r => `<span class="font-monospace fw-semibold">${esc(r.scale_divisor)}</span>`],
-                    ['Status', r => r.is_active ? '<span class="badge bg-success">Aktif ke SAP</span>' : '<span class="badge bg-secondary">Non-Aktif</span>'],
-                    ['Aksi', r => `<div class="d-flex gap-1 text-nowrap">
+                    ['Scale divisor', r => `<span class="font-monospace fw-semibold">${esc(r.scale_divisor)}</span>`],
+                    ['Status', r => r.is_active ? '<span class="badge bg-success">Active</span>' : '<span class="badge bg-secondary">Inactive</span>'],
+                    ['Actions', r => `<div class="d-flex gap-1 text-nowrap">
                         <button type="button" class="btn btn-outline-primary btn-sm py-0 px-2" onclick="kursAllowedEdit('${esc(r.currency_code)}')"><i class="bi bi-pencil"></i> Edit</button>
-                        <button type="button" class="btn btn-outline-${r.is_active ? 'warning' : 'success'} btn-sm py-0 px-2" onclick="kursAllowedToggle('${esc(r.currency_code)}')">${r.is_active ? 'Nonaktifkan' : 'Aktifkan'}</button>
+                        <button type="button" class="btn btn-outline-${r.is_active ? 'warning' : 'success'} btn-sm py-0 px-2" onclick="kursAllowedToggle('${esc(r.currency_code)}')">${r.is_active ? 'Deactivate' : 'Activate'}</button>
                         <button type="button" class="btn btn-outline-danger btn-sm py-0 px-2" onclick="kursAllowedDelete('${esc(r.currency_code)}')"><i class="bi bi-trash"></i></button>
                     </div>`]
-                ], rows, 'Belum ada whitelist mata uang. Semua mata uang di KMK akan dikirim.');
-            } catch (e) { console.warn('Gagal load whitelist mata uang:', e); }
+                ], rows, 'No currencies listed, so every KMK currency is sent.');
+            } catch (e) { console.warn('Could not load currencies:', e); }
         }
         window.kursAllowedEdit = code => {
             const r = (store.kursAllowed || []).find(x => x.currency_code === code);
@@ -1189,15 +1197,15 @@
                     scale_divisor: r.scale_divisor,
                     is_active: !r.is_active
                 });
-                toast(`${r.currency_code} sekarang ${!r.is_active ? 'Aktif' : 'Non-Aktif'}`, true);
+                toast(`${r.currency_code} is now ${!r.is_active ? 'active' : 'inactive'}`, true);
                 loadKursAllowed();
             } catch (e) { toast(e.message, false); }
         };
         window.kursAllowedDelete = async code => {
-            if (!confirm(`Hapus ${code} dari daftar whitelist mata uang ke SAP?`)) return;
+            if (!confirm(`Remove ${code} from the currencies sent to SAP?`)) return;
             try {
                 await api('DELETE', '/exchange-rates/allowed-currencies/' + encodeURIComponent(code));
-                toast(`${code} dihapus dari whitelist`, true);
+                toast(`${code} removed`, true);
                 loadKursAllowed();
             } catch (e) { toast(e.message, false); }
         };
@@ -1212,7 +1220,7 @@
                     scale_divisor: Number(f.scale_divisor.value || 1),
                     is_active: f.is_active.checked
                 });
-                toast('Aturan mata uang KMK disimpan', true);
+                toast('Currency saved', true);
                 resetKursAllowedForm();
                 loadKursAllowed();
             } catch (e) { toast(e.message, false); }
@@ -1225,7 +1233,7 @@
             const kmk = document.getElementById('selectKursKMK')?.value || '';
             try {
                 const d = await api('GET', '/exchange-rates/batch-preview?kmk_number=' + encodeURIComponent(kmk));
-                showJSON(`Preview OData v4 $batch (${d.kmk_number || 'Terbaru'} · ${d.total_requests || 0} requests)`, d);
+                showJSON(`Preview OData v4 $batch (${d.kmk_number || 'latest'} · ${d.total_requests || 0} requests)`, d);
             } catch (e) { toast(e.message, false); }
         });
         document.getElementById('formKurs').addEventListener('submit', async ev => {
@@ -1233,7 +1241,7 @@
             try {
                 const r = await api('POST', '/exchange-rates/queue', formJSON(ev.target));
                 const batchInfo = r.batch_doc_no ? `${r.batch_doc_no} (${r.total_items || 0} item)` : (r.kmk_number || '');
-                toast(`Bulk KMK ${batchInfo}: ${(r.queued || []).length} diantre, ${(r.skipped || []).length} sudah terkirim` + ((r.errors || []).length ? `, ${r.errors.length} error` : ''), !(r.errors || []).length);
+                toast(`Bulk KMK ${batchInfo}: ${(r.queued || []).length} queued, ${(r.skipped || []).length} already sent` + ((r.errors || []).length ? `, ${r.errors.length} error` : ''), !(r.errors || []).length);
                 loadKurs();
             } catch (e) { toast(e.message, false); }
         });
@@ -1248,8 +1256,8 @@
             if (noticeEl) {
                 if (currentBatchFilter) {
                     noticeEl.innerHTML = `<div class="alert alert-info py-2 px-3 d-flex justify-content-between align-items-center mb-3">
-                        <span><i class="bi bi-funnel-fill me-2"></i>Menampilkan invoice untuk riwayat batch: <strong class="font-monospace">${esc(currentBatchFilter)}</strong></span>
-                        <button type="button" class="btn btn-sm btn-outline-primary fw-semibold" onclick="window.loadInvoice('')"><i class="bi bi-x-circle me-1"></i>Tampilkan Semua Data</button>
+                        <span><i class="bi bi-funnel-fill me-2"></i>Showing invoices from upload <strong class="font-monospace">${esc(currentBatchFilter)}</strong></span>
+                        <button type="button" class="btn btn-sm btn-outline-primary fw-semibold" onclick="window.loadInvoice('')"><i class="bi bi-x-circle me-1"></i>Show all</button>
                     </div>`;
                     noticeEl.classList.remove('d-none');
                 } else {
@@ -1265,24 +1273,24 @@
                     const b = d.batches.find(x => String(x.id) === String(currentBatchFilter));
                     if (b) {
                         noticeEl.innerHTML = `<div class="alert alert-info py-2 px-3 d-flex justify-content-between align-items-center mb-3">
-                            <span><i class="bi bi-funnel-fill me-2"></i>Menampilkan invoice untuk file: <strong>${esc(b.file_name)}</strong> (Batch #${esc(currentBatchFilter)})</span>
-                            <button type="button" class="btn btn-sm btn-outline-primary fw-semibold" onclick="window.loadInvoice('')"><i class="bi bi-x-circle me-1"></i>Tampilkan Semua Data</button>
+                            <span><i class="bi bi-funnel-fill me-2"></i>Showing invoices from <strong>${esc(b.file_name)}</strong> (Batch #${esc(currentBatchFilter)})</span>
+                            <button type="button" class="btn btn-sm btn-outline-primary fw-semibold" onclick="window.loadInvoice('')"><i class="bi bi-x-circle me-1"></i>Show all</button>
                         </div>`;
                     }
                 }
                 table('tblInvoice', [
-                    ['Tipe', r => r.doc_category === 'BUSINESS_TRIP' ? '<span class="badge bg-info text-dark">Business Trip</span>' : '<span class="badge bg-primary">Reimbursement</span>'],
-                    ['File Sumber', r => r.file_name ? `<span class="badge bg-light text-dark border text-truncate maxw-140" title="${esc(r.file_name)}"><i class="bi bi-file-earmark-excel me-1 text-success"></i>${esc(r.file_name)}</span>` : '<span class="text-muted small">-</span>'],
+                    ['Type', r => r.doc_category === 'BUSINESS_TRIP' ? '<span class="badge bg-info text-dark">Business Trip</span>' : '<span class="badge bg-primary">Reimbursement</span>'],
+                    ['Source file', r => r.file_name ? `<span class="badge bg-light text-dark border text-truncate maxw-140" title="${esc(r.file_name)}"><i class="bi bi-file-earmark-excel me-1 text-success"></i>${esc(r.file_name)}</span>` : '<span class="text-muted small">-</span>'],
                     ['Ref / Trans ID', r => `<span class="fw-bold font-monospace">${esc(r.invoice_ref)}</span>`],
-                    ['Karyawan / Vendor', r => `<span class="fw-semibold">${esc(r.employee_name || r.invoicing_party)}</span><br><span class="text-muted small">ID: ${esc(r.employee_id || r.invoicing_party)}</span>`],
-                    ['Kebijakan / Trip', r => `<span class="badge bg-secondary-subtle text-secondary border">${esc(r.policy_or_trip_type || '-')}</span>`],
-                    ['Keterangan / Tujuan', r => `<span class="text-truncate d-inline-block maxw-160" title="${esc(r.item_text || r.benefit_or_destination || '')}">${esc(r.item_text || r.benefit_or_destination || '-')}</span>`],
-                    ['Tanggal', r => esc(r.document_date)],
+                    ['Employee / vendor', r => `<span class="fw-semibold">${esc(r.employee_name || r.invoicing_party)}</span><br><span class="text-muted small">ID: ${esc(r.employee_id || r.invoicing_party)}</span>`],
+                    ['Policy / trip', r => `<span class="badge bg-secondary-subtle text-secondary border">${esc(r.policy_or_trip_type || '-')}</span>`],
+                    ['Text / destination', r => `<span class="text-truncate d-inline-block maxw-160" title="${esc(r.item_text || r.benefit_or_destination || '')}">${esc(r.item_text || r.benefit_or_destination || '-')}</span>`],
+                    ['Date', r => esc(r.document_date)],
                     ['GL / Cost Center', r => `<span class="badge bg-light text-dark border">${esc(r.gl_account || '-')}</span> / <span class="badge bg-light text-dark border">${esc(r.cost_center || '-')}</span>`],
                     ['Gross (IDR)', r => `<span class="fw-bold">${num(r.gross_amount)}</span> <span class="small text-muted">${esc(r.currency || 'IDR')}</span>`],
-                    ['Status Antrean', r => {
+                    ['Queue', r => {
                         if (!r.is_in_tracking_queue) {
-                            return `<span class="badge bg-warning-subtle text-warning border border-warning-subtle" title="Belum masuk antrean sync ke SAP"><i class="bi bi-exclamation-circle me-1"></i>Belum di Antrean</span>`;
+                            return `<span class="badge bg-warning-subtle text-warning border border-warning-subtle" title="Not queued for SAP yet"><i class="bi bi-exclamation-circle me-1"></i>Not queued</span>`;
                         }
                         const st = (r.tracking_status || 'QUEUED').toLowerCase();
                         let cls = 'bg-secondary-subtle text-secondary border border-secondary-subtle';
@@ -1297,12 +1305,12 @@
                             cls = 'bg-info-subtle text-info border border-info-subtle';
                             icon = 'bi-clock-history';
                         }
-                        return `<span class="badge ${cls}" title="Status Dokumen Tracking: ${esc(r.tracking_status)}"><i class="bi ${icon} me-1"></i>Di Antrean (${esc(r.tracking_status)})</span>`;
+                        return `<span class="badge ${cls}" title="Tracking status: ${esc(r.tracking_status)}"><i class="bi ${icon} me-1"></i>Queued (${esc(r.tracking_status)})</span>`;
                     }],
                     ['Status', r => badge(r.status)],
-                    ['No. SAP', r => r.sap_document_no ? `<span class="fw-bold font-monospace text-success">${esc(r.sap_document_no)}</span>` : '<span class="text-muted">-</span>'],
-                    ['Pesan / Info', r => r.error_message ? `<span class="small text-danger text-wrap" style="max-width:240px; display:inline-block;" title="${esc(r.error_message)}"><i class="bi bi-exclamation-circle me-1"></i>${esc(r.error_message)}</span>` : '<span class="text-muted small">-</span>'],
-                    ['Aksi', r => {
+                    ['SAP document', r => r.sap_document_no ? `<span class="fw-bold font-monospace text-success">${esc(r.sap_document_no)}</span>` : '<span class="text-muted">-</span>'],
+                    ['Message', r => r.error_message ? `<span class="small text-danger text-wrap" style="max-width:240px; display:inline-block;" title="${esc(r.error_message)}"><i class="bi bi-exclamation-circle me-1"></i>${esc(r.error_message)}</span>` : '<span class="text-muted small">-</span>'],
+                    ['Actions', r => {
                         const trackSt = (r.tracking_status || '').toLowerCase();
                         const rowSt = (r.status || '').toUpperCase();
                         const isLocked = ['success', 'sent', 'processing'].includes(trackSt) || ['SUCCESS', 'PROCESSING'].includes(rowSt);
@@ -1310,40 +1318,40 @@
                         if (isLocked) {
                             return `
                             <div class="d-flex gap-1 align-items-center">
-                                <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2" disabled title="Invoice sudah ${esc(trackSt || rowSt)} di SAP dan dikunci"><i class="bi bi-lock-fill"></i></button>
+                                <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2" disabled title="Invoice is ${esc(trackSt || rowSt)} in SAP and locked"><i class="bi bi-lock-fill"></i></button>
                             </div>`;
                         }
                         return `
                         <div class="d-flex gap-1 align-items-center">
-                            ${!r.is_in_tracking_queue ? `<button type="button" class="btn btn-primary btn-sm py-0 px-2 text-nowrap" onclick="finEnqueueInvoice(${r.id})" title="Post ke antrean tracking"><i class="bi bi-send-plus"></i> Post</button>` : ''}
-                            <button type="button" class="btn btn-outline-primary btn-sm py-0 px-2 text-nowrap" onclick="finOpenEditInvoice(${r.id})" title="Edit data invoice sebelum kirim ulang"><i class="bi bi-pencil"></i> Edit</button>
-                            ${isErr ? `<button type="button" class="btn btn-warning btn-sm py-0 px-2 text-nowrap fw-semibold text-dark" id="btnRetry-${r.id}" onclick="finRetryInvoice(${r.id}, '${esc(r.invoice_ref)}')" title="Coba posting ulang ke SAP"><i class="bi bi-arrow-repeat me-1"></i>Retry</button>` : ''}
-                            <button type="button" class="btn btn-outline-danger btn-sm py-0 px-2" onclick="finDeleteInvoice(${r.id}, '${esc(r.invoice_ref)}')" title="Hapus baris invoice ini"><i class="bi bi-trash"></i></button>
+                            ${!r.is_in_tracking_queue ? `<button type="button" class="btn btn-primary btn-sm py-0 px-2 text-nowrap" onclick="finEnqueueInvoice(${r.id})" title="Queue for SAP"><i class="bi bi-send-plus"></i> Queue</button>` : ''}
+                            <button type="button" class="btn btn-outline-primary btn-sm py-0 px-2 text-nowrap" onclick="finOpenEditInvoice(${r.id})" title="Edit before resending"><i class="bi bi-pencil"></i> Edit</button>
+                            ${isErr ? `<button type="button" class="btn btn-warning btn-sm py-0 px-2 text-nowrap fw-semibold text-dark" id="btnRetry-${r.id}" onclick="finRetryInvoice(${r.id}, '${esc(r.invoice_ref)}')" title="Post to SAP again"><i class="bi bi-arrow-repeat me-1"></i>Retry</button>` : ''}
+                            <button type="button" class="btn btn-outline-danger btn-sm py-0 px-2" onclick="finDeleteInvoice(${r.id}, '${esc(r.invoice_ref)}')" title="Delete invoice"><i class="bi bi-trash"></i></button>
                         </div>
                     `;}]
-                ], d.data, 'Belum ada data supplier invoice yang diunggah');
+                ], d.data, 'No supplier invoices uploaded yet');
                 table('tblBatches', [
-                    ['Waktu', r => dt(r.created_at)],
-                    ['File', r => `<a href="javascript:void(0)" class="fw-bold text-decoration-none text-primary" onclick="finViewBatch('${esc(r.id)}')" title="Klik untuk memfilter invoice file ini">${esc(r.file_name)}</a>`],
-                    ['Oleh', r => esc(r.uploaded_by)],
-                    ['Baris', r => esc(r.total_rows)],
+                    ['Time', r => dt(r.created_at)],
+                    ['File', r => `<a href="javascript:void(0)" class="fw-bold text-decoration-none text-primary" onclick="finViewBatch('${esc(r.id)}')" title="Show invoices from this file">${esc(r.file_name)}</a>`],
+                    ['By', r => esc(r.uploaded_by)],
+                    ['Rows', r => esc(r.total_rows)],
                     ['Invoice', r => esc(r.total_invoices)],
                     ['Status', r => badge(r.status)],
-                    ['Aksi', r => `
-                        <button type="button" class="btn btn-outline-primary btn-sm py-0 px-2 fw-semibold me-1" onclick="finViewBatch('${esc(r.id)}')" title="Lihat transaksi file ini"><i class="bi bi-eye"></i> Lihat Data</button>
-                        <button type="button" class="btn btn-outline-danger btn-sm py-0 px-2 fw-semibold" onclick="finDeleteBatch('${esc(r.id)}', '${esc(r.file_name)}')" title="Hapus riwayat upload batch ini beserta rinciannya"><i class="bi bi-trash"></i> Hapus</button>
+                    ['Actions', r => `
+                        <button type="button" class="btn btn-outline-primary btn-sm py-0 px-2 fw-semibold me-1" onclick="finViewBatch('${esc(r.id)}')" title="Show invoices from this file"><i class="bi bi-eye"></i> View</button>
+                        <button type="button" class="btn btn-outline-danger btn-sm py-0 px-2 fw-semibold" onclick="finDeleteBatch('${esc(r.id)}', '${esc(r.file_name)}')" title="Delete this upload and its invoices"><i class="bi bi-trash"></i> Delete</button>
                     `]
                 ], d.batches);
                 const m = await api('GET', '/reimbursement-mappings');
                 store.reimbMap = m.data || [];
                 table('tblReimbMap', [
-                    ['Kebijakan', r => esc(r.policy_name)], ['CIP', r => esc(r.cip_flag === 'NON_CIP' ? 'Non CIP' : 'CIP')],
+                    ['Policy', r => esc(r.policy_name)], ['CIP', r => esc(r.cip_flag === 'NON_CIP' ? 'Non CIP' : 'CIP')],
                     ['GL', r => esc(r.gl_account)], ['Budget code', r => esc(r.budget_code)],
-                    ['Aksi', r => `<div class="d-flex gap-2">
+                    ['Actions', r => `<div class="d-flex gap-2">
                         <button type="button" class="btn btn-outline-primary btn-sm py-0 px-2" data-edit-map="${esc(r.id)}"><i class="bi bi-pencil"></i> Edit</button>
-                        <button type="button" class="btn btn-outline-danger btn-sm py-0 px-2" data-del-map="${esc(r.id)}"><i class="bi bi-trash"></i> Hapus</button>
+                        <button type="button" class="btn btn-outline-danger btn-sm py-0 px-2" data-del-map="${esc(r.id)}"><i class="bi bi-trash"></i> Delete</button>
                     </div>`]
-                ], m.data, 'Belum ada mapping');
+                ], m.data, 'No mappings yet');
             } catch (e) { toast(e.message, false); }
         }
         window.loadInvoice = loadInvoice;
@@ -1355,10 +1363,10 @@
         window.finEnqueueInvoice = async function(id) {
             try {
                 await api('POST', `/supplier-invoices/${encodeURIComponent(id)}/enqueue`);
-                toast('Invoice berhasil dimasukkan ke antrean tracking', true);
+                toast('Invoice queued for SAP', true);
                 loadInvoice();
             } catch (err) {
-                toast(`Gagal antre invoice: ${err.message}`, false);
+                toast(`Could not queue invoice: ${err.message}`, false);
             }
         };
         window.finRetryInvoice = async function(id, invoiceRef) {
@@ -1366,13 +1374,13 @@
             const origHtml = btn ? btn.innerHTML : '';
             if (btn) {
                 btn.disabled = true;
-                btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Mengirim...';
+                btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Sending…';
             }
             try {
                 const res = await api('POST', `/supplier-invoices/${encodeURIComponent(id)}/retry`);
-                toast(res.message || `Invoice ${invoiceRef} berhasil diposting ke SAP`, true);
+                toast(res.message || `Invoice ${invoiceRef} posted to SAP`, true);
             } catch (err) {
-                toast(err.message || `Gagal mengirim ulang dokumen ${invoiceRef} ke SAP`, false);
+                toast(err.message || `Could not post ${invoiceRef} to SAP`, false);
             } finally {
                 if (btn) {
                     btn.disabled = false;
@@ -1382,24 +1390,24 @@
             }
         };
         window.finDeleteInvoice = async function(id, ref) {
-            if (!confirm(`Hapus transaksi invoice ${ref || id}?`)) return;
+            if (!confirm(`Delete invoice ${ref || id}?`)) return;
             try {
                 await api('DELETE', `/supplier-invoices/${encodeURIComponent(id)}`);
-                toast('Transaksi invoice berhasil dihapus', true);
+                toast('Invoice deleted', true);
                 loadInvoice();
             } catch (err) {
-                toast(`Gagal menghapus invoice: ${err.message}`, false);
+                toast(`Could not delete invoice: ${err.message}`, false);
             }
         };
         window.finDeleteBatch = async function(batchID, fileName) {
-            if (!confirm(`Hapus riwayat upload "${fileName || batchID}" beserta semua data invoicenya?`)) return;
+            if (!confirm(`Delete upload "${fileName || batchID}" and all its invoices?`)) return;
             try {
                 await api('DELETE', `/supplier-invoices/batches/${encodeURIComponent(batchID)}`);
-                toast(`Batch ${fileName || batchID} berhasil dihapus.`, true);
+                toast(`Upload ${fileName || batchID} deleted`, true);
                 if (currentBatchFilter === batchID) currentBatchFilter = '';
                 loadInvoice();
             } catch (err) {
-                toast(`Gagal menghapus batch: ${err.message}`, false);
+                toast(`Could not delete upload: ${err.message}`, false);
             }
         };
         window.finOpenEditInvoice = function(id) {
@@ -1433,7 +1441,7 @@
             btnSave.disabled = true;
             btnRetry.disabled = true;
             if (retryNow) {
-                btnRetry.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Mengirim...';
+                btnRetry.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Sending…';
             }
             try {
                 const payload = {
@@ -1453,11 +1461,11 @@
                     retry_now: !!retryNow
                 };
                 const res = await api('PUT', `/supplier-invoices/${encodeURIComponent(id)}`, payload);
-                toast(res.message || 'Data invoice berhasil diperbarui', true);
+                toast(res.message || 'Invoice updated', true);
                 bootstrap.Modal.getInstance(document.getElementById('modalEditInvoice'))?.hide();
                 loadInvoice();
             } catch (err) {
-                toast(err.message || 'Gagal memperbarui data invoice', false);
+                toast(err.message || 'Could not update invoice', false);
                 loadInvoice();
             } finally {
                 btnSave.disabled = false;
@@ -1475,7 +1483,7 @@
             const f = document.getElementById('formReimbMap');
             f.reset();
             reimbMapEditId = '';
-            document.getElementById('btnReimbMapSave').textContent = 'Simpan';
+            document.getElementById('btnReimbMapSave').textContent = 'Save';
             document.getElementById('btnReimbMapCancel').classList.add('d-none');
         }
         document.getElementById('btnReimbMapCancel').addEventListener('click', resetReimbMapForm);
@@ -1491,10 +1499,10 @@
             try {
                 if (reimbMapEditId) {
                     await api('PUT', '/reimbursement-mappings/' + encodeURIComponent(reimbMapEditId), body);
-                    toast('Mapping berhasil diperbarui', true);
+                    toast('Mapping updated', true);
                 } else {
                     await api('POST', '/reimbursement-mappings', body);
-                    toast('Mapping disimpan', true);
+                    toast('Mapping saved', true);
                 }
                 resetReimbMapForm();
                 loadInvoice();
@@ -1512,7 +1520,7 @@
                 f.gl_account.value = r.gl_account || '';
                 f.budget_code.value = r.budget_code || '';
                 reimbMapEditId = String(id);
-                document.getElementById('btnReimbMapSave').textContent = 'Simpan Perubahan';
+                document.getElementById('btnReimbMapSave').textContent = 'Save changes';
                 document.getElementById('btnReimbMapCancel').classList.remove('d-none');
                 f.scrollIntoView({ behavior: 'smooth', block: 'center' });
                 return;
@@ -1520,11 +1528,11 @@
             const delBtn = ev.target.closest('[data-del-map]');
             if (!delBtn) return;
             const id = delBtn.getAttribute('data-del-map');
-            if (!id || !confirm('Hapus mapping ini dari database?')) return;
+            if (!id || !confirm('Delete this mapping?')) return;
             try {
                 await api('DELETE', '/reimbursement-mappings/' + encodeURIComponent(id));
                 if (reimbMapEditId === String(id)) resetReimbMapForm();
-                toast('Mapping dihapus', true);
+                toast('Mapping deleted', true);
                 loadInvoice();
             } catch (e) { toast(e.message, false); }
         });
@@ -1533,7 +1541,7 @@
             const box = document.getElementById('uploadErrors'); box.innerHTML = '';
             const file = ev.target.querySelector('input[type=file]').files[0];
             if (!file || !/\.xlsx$/i.test(file.name)) {
-                box.innerHTML = '<div class="alert alert-danger small mb-0"><strong>File ditolak.</strong> Format file harus Excel <code>.xlsx</code>. File .xls / .csv tidak diterima — simpan ulang sebagai Excel Workbook (.xlsx).</div>';
+                box.innerHTML = '<div class="alert alert-danger small mb-0"><strong>File rejected.</strong> Only <code>.xlsx</code> is accepted; re-save .xls or .csv as Excel Workbook.</div>';
                 return;
             }
             try {
@@ -1541,14 +1549,14 @@
                 const queued = (r.invoices || []).length;
                 const skipped = r.skipped || [];
                 const msg = skipped.length
-                    ? `${queued} invoice baru diantre ke SAP (${skipped.length} invoice sudah sukses/diproses dilewati)`
-                    : `${queued} invoice diantre ke SAP`;
+                    ? `${queued} invoice(s) queued for SAP, ${skipped.length} skipped (already posted or in progress)`
+                    : `${queued} invoice(s) queued for SAP`;
                 toast(msg, true);
                 if (skipped.length) {
-                    box.innerHTML = '<div class="alert alert-info small mb-0"><strong>Upload selesai sebagian.</strong> ' +
-                        `${esc(queued)} invoice baru berhasil diantrekan (${esc((r.invoices || []).join(', '))}). ` +
-                        `Invoice berikut otomatis dilewati karena sudah sukses/sedang diproses di SAP:<ul class="mb-0 mt-1">` +
-                        skipped.map(x => `<li>Baris ${esc(x.row)} (<span class="font-monospace">${esc(x.invoice_ref)}</span>): ${esc(x.reason)}</li>`).join('') +
+                    box.innerHTML = '<div class="alert alert-info small mb-0"><strong>Upload partly done.</strong> ' +
+                        `${esc(queued)} invoice(s) queued (${esc((r.invoices || []).join(', '))}). ` +
+                        `Skipped because they are already posted or in progress in SAP:<ul class="mb-0 mt-1">` +
+                        skipped.map(x => `<li>Row ${esc(x.row)} (<span class="font-monospace">${esc(x.invoice_ref)}</span>): ${esc(x.reason)}</li>`).join('') +
                         '</ul></div>';
                 }
                 ev.target.reset();
@@ -1556,8 +1564,8 @@
             } catch (e) {
                 const errs = e.data && e.data.batch && e.data.batch.errors;
                 if (errs && errs.length) {
-                    box.innerHTML = '<div class="alert alert-danger small mb-0"><strong>File ditolak.</strong> Perbaiki baris berikut lalu upload ulang:<ul class="mb-0">' +
-                        errs.map(x => `<li>Baris ${esc(x.row)}${x.field ? ' (' + esc(x.field) + ')' : ''}: ${esc(x.message)}</li>`).join('') + '</ul></div>';
+                    box.innerHTML = '<div class="alert alert-danger small mb-0"><strong>File rejected.</strong> Fix these rows and upload again:<ul class="mb-0">' +
+                        errs.map(x => `<li>Row ${esc(x.row)}${x.field ? ' (' + esc(x.field) + ')' : ''}: ${esc(x.message)}</li>`).join('') + '</ul></div>';
                     loadInvoice();
                 } else { toast(e.message, false); }
             }
@@ -1571,7 +1579,7 @@
             offEditAcctNo = '';
             const btnSave = document.getElementById('btnOffSave');
             const btnCancel = document.getElementById('btnOffCancel');
-            if (btnSave) btnSave.innerHTML = '<i class="bi bi-plus-circle me-1"></i> Tambah Akun';
+            if (btnSave) btnSave.innerHTML = '<i class="bi bi-plus-circle me-1"></i> Add account';
             if (btnCancel) btnCancel.classList.add('d-none');
         }
         document.getElementById('btnOffCancel')?.addEventListener('click', resetOffsettingForm);
@@ -1586,16 +1594,16 @@
                     list.innerHTML = accounts.map(a => `<option value="${esc(a.account_no)}">${esc(a.account_no)} - ${esc(a.description)}</option>`).join('');
                 }
                 table('tblOffsetting', [
-                    ['Nomor Akun GL', r => `<span class="fw-bold font-monospace">${esc(r.account_no)}</span>`],
-                    ['Deskripsi Akun', r => `<span class="fw-semibold">${esc(r.description)}</span>`],
-                    ['Status', r => r.is_active ? '<span class="badge bg-success">Aktif</span>' : '<span class="badge bg-secondary">Non-Aktif</span>'],
-                    ['Aksi', r => `<div class="d-flex gap-1">
+                    ['GL account', r => `<span class="fw-bold font-monospace">${esc(r.account_no)}</span>`],
+                    ['Description', r => `<span class="fw-semibold">${esc(r.description)}</span>`],
+                    ['Status', r => r.is_active ? '<span class="badge bg-success">Active</span>' : '<span class="badge bg-secondary">Inactive</span>'],
+                    ['Actions', r => `<div class="d-flex gap-1">
                         <button type="button" class="btn btn-outline-primary btn-sm py-0 px-2" onclick="finEditOffsetting('${esc(r.account_no)}')"><i class="bi bi-pencil"></i> Edit</button>
-                        <button type="button" class="btn btn-outline-danger btn-sm py-0 px-2" onclick="finDeleteOffsetting('${esc(r.account_no)}')"><i class="bi bi-trash"></i> Hapus</button>
+                        <button type="button" class="btn btn-outline-danger btn-sm py-0 px-2" onclick="finDeleteOffsetting('${esc(r.account_no)}')"><i class="bi bi-trash"></i> Delete</button>
                     </div>`]
-                ], accounts, 'Belum ada master data offsetting account');
+                ], accounts, 'No offsetting accounts yet');
             } catch (e) {
-                console.warn('Gagal memuat offsetting accounts:', e);
+                console.warn('Could not load offsetting accounts:', e);
             }
         }
 
@@ -1608,20 +1616,20 @@
             offEditAcctNo = r.account_no;
             const btnSave = document.getElementById('btnOffSave');
             const btnCancel = document.getElementById('btnOffCancel');
-            if (btnSave) btnSave.innerHTML = '<i class="bi bi-save me-1"></i> Simpan Perubahan';
+            if (btnSave) btnSave.innerHTML = '<i class="bi bi-save me-1"></i> Save changes';
             if (btnCancel) btnCancel.classList.remove('d-none');
             f.scrollIntoView({ behavior: 'smooth', block: 'center' });
         };
 
         window.finDeleteOffsetting = async function(accNo) {
-            if (!confirm(`Hapus master offsetting account ${accNo} dari database?`)) return;
+            if (!confirm(`Delete offsetting account ${accNo}?`)) return;
             try {
                 await api('DELETE', `/assets/offsetting-accounts/${encodeURIComponent(accNo)}`);
                 if (offEditAcctNo === accNo) resetOffsettingForm();
-                toast(`Offsetting account ${accNo} berhasil dihapus`, true);
+                toast(`Offsetting account ${accNo} deleted`, true);
                 loadOffsettingAccounts();
             } catch (err) {
-                toast(`Gagal menghapus: ${err.message}`, false);
+                toast(`Could not delete: ${err.message}`, false);
             }
         };
 
@@ -1636,15 +1644,15 @@
                 try {
                     if (offEditAcctNo) {
                         await api('PUT', `/assets/offsetting-accounts/${encodeURIComponent(offEditAcctNo)}`, { account_no: accNo, description: desc, is_active: true });
-                        toast(`Akun offsetting ${accNo} berhasil diperbarui`, true);
+                        toast(`Offsetting account ${accNo} updated`, true);
                     } else {
                         await api('POST', '/assets/offsetting-accounts', { account_no: accNo, description: desc, is_active: true });
-                        toast(`Akun offsetting ${accNo} berhasil ditambahkan`, true);
+                        toast(`Offsetting account ${accNo} added`, true);
                     }
                     resetOffsettingForm();
                     loadOffsettingAccounts();
                 } catch (err) {
-                    toast(`Gagal menyimpan akun: ${err.message}`, false);
+                    toast(`Could not save account: ${err.message}`, false);
                 }
             });
         }
@@ -1657,10 +1665,10 @@
                 table('tblAcq', [
                     ['Document Number', r => `<span class="badge bg-light text-dark border font-monospace fw-bold">${esc(r.document_number || '-')}</span>`],
                     ['Reference', r => esc(r.reference) + (r.document_header_text ? `<br><span class="small text-muted">${esc(r.document_header_text)}</span>` : '')],
-                    ['Aset', r => esc(r.company_code + '/' + r.master_fixed_asset + '-' + r.fixed_asset)],
-                    ['Posting', r => esc(r.posting_date)], ['Jumlah', r => num(r.amount)], ['Status', r => badge(r.status)],
+                    ['Asset', r => esc(r.company_code + '/' + r.master_fixed_asset + '-' + r.fixed_asset)],
+                    ['Posting', r => esc(r.posting_date)], ['Amount', r => num(r.amount)], ['Status', r => badge(r.status)],
                     ['Parked / Approved', r => esc(r.parked_by + (r.approved_by ? ' / ' + r.approved_by : ''))],
-                    ['No. SAP / Pesan', r => esc(r.sap_document_no || '') + (r.error_message || r.reject_reason ? `<div class="small text-danger">${esc(r.error_message || r.reject_reason)}</div>` : '')],
+                    ['SAP document / message', r => esc(r.sap_document_no || '') + (r.error_message || r.reject_reason ? `<div class="small text-danger">${esc(r.error_message || r.reject_reason)}</div>` : '')],
                     ['', r => `<button class="btn btn-outline-secondary btn-sm py-0" data-print="${esc(r.id)}">Print Form</button>` +
                         ((r.status === 'PARKED' || r.status === 'FAILED') && r.printed_at
                             ? ` <button class="btn btn-success btn-sm py-0" data-approve="${esc(r.id)}">Approve</button>`
@@ -1669,15 +1677,15 @@
                             ? ` <button class="btn btn-outline-primary btn-sm py-0" data-edit="${esc(r.id)}">Edit</button>`
                             : '') +
                         (r.status === 'POSTED'
-                            ? ` <button class="btn btn-outline-info btn-sm py-0" data-view="${esc(r.id)}"><i class="bi bi-eye"></i> Lihat</button>`
+                            ? ` <button class="btn btn-outline-info btn-sm py-0" data-view="${esc(r.id)}"><i class="bi bi-eye"></i> View</button>`
                             : '')]
                 ], d.data);
                 const a = await api('GET', '/fixed-assets');
                 table('tblAssets', [
                     ['Company', r => esc(r.company_code)], ['Master', r => esc(r.master_fixed_asset)], ['Sub', r => esc(r.fixed_asset)],
-                    ['Deskripsi', r => esc(r.description)], ['Deskripsi 2', r => esc(r.additional_description || '')], ['Kelas', r => esc(r.asset_class)], ['Kapitalisasi', r => esc(r.capitalization_date || '')],
-                    ['Sinkron', r => dt(r.synced_at)]
-                ], a.data, 'Belum ada data. Klik "Tarik dari SAP".');
+                    ['Description', r => esc(r.description)], ['Description 2', r => esc(r.additional_description || '')], ['Class', r => esc(r.asset_class)], ['Capitalized', r => esc(r.capitalization_date || '')],
+                    ['Synced', r => dt(r.synced_at)]
+                ], a.data, 'No data yet. Use Pull from SAP.');
                 document.getElementById('assetList').innerHTML = (a.data || []).map(r => `<option value="${esc(r.master_fixed_asset)}">${esc(r.description)}</option>`).join('');
             } catch (e) { toast(e.message, false); }
         }
@@ -1699,9 +1707,9 @@
             }
             f.reference.readOnly = false;
             document.getElementById('btnAssetSave').classList.remove('d-none');
-            document.getElementById('btnAssetSave').textContent = 'Simpan Parking';
+            document.getElementById('btnAssetSave').textContent = 'Save parking';
             document.getElementById('btnAssetCancel').classList.add('d-none');
-            document.getElementById('btnAssetCancel').textContent = 'Batal';
+            document.getElementById('btnAssetCancel').textContent = 'Cancel';
             const notice = document.getElementById('assetViewNotice');
             if (notice) notice.classList.add('d-none');
         }
@@ -1717,7 +1725,7 @@
                 const r = assetEditId
                     ? await api('PUT', `/assets/acquisitions/${encodeURIComponent(assetEditId)}`, body)
                     : await api('POST', '/assets/acquisitions', body);
-                toast(assetEditId ? `Parking ${r.reference} diperbarui; cetak ulang Print Form sebelum Approve` : `Parking ${r.reference} disimpan`, true);
+                toast(assetEditId ? `Parking ${r.reference} updated; print the form again before approving` : `Parking ${r.reference} saved`, true);
                 resetAssetForm(); loadAsset();
             } catch (e) { toast(e.message, false); }
             finally { btn.disabled = false; }
@@ -1744,7 +1752,7 @@
                         }
                     });
                     document.getElementById('btnAssetSave').classList.add('d-none');
-                    document.getElementById('btnAssetCancel').textContent = 'Tutup Pratinjau';
+                    document.getElementById('btnAssetCancel').textContent = 'Close';
                     document.getElementById('btnAssetCancel').classList.remove('d-none');
                     document.getElementById('btnAssetCancel').disabled = false;
                     const notice = document.getElementById('assetViewNotice');
@@ -1766,15 +1774,15 @@
                     f.reference.readOnly = false;
                     assetEditId = ed;
                     assetViewMode = false;
-                    document.getElementById('btnAssetSave').textContent = 'Simpan perubahan';
-                    document.getElementById('btnAssetCancel').textContent = 'Batal';
+                    document.getElementById('btnAssetSave').textContent = 'Save changes';
+                    document.getElementById('btnAssetCancel').textContent = 'Cancel';
                     document.getElementById('btnAssetCancel').classList.remove('d-none');
                     f.scrollIntoView({ behavior: 'smooth' });
                     return;
                 }
                 if (pr) {
                     const r = (store.acq || []).find(x => x.id === pr); if (!r) return;
-                    const w = window.open('', '_blank'); if (!w) { toast('Pop-up diblokir browser', false); return; }
+                    const w = window.open('', '_blank'); if (!w) { toast('The browser blocked the pop-up', false); return; }
                     const row = (k, v) => `<tr><th>${esc(k)}</th><td>${esc(v)}</td></tr>`;
                     w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>Parking General Journal Form Asset ${esc(r.reference)}</title>
                         <style>body{font-family:Arial,sans-serif;margin:32px;color:#111}h2{margin:0 0 4px}table{border-collapse:collapse;width:100%;margin:16px 0}
@@ -1791,8 +1799,8 @@
                     await api('POST', `/assets/acquisitions/${encodeURIComponent(pr)}/print`, {});
                     loadAsset();
                 } else if (ap) {
-                    if (!confirm('Approve dan posting ke SAP?')) return;
-                    await api('POST', `/assets/acquisitions/${encodeURIComponent(ap)}/approve`, {}); toast('Disetujui, diantre posting ke SAP', true); loadAsset();
+                    if (!confirm('Approve and post to SAP?')) return;
+                    await api('POST', `/assets/acquisitions/${encodeURIComponent(ap)}/approve`, {}); toast('Approved and queued for posting to SAP', true); loadAsset();
                 }
             } catch (e) { toast(e.message, false); }
         });
@@ -1817,9 +1825,9 @@
             }
             try {
                 const r = await api('POST', '/sync/' + t + qs);
-                const x = r.results[0]; toast(`Tarik ${x.target}: ${x.upserted} record disimpan`, true);
+                const x = r.results[0]; toast(`Pulled ${x.target}: ${x.upserted} record(s) saved`, true);
             } catch (e) {
-                const x = e.data && e.data.results && e.data.results[0]; toast(x ? `Tarik ${x.target} gagal: ${x.error}` : e.message, false);
+                const x = e.data && e.data.results && e.data.results[0]; toast(x ? `Pull ${x.target} failed: ${x.error}` : e.message, false);
             } finally {
                 btn.disabled = false;
                 ({ gl: loadGL, payment: loadPayment, asset: loadAsset })[t]();
@@ -1839,22 +1847,22 @@
             document.getElementById('mxWarnings').innerHTML = warns.length
                 ? '<div class="alert alert-warning small"><ul class="mb-0">' + warns.map(w => `<li>${esc(w)}</li>`).join('') + '</ul></div>' : '';
             table('tblMxPreview', [
-                ['Sumber', r => esc(r._src)], ['Type', r => esc(r.invoicetype)], ['Invoicenum', r => esc(r.invoicenum)],
+                ['Source', r => esc(r._src)], ['Type', r => esc(r.invoicetype)], ['Invoicenum', r => esc(r.invoicenum)],
                 ['Line', r => esc(r.invoicelinenum)], ['Vendor', r => esc(r.vendor)], ['PO / line', r => esc(r.ponum ? r.ponum + ' / ' + r.polinenum : '')],
                 ['Item', r => esc(r.itemnum)], ['Qty', r => num(r.invoiceqty)], ['Unit cost', r => num(r.unitcost)], ['Line cost', r => num(r.linecost)],
                 ['Budget', r => esc(r.budgetcode)], ['GL debit', r => esc(r.gldebitacct)], ['GRN', r => esc(r.bpigrnnumber)],
                 ['Posting', r => mxDate(r.glpostdate)], ['Transid', r => esc(r.transid || '')]
-            ], rows, 'Tidak ada dokumen yang menunggu ditulis ke Maximo');
+            ], rows, 'Nothing waiting to be written to Maximo');
         }
         async function loadMaximo() {
             try {
                 const d = await api('GET', '/maximo/exports');
-                document.getElementById('mxWriterState').textContent = d.writer_configured ? 'SQL Server Maximo: terkonfigurasi' : 'SQL Server Maximo: belum dikonfigurasi (hanya pratinjau)';
+                document.getElementById('mxWriterState').textContent = d.writer_configured ? 'Maximo SQL Server: connected' : 'Maximo SQL Server: not configured (preview only)';
                 table('tblMxExports', [
-                    ['Waktu', r => dt(r.updated_at)], ['Jenis', r => esc(r.source_type)], ['Dokumen', r => esc(r.source_key)],
-                    ['Baris', r => esc(r.line_count)], ['Status', r => badge(r.status === 'EXPORTED' ? 'success' : 'FAILED') + ' ' + esc(r.status)],
+                    ['Time', r => dt(r.updated_at)], ['Type', r => esc(r.source_type)], ['Document', r => esc(r.source_key)],
+                    ['Rows', r => esc(r.line_count)], ['Status', r => badge(r.status === 'EXPORTED' ? 'success' : 'FAILED') + ' ' + esc(r.status)],
                     ['Transid', r => esc(r.trans_ids)], ['Error', r => `<span class="small text-danger">${esc(r.error)}</span>`]
-                ], d.data, 'Belum ada riwayat');
+                ], d.data, 'No history yet');
             } catch (e) { toast(e.message, false); }
         }
         document.getElementById('formMxPull').addEventListener('submit', async ev => {
@@ -1862,19 +1870,19 @@
             const f = new FormData(ev.target);
             try {
                 const r = await api('POST', '/sync/invoice?' + new URLSearchParams({ from: f.get('from') || '', to: f.get('to') || '' }).toString());
-                toast(`Tarik invoice: ${r.results[0].upserted} invoice disimpan`, true);
-            } catch (e) { const x = e.data && e.data.results && e.data.results[0]; toast(x ? 'Tarik invoice gagal: ' + x.error : e.message, false); }
+                toast(`${r.results[0].upserted} invoice(s) pulled`, true);
+            } catch (e) { const x = e.data && e.data.results && e.data.results[0]; toast(x ? 'Invoice pull failed: ' + x.error : e.message, false); }
         });
         document.getElementById('btnMxPreview').addEventListener('click', async () => {
             try { renderMxPreview(await api('POST', '/maximo/export', { dry_run: true, limit: 100 })); } catch (e) { toast(e.message, false); }
         });
         document.getElementById('btnMxExport').addEventListener('click', async () => {
-            if (!confirm('Tulis dokumen yang menunggu ke tabel Maximo dbo.mxinvoice?')) return;
+            if (!confirm('Write waiting documents to Maximo dbo.mxinvoice?')) return;
             try {
                 const r = await api('POST', '/maximo/export', { dry_run: false, limit: 100 });
-                renderMxPreview(r); toast(`${r.exported} dokumen ditulis ke Maximo` + (r.failed ? `, ${r.failed} gagal` : ''), !r.failed);
+                renderMxPreview(r); toast(`${r.exported} document(s) written to Maximo` + (r.failed ? `, ${r.failed} failed` : ''), !r.failed);
             } catch (e) {
-                if (e.data && e.data.messages) { renderMxPreview(e.data); toast(`${e.data.exported} ditulis, ${e.data.failed} gagal`, false); }
+                if (e.data && e.data.messages) { renderMxPreview(e.data); toast(`${e.data.exported} written, ${e.data.failed} failed`, false); }
                 else toast(e.message, false);
             }
             loadMaximo();

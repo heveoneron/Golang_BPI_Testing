@@ -91,7 +91,7 @@ func (c *TableAPIMappingController) HandleSaveMapping(ctx *gin.Context) {
 	if m.SourceTable == "" || m.TargetServiceCode == "" {
 		ctx.JSON(http.StatusBadRequest, gin.H{
 			"status":  "error",
-			"message": "Nama tabel sumber (Maximo) dan kode service SAP wajib diisi.",
+			"message": "Source table (Maximo) and SAP service code are required.",
 		})
 		return
 	}
@@ -106,14 +106,14 @@ func (c *TableAPIMappingController) HandleSaveMapping(ctx *gin.Context) {
 	if err := c.svc.SaveMapping(&m); err != nil {
 		ctx.JSON(http.StatusInternalServerError, gin.H{
 			"status":  "error",
-			"message": "Gagal menyimpan mapping: " + err.Error(),
+			"message": "Could not save mapping: " + err.Error(),
 		})
 		return
 	}
 
 	ctx.JSON(http.StatusOK, gin.H{
 		"status":  "success",
-		"message": "Mapping tabel " + m.SourceTable + " ke API SAP [" + m.TargetServiceCode + "] berhasil disimpan!",
+		"message": "Mapping " + m.SourceTable + " → " + m.TargetServiceCode + " saved",
 		"data":    m,
 	})
 }
@@ -128,7 +128,7 @@ func (c *TableAPIMappingController) HandleToggleActive(ctx *gin.Context) {
 	idStr := ctx.Param("id")
 	id, err := strconv.Atoi(idStr)
 	if err != nil || id <= 0 {
-		ctx.JSON(http.StatusBadRequest, gin.H{"status": "error", "message": "ID tidak valid"})
+		ctx.JSON(http.StatusBadRequest, gin.H{"status": "error", "message": "Invalid ID"})
 		return
 	}
 
@@ -139,7 +139,7 @@ func (c *TableAPIMappingController) HandleToggleActive(ctx *gin.Context) {
 
 	ctx.JSON(http.StatusOK, gin.H{
 		"status":  "success",
-		"message": "Status mapping berhasil diubah",
+		"message": "Mapping status changed",
 	})
 }
 
@@ -153,7 +153,7 @@ func (c *TableAPIMappingController) HandleDeleteMapping(ctx *gin.Context) {
 	idStr := ctx.Param("id")
 	id, err := strconv.Atoi(idStr)
 	if err != nil || id <= 0 {
-		ctx.JSON(http.StatusBadRequest, gin.H{"status": "error", "message": "ID tidak valid"})
+		ctx.JSON(http.StatusBadRequest, gin.H{"status": "error", "message": "Invalid ID"})
 		return
 	}
 
@@ -164,6 +164,6 @@ func (c *TableAPIMappingController) HandleDeleteMapping(ctx *gin.Context) {
 
 	ctx.JSON(http.StatusOK, gin.H{
 		"status":  "success",
-		"message": "Mapping berhasil dihapus",
+		"message": "Mapping deleted",
 	})
 }
