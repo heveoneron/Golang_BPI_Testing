@@ -736,6 +736,11 @@ Dokumen ini adalah ringkasan status, arsitektur, progres implementasi terakhir, 
    - Menambahkan endpoint `PUT /api/v1/finance/supplier-invoices/:id` (`UpdateSupplierInvoice`) beserta modal Edit & Kirim Ulang di `finance.html` plus info daftar invoice yang di-skip saat upload parsial.
    - **Verifikasi**: `go test ./internal/service ./internal/routes ./internal/repository ./internal/controller -count=1` (`PASS`), `go build ./...` di `middleware` & `middleware-panel` (`EXIT 0`).
 
+26. **Resiliensi DNS Container SAP Client & Verifikasi PO Change Currency + Harga ([dns_dialer.go](middleware/internal/client/dns_dialer.go), [sap_client.go](middleware/internal/client/sap_client.go), [dns_dialer_test.go](middleware/internal/client/dns_dialer_test.go), [po_change_test.go](middleware/internal/service/po_change_test.go))**:
+   - Menangani error DNS Docker `dial tcp: lookup my446666-api.s4hana.cloud.sap on 127.0.0.11:53: server misbehaving` pada validasi Material Document / call SAP dengan `resilientDialer` (`DialContext`): retry IPv4-only (`tcp4`) saat DNS error (menghindari query `AAAA` gagal/race pada `127.0.0.11:53`), fallback resolver langsung ke `SAP_DNS_SERVERS` (default `8.8.8.8:53,1.1.1.1:53`), dan cache IP valid terakhir (TTL 15 menit).
+   - Menambahkan env `SAP_DNS_SERVERS` di [docker-compose.yml](docker-compose.yml), [docker.yml](docker.yml), dan [.env.example](.env.example).
+   - Menambahkan unit test `TestResilientDialer_*` (4/4 **PASS**) serta `TestExecutePOChangePipeline_CurrencyAndPriceChange` (`TestExecutePOChangePipeline*` 6/6 **PASS**), dan `go build ./...` (`EXIT 0`).
+
 ---
 
 ## 4. Status Verifikasi & Testing

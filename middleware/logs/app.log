@@ -8711,3 +8711,343 @@
 2026/12/01 20:52:06.195857 [WORKER-PULL] Siklus cek antrean Maximo selesai: 0 record baru.
 2026/12/01 20:53:06.194797 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
 2026/12/01 20:53:06.194797 [WORKER-PULL] Siklus cek antrean Maximo selesai: 0 record baru.
+2026/12/01 20:54:06.194648 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/01 20:54:06.194648 [WORKER-PULL] Siklus cek antrean Maximo selesai: 0 record baru.
+2026/12/01 20:55:06.194530 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/01 20:55:06.195071 [WORKER-PULL] Siklus cek antrean Maximo selesai: 0 record baru.
+2026/12/01 20:56:06.194053 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/01 20:56:06.194053 [WORKER-PULL] Siklus cek antrean Maximo selesai: 0 record baru.
+2026/12/01 20:57:06.194210 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/01 20:57:06.194210 [WORKER-PULL] Siklus cek antrean Maximo selesai: 0 record baru.
+2026/12/01 20:58:06.165175 [SKIP] Dokumen 2024/PR-10271 (PR) dilewati: Pemetaan tabel 'PR' ke SAP sedang NONAKTIF di Table-to-API Mapping Matrix
+2026/12/01 20:58:06.195737 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/01 20:58:06.195737 [WORKER-PULL] Siklus cek antrean Maximo selesai: 0 record baru.
+2026/12/01 20:59:06.194679 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/01 20:59:06.194679 [WORKER-PULL] Siklus cek antrean Maximo selesai: 0 record baru.
+2026/12/01 21:00:06.194368 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/01 21:00:06.194368 [WORKER-PULL] Siklus cek antrean Maximo selesai: 0 record baru.
+2026/12/01 21:01:06.198105 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/01 21:01:06.198105 [WORKER-PULL] Siklus cek antrean Maximo selesai: 0 record baru.
+2026/12/01 21:02:06.194078 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/01 21:02:06.194384 [WORKER-PULL] Siklus cek antrean Maximo selesai: 0 record baru.
+2026/12/01 21:03:06.196032 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/01 21:03:06.196032 [WORKER-PULL] Siklus cek antrean Maximo selesai: 0 record baru.
+2026/12/01 21:04:06.198543 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/01 21:04:06.198543 [WORKER-PULL] Siklus cek antrean Maximo selesai: 0 record baru.
+2026/12/01 21:05:06.195018 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/01 21:05:06.195018 [WORKER-PULL] Siklus cek antrean Maximo selesai: 0 record baru.
+2026/12/01 21:05:13.631509 [INFO] Mematikan service secara graceful...
+2026/12/01 21:05:13.634114 [INFO] Engine berhasil dimatikan dengan aman.
+2026/12/02 09:20:57.107370 =====================================================
+2026/12/02 09:20:57.108397 ⚡ STARTING BPI MAXIMO TO SAP GROW MIDDLEWARE ENGINE ⚡
+2026/12/02 09:20:57.108921 [INFO] Direktori file log aktif: logs
+2026/12/02 09:20:57.109439 =====================================================
+2026/12/02 09:20:57.153661 [INFO] Terhubung ke PostgreSQL Staging Engine.
+2026/12/02 09:20:57.153661 [ERROR] SQL Server Maximo belum dapat dihubungi saat startup (invalid encrypt 'disable lokal-pc'). Pull Worker tetap jalan & akan retry otomatis tiap siklus.
+2026/12/02 09:20:57.587611 [INFO] Migrasi finance (RICEF 1-9) selesai.
+2026/12/02 09:20:57.587611 [WORKER] Push Worker aktif (Interval 1 Menit)...
+2026/12/02 09:20:57.587611 [WORKER] Finance Pull Worker aktif (Interval: 60 Menit)...
+2026/12/02 09:20:57.587611 [WORKER] Inventory Journal Worker NONAKTIF (FIN_INV_PULL_ENABLED!=true atau SQL Server tidak tersedia).
+[GIN-debug] [WARNING] Creating an Engine instance with the Logger and Recovery middleware already attached.
+
+[GIN-debug] [WARNING] Running in "debug" mode. Switch to "release" mode in production.
+ - using env:	export GIN_MODE=release
+ - using code:	gin.SetMode(gin.ReleaseMode)
+
+2026/12/02 09:20:57.588677 [WARN] ENGINE_API_KEY kosong: API Engine TANPA autentikasi. Isi ENGINE_API_KEY di luar lingkungan lokal.
+[GIN-debug] GET    /                         --> golang-bpi-testing/internal/routes.SetupRouter.func2 (5 handlers)
+[GIN-debug] GET    /swagger                  --> golang-bpi-testing/internal/routes.SetupRouter.func3 (5 handlers)
+[GIN-debug] GET    /swagger/*any             --> github.com/swaggo/gin-swagger.CustomWrapHandler.func1 (5 handlers)
+[GIN-debug] GET    /api/v1/health            --> golang-bpi-testing/internal/controller.(*WebController).HealthCheck-fm (5 handlers)
+[GIN-debug] GET    /api/v1/system/connections --> golang-bpi-testing/internal/controller.(*WebController).GetSystemConnections-fm (5 handlers)
+[GIN-debug] GET    /api/v1/system/logs       --> golang-bpi-testing/internal/controller.(*WebController).GetSystemLogs-fm (5 handlers)
+[GIN-debug] GET    /api/v1/documents         --> golang-bpi-testing/internal/controller.(*WebController).GetDocuments-fm (5 handlers)
+[GIN-debug] GET    /api/v1/integration-logs  --> golang-bpi-testing/internal/controller.(*WebController).GetIntegrationLogs-fm (5 handlers)
+[GIN-debug] POST   /api/v1/ingest/po         --> golang-bpi-testing/internal/controller.(*WebController).IngestManualPO-fm (5 handlers)
+[GIN-debug] POST   /api/v1/ingest/vendor     --> golang-bpi-testing/internal/controller.(*WebController).IngestManualVendor-fm (5 handlers)
+[GIN-debug] POST   /api/v1/ingest/bp         --> golang-bpi-testing/internal/controller.(*WebController).IngestManualVendor-fm (5 handlers)
+[GIN-debug] POST   /api/v1/ingest/item       --> golang-bpi-testing/internal/controller.(*WebController).IngestManualItem-fm (5 handlers)
+[GIN-debug] POST   /api/v1/ingest/product    --> golang-bpi-testing/internal/controller.(*WebController).IngestManualItem-fm (5 handlers)
+[GIN-debug] POST   /api/v1/trigger/push      --> golang-bpi-testing/internal/controller.(*WebController).TriggerPush-fm (5 handlers)
+[GIN-debug] POST   /api/v1/trigger/pull      --> golang-bpi-testing/internal/controller.(*WebController).TriggerPull-fm (5 handlers)
+[GIN-debug] GET    /api/v1/trigger/pull      --> golang-bpi-testing/internal/controller.(*WebController).TriggerPull-fm (5 handlers)
+[GIN-debug] GET    /api/v1/sap/endpoints     --> golang-bpi-testing/internal/controller.(*WebController).GetSAPEndpoints-fm (5 handlers)
+[GIN-debug] POST   /api/v1/sap/endpoints/test --> golang-bpi-testing/internal/controller.(*WebController).TestSAPEndpoint-fm (5 handlers)
+[GIN-debug] POST   /api/v1/sap/endpoints     --> golang-bpi-testing/internal/controller.(*WebController).SaveSAPEndpoint-fm (5 handlers)
+[GIN-debug] POST   /api/v1/sap/execute-test  --> golang-bpi-testing/internal/controller.(*WebController).ExecuteSAPTest-fm (5 handlers)
+[GIN-debug] GET    /api/v1/scheduler/status  --> golang-bpi-testing/internal/controller.(*WebController).GetSchedulerStatus-fm (5 handlers)
+[GIN-debug] POST   /api/v1/scheduler/toggle  --> golang-bpi-testing/internal/controller.(*WebController).ToggleAutoPull-fm (5 handlers)
+[GIN-debug] POST   /api/v1/exchange-rate     --> golang-bpi-testing/internal/controller.(*WebController).ReceiveExchangeRate-fm (5 handlers)
+[GIN-debug] GET    /api/v1/exchange-rates    --> golang-bpi-testing/internal/controller.(*WebController).GetExchangeRates-fm (5 handlers)
+[GIN-debug] GET    /api/v1/uom-mappings      --> golang-bpi-testing/internal/controller.(*WebController).GetUOMMappings-fm (5 handlers)
+[GIN-debug] GET    /api/v1/sap/material-document/:doc_no --> golang-bpi-testing/internal/controller.(*WebController).GetSAPMaterialDocumentDetail-fm (5 handlers)
+[GIN-debug] POST   /api/v1/documents/transform-preview --> golang-bpi-testing/internal/controller.(*WebController).PreviewTransform-fm (5 handlers)
+[GIN-debug] GET    /api/v1/po-outstanding    --> golang-bpi-testing/internal/controller.(*WebController).ListPOOutstanding-fm (5 handlers)
+[GIN-debug] GET    /api/v1/po-outstanding/template --> golang-bpi-testing/internal/controller.(*WebController).POOutstandingTemplate-fm (5 handlers)
+[GIN-debug] POST   /api/v1/po-outstanding/upload --> golang-bpi-testing/internal/controller.(*WebController).UploadPOOutstanding-fm (5 handlers)
+[GIN-debug] POST   /api/v1/po-outstanding/sync --> golang-bpi-testing/internal/controller.(*WebController).SyncPOOutstanding-fm (5 handlers)
+[GIN-debug] GET    /admin/integration-logs   --> golang-bpi-testing/internal/controller.(*WebController).GetIntegrationLogs-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/budget/masters --> golang-bpi-testing/internal/controller.(*FinanceController).ListBudgetMasters-fm (5 handlers)
+[GIN-debug] POST   /api/v1/finance/budget/masters --> golang-bpi-testing/internal/controller.(*FinanceController).SaveBudgetMaster-fm (5 handlers)
+[GIN-debug] POST   /api/v1/finance/budget/supplement --> golang-bpi-testing/internal/controller.(*FinanceController).SupplementBudget-fm (5 handlers)
+[GIN-debug] POST   /api/v1/finance/budget/transfer --> golang-bpi-testing/internal/controller.(*FinanceController).TransferBudget-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/budget/locks --> golang-bpi-testing/internal/controller.(*FinanceController).ListBudgetLocks-fm (5 handlers)
+[GIN-debug] POST   /api/v1/finance/budget/locks/release --> golang-bpi-testing/internal/controller.(*FinanceController).ReleaseBudgetLock-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/journal-entries --> golang-bpi-testing/internal/controller.(*FinanceController).ListJournalEntries-fm (5 handlers)
+[GIN-debug] POST   /api/v1/finance/journal-entries --> golang-bpi-testing/internal/controller.(*FinanceController).CreateJournalEntry-fm (5 handlers)
+[GIN-debug] POST   /api/v1/finance/goods-issue-adjustment --> golang-bpi-testing/internal/controller.(*FinanceController).ProcessGoodsIssueOrAdjustment-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/valuation-class-mappings --> golang-bpi-testing/internal/controller.(*FinanceController).ListValuationClassGLMappings-fm (5 handlers)
+[GIN-debug] POST   /api/v1/finance/valuation-class-mappings --> golang-bpi-testing/internal/controller.(*FinanceController).SaveValuationClassGLMapping-fm (5 handlers)
+[GIN-debug] POST   /api/v1/finance/inventory/sync --> golang-bpi-testing/internal/controller.(*FinanceController).SyncInventoryJournals-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/sap-environment --> golang-bpi-testing/internal/controller.(*FinanceController).GetSAPEnvironment-fm (5 handlers)
+[GIN-debug] PUT    /api/v1/finance/sap-environment --> golang-bpi-testing/internal/controller.(*FinanceController).SetSAPEnvironment-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/gl-line-items --> golang-bpi-testing/internal/controller.(*FinanceController).ListGLLineItems-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/gl-line-items/detail --> golang-bpi-testing/internal/controller.(*FinanceController).GetGLLineItemDetail-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/payment-proposals --> golang-bpi-testing/internal/controller.(*FinanceController).ListPaymentProposals-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/payment-proposals/bank-file --> golang-bpi-testing/internal/controller.(*FinanceController).DownloadBankFile-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/fixed-assets --> golang-bpi-testing/internal/controller.(*FinanceController).ListFixedAssets-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/fixed-assets/detail --> golang-bpi-testing/internal/controller.(*FinanceController).GetFixedAssetDetail-fm (5 handlers)
+[GIN-debug] POST   /api/v1/finance/sync/:target --> golang-bpi-testing/internal/controller.(*FinanceController).TriggerSync-fm (5 handlers)
+[GIN-debug] POST   /api/v1/finance/exchange-rates/queue --> golang-bpi-testing/internal/controller.(*FinanceController).QueueExchangeRates-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/exchange-rates/documents --> golang-bpi-testing/internal/controller.(*FinanceController).ListExchangeRateDocuments-fm (5 handlers)
+[GIN-debug] POST   /api/v1/finance/exchange-rates/documents/:id/retry --> golang-bpi-testing/internal/controller.(*FinanceController).RetryExchangeRateDocument-fm (5 handlers)
+[GIN-debug] DELETE /api/v1/finance/exchange-rates/documents/:id --> golang-bpi-testing/internal/controller.(*FinanceController).DeleteExchangeRateDocument-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/exchange-rates/kmk-list --> golang-bpi-testing/internal/controller.(*FinanceController).ListExchangeRateKMKs-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/exchange-rates/allowed-currencies --> golang-bpi-testing/internal/controller.(*FinanceController).ListAllowedCurrencies-fm (5 handlers)
+[GIN-debug] POST   /api/v1/finance/exchange-rates/allowed-currencies --> golang-bpi-testing/internal/controller.(*FinanceController).SaveAllowedCurrency-fm (5 handlers)
+[GIN-debug] DELETE /api/v1/finance/exchange-rates/allowed-currencies/:code --> golang-bpi-testing/internal/controller.(*FinanceController).DeleteAllowedCurrency-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/exchange-rates/batch-preview --> golang-bpi-testing/internal/controller.(*FinanceController).PreviewExchangeRateBatch-fm (5 handlers)
+[GIN-debug] POST   /api/v1/finance/supplier-invoices/upload --> golang-bpi-testing/internal/controller.(*FinanceController).UploadSupplierInvoices-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/supplier-invoices --> golang-bpi-testing/internal/controller.(*FinanceController).ListSupplierInvoices-fm (5 handlers)
+[GIN-debug] PUT    /api/v1/finance/supplier-invoices/:id --> golang-bpi-testing/internal/controller.(*FinanceController).UpdateSupplierInvoice-fm (5 handlers)
+[GIN-debug] POST   /api/v1/finance/supplier-invoices/:id/enqueue --> golang-bpi-testing/internal/controller.(*FinanceController).EnqueueSupplierInvoice-fm (5 handlers)
+[GIN-debug] POST   /api/v1/finance/supplier-invoices/:id/retry --> golang-bpi-testing/internal/controller.(*FinanceController).RetrySupplierInvoice-fm (5 handlers)
+[GIN-debug] DELETE /api/v1/finance/supplier-invoices/:id --> golang-bpi-testing/internal/controller.(*FinanceController).DeleteSupplierInvoice-fm (5 handlers)
+[GIN-debug] DELETE /api/v1/finance/supplier-invoices/batches/:id --> golang-bpi-testing/internal/controller.(*FinanceController).DeleteUploadBatch-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/reimbursement-mappings --> golang-bpi-testing/internal/controller.(*FinanceController).ListReimbursementMappings-fm (5 handlers)
+[GIN-debug] POST   /api/v1/finance/reimbursement-mappings --> golang-bpi-testing/internal/controller.(*FinanceController).SaveReimbursementMapping-fm (5 handlers)
+[GIN-debug] PUT    /api/v1/finance/reimbursement-mappings/:id --> golang-bpi-testing/internal/controller.(*FinanceController).UpdateReimbursementMapping-fm (5 handlers)
+[GIN-debug] DELETE /api/v1/finance/reimbursement-mappings/:id --> golang-bpi-testing/internal/controller.(*FinanceController).DeleteReimbursementMapping-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/employee-vendors --> golang-bpi-testing/internal/controller.(*FinanceController).ListEmployeeVendors-fm (5 handlers)
+[GIN-debug] POST   /api/v1/finance/employee-vendors --> golang-bpi-testing/internal/controller.(*FinanceController).SaveEmployeeVendor-fm (5 handlers)
+[GIN-debug] POST   /api/v1/finance/employee-vendors/import --> golang-bpi-testing/internal/controller.(*FinanceController).ImportEmployeeVendors-fm (5 handlers)
+[GIN-debug] DELETE /api/v1/finance/employee-vendors/:code --> golang-bpi-testing/internal/controller.(*FinanceController).DeleteEmployeeVendor-fm (5 handlers)
+[GIN-debug] POST   /api/v1/finance/vendor-master/sync-sap --> golang-bpi-testing/internal/controller.(*FinanceController).SyncVendorMaster-fm (5 handlers)
+[GIN-debug] POST   /api/v1/finance/maximo/export --> golang-bpi-testing/internal/controller.(*FinanceController).ExportToMaximo-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/maximo/exports --> golang-bpi-testing/internal/controller.(*FinanceController).ListMaximoExports-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/assets/acquisitions --> golang-bpi-testing/internal/controller.(*FinanceController).ListAssetAcquisitions-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/assets/acquisitions/export --> golang-bpi-testing/internal/controller.(*FinanceController).ExportAssetAcquisitions-fm (5 handlers)
+[GIN-debug] POST   /api/v1/finance/assets/acquisitions --> golang-bpi-testing/internal/controller.(*FinanceController).ParkAssetAcquisition-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/assets/offsetting-accounts --> golang-bpi-testing/internal/controller.(*FinanceController).ListMasterOffsettingAccounts-fm (5 handlers)
+[GIN-debug] POST   /api/v1/finance/assets/offsetting-accounts --> golang-bpi-testing/internal/controller.(*FinanceController).CreateMasterOffsettingAccount-fm (5 handlers)
+[GIN-debug] PUT    /api/v1/finance/assets/offsetting-accounts/:account_no --> golang-bpi-testing/internal/controller.(*FinanceController).UpdateMasterOffsettingAccount-fm (5 handlers)
+[GIN-debug] DELETE /api/v1/finance/assets/offsetting-accounts/:account_no --> golang-bpi-testing/internal/controller.(*FinanceController).DeleteMasterOffsettingAccount-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/assets/acquisitions/:id --> golang-bpi-testing/internal/controller.(*FinanceController).GetAssetAcquisition-fm (5 handlers)
+[GIN-debug] PUT    /api/v1/finance/assets/acquisitions/:id --> golang-bpi-testing/internal/controller.(*FinanceController).EditAssetAcquisition-fm (5 handlers)
+[GIN-debug] POST   /api/v1/finance/assets/acquisitions/:id/print --> golang-bpi-testing/internal/controller.(*FinanceController).PrintAssetAcquisition-fm (5 handlers)
+[GIN-debug] POST   /api/v1/finance/assets/acquisitions/:id/approve --> golang-bpi-testing/internal/controller.(*FinanceController).ApproveAssetAcquisition-fm (5 handlers)
+[GIN-debug] POST   /api/v1/finance/assets/acquisitions/:id/reject --> golang-bpi-testing/internal/controller.(*FinanceController).RejectAssetAcquisition-fm (5 handlers)
+2026/12/02 09:20:57.595494 [INFO] Swagger OpenAPI UI: http://localhost:8085/swagger/index.html
+2026/12/02 09:20:57.596010 [INFO] HTTP API Server mendengarkan di port :8085
+2026/12/02 09:20:57.647010 [WORKER] Pull Worker aktif (Interval: 1 Menit, Status Auto-Pull: AKTIF (ON), ENV AUTO_PULL_ENABLED="true", BatchLimit: 1, SQLServerConfigured: true, OnlyTables: [AXMXPO AXITEM AXVENDOR AXRECEIPT AXSERVICERECEIPT], IgnoreTables: [AXBUDGET AXBUDGETTRANS AXCU AXINVBALANCE AXINVCOST AXINVISSUE AXPR AXSTOREROOM AXUOM MXINVOICEREST])...
+2026/12/02 09:21:57.628463 [SKIP] Dokumen 2024/PR-10271 (PR) dilewati: Pemetaan tabel 'PR' ke SAP sedang NONAKTIF di Table-to-API Mapping Matrix
+2026/12/02 09:21:57.687120 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/02 09:21:57.687647 [WORKER-PULL] Siklus cek antrean Maximo selesai: 0 record baru.
+2026/12/02 09:22:57.656060 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/02 09:22:57.656060 [WORKER-PULL] Siklus cek antrean Maximo selesai: 0 record baru.
+[GIN] 2026/12/02 - 09:23:37 | 200 |     30.9059ms |             ::1 | GET      "/api/v1/finance/budget/masters"
+[GIN] 2026/12/02 - 09:23:37 | 200 |       3.337ms |             ::1 | GET      "/api/v1/finance/budget/locks?limit=200"
+[GIN] 2026/12/02 - 09:23:38 | 200 |     26.4265ms |             ::1 | GET      "/api/v1/finance/supplier-invoices"
+[GIN] 2026/12/02 - 09:23:38 | 200 |      4.2179ms |             ::1 | GET      "/api/v1/finance/reimbursement-mappings"
+[GIN] 2026/12/02 - 09:23:38 | 200 |      8.4041ms |             ::1 | GET      "/api/v1/finance/exchange-rates/kmk-list"
+[GIN] 2026/12/02 - 09:23:38 | 200 |     31.1823ms |             ::1 | GET      "/api/v1/finance/exchange-rates/documents?limit=200"
+[GIN] 2026/12/02 - 09:23:38 | 200 |     37.6946ms |             ::1 | GET      "/api/v1/finance/exchange-rates/allowed-currencies"
+2026/12/02 09:23:57.656057 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/02 09:23:57.656057 [WORKER-PULL] Siklus cek antrean Maximo selesai: 0 record baru.
+[GIN] 2026/12/02 - 09:24:43 | 200 |      2.2648ms |             ::1 | GET      "/api/v1/finance/budget/masters"
+[GIN] 2026/12/02 - 09:24:43 | 200 |      1.5763ms |             ::1 | GET      "/api/v1/finance/budget/locks?limit=200"
+[GIN] 2026/12/02 - 09:24:45 | 200 |      2.1293ms |             ::1 | GET      "/api/v1/finance/exchange-rates/kmk-list"
+[GIN] 2026/12/02 - 09:24:45 | 200 |       1.547ms |             ::1 | GET      "/api/v1/finance/exchange-rates/documents?limit=200"
+[GIN] 2026/12/02 - 09:24:45 | 200 |      2.6038ms |             ::1 | GET      "/api/v1/finance/exchange-rates/allowed-currencies"
+2026/12/02 09:24:57.661507 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/02 09:24:57.661507 [WORKER-PULL] Siklus cek antrean Maximo selesai: 0 record baru.
+[GIN] 2026/12/02 - 09:25:38 | 202 |    264.4826ms |             ::1 | POST     "/api/v1/finance/exchange-rates/queue"
+[GIN] 2026/12/02 - 09:25:38 | 200 |      1.1766ms |             ::1 | GET      "/api/v1/finance/exchange-rates/allowed-currencies"
+[GIN] 2026/12/02 - 09:25:38 | 200 |      2.4865ms |             ::1 | GET      "/api/v1/finance/exchange-rates/kmk-list"
+[GIN] 2026/12/02 - 09:25:38 | 200 |      4.5265ms |             ::1 | GET      "/api/v1/finance/exchange-rates/documents?limit=200"
+2026/12/02 09:25:57.660297 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/02 09:25:57.660297 [WORKER-PULL] Siklus cek antrean Maximo selesai: 0 record baru.
+2026/12/02 09:25:59.053739 [INFO] Push to SAP Success: KMK-56/MK/EF.2/2026 -> KMK-56/MK/EF.2/2026 (7/7 kurs OK) [Target API: https://my446666-api.s4hana.cloud.sap/sap/opu/odata4/sap/z_fi_sb_currencyexchangerate/srvd_a2x/sap/z_fi_sd_currencyexchangerate/0001/$batch]
+2026/12/02 09:25:59.053739 [WORKER-PUSH] Berhasil mengirimkan 1 dokumen ke SAP Grow.
+[GIN] 2026/12/02 - 09:26:14 | 200 |       5.296ms |             ::1 | GET      "/api/v1/finance/budget/masters"
+[GIN] 2026/12/02 - 09:26:14 | 200 |      1.8807ms |             ::1 | GET      "/api/v1/finance/budget/locks?limit=200"
+[GIN] 2026/12/02 - 09:26:15 | 200 |      2.1452ms |             ::1 | GET      "/api/v1/finance/journal-entries"
+[GIN] 2026/12/02 - 09:26:17 | 200 |     30.4229ms |             ::1 | GET      "/api/v1/finance/gl-line-items?category=&from=&q=&to="
+[GIN] 2026/12/02 - 09:26:23 | 200 |      5.7645ms |             ::1 | GET      "/api/v1/finance/payment-proposals?q="
+[GIN] 2026/12/02 - 09:26:26 | 200 |      1.1148ms |             ::1 | GET      "/api/v1/finance/exchange-rates/allowed-currencies"
+[GIN] 2026/12/02 - 09:26:26 | 200 |      3.3784ms |             ::1 | GET      "/api/v1/finance/exchange-rates/kmk-list"
+[GIN] 2026/12/02 - 09:26:26 | 200 |      2.7215ms |             ::1 | GET      "/api/v1/finance/exchange-rates/documents?limit=200"
+2026/12/02 09:26:57.655923 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/02 09:26:57.656668 [WORKER-PULL] Siklus cek antrean Maximo selesai: 0 record baru.
+[GIN] 2026/12/02 - 09:27:26 | 200 |     37.2926ms |             ::1 | GET      "/api/v1/finance/budget/masters"
+[GIN] 2026/12/02 - 09:27:26 | 200 |      1.8527ms |             ::1 | GET      "/api/v1/finance/budget/locks?limit=200"
+[GIN] 2026/12/02 - 09:27:27 | 200 |      1.9028ms |             ::1 | GET      "/api/v1/finance/journal-entries"
+[GIN] 2026/12/02 - 09:27:29 | 200 |      7.7452ms |             ::1 | GET      "/api/v1/finance/gl-line-items?category=&from=&q=&to="
+[GIN] 2026/12/02 - 09:27:33 | 200 |      1.6468ms |             ::1 | GET      "/api/v1/finance/journal-entries"
+[GIN] 2026/12/02 - 09:27:34 | 200 |      5.8024ms |             ::1 | GET      "/api/v1/finance/gl-line-items?category=&from=&q=&to="
+[GIN] 2026/12/02 - 09:27:37 | 200 |      3.6243ms |             ::1 | GET      "/api/v1/finance/payment-proposals?q="
+[GIN] 2026/12/02 - 09:27:38 | 200 |      2.1426ms |             ::1 | GET      "/api/v1/finance/exchange-rates/kmk-list"
+[GIN] 2026/12/02 - 09:27:38 | 200 |      3.2048ms |             ::1 | GET      "/api/v1/finance/exchange-rates/allowed-currencies"
+[GIN] 2026/12/02 - 09:27:38 | 200 |      1.0957ms |             ::1 | GET      "/api/v1/finance/exchange-rates/documents?limit=200"
+[GIN] 2026/12/02 - 09:27:39 | 200 |      5.2622ms |             ::1 | GET      "/api/v1/finance/supplier-invoices"
+[GIN] 2026/12/02 - 09:27:39 | 200 |       1.617ms |             ::1 | GET      "/api/v1/finance/reimbursement-mappings"
+2026/12/02 09:27:57.654952 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/02 09:27:57.654952 [WORKER-PULL] Siklus cek antrean Maximo selesai: 0 record baru.
+[GIN] 2026/12/02 - 09:28:01 | 200 |      6.2737ms |             ::1 | GET      "/api/v1/finance/budget/masters"
+[GIN] 2026/12/02 - 09:28:01 | 200 |       1.557ms |             ::1 | GET      "/api/v1/finance/budget/locks?limit=200"
+[GIN] 2026/12/02 - 09:28:04 | 200 |      4.1691ms |             ::1 | GET      "/api/v1/finance/supplier-invoices"
+[GIN] 2026/12/02 - 09:28:04 | 200 |      1.2226ms |             ::1 | GET      "/api/v1/finance/reimbursement-mappings"
+[GIN] 2026/12/02 - 09:28:05 | 200 |      7.2355ms |             ::1 | GET      "/api/v1/finance/assets/offsetting-accounts"
+[GIN] 2026/12/02 - 09:28:05 | 200 |      8.1822ms |             ::1 | GET      "/api/v1/finance/assets/acquisitions"
+[GIN] 2026/12/02 - 09:28:05 | 200 |      5.3864ms |             ::1 | GET      "/api/v1/finance/fixed-assets"
+2026/12/02 09:28:57.654948 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/02 09:28:57.655455 [WORKER-PULL] Siklus cek antrean Maximo selesai: 0 record baru.
+2026/12/02 09:29:57.654776 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/02 09:29:57.654776 [WORKER-PULL] Siklus cek antrean Maximo selesai: 0 record baru.
+[GIN] 2026/12/02 - 09:30:26 | 200 |      2.1016ms |             ::1 | GET      "/api/v1/finance/budget/masters"
+[GIN] 2026/12/02 - 09:30:26 | 200 |      1.8991ms |             ::1 | GET      "/api/v1/finance/budget/locks?limit=200"
+2026/12/02 09:30:57.657263 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/02 09:30:57.657783 [WORKER-PULL] Siklus cek antrean Maximo selesai: 0 record baru.
+2026/12/02 09:31:57.655213 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/02 09:31:57.655213 [WORKER-PULL] Siklus cek antrean Maximo selesai: 0 record baru.
+2026/12/02 09:32:57.597739 [SKIP] Dokumen 2024/PR-10271 (PR) dilewati: Pemetaan tabel 'PR' ke SAP sedang NONAKTIF di Table-to-API Mapping Matrix
+2026/12/02 09:32:57.654598 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/02 09:32:57.654598 [WORKER-PULL] Siklus cek antrean Maximo selesai: 0 record baru.
+[GIN] 2026/12/02 - 09:33:16 | 200 |       3.125ms |             ::1 | GET      "/api/v1/finance/assets/offsetting-accounts"
+[GIN] 2026/12/02 - 09:33:16 | 200 |      3.0429ms |             ::1 | GET      "/api/v1/finance/assets/acquisitions"
+[GIN] 2026/12/02 - 09:33:16 | 200 |      2.3875ms |             ::1 | GET      "/api/v1/finance/fixed-assets"
+2026/12/02 09:33:57.655147 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/02 09:33:57.655147 [WORKER-PULL] Siklus cek antrean Maximo selesai: 0 record baru.
+2026/12/02 09:34:57.655066 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/02 09:34:57.655066 [WORKER-PULL] Siklus cek antrean Maximo selesai: 0 record baru.
+2026/12/02 09:35:57.654970 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/02 09:35:57.654970 [WORKER-PULL] Siklus cek antrean Maximo selesai: 0 record baru.
+2026/12/02 09:36:57.655518 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/02 09:36:57.655518 [WORKER-PULL] Siklus cek antrean Maximo selesai: 0 record baru.
+2026/12/02 09:37:57.655307 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/02 09:37:57.655307 [WORKER-PULL] Siklus cek antrean Maximo selesai: 0 record baru.
+2026/12/02 09:38:57.654392 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/02 09:38:57.654897 [WORKER-PULL] Siklus cek antrean Maximo selesai: 0 record baru.
+2026/12/02 09:39:57.663323 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/02 09:39:57.663323 [WORKER-PULL] Siklus cek antrean Maximo selesai: 0 record baru.
+2026/12/02 09:40:57.655584 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/02 09:40:57.656292 [WORKER-PULL] Siklus cek antrean Maximo selesai: 0 record baru.
+2026/12/02 09:41:57.656129 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/02 09:41:57.656129 [WORKER-PULL] Siklus cek antrean Maximo selesai: 0 record baru.
+2026/12/02 09:42:57.655387 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/02 09:42:57.655387 [WORKER-PULL] Siklus cek antrean Maximo selesai: 0 record baru.
+2026/12/02 09:43:57.604084 [SKIP] Dokumen 2024/PR-10271 (PR) dilewati: Pemetaan tabel 'PR' ke SAP sedang NONAKTIF di Table-to-API Mapping Matrix
+2026/12/02 09:43:57.657643 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/02 09:43:57.657643 [WORKER-PULL] Siklus cek antrean Maximo selesai: 0 record baru.
+2026/12/02 09:44:57.654604 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/02 09:44:57.654604 [WORKER-PULL] Siklus cek antrean Maximo selesai: 0 record baru.
+2026/12/02 09:45:57.656396 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/02 09:45:57.656396 [WORKER-PULL] Siklus cek antrean Maximo selesai: 0 record baru.
+2026/12/02 09:46:57.654532 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/02 09:46:57.654532 [WORKER-PULL] Siklus cek antrean Maximo selesai: 0 record baru.
+2026/12/02 09:47:57.655967 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/02 09:47:57.655967 [WORKER-PULL] Siklus cek antrean Maximo selesai: 0 record baru.
+2026/12/02 09:48:57.654794 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/02 09:48:57.654794 [WORKER-PULL] Siklus cek antrean Maximo selesai: 0 record baru.
+2026/12/02 09:49:57.655718 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/02 09:49:57.655718 [WORKER-PULL] Siklus cek antrean Maximo selesai: 0 record baru.
+2026/12/02 09:50:57.656197 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/02 09:50:57.656197 [WORKER-PULL] Siklus cek antrean Maximo selesai: 0 record baru.
+2026/12/02 09:51:57.657254 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/02 09:51:57.657254 [WORKER-PULL] Siklus cek antrean Maximo selesai: 0 record baru.
+2026/12/02 09:52:57.654817 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/02 09:52:57.654817 [WORKER-PULL] Siklus cek antrean Maximo selesai: 0 record baru.
+2026/12/02 09:53:57.655115 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/02 09:53:57.655115 [WORKER-PULL] Siklus cek antrean Maximo selesai: 0 record baru.
+2026/12/02 09:54:57.596540 [SKIP] Dokumen 2024/PR-10271 (PR) dilewati: Pemetaan tabel 'PR' ke SAP sedang NONAKTIF di Table-to-API Mapping Matrix
+2026/12/02 09:54:57.655969 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/02 09:54:57.656513 [WORKER-PULL] Siklus cek antrean Maximo selesai: 0 record baru.
+2026/12/02 09:55:57.656553 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/02 09:55:57.656553 [WORKER-PULL] Siklus cek antrean Maximo selesai: 0 record baru.
+2026/12/02 09:56:57.654585 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/02 09:56:57.654585 [WORKER-PULL] Siklus cek antrean Maximo selesai: 0 record baru.
+2026/12/02 09:57:57.655889 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/02 09:57:57.655889 [WORKER-PULL] Siklus cek antrean Maximo selesai: 0 record baru.
+2026/12/02 09:58:57.667516 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/02 09:58:57.668021 [WORKER-PULL] Siklus cek antrean Maximo selesai: 0 record baru.
+2026/12/02 09:59:57.654568 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/02 09:59:57.654568 [WORKER-PULL] Siklus cek antrean Maximo selesai: 0 record baru.
+2026/12/02 10:00:57.655008 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/02 10:00:57.655008 [WORKER-PULL] Siklus cek antrean Maximo selesai: 0 record baru.
+2026/12/02 10:01:57.654912 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/02 10:01:57.654912 [WORKER-PULL] Siklus cek antrean Maximo selesai: 0 record baru.
+2026/12/02 10:02:57.654312 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/02 10:02:57.654816 [WORKER-PULL] Siklus cek antrean Maximo selesai: 0 record baru.
+2026/12/02 10:03:57.656500 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/02 10:03:57.656500 [WORKER-PULL] Siklus cek antrean Maximo selesai: 0 record baru.
+2026/12/02 10:04:57.656639 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/02 10:04:57.656639 [WORKER-PULL] Siklus cek antrean Maximo selesai: 0 record baru.
+2026/12/02 10:05:57.605558 [SKIP] Dokumen 2024/PR-10271 (PR) dilewati: Pemetaan tabel 'PR' ke SAP sedang NONAKTIF di Table-to-API Mapping Matrix
+2026/12/02 10:05:57.656545 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/02 10:05:57.656545 [WORKER-PULL] Siklus cek antrean Maximo selesai: 0 record baru.
+2026/12/02 10:06:57.654137 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/02 10:06:57.654640 [WORKER-PULL] Siklus cek antrean Maximo selesai: 0 record baru.
+2026/12/02 10:07:57.653805 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/02 10:07:57.654582 [WORKER-PULL] Siklus cek antrean Maximo selesai: 0 record baru.
+2026/12/02 10:08:57.655732 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/02 10:08:57.655732 [WORKER-PULL] Siklus cek antrean Maximo selesai: 0 record baru.
+2026/12/02 10:09:57.654822 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/02 10:09:57.654822 [WORKER-PULL] Siklus cek antrean Maximo selesai: 0 record baru.
+2026/12/02 10:10:57.659927 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/02 10:10:57.660442 [WORKER-PULL] Siklus cek antrean Maximo selesai: 0 record baru.
+2026/12/02 10:11:57.654388 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/02 10:11:57.654388 [WORKER-PULL] Siklus cek antrean Maximo selesai: 0 record baru.
+2026/12/02 10:12:57.655915 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/02 10:12:57.655915 [WORKER-PULL] Siklus cek antrean Maximo selesai: 0 record baru.
+2026/12/02 10:13:57.655319 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/02 10:13:57.655823 [WORKER-PULL] Siklus cek antrean Maximo selesai: 0 record baru.
+2026/12/02 10:14:57.654824 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/02 10:14:57.654824 [WORKER-PULL] Siklus cek antrean Maximo selesai: 0 record baru.
+2026/12/02 10:15:57.598584 [SKIP] Dokumen 2024/PR-10271 (PR) dilewati: Pemetaan tabel 'PR' ke SAP sedang NONAKTIF di Table-to-API Mapping Matrix
+2026/12/02 10:15:57.655533 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/02 10:15:57.655533 [WORKER-PULL] Siklus cek antrean Maximo selesai: 0 record baru.
+2026/12/02 10:16:57.656281 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/02 10:16:57.656788 [WORKER-PULL] Siklus cek antrean Maximo selesai: 0 record baru.
+2026/12/02 10:17:57.659078 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/02 10:17:57.659623 [WORKER-PULL] Siklus cek antrean Maximo selesai: 0 record baru.
+2026/12/02 10:18:57.655139 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/02 10:18:57.655139 [WORKER-PULL] Siklus cek antrean Maximo selesai: 0 record baru.
+2026/12/02 10:19:57.655408 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/02 10:19:57.655408 [WORKER-PULL] Siklus cek antrean Maximo selesai: 0 record baru.
+2026/12/02 10:20:57.719514 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/02 10:20:57.719514 [WORKER-PULL] Siklus cek antrean Maximo selesai: 0 record baru.
+2026/12/02 10:20:58.258756 [WORKER-FINANCE] Tarik payment: 3 record disimpan (1 halaman)
+2026/12/02 10:20:58.258756 [WORKER-FINANCE] Tarik asset: 6 record disimpan (1 halaman)
+2026/12/02 10:21:57.655381 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/02 10:21:57.656180 [WORKER-PULL] Siklus cek antrean Maximo selesai: 0 record baru.
+2026/12/02 10:22:57.656987 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/02 10:22:57.656987 [WORKER-PULL] Siklus cek antrean Maximo selesai: 0 record baru.
+2026/12/02 10:23:57.658593 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/02 10:23:57.658593 [WORKER-PULL] Siklus cek antrean Maximo selesai: 0 record baru.
+2026/12/02 10:24:57.656718 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/02 10:24:57.656718 [WORKER-PULL] Siklus cek antrean Maximo selesai: 0 record baru.
+2026/12/02 10:25:57.606661 [SKIP] Dokumen 2024/PR-10271 (PR) dilewati: Pemetaan tabel 'PR' ke SAP sedang NONAKTIF di Table-to-API Mapping Matrix
+2026/12/02 10:25:57.658104 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/02 10:25:57.658104 [WORKER-PULL] Siklus cek antrean Maximo selesai: 0 record baru.
+2026/12/02 10:26:57.657884 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/02 10:26:57.657884 [WORKER-PULL] Siklus cek antrean Maximo selesai: 0 record baru.
+2026/12/02 10:27:57.655954 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/02 10:27:57.655954 [WORKER-PULL] Siklus cek antrean Maximo selesai: 0 record baru.
+2026/12/02 10:28:57.654753 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/02 10:28:57.655280 [WORKER-PULL] Siklus cek antrean Maximo selesai: 0 record baru.
+2026/12/02 10:29:57.655237 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/02 10:29:57.655237 [WORKER-PULL] Siklus cek antrean Maximo selesai: 0 record baru.
+2026/12/02 10:30:57.656716 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/02 10:30:57.656716 [WORKER-PULL] Siklus cek antrean Maximo selesai: 0 record baru.
+2026/12/02 10:31:57.656439 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/02 10:31:57.656954 [WORKER-PULL] Siklus cek antrean Maximo selesai: 0 record baru.

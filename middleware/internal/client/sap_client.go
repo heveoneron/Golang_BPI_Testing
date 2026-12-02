@@ -31,7 +31,12 @@ func (s *SAPClient) httpFor(username string) *http.Client {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.HTTP == nil {
-		s.HTTP = &http.Client{Timeout: 25 * time.Second}
+		s.HTTP = &http.Client{
+			Timeout:   25 * time.Second,
+			Transport: newResilientSAPTransport(),
+		}
+	} else if s.HTTP.Transport == nil {
+		s.HTTP.Transport = newResilientSAPTransport()
 	}
 	if s.clients == nil {
 		s.clients = make(map[string]*http.Client)
@@ -65,10 +70,7 @@ func IsMock(ep *model.SAPEndpoint) bool {
 
 func NewSAPClient(baseURL, user, pass string) *SAPClient {
 	jar, _ := cookiejar.New(nil)
-	transport := http.DefaultTransport.(*http.Transport).Clone()
-	transport.MaxIdleConns = 100
-	transport.MaxConnsPerHost = 100
-	transport.MaxIdleConnsPerHost = 100
+	transport := newResilientSAPTransport()
 
 	return &SAPClient{
 		BaseURL:  baseURL,

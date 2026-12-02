@@ -72,6 +72,7 @@ services:
       SAP_BASE_URL: ${SAP_BASE_URL:-https://my445160-api.s4hana.cloud.sap}
       SAP_USER: ${SAP_USER:-CU_SAP_COM_0053}
       SAP_PASS: ${SAP_PASS:-PowerofOne@123456789}
+      SAP_DNS_SERVERS: ${SAP_DNS_SERVERS:-8.8.8.8:53,1.1.1.1:53}
 
       # Konfigurasi Auto-Pull Background Poller (Maximo -> Staging)
       AUTO_PULL_ENABLED: ${AUTO_PULL_ENABLED:-true}

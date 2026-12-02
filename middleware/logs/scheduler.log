@@ -1111,3 +1111,184 @@
 2026/12/01 20:52:06.195857 [WORKER-PULL] Siklus cek antrean Maximo selesai: 0 record baru.
 2026/12/01 20:53:06.194797 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
 2026/12/01 20:53:06.194797 [WORKER-PULL] Siklus cek antrean Maximo selesai: 0 record baru.
+2026/12/01 20:54:06.194648 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/01 20:54:06.194648 [WORKER-PULL] Siklus cek antrean Maximo selesai: 0 record baru.
+2026/12/01 20:55:06.194530 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/01 20:55:06.195071 [WORKER-PULL] Siklus cek antrean Maximo selesai: 0 record baru.
+2026/12/01 20:56:06.194053 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/01 20:56:06.194053 [WORKER-PULL] Siklus cek antrean Maximo selesai: 0 record baru.
+2026/12/01 20:57:06.194210 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/01 20:57:06.194210 [WORKER-PULL] Siklus cek antrean Maximo selesai: 0 record baru.
+2026/12/01 20:58:06.195737 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/01 20:58:06.195737 [WORKER-PULL] Siklus cek antrean Maximo selesai: 0 record baru.
+2026/12/01 20:59:06.194679 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/01 20:59:06.194679 [WORKER-PULL] Siklus cek antrean Maximo selesai: 0 record baru.
+2026/12/01 21:00:06.194368 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/01 21:00:06.194368 [WORKER-PULL] Siklus cek antrean Maximo selesai: 0 record baru.
+2026/12/01 21:01:06.198105 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/01 21:01:06.198105 [WORKER-PULL] Siklus cek antrean Maximo selesai: 0 record baru.
+2026/12/01 21:02:06.194078 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/01 21:02:06.194384 [WORKER-PULL] Siklus cek antrean Maximo selesai: 0 record baru.
+2026/12/01 21:03:06.196032 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/01 21:03:06.196032 [WORKER-PULL] Siklus cek antrean Maximo selesai: 0 record baru.
+2026/12/01 21:04:06.198543 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/01 21:04:06.198543 [WORKER-PULL] Siklus cek antrean Maximo selesai: 0 record baru.
+2026/12/01 21:05:06.195018 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/01 21:05:06.195018 [WORKER-PULL] Siklus cek antrean Maximo selesai: 0 record baru.
+2026/12/02 09:20:57.108397 ⚡ STARTING BPI MAXIMO TO SAP GROW MIDDLEWARE ENGINE ⚡
+2026/12/02 09:20:57.153661 [ERROR] SQL Server Maximo belum dapat dihubungi saat startup (invalid encrypt 'disable lokal-pc'). Pull Worker tetap jalan & akan retry otomatis tiap siklus.
+2026/12/02 09:20:57.587611 [WORKER] Push Worker aktif (Interval 1 Menit)...
+2026/12/02 09:20:57.587611 [WORKER] Finance Pull Worker aktif (Interval: 60 Menit)...
+2026/12/02 09:20:57.587611 [WORKER] Inventory Journal Worker NONAKTIF (FIN_INV_PULL_ENABLED!=true atau SQL Server tidak tersedia).
+2026/12/02 09:20:57.588677 [WARN] ENGINE_API_KEY kosong: API Engine TANPA autentikasi. Isi ENGINE_API_KEY di luar lingkungan lokal.
+[GIN-debug] GET    /api/v1/scheduler/status  --> golang-bpi-testing/internal/controller.(*WebController).GetSchedulerStatus-fm (5 handlers)
+[GIN-debug] POST   /api/v1/scheduler/toggle  --> golang-bpi-testing/internal/controller.(*WebController).ToggleAutoPull-fm (5 handlers)
+[GIN-debug] POST   /api/v1/finance/inventory/sync --> golang-bpi-testing/internal/controller.(*FinanceController).SyncInventoryJournals-fm (5 handlers)
+[GIN-debug] POST   /api/v1/finance/maximo/export --> golang-bpi-testing/internal/controller.(*FinanceController).ExportToMaximo-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/maximo/exports --> golang-bpi-testing/internal/controller.(*FinanceController).ListMaximoExports-fm (5 handlers)
+2026/12/02 09:20:57.647010 [WORKER] Pull Worker aktif (Interval: 1 Menit, Status Auto-Pull: AKTIF (ON), ENV AUTO_PULL_ENABLED="true", BatchLimit: 1, SQLServerConfigured: true, OnlyTables: [AXMXPO AXITEM AXVENDOR AXRECEIPT AXSERVICERECEIPT], IgnoreTables: [AXBUDGET AXBUDGETTRANS AXCU AXINVBALANCE AXINVCOST AXINVISSUE AXPR AXSTOREROOM AXUOM MXINVOICEREST])...
+2026/12/02 09:21:57.687120 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/02 09:21:57.687647 [WORKER-PULL] Siklus cek antrean Maximo selesai: 0 record baru.
+2026/12/02 09:22:57.656060 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/02 09:22:57.656060 [WORKER-PULL] Siklus cek antrean Maximo selesai: 0 record baru.
+2026/12/02 09:23:57.656057 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/02 09:23:57.656057 [WORKER-PULL] Siklus cek antrean Maximo selesai: 0 record baru.
+2026/12/02 09:24:57.661507 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/02 09:24:57.661507 [WORKER-PULL] Siklus cek antrean Maximo selesai: 0 record baru.
+2026/12/02 09:25:57.660297 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/02 09:25:57.660297 [WORKER-PULL] Siklus cek antrean Maximo selesai: 0 record baru.
+2026/12/02 09:25:59.053739 [WORKER-PUSH] Berhasil mengirimkan 1 dokumen ke SAP Grow.
+2026/12/02 09:26:57.655923 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/02 09:26:57.656668 [WORKER-PULL] Siklus cek antrean Maximo selesai: 0 record baru.
+2026/12/02 09:27:57.654952 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/02 09:27:57.654952 [WORKER-PULL] Siklus cek antrean Maximo selesai: 0 record baru.
+2026/12/02 09:28:57.654948 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/02 09:28:57.655455 [WORKER-PULL] Siklus cek antrean Maximo selesai: 0 record baru.
+2026/12/02 09:29:57.654776 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/02 09:29:57.654776 [WORKER-PULL] Siklus cek antrean Maximo selesai: 0 record baru.
+2026/12/02 09:30:57.657263 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/02 09:30:57.657783 [WORKER-PULL] Siklus cek antrean Maximo selesai: 0 record baru.
+2026/12/02 09:31:57.655213 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/02 09:31:57.655213 [WORKER-PULL] Siklus cek antrean Maximo selesai: 0 record baru.
+2026/12/02 09:32:57.654598 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/02 09:32:57.654598 [WORKER-PULL] Siklus cek antrean Maximo selesai: 0 record baru.
+2026/12/02 09:33:57.655147 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/02 09:33:57.655147 [WORKER-PULL] Siklus cek antrean Maximo selesai: 0 record baru.
+2026/12/02 09:34:57.655066 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/02 09:34:57.655066 [WORKER-PULL] Siklus cek antrean Maximo selesai: 0 record baru.
+2026/12/02 09:35:57.654970 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/02 09:35:57.654970 [WORKER-PULL] Siklus cek antrean Maximo selesai: 0 record baru.
+2026/12/02 09:36:57.655518 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/02 09:36:57.655518 [WORKER-PULL] Siklus cek antrean Maximo selesai: 0 record baru.
+2026/12/02 09:37:57.655307 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/02 09:37:57.655307 [WORKER-PULL] Siklus cek antrean Maximo selesai: 0 record baru.
+2026/12/02 09:38:57.654392 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/02 09:38:57.654897 [WORKER-PULL] Siklus cek antrean Maximo selesai: 0 record baru.
+2026/12/02 09:39:57.663323 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/02 09:39:57.663323 [WORKER-PULL] Siklus cek antrean Maximo selesai: 0 record baru.
+2026/12/02 09:40:57.655584 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/02 09:40:57.656292 [WORKER-PULL] Siklus cek antrean Maximo selesai: 0 record baru.
+2026/12/02 09:41:57.656129 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/02 09:41:57.656129 [WORKER-PULL] Siklus cek antrean Maximo selesai: 0 record baru.
+2026/12/02 09:42:57.655387 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/02 09:42:57.655387 [WORKER-PULL] Siklus cek antrean Maximo selesai: 0 record baru.
+2026/12/02 09:43:57.657643 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/02 09:43:57.657643 [WORKER-PULL] Siklus cek antrean Maximo selesai: 0 record baru.
+2026/12/02 09:44:57.654604 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/02 09:44:57.654604 [WORKER-PULL] Siklus cek antrean Maximo selesai: 0 record baru.
+2026/12/02 09:45:57.656396 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/02 09:45:57.656396 [WORKER-PULL] Siklus cek antrean Maximo selesai: 0 record baru.
+2026/12/02 09:46:57.654532 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/02 09:46:57.654532 [WORKER-PULL] Siklus cek antrean Maximo selesai: 0 record baru.
+2026/12/02 09:47:57.655967 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/02 09:47:57.655967 [WORKER-PULL] Siklus cek antrean Maximo selesai: 0 record baru.
+2026/12/02 09:48:57.654794 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/02 09:48:57.654794 [WORKER-PULL] Siklus cek antrean Maximo selesai: 0 record baru.
+2026/12/02 09:49:57.655718 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/02 09:49:57.655718 [WORKER-PULL] Siklus cek antrean Maximo selesai: 0 record baru.
+2026/12/02 09:50:57.656197 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/02 09:50:57.656197 [WORKER-PULL] Siklus cek antrean Maximo selesai: 0 record baru.
+2026/12/02 09:51:57.657254 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/02 09:51:57.657254 [WORKER-PULL] Siklus cek antrean Maximo selesai: 0 record baru.
+2026/12/02 09:52:57.654817 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/02 09:52:57.654817 [WORKER-PULL] Siklus cek antrean Maximo selesai: 0 record baru.
+2026/12/02 09:53:57.655115 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/02 09:53:57.655115 [WORKER-PULL] Siklus cek antrean Maximo selesai: 0 record baru.
+2026/12/02 09:54:57.655969 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/02 09:54:57.656513 [WORKER-PULL] Siklus cek antrean Maximo selesai: 0 record baru.
+2026/12/02 09:55:57.656553 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/02 09:55:57.656553 [WORKER-PULL] Siklus cek antrean Maximo selesai: 0 record baru.
+2026/12/02 09:56:57.654585 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/02 09:56:57.654585 [WORKER-PULL] Siklus cek antrean Maximo selesai: 0 record baru.
+2026/12/02 09:57:57.655889 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/02 09:57:57.655889 [WORKER-PULL] Siklus cek antrean Maximo selesai: 0 record baru.
+2026/12/02 09:58:57.667516 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/02 09:58:57.668021 [WORKER-PULL] Siklus cek antrean Maximo selesai: 0 record baru.
+2026/12/02 09:59:57.654568 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/02 09:59:57.654568 [WORKER-PULL] Siklus cek antrean Maximo selesai: 0 record baru.
+2026/12/02 10:00:57.655008 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/02 10:00:57.655008 [WORKER-PULL] Siklus cek antrean Maximo selesai: 0 record baru.
+2026/12/02 10:01:57.654912 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/02 10:01:57.654912 [WORKER-PULL] Siklus cek antrean Maximo selesai: 0 record baru.
+2026/12/02 10:02:57.654312 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/02 10:02:57.654816 [WORKER-PULL] Siklus cek antrean Maximo selesai: 0 record baru.
+2026/12/02 10:03:57.656500 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/02 10:03:57.656500 [WORKER-PULL] Siklus cek antrean Maximo selesai: 0 record baru.
+2026/12/02 10:04:57.656639 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/02 10:04:57.656639 [WORKER-PULL] Siklus cek antrean Maximo selesai: 0 record baru.
+2026/12/02 10:05:57.656545 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/02 10:05:57.656545 [WORKER-PULL] Siklus cek antrean Maximo selesai: 0 record baru.
+2026/12/02 10:06:57.654137 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/02 10:06:57.654640 [WORKER-PULL] Siklus cek antrean Maximo selesai: 0 record baru.
+2026/12/02 10:07:57.653805 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/02 10:07:57.654582 [WORKER-PULL] Siklus cek antrean Maximo selesai: 0 record baru.
+2026/12/02 10:08:57.655732 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/02 10:08:57.655732 [WORKER-PULL] Siklus cek antrean Maximo selesai: 0 record baru.
+2026/12/02 10:09:57.654822 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/02 10:09:57.654822 [WORKER-PULL] Siklus cek antrean Maximo selesai: 0 record baru.
+2026/12/02 10:10:57.659927 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/02 10:10:57.660442 [WORKER-PULL] Siklus cek antrean Maximo selesai: 0 record baru.
+2026/12/02 10:11:57.654388 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/02 10:11:57.654388 [WORKER-PULL] Siklus cek antrean Maximo selesai: 0 record baru.
+2026/12/02 10:12:57.655915 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/02 10:12:57.655915 [WORKER-PULL] Siklus cek antrean Maximo selesai: 0 record baru.
+2026/12/02 10:13:57.655319 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/02 10:13:57.655823 [WORKER-PULL] Siklus cek antrean Maximo selesai: 0 record baru.
+2026/12/02 10:14:57.654824 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/02 10:14:57.654824 [WORKER-PULL] Siklus cek antrean Maximo selesai: 0 record baru.
+2026/12/02 10:15:57.655533 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/02 10:15:57.655533 [WORKER-PULL] Siklus cek antrean Maximo selesai: 0 record baru.
+2026/12/02 10:16:57.656281 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/02 10:16:57.656788 [WORKER-PULL] Siklus cek antrean Maximo selesai: 0 record baru.
+2026/12/02 10:17:57.659078 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/02 10:17:57.659623 [WORKER-PULL] Siklus cek antrean Maximo selesai: 0 record baru.
+2026/12/02 10:18:57.655139 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/02 10:18:57.655139 [WORKER-PULL] Siklus cek antrean Maximo selesai: 0 record baru.
+2026/12/02 10:19:57.655408 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/02 10:19:57.655408 [WORKER-PULL] Siklus cek antrean Maximo selesai: 0 record baru.
+2026/12/02 10:20:57.719514 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/02 10:20:57.719514 [WORKER-PULL] Siklus cek antrean Maximo selesai: 0 record baru.
+2026/12/02 10:20:58.258756 [WORKER-FINANCE] Tarik payment: 3 record disimpan (1 halaman)
+2026/12/02 10:20:58.258756 [WORKER-FINANCE] Tarik asset: 6 record disimpan (1 halaman)
+2026/12/02 10:21:57.655381 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/02 10:21:57.656180 [WORKER-PULL] Siklus cek antrean Maximo selesai: 0 record baru.
+2026/12/02 10:22:57.656987 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/02 10:22:57.656987 [WORKER-PULL] Siklus cek antrean Maximo selesai: 0 record baru.
+2026/12/02 10:23:57.658593 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/02 10:23:57.658593 [WORKER-PULL] Siklus cek antrean Maximo selesai: 0 record baru.
+2026/12/02 10:24:57.656718 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/02 10:24:57.656718 [WORKER-PULL] Siklus cek antrean Maximo selesai: 0 record baru.
+2026/12/02 10:25:57.658104 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/02 10:25:57.658104 [WORKER-PULL] Siklus cek antrean Maximo selesai: 0 record baru.
+2026/12/02 10:26:57.657884 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/02 10:26:57.657884 [WORKER-PULL] Siklus cek antrean Maximo selesai: 0 record baru.
+2026/12/02 10:27:57.655954 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/02 10:27:57.655954 [WORKER-PULL] Siklus cek antrean Maximo selesai: 0 record baru.
+2026/12/02 10:28:57.654753 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/02 10:28:57.655280 [WORKER-PULL] Siklus cek antrean Maximo selesai: 0 record baru.
+2026/12/02 10:29:57.655237 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/02 10:29:57.655237 [WORKER-PULL] Siklus cek antrean Maximo selesai: 0 record baru.
+2026/12/02 10:30:57.656716 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/02 10:30:57.656716 [WORKER-PULL] Siklus cek antrean Maximo selesai: 0 record baru.
+2026/12/02 10:31:57.656439 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/02 10:31:57.656954 [WORKER-PULL] Siklus cek antrean Maximo selesai: 0 record baru.
