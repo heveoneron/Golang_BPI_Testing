@@ -692,3 +692,204 @@ func TestExecutePOChangePipeline_AddAndCloseLineItems(t *testing.T) {
 		t.Errorf("Line 4 baru di-POST, tidak seharusnya ikut di-PATCH ulang")
 	}
 }
+
+func TestExecutePOChangePipeline_CurrencyAndPriceChange(t *testing.T) {
+	var calls []recordedCall
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("x-csrf-token") == "fetch" {
+			w.Header().Set("x-csrf-token", "dummy-csrf-token")
+			w.WriteHeader(http.StatusOK)
+			return
+		}
+		if r.Method == http.MethodGet && strings.Contains(r.URL.Path, "_PurchaseOrderItem") {
+			w.WriteHeader(http.StatusOK)
+			_ = json.NewEncoder(w).Encode(map[string]interface{}{
+				"value": []map[string]interface{}{
+					{"PurchaseOrder": "470056012", "PurchaseOrderItem": "1", "IsCompletelyDelivered": false},
+				},
+			})
+			return
+		}
+		if r.Method == http.MethodGet && strings.Contains(r.URL.Path, "_PurOrdPricingElement") {
+			w.WriteHeader(http.StatusOK)
+			_ = json.NewEncoder(w).Encode(map[string]interface{}{
+				"value": []map[string]interface{}{
+					{
+						"PurchaseOrder":           "470056012",
+						"PurchaseOrderItem":       "00001",
+						"PricingDocument":         "1000000099",
+						"PricingDocumentItem":     "000001",
+						"PricingProcedureStep":    "060",
+						"PricingProcedureCounter": "001",
+						"ConditionType":           "PPR0",
+						"ConditionRateAmount":     150,
+						"ConditionCurrency":       "USD",
+					},
+				},
+			})
+			return
+		}
+
+		var body map[string]interface{}
+		_ = json.NewDecoder(r.Body).Decode(&body)
+		calls = append(calls, recordedCall{Method: r.Method, Path: r.URL.Path, Body: body})
+		w.WriteHeader(http.StatusOK)
+		_ = json.NewEncoder(w).Encode(map[string]interface{}{"PurchaseOrder": "470056012"})
+	}))
+	defer server.Close()
+
+	sapClient := client.NewSAPClient(server.URL, "user", "pass")
+	sync := &SyncService{SAPClient: sapClient}
+	ep := &model.SAPEndpoint{
+		ServiceCode:  "PO",
+		BaseURL:      server.URL,
+		EndpointPath: "/sap/opu/odata4/sap/api_purchaseorder_2/srvd_a2x/sap/purchaseorder/0001/PurchaseOrder",
+		ODataVersion: "v4",
+	}
+
+	doc := model.Document{
+		DocType:    "PO_CHANGE",
+		DocumentNo: "4700000056-12",
+		RawPayload: json.RawMessage(`{"PONUM":"4700000056-12","STATUS":"APPR","REVISIONNUM":1,"CURRENCYCODE":"IDR"}`),
+		SAPPayload: json.RawMessage(`{
+			"PurchaseOrder": "470056012",
+			"DocumentCurrency": "IDR",
+			"_PurchaseOrderItem": [
+				{
+					"DocumentCurrency": "IDR",
+					"Material": "92-00307",
+					"Plant": "2000",
+					"PurchaseOrderItem": "1",
+					"TaxCode": "V0",
+					"OrderQuantity": 1111,
+					"NetPriceAmount": 20000,
+					"OrderPriceUnit": "LS",
+					"NetPriceQuantity": 1,
+					"PurchaseOrderItemText": "HEART ATTAAAAAAAAAAACK, I NEED A HEART A",
+					"PurchaseOrderQuantityUnit": "LS",
+					"_PurOrdPricingElement": [{"PurchaseOrderItem": "1", "ConditionType": "DRG1", "ConditionRateAmount": 31, "ConditionRateRatioUnit": "%"}],
+					"_PurchaseOrderItemNote": [{"PurchaseOrder": "470056012", "Language": "EN", "PurchaseOrderItem": "1", "PlainLongText": "HEART ATTAAAAAAAAAAACK", "TextObjectType": "F01"}],
+					"_PurOrdAccountAssignment": [{"PurchaseOrder": "470056012", "PurchaseOrderItem": "1", "CostCenter": "10001", "AccountAssignmentNumber": "1"}]
+				}
+			]
+		}`),
+	}
+
+	code, sapDoc, _, err := sync.executePOChangePipeline(context.Background(), ep, doc)
+	if err != nil {
+		t.Fatalf("executePOChangePipeline failed: %v", err)
+	}
+	if code != http.StatusOK || sapDoc != "470056012" {
+		t.Fatalf("unexpected result code=%d sapDoc=%s", code, sapDoc)
+	}
+
+	var hitHeader, hitItem, hitPrice bool
+	for _, c := range calls {
+		if c.Method == http.MethodPatch && strings.HasSuffix(c.Path, "/PurchaseOrder('470056012')") {
+			hitHeader = c.Body["DocumentCurrency"] == "IDR"
+		}
+		if c.Method == http.MethodPatch && strings.Contains(c.Path, "PurchaseOrderItem(PurchaseOrder='470056012',PurchaseOrderItem='1')") {
+			infoRecVal, hasInfoRec := c.Body["PurchasingInfoRecordUpdateCode"]
+			hitItem = c.Body["DocumentCurrency"] == "IDR" && c.Body["NetPriceAmount"] == float64(20000) && hasInfoRec && infoRecVal == ""
+		}
+		if c.Method == http.MethodPatch && strings.Contains(c.Path, "PurOrderItemPricingElement(PurchaseOrder='470056012',PurchaseOrderItem='00001'") {
+			hitPrice = c.Body["ConditionCurrency"] == "IDR" && c.Body["ConditionRateAmount"] == float64(20000) && c.Body["ConditionQuantityUnit"] == "LS"
+		}
+	}
+	if !hitHeader || !hitItem || !hitPrice {
+		t.Fatalf("expected Header/Item/Price currency+amount+unit+inforec patches to succeed (header=%v item=%v price=%v), calls=%+v", hitHeader, hitItem, hitPrice, calls)
+	}
+}
+
+func TestTransformPO_IncludesPurchasingInfoRecordUpdateCode(t *testing.T) {
+	sync := &SyncService{}
+	raw := json.RawMessage(`{
+		"PONUM": "4100001371",
+		"VENDOR": "VND-1000",
+		"CURRENCYCODE": "IDR",
+		"SITEID": "JKT",
+		"LINES": [
+			{
+				"POLINENUM": 1,
+				"ITEMNUM": "SP006",
+				"DESCRIPTION": "Barang Deskripsi",
+				"ORDERQTY": 20,
+				"UNITCOST": 1235678,
+				"ORDERUNIT": "PC",
+				"BPIBUDGETCODE": "51101101"
+			}
+		]
+	}`)
+
+	out, err := sync.TransformPO(context.Background(), raw)
+	if err != nil {
+		t.Fatalf("TransformPO failed: %v", err)
+	}
+
+	var parsed map[string]interface{}
+	if err := json.Unmarshal(out, &parsed); err != nil {
+		t.Fatalf("unmarshal failed: %v", err)
+	}
+	items, ok := parsed["_PurchaseOrderItem"].([]interface{})
+	if !ok || len(items) != 1 {
+		t.Fatalf("expected 1 _PurchaseOrderItem, got %+v", parsed["_PurchaseOrderItem"])
+	}
+	item0, ok := items[0].(map[string]interface{})
+	if !ok {
+		t.Fatalf("unexpected item type %T", items[0])
+	}
+	val, exists := item0["PurchasingInfoRecordUpdateCode"]
+	if !exists || val != "" {
+		t.Fatalf("expected PurchasingInfoRecordUpdateCode=\"\" in Post PO payload, got exists=%v val=%v", exists, val)
+	}
+}
+
+func TestExecuteChangePOHeader_DownPaymentNumericJSON(t *testing.T) {
+	var rawHeaderBody string
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("x-csrf-token") == "fetch" {
+			w.Header().Set("x-csrf-token", "dummy-csrf-token")
+			w.WriteHeader(http.StatusOK)
+			return
+		}
+		if r.Method == http.MethodPatch && strings.HasSuffix(r.URL.Path, "/PurchaseOrder('470056012')") {
+			var m map[string]interface{}
+			_ = json.NewDecoder(r.Body).Decode(&m)
+			b, _ := json.Marshal(m)
+			rawHeaderBody = string(b)
+			if pct, ok := m["DownPaymentPercentageOfTotAmt"].(float64); !ok || pct != 20 {
+				t.Errorf("expected DownPaymentPercentageOfTotAmt numeric 20, got %T (%v)", m["DownPaymentPercentageOfTotAmt"], m["DownPaymentPercentageOfTotAmt"])
+			}
+			w.WriteHeader(http.StatusOK)
+			_ = json.NewEncoder(w).Encode(map[string]interface{}{"PurchaseOrder": "470056012"})
+			return
+		}
+		w.WriteHeader(http.StatusOK)
+	}))
+	defer server.Close()
+
+	sync := &SyncService{SAPClient: client.NewSAPClient(server.URL, "user", "pass")}
+	ep := &model.SAPEndpoint{
+		ServiceCode:  "PO",
+		BaseURL:      server.URL,
+		EndpointPath: "/sap/opu/odata4/sap/api_purchaseorder_2/srvd_a2x/sap/purchaseorder/0001/PurchaseOrder",
+		ODataVersion: "v4",
+	}
+	pct := 20.0
+	report := &POChangeExecutionReport{}
+	code, err := sync.executeChangePOHeader(ep, server.URL, "/sap/opu/odata4/sap/api_purchaseorder_2/srvd_a2x/sap/purchaseorder/0001", ep.EndpointPath, "470056012", model.SAPGrowPOPayload{
+		DocumentCurrency:              "IDR",
+		DownPaymentType:               "V",
+		DownPaymentPercentageOfTotAmt: &pct,
+		DownPaymentDueDate:            "2026-12-30",
+	}, report)
+	if err != nil {
+		t.Fatalf("executeChangePOHeader failed: %v", err)
+	}
+	if code != http.StatusOK {
+		t.Fatalf("expected 200, got %d", code)
+	}
+	if strings.Contains(rawHeaderBody, `"20.00"`) || strings.Contains(rawHeaderBody, `"20"`) {
+		t.Fatalf("DownPaymentPercentageOfTotAmt must not be JSON string: %s", rawHeaderBody)
+	}
+}

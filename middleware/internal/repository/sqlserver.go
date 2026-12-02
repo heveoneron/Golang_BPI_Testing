@@ -322,6 +322,12 @@ func buildExtractPOQuery(cols map[string]bool) string {
 		}
 		return "0"
 	}
+	dateCol := func(name string) string {
+		if cols[strings.ToLower(name)] {
+			return name
+		}
+		return "CAST(NULL AS DATETIME)"
+	}
 
 	colDesc := "''"
 	hasPolDesc := cols["pol_desc_ld"]
@@ -342,7 +348,7 @@ func buildExtractPOQuery(cols map[string]bool) string {
 			ISNULL(itemnum, ''), ISNULL(orderqty, 0), ISNULL(orderunit, 'PCS'), ISNULL(unitcost, 0),
 			%s, %s, %s,
 			%s, %s, %s,
-			%s, transseq
+			%s, %s, %s, transseq
 		FROM axmxpo
 		WHERE transid = @p1
 		ORDER BY transseq ASC
@@ -358,6 +364,8 @@ func buildExtractPOQuery(cols map[string]bool) string {
 		strCol("storeloc"),
 		strCol("budgetyear"),
 		colDesc,
+		numCol("dppercent"),
+		dateCol("dpreqdate"),
 	)
 }
 
@@ -372,21 +380,22 @@ func (r *SQLServerRepository) extractPO(ctx context.Context, transID int64, acti
 	defer rows.Close()
 
 	var poNum, vendor, currCode, status, siteID string
-	var orderDate sql.NullTime
+	var orderDate, dpReqDate sql.NullTime
 	var revisionNum int
+	var dpPercent float64
 	var lines []map[string]interface{}
 	isFirst := true
 
 	for rows.Next() {
 		var pNum, vnd, cCode, st, sID, prNum, lType, itm, unit, bCode, dept, coa, tax1, sLoc, bYear, polDesc string
-		var oDate sql.NullTime
+		var oDate, dReqDate sql.NullTime
 		var rev, pLine, prLine, seq int
-		var qty, cost float64
+		var qty, cost, dPct float64
 
 		if err := rows.Scan(
 			&pNum, &vnd, &oDate, &cCode, &st, &rev, &sID,
 			&pLine, &prNum, &prLine, &lType, &itm, &qty, &unit, &cost,
-			&bCode, &dept, &coa, &tax1, &sLoc, &bYear, &polDesc, &seq,
+			&bCode, &dept, &coa, &tax1, &sLoc, &bYear, &polDesc, &dPct, &dReqDate, &seq,
 		); err != nil {
 			continue
 		}
@@ -399,7 +408,16 @@ func (r *SQLServerRepository) extractPO(ctx context.Context, transID int64, acti
 			status = st
 			revisionNum = rev
 			siteID = sID
+			dpPercent = dPct
+			dpReqDate = dReqDate
 			isFirst = false
+		} else {
+			if dpPercent <= 0 && dPct > 0 {
+				dpPercent = dPct
+			}
+			if !dpReqDate.Valid && dReqDate.Valid {
+				dpReqDate = dReqDate
+			}
 		}
 
 		lines = append(lines, map[string]interface{}{
@@ -459,6 +477,19 @@ func (r *SQLServerRepository) extractPO(ctx context.Context, transID int64, acti
 		"SITEID":       siteID,
 		"ACTION":       action,
 		"LINES":        lines,
+	}
+	if dpPercent > 0 || dpReqDate.Valid {
+		dpDueStr := ""
+		if dpReqDate.Valid {
+			dpDueStr = dpReqDate.Time.Format("2006-01-02")
+		}
+		poPayload["DOWNPAYMENTTYPE"] = "V"
+		poPayload["DPPERCENT"] = dpPercent
+		poPayload["DOWNPAYMENTPERCENTAGE"] = dpPercent
+		if dpDueStr != "" {
+			poPayload["DPREQDATE"] = dpDueStr
+			poPayload["DOWNPAYMENTDUEDATE"] = dpDueStr
+		}
 	}
 
 	payloadBytes, err := json.Marshal(poPayload)
@@ -617,6 +648,12 @@ func (r *SQLServerRepository) extractReceipt(ctx context.Context, transID int64,
 		condCodeCol = "''"
 	}
 
+	cols := r.getTableColumns(ctx, targetTable)
+	receiptRefNumCol := "''"
+	if cols["receiptrefnum"] {
+		receiptRefNumCol = "ISNULL(CONVERT(NVARCHAR(100), receiptrefnum), '')"
+	}
+
 	// 1. Ambil data baris awal berdasarkan transid
 	querySingle := fmt.Sprintf(`
 		SELECT 
@@ -628,6 +665,7 @@ func (r *SQLServerRepository) extractReceipt(ctx context.Context, transID int64,
 			ISNULL(itemnum, ''),
 			ISNULL(%s, 0), 
 			ISNULL(receiptref, ''), 
+			%s,
 			ISNULL(matrectransid, 0), 
 			%s,
 			actualdate, 
@@ -638,7 +676,7 @@ func (r *SQLServerRepository) extractReceipt(ctx context.Context, transID int64,
 		FROM %s
 		WHERE transid = @p1
 		ORDER BY transseq ASC
-	`, grnCol, packSlipCol, qtyCol, condCodeCol, targetTable)
+	`, grnCol, packSlipCol, qtyCol, receiptRefNumCol, condCodeCol, targetTable)
 
 	rows, err := r.DB.QueryContext(ctx, querySingle, transID)
 	if err != nil {
@@ -646,14 +684,14 @@ func (r *SQLServerRepository) extractReceipt(ctx context.Context, transID int64,
 	}
 	defer rows.Close()
 
-	var grnNo, issueType, packSlip, poNum, status, receiptRef, condCode, headerSiteID string
+	var grnNo, issueType, packSlip, poNum, status, receiptRef, receiptRefNum, condCode, headerSiteID string
 	var actDate, trDate sql.NullTime
 	var lines []map[string]interface{}
 	var associatedTransIDs []int64
 	isFirst := true
 
 	for rows.Next() {
-		var gNo, iType, pSlip, pNo, itm, rRef, cCode, st, sID string
+		var gNo, iType, pSlip, pNo, itm, rRef, rRefNum, cCode, st, sID string
 		var pLine, seq int
 		var matID int64
 		var qty float64
@@ -661,7 +699,7 @@ func (r *SQLServerRepository) extractReceipt(ctx context.Context, transID int64,
 
 		if err := rows.Scan(
 			&gNo, &iType, &pSlip, &pNo, &pLine, &itm,
-			&qty, &rRef, &matID, &cCode, &aDate, &tDate, &st, &seq, &sID,
+			&qty, &rRef, &rRefNum, &matID, &cCode, &aDate, &tDate, &st, &seq, &sID,
 		); err != nil {
 			continue
 		}
@@ -676,11 +714,14 @@ func (r *SQLServerRepository) extractReceipt(ctx context.Context, transID int64,
 			poNum = strings.TrimSpace(pNo)
 			status = strings.TrimSpace(st)
 			receiptRef = strings.TrimSpace(rRef)
+			receiptRefNum = strings.TrimSpace(rRefNum)
 			condCode = strings.TrimSpace(cCode)
 			actDate = aDate
 			trDate = tDate
 			headerSiteID = strings.TrimSpace(sID)
 			isFirst = false
+		} else if receiptRefNum == "" && strings.TrimSpace(rRefNum) != "" {
+			receiptRefNum = strings.TrimSpace(rRefNum)
 		}
 
 		lines = append(lines, map[string]interface{}{
@@ -688,6 +729,7 @@ func (r *SQLServerRepository) extractReceipt(ctx context.Context, transID int64,
 			"ITEMNUM":       itm,
 			"QTY":           qty,
 			"RECEIPTREF":    rRef,
+			"RECEIPTREFNUM": strings.TrimSpace(rRefNum),
 			"MATRECTRANSID": matID,
 			"CONDITIONCODE": cCode,
 			"TRANSID":       transID,
@@ -710,6 +752,7 @@ func (r *SQLServerRepository) extractReceipt(ctx context.Context, transID int64,
 				ISNULL(itemnum, ''), 
 				ISNULL(%s, 0), 
 				ISNULL(receiptref, ''), 
+				%s,
 				ISNULL(matrectransid, 0), 
 				%s, 
 				transid, 
@@ -719,7 +762,7 @@ func (r *SQLServerRepository) extractReceipt(ctx context.Context, transID int64,
 			FROM %s
 			WHERE %s = @p1 AND (issuetype = @p2 OR (@p2 = 'RECEIPT' AND issuetype IS NULL))
 			ORDER BY polinenum ASC, transseq ASC
-		`, qtyCol, condCodeCol, targetTable, grnCol)
+		`, qtyCol, receiptRefNumCol, condCodeCol, targetTable, grnCol)
 
 		mRows, mErr := r.DB.QueryContext(ctx, queryMulti, grnNo, issueType)
 		if mErr == nil {
@@ -728,11 +771,14 @@ func (r *SQLServerRepository) extractReceipt(ctx context.Context, transID int64,
 
 			for mRows.Next() {
 				var pLine, seq int
-				var itm, rRef, cCode, pNo, sID string
+				var itm, rRef, rRefNum, cCode, pNo, sID string
 				var matID, tID int64
 				var qty float64
 
-				if err := mRows.Scan(&pLine, &itm, &qty, &rRef, &matID, &cCode, &tID, &seq, &pNo, &sID); err == nil {
+				if err := mRows.Scan(&pLine, &itm, &qty, &rRef, &rRefNum, &matID, &cCode, &tID, &seq, &pNo, &sID); err == nil {
+					if receiptRefNum == "" && strings.TrimSpace(rRefNum) != "" {
+						receiptRefNum = strings.TrimSpace(rRefNum)
+					}
 					key := fmt.Sprintf("%d|%s|%d|%d", pLine, itm, tID, seq)
 					if !seenLines[key] {
 						seenLines[key] = true
@@ -744,6 +790,7 @@ func (r *SQLServerRepository) extractReceipt(ctx context.Context, transID int64,
 							"ITEMNUM":       itm,
 							"QTY":           qty,
 							"RECEIPTREF":    rRef,
+							"RECEIPTREFNUM": strings.TrimSpace(rRefNum),
 							"MATRECTRANSID": matID,
 							"CONDITIONCODE": cCode,
 							"TRANSID":       tID,
@@ -762,9 +809,15 @@ func (r *SQLServerRepository) extractReceipt(ctx context.Context, transID int64,
 		}
 	}
 
-	// 3. Jika issuetype adalah RETURN / VOIDRETURN / VOIDRECEIPT dan ada receiptref (matrectransid), cari nomor GRN aslinya
+	// 3. Jika issuetype/status adalah RETURN / CANCEL GR / VOIDRECEIPT / VOIDRETURN / CANCEL / CAN
+	// dan ada receiptref (matrectransid), cari nomor GRN aslinya sebagai cadangan di samping receiptrefnum.
 	refBPIGRNNumber := ""
-	if receiptRef != "" && (issueType == "RETURN" || issueType == "VOIDRETURN" || issueType == "VOIDRECEIPT") {
+	stUpper := strings.ToUpper(strings.TrimSpace(status))
+	isGRNRevOrCancel := issueType == "RETURN" || issueType == "VOIDRETURN" || issueType == "VOIDRECEIPT" ||
+		issueType == "CANCEL GR" || issueType == "CANCELGR" || issueType == "CANCEL" || issueType == "CAN" ||
+		stUpper == "RETURN" || stUpper == "VOIDRETURN" || stUpper == "VOIDRECEIPT" ||
+		stUpper == "CANCEL GR" || stUpper == "CANCELGR" || stUpper == "CANCEL" || stUpper == "CAN"
+	if receiptRef != "" && isGRNRevOrCancel {
 		var origGRN string
 		qOrig := fmt.Sprintf("SELECT TOP 1 ISNULL(%s, '') FROM %s WHERE matrectransid = @p1", grnCol, targetTable)
 		if err := r.DB.QueryRowContext(ctx, qOrig, receiptRef).Scan(&origGRN); err == nil && origGRN != "" {
@@ -797,6 +850,7 @@ func (r *SQLServerRepository) extractReceipt(ctx context.Context, transID int64,
 		"ACTION":          action,
 		"CONDITIONCODE":   condCode,
 		"RECEIPTREF":      receiptRef,
+		"RECEIPTREFNUM":   receiptRefNum,
 		"REF_BPIGRNUMBER": refBPIGRNNumber,
 		"SITEID":          headerSiteID,
 		"LINES":           lines,

@@ -736,6 +736,26 @@ Dokumen ini adalah ringkasan status, arsitektur, progres implementasi terakhir, 
    - Menambahkan endpoint `PUT /api/v1/finance/supplier-invoices/:id` (`UpdateSupplierInvoice`) beserta modal Edit & Kirim Ulang di `finance.html` plus info daftar invoice yang di-skip saat upload parsial.
    - **Verifikasi**: `go test ./internal/service ./internal/routes ./internal/repository ./internal/controller -count=1` (`PASS`), `go build ./...` di `middleware` & `middleware-panel` (`EXIT 0`).
 
+26. **Resiliensi DNS Container SAP Client & Verifikasi PO Change Currency + Harga ([dns_dialer.go](middleware/internal/client/dns_dialer.go), [sap_client.go](middleware/internal/client/sap_client.go), [dns_dialer_test.go](middleware/internal/client/dns_dialer_test.go), [po_change_test.go](middleware/internal/service/po_change_test.go))**:
+   - Menangani error DNS Docker `dial tcp: lookup my446666-api.s4hana.cloud.sap on 127.0.0.11:53: server misbehaving` pada validasi Material Document / call SAP dengan `resilientDialer` (`DialContext`): retry IPv4-only (`tcp4`) saat DNS error (menghindari query `AAAA` gagal/race pada `127.0.0.11:53`), fallback resolver langsung ke `SAP_DNS_SERVERS` (default `8.8.8.8:53,1.1.1.1:53`), dan cache IP valid terakhir (TTL 15 menit).
+   - Menambahkan env `SAP_DNS_SERVERS` di [docker-compose.yml](docker-compose.yml), [docker.yml](docker.yml), dan [.env.example](.env.example).
+   - Menambahkan unit test `TestResilientDialer_*` (4/4 **PASS**) serta `TestExecutePOChangePipeline_CurrencyAndPriceChange` (`TestExecutePOChangePipeline*` 6/6 **PASS**), dan `go build ./...` (`EXIT 0`).
+
+27. **Penambahan Field `PurchasingInfoRecordUpdateCode` & `ConditionQuantityUnit` pada PO / PO Change ([model.go](middleware/internal/model/model.go), [sync_service.go](middleware/internal/service/sync_service.go), [po_change.go](middleware/internal/service/po_change.go), [po_change_test.go](middleware/internal/service/po_change_test.go))**:
+   - Menambahkan `"PurchasingInfoRecordUpdateCode": ""` (tanpa `omitempty`) pada `SAPGrowPOItem` dan `transformPO` (otomatis ikut di payload Post PO maupun Add PO Item) serta di `Seq 2 Change PO Item (PATCH)`.
+   - Menambahkan `"ConditionQuantityUnit"` pada `Seq 3 Change PO Harga (PATCH)` mengambil nilai `PurchaseOrderQuantityUnit` item (fallback ke `OrderPriceUnit`).
+   - **Verifikasi**: `TestExecutePOChangePipeline*` + `TestTransformPO_IncludesPurchasingInfoRecordUpdateCode` (`7/7 PASS`), dan `go build ./...` (`EXIT 0`).
+
+28. **Dukungan Kolom DP PO (`dppercent`, `dpreqdate`) & `receiptrefnum` GRN Return/Cancel ([sqlserver.go](middleware/internal/repository/sqlserver.go), [model.go](middleware/internal/model/model.go), [sync_service.go](middleware/internal/service/sync_service.go))**:
+   - `extractPO` / `buildExtractPOQuery` membaca kolom `dppercent` dan `dpreqdate` dari `axmxpo` (aman bila kolom opsional tidak ada), dan `transformPO` menormalkan ke `DownPaymentType: "V"`, `DownPaymentPercentageOfTotAmt`, serta `DownPaymentDueDate` (`YYYY-MM-DD`).
+   - `extractReceipt` pada `axreceipt` & `axservicereceipt` membaca kolom `receiptrefnum` (bila ada di tabel) serta mendukung deteksi status/issuetype `RETURN`, `VOIDRETURN`, `VOIDRECEIPT`, `CANCEL GR`, `CANCEL`, `CAN`.
+   - `transformGRN` & `PushDocumentsToSAP` memprioritaskan `receiptrefnum` untuk validasi/lookup Material Document SAP (`resolveGRNReferenceMatDoc`) baik untuk Return (Movement `122`) maupun Cancel GR (`/Cancel` OData v2).
+   - **Verifikasi**: `TestBuildExtractPOQuery*` & `TestBuildMxoutQueueQuery*` (`3/3 PASS`), `TestSyncService_TransformGRN*` & `TestSyncService_TransformPO_DPPercentAndDPReqDate` (`PASS`), dan `go build ./...` (`EXIT 0`).
+
+29. **Fix Tipe Numerik `DownPaymentPercentageOfTotAmt` di Change PO Header ([po_change.go](middleware/internal/service/po_change.go), [po_change_test.go](middleware/internal/service/po_change_test.go))**:
+   - Mengubah `headerMap["DownPaymentPercentageOfTotAmt"]` di `executeChangePOHeader` (`Seq 1 Change PO Header`) dari `fmt.Sprintf("%.2f", ...)` (string JSON) menjadi numeric `float64` (`math.Round(...*100)/100`) agar sama seperti payload Post PO (`*float64`).
+   - **Verifikasi**: `TestExecuteChangePOHeader_DownPaymentNumericJSON` + `TestExecutePOChangePipeline*` + `TestSyncService_TransformPO*` (`16/16 PASS`), dan `go build ./...` (`EXIT 0`).
+
 ---
 
 ## 4. Status Verifikasi & Testing

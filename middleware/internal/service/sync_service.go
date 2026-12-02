@@ -256,6 +256,8 @@ func (s *SyncService) transformPO(ctx context.Context, raw json.RawMessage) ([]b
 	}
 
 	// 3. Down Payment (DP) fields di Header (Tipe 3 & 4)
+	// Mendukung field baru Maximo: dppercent & dpreqdate, serta DOWNPAYMENTPERCENTAGE / DOWNPAYMENTDUEDATE.
+	extractPODownPayment(raw, &maxPO)
 	var dpType string
 	var dpPct *float64
 	var dpDueDate string
@@ -377,9 +379,10 @@ func (s *SyncService) transformPO(ctx context.Context, raw json.RawMessage) ([]b
 			Plant:                      plant,
 			AccountAssignmentCategory:  acctCat,
 			PurchaseOrderItemText:      itemText,
-			PurchaseOrderQuantityUnit:  orderUnit,
-			OrderPriceUnit:             orderUnit,
-			NetPriceAmount:             line.UnitCost,
+			PurchaseOrderQuantityUnit:      orderUnit,
+			OrderPriceUnit:                 orderUnit,
+			PurchasingInfoRecordUpdateCode: "",
+			NetPriceAmount:                 line.UnitCost,
 			DocumentCurrency:           docCurrency,
 			OrderQuantity:              line.OrderQty,
 			NetPriceQuantity:           1,
@@ -478,6 +481,62 @@ func (s *SyncService) transformPO(ctx context.Context, raw json.RawMessage) ([]b
 }
 
 var reTaxRate = regexp.MustCompile(`[0-9]+(\.[0-9]+)?`)
+
+func normalizePODateOnly(raw string) string {
+	s := strings.TrimSpace(raw)
+	if s == "" {
+		return ""
+	}
+	if len(s) >= 10 {
+		if _, err := time.Parse("2006-01-02", s[:10]); err == nil {
+			return s[:10]
+		}
+	}
+	return s
+}
+
+// extractPODownPayment membaca field DP PO (dppercent, dpreqdate, atau DOWNPAYMENT*) secara case-insensitive.
+func extractPODownPayment(raw json.RawMessage, maxPO *model.MaximoPOHeader) {
+	if maxPO.DPPercent > 0 && maxPO.DownPaymentPercentageOfTotAmt <= 0 {
+		maxPO.DownPaymentPercentageOfTotAmt = maxPO.DPPercent
+	}
+	if maxPO.DPReqDate != "" && maxPO.DownPaymentDueDate == "" {
+		maxPO.DownPaymentDueDate = maxPO.DPReqDate
+	}
+
+	var genericMap map[string]interface{}
+	if json.Unmarshal(raw, &genericMap) == nil {
+		for k, v := range genericMap {
+			switch strings.ToLower(strings.TrimSpace(k)) {
+			case "dppercent", "dp_percent", "downpaymentpercentage", "downpaymentpercentageoftotamt":
+				if maxPO.DownPaymentPercentageOfTotAmt <= 0 {
+					switch n := v.(type) {
+					case float64:
+						maxPO.DownPaymentPercentageOfTotAmt = n
+					case string:
+						if parsed, err := strconv.ParseFloat(strings.TrimSpace(n), 64); err == nil {
+							maxPO.DownPaymentPercentageOfTotAmt = parsed
+						}
+					}
+				}
+			case "dpreqdate", "dp_req_date", "downpaymentduedate":
+				if maxPO.DownPaymentDueDate == "" {
+					if s, ok := v.(string); ok {
+						maxPO.DownPaymentDueDate = s
+					}
+				}
+			case "downpaymenttype":
+				if maxPO.DownPaymentType == "" {
+					if s, ok := v.(string); ok {
+						maxPO.DownPaymentType = s
+					}
+				}
+			}
+		}
+	}
+
+	maxPO.DownPaymentDueDate = normalizePODateOnly(maxPO.DownPaymentDueDate)
+}
 
 func parseTaxRate(taxCode string) float64 {
 	trimmed := strings.TrimSpace(taxCode)
@@ -1108,65 +1167,139 @@ func formatQuantity(qty float64) string {
 	return strconv.FormatFloat(qty, 'f', -1, 64)
 }
 
-// Transformasi khusus Penerimaan Barang Maximo (RECEIPT / RETURN / VOIDRETURN) -> SAP Grow OData Material Document
-// Transformasi khusus Penerimaan Barang Maximo (RECEIPT / RETURN / VOIDRETURN) -> SAP Grow OData Material Document
-func (s *SyncService) transformGRN(ctx context.Context, raw json.RawMessage) ([]byte, error) {
+// classifyGRNOperation menentukan apakah dokumen GRN (axreceipt / axservicereceipt)
+// merupakan pembatalan (Cancel GR: VOIDRECEIPT / VOIDRETURN / CANCEL GR / CANCEL / CAN)
+// atau pengembalian barang ke vendor (Return 122: RETURN).
+func classifyGRNOperation(issueType, status string) (isCancel bool, isReturn bool) {
+	checkCancel := func(val string) bool {
+		switch strings.ToUpper(strings.TrimSpace(val)) {
+		case "VOIDRETURN", "VOIDRECEIPT", "CANCEL GR", "CANCELGR", "CANCEL", "CAN":
+			return true
+		}
+		return false
+	}
+	checkReturn := func(val string) bool {
+		return strings.EqualFold(strings.TrimSpace(val), "RETURN")
+	}
+
+	if checkCancel(issueType) || checkCancel(status) {
+		return true, false
+	}
+	if checkReturn(issueType) || checkReturn(status) {
+		return false, true
+	}
+	return false, false
+}
+
+// resolveGRNReferenceMatDoc mencari nomor Material Document SAP (dan tahunnya) dari referensi Maximo,
+// dengan prioritas field receiptrefnum, lalu REF_BPIGRNUMBER, BPIGRNUMBER, RECEIPTREF, dan fallback PONUM 500*.
+func (s *SyncService) resolveGRNReferenceMatDoc(ctx context.Context, maxReceipt model.MaximoReceiptHeader) (string, string) {
+	candidates := []string{
+		strings.TrimSpace(maxReceipt.ReceiptRefNum),
+	}
+	for _, ln := range maxReceipt.Lines {
+		if r := strings.TrimSpace(ln.ReceiptRefNum); r != "" {
+			candidates = append(candidates, r)
+		}
+	}
+	candidates = append(candidates,
+		strings.TrimSpace(maxReceipt.RefBPIGRNNumber),
+		strings.TrimSpace(maxReceipt.BPIGRNNumber),
+		strings.TrimSpace(maxReceipt.ReceiptRef),
+	)
+
+	seen := make(map[string]bool)
+	var unique []string
+	for _, c := range candidates {
+		if c == "" || c == "-" || seen[c] {
+			continue
+		}
+		seen[c] = true
+		unique = append(unique, c)
+	}
+
+	// 1. Jika salah satu kandidat sudah langsung berupa 10-digit nomor Material Document SAP (atau tersimpan sebagai sap_document_no)
+	for _, cand := range unique {
+		if isSAPMatDoc(cand) && strings.HasPrefix(cand, "500") {
+			docYear := ""
+			if s.PGRepo != nil {
+				if existingDoc, err := s.PGRepo.GetDocumentByTypeAndNo(ctx, "GRN", cand); err == nil && existingDoc != nil {
+					docYear = matDocYearFromResponse(existingDoc.SAPResponse)
+				}
+			}
+			return cand, docYear
+		}
+		if s.PGRepo != nil {
+			if existingDoc, err := s.PGRepo.GetDocumentByTypeAndNo(ctx, "GRN", cand); err == nil && existingDoc != nil && existingDoc.SAPDocumentNo != nil && isSAPMatDoc(*existingDoc.SAPDocumentNo) {
+				return *existingDoc.SAPDocumentNo, matDocYearFromResponse(existingDoc.SAPResponse)
+			}
+		}
+	}
+
+	// 2. Lookup langsung ke SAP OData API_MATERIAL_DOCUMENT_SRV (MaterialDocumentHeaderText / ReferenceDocument)
+	if s.SAPClient != nil && s.PGRepo != nil {
+		if ep, epErr := s.PGRepo.GetSAPEndpointByCode(ctx, "GRN"); epErr == nil && ep != nil {
+			for _, cand := range unique {
+				if matDoc, docYear, err := s.SAPClient.GetMaterialDocumentByMaximoDocNo(ep, cand); err == nil && matDoc != "" {
+					return matDoc, docYear
+				}
+			}
+		}
+	}
+
+	// 3. Fallback: Jika pengguna menaruh nomor SAP Material Document (500*) di field PONUM atau receiptrefnum non-500* 10 digit
+	for _, cand := range unique {
+		if isSAPMatDoc(cand) {
+			return cand, ""
+		}
+	}
+	trimmedPO := strings.TrimSpace(maxReceipt.PONum)
+	if isSAPMatDoc(trimmedPO) && strings.HasPrefix(trimmedPO, "500") {
+		return trimmedPO, ""
+	}
+	if trimmedPO != "" && trimmedPO != "-" && s.PGRepo != nil {
+		if existingDoc, err := s.PGRepo.GetDocumentByTypeAndNo(ctx, "GRN", trimmedPO); err == nil && existingDoc != nil && existingDoc.SAPDocumentNo != nil && isSAPMatDoc(*existingDoc.SAPDocumentNo) {
+			return *existingDoc.SAPDocumentNo, matDocYearFromResponse(existingDoc.SAPResponse)
+		}
+	}
+
+	return "", ""
+}
+
+// parseMaximoReceiptHeader meng-unmarshal payload GRN dan menjaga fallback key lowercase (mis. receiptrefnum).
+func parseMaximoReceiptHeader(raw json.RawMessage) (model.MaximoReceiptHeader, error) {
 	var maxReceipt model.MaximoReceiptHeader
 	if err := json.Unmarshal(raw, &maxReceipt); err != nil {
+		return maxReceipt, err
+	}
+	if strings.TrimSpace(maxReceipt.ReceiptRefNum) == "" {
+		var rawMap map[string]interface{}
+		if json.Unmarshal(raw, &rawMap) == nil {
+			for k, v := range rawMap {
+				if strings.EqualFold(strings.TrimSpace(k), "receiptrefnum") {
+					if sv, ok := v.(string); ok {
+						maxReceipt.ReceiptRefNum = strings.TrimSpace(sv)
+						break
+					}
+				}
+			}
+		}
+	}
+	return maxReceipt, nil
+}
+
+// Transformasi khusus Penerimaan Barang Maximo (RECEIPT / RETURN / VOIDRECEIPT / CANCEL GR) -> SAP Grow OData Material Document
+func (s *SyncService) transformGRN(ctx context.Context, raw json.RawMessage) ([]byte, error) {
+	maxReceipt, err := parseMaximoReceiptHeader(raw)
+	if err != nil {
 		return nil, fmt.Errorf("invalid json maximo receipt: %w", err)
 	}
 
-	issueType := strings.ToUpper(strings.TrimSpace(maxReceipt.IssueType))
-	if issueType == "" {
-		issueType = "RECEIPT"
-	}
+	isCancel, isReturn := classifyGRNOperation(maxReceipt.IssueType, maxReceipt.Status)
 
-	// 1. Kasus VOIDRETURN / VOIDRECEIPT (Cancel GR)
-	if issueType == "VOIDRETURN" || issueType == "VOIDRECEIPT" {
-		lookupDocNo := strings.TrimSpace(maxReceipt.RefBPIGRNNumber)
-		if lookupDocNo == "" || lookupDocNo == "-" {
-			lookupDocNo = strings.TrimSpace(maxReceipt.BPIGRNNumber)
-		}
-		if lookupDocNo == "" || lookupDocNo == "-" {
-			lookupDocNo = strings.TrimSpace(maxReceipt.ReceiptRef)
-		}
-
-		targetMatDoc := ""
-		targetDocYear := ""
-
-		// Coba cari di PostgreSQL core_documents terlebih dahulu (tahun diambil dari respons SAP GR asli)
-		if lookupDocNo != "" && lookupDocNo != "-" && s.PGRepo != nil {
-			if existingDoc, err := s.PGRepo.GetDocumentByTypeAndNo(ctx, "GRN", lookupDocNo); err == nil && existingDoc != nil && existingDoc.SAPDocumentNo != nil && isSAPMatDoc(*existingDoc.SAPDocumentNo) {
-				targetMatDoc = *existingDoc.SAPDocumentNo
-				targetDocYear = matDocYearFromResponse(existingDoc.SAPResponse)
-			}
-		}
-
-		// Jika belum ketemu di local DB, lakukan lookup API ke SAP berdasarkan no doc maximo
-		if targetMatDoc == "" && lookupDocNo != "" && lookupDocNo != "-" && s.SAPClient != nil && s.PGRepo != nil {
-			ep, epErr := s.PGRepo.GetSAPEndpointByCode(ctx, "GRN")
-			if epErr == nil && ep != nil {
-				if matDoc, docYear, err := s.SAPClient.GetMaterialDocumentByMaximoDocNo(ep, lookupDocNo); err == nil && matDoc != "" {
-					targetMatDoc = matDoc
-					targetDocYear = docYear
-				}
-			}
-		}
-
-		// Fallback: Jika pengguna sementara menaruh nomor SAP Material Document di field PONum.
-		// Nomor PO biasa TIDAK dipakai sebagai nomor Material Document (cancel akan salah sasaran);
-		// bila tetap kosong, Push menandai dokumen error_data.
-		if targetMatDoc == "" {
-			trimmedPO := strings.TrimSpace(maxReceipt.PONum)
-			if isSAPMatDoc(trimmedPO) && strings.HasPrefix(trimmedPO, "500") {
-				targetMatDoc = trimmedPO
-			} else if trimmedPO != "" && trimmedPO != "-" && s.PGRepo != nil {
-				if existingDoc, err := s.PGRepo.GetDocumentByTypeAndNo(ctx, "GRN", trimmedPO); err == nil && existingDoc != nil && existingDoc.SAPDocumentNo != nil && isSAPMatDoc(*existingDoc.SAPDocumentNo) {
-					targetMatDoc = *existingDoc.SAPDocumentNo
-					targetDocYear = matDocYearFromResponse(existingDoc.SAPResponse)
-				}
-			}
-		}
+	// 1. Kasus VOIDRETURN / VOIDRECEIPT / CANCEL GR / CANCEL / CAN (Cancel GR)
+	if isCancel {
+		targetMatDoc, targetDocYear := s.resolveGRNReferenceMatDoc(ctx, maxReceipt)
 
 		// Fallback tahun jika tidak diketahui dari SAP: tahun ActualDate atau tahun sekarang
 		if targetDocYear == "" {
@@ -1191,37 +1324,8 @@ func (s *SyncService) transformGRN(ctx context.Context, raw json.RawMessage) ([]
 	grnMoveCode, grnPrintVer := s.dv(ctx, "GRN_GOODS_MOVEMENT_CODE"), s.dv(ctx, "GRN_PRINT_VERSION")
 
 	// 2. Kasus RETURN (Return to Vendor - Movement 122)
-	if issueType == "RETURN" {
-		lookupDocNo := strings.TrimSpace(maxReceipt.RefBPIGRNNumber)
-		if lookupDocNo == "" || lookupDocNo == "-" {
-			lookupDocNo = strings.TrimSpace(maxReceipt.BPIGRNNumber)
-		}
-		if lookupDocNo == "" || lookupDocNo == "-" {
-			lookupDocNo = strings.TrimSpace(maxReceipt.ReceiptRef)
-		}
-
-		refMatDoc := ""
-		// Coba cari di PostgreSQL core_documents
-		if lookupDocNo != "" && lookupDocNo != "-" && s.PGRepo != nil {
-			if existingDoc, err := s.PGRepo.GetDocumentByTypeAndNo(ctx, "GRN", lookupDocNo); err == nil && existingDoc != nil && existingDoc.SAPDocumentNo != nil && *existingDoc.SAPDocumentNo != "" {
-				refMatDoc = *existingDoc.SAPDocumentNo
-			}
-		}
-
-		// Jika belum ada di local DB, lookup langsung ke SAP via API berdasarkan no doc maximo
-		if refMatDoc == "" && lookupDocNo != "" && lookupDocNo != "-" && s.SAPClient != nil && s.PGRepo != nil {
-			ep, epErr := s.PGRepo.GetSAPEndpointByCode(ctx, "GRN")
-			if epErr == nil && ep != nil {
-				if matDoc, _, err := s.SAPClient.GetMaterialDocumentByMaximoDocNo(ep, lookupDocNo); err == nil && matDoc != "" {
-					refMatDoc = matDoc
-				}
-			}
-		}
-
-		// Fallback: Jika lookupDocNo sudah merupakan nomor dokumen SAP (misal 5000000097)
-		if refMatDoc == "" && len(lookupDocNo) == 10 && strings.HasPrefix(lookupDocNo, "500") {
-			refMatDoc = lookupDocNo
-		}
+	if isReturn {
+		refMatDoc, _ := s.resolveGRNReferenceMatDoc(ctx, maxReceipt)
 
 		var items []model.SAPMaterialDocumentItem
 		for _, line := range maxReceipt.Lines {
@@ -1368,18 +1472,12 @@ func (s *SyncService) PushDocumentsToSAPFiltered(ctx context.Context, onlyTypes,
 		epToSend := ep
 		payloadToSend := doc.SAPPayload
 
-		// Perlakuan khusus jika GRN adalah VOIDRETURN / VOIDRECEIPT (Cancel function import)
+		// Perlakuan khusus jika GRN adalah VOIDRETURN / VOIDRECEIPT / CANCEL GR / CANCEL / CAN (Cancel function import)
 		if strings.EqualFold(doc.DocType, "GRN") {
 			isCancelDoc := false
-			var rawMap map[string]interface{}
-			if rErr := json.Unmarshal(doc.RawPayload, &rawMap); rErr == nil {
-				it, _ := rawMap["ISSUETYPE"].(string)
-				if it == "" {
-					it, _ = rawMap["issuetype"].(string)
-				}
-				if strings.EqualFold(it, "VOIDRECEIPT") || strings.EqualFold(it, "VOIDRETURN") {
-					isCancelDoc = true
-				}
+			rawReceipt, rErr := parseMaximoReceiptHeader(doc.RawPayload)
+			if rErr == nil {
+				isCancelDoc, _ = classifyGRNOperation(rawReceipt.IssueType, rawReceipt.Status)
 			}
 
 			// Juga cek apakah payloadnya adalah SAPCancelMaterialDocPayload (memiliki MaterialDocument dan tanpa to_MaterialDocumentItem)
@@ -1393,13 +1491,14 @@ func (s *SyncService) PushDocumentsToSAPFiltered(ctx context.Context, onlyTypes,
 				targetMatDoc := strings.TrimSpace(cancelParam.MaterialDocument)
 				targetDocYear := strings.TrimSpace(cancelParam.MaterialDocumentYear)
 
-				// Fallback jika MaterialDocument di SAPPayload masih kosong, coba ambil dari raw_payload (REF_BPIGRNUMBER atau PONUM 500xxx)
-				// (hanya bila nilainya memang berbentuk nomor Material Document SAP).
-				if targetMatDoc == "" && rawMap != nil {
-					if r, ok := rawMap["REF_BPIGRNUMBER"].(string); ok && isSAPMatDoc(r) {
-						targetMatDoc = strings.TrimSpace(r)
-					} else if p, ok := rawMap["PONUM"].(string); ok && isSAPMatDoc(p) && strings.HasPrefix(strings.TrimSpace(p), "500") {
-						targetMatDoc = strings.TrimSpace(p)
+				// Fallback/re-resolve jika MaterialDocument di SAPPayload masih kosong, validasi ulang via receiptrefnum / DB / SAP.
+				if !isSAPMatDoc(targetMatDoc) {
+					resolvedDoc, resolvedYear := s.resolveGRNReferenceMatDoc(ctx, rawReceipt)
+					if isSAPMatDoc(resolvedDoc) {
+						targetMatDoc = resolvedDoc
+						if targetDocYear == "" && resolvedYear != "" {
+							targetDocYear = resolvedYear
+						}
 					}
 				}
 				if targetDocYear == "" {
