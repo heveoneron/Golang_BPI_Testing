@@ -9563,3 +9563,204 @@
 2026/12/02 13:47:40.445882 [WORKER-PULL] Siklus cek antrean Maximo selesai: 0 record baru.
 2026/12/02 13:48:18.324322 [INFO] Mematikan service secara graceful...
 2026/12/02 13:48:18.326502 [INFO] Engine berhasil dimatikan dengan aman.
+2026/12/03 10:45:32.813852 =====================================================
+2026/12/03 10:45:32.816438 ⚡ STARTING BPI MAXIMO TO SAP GROW MIDDLEWARE ENGINE ⚡
+2026/12/03 10:45:32.816957 [INFO] Direktori file log aktif: logs
+2026/12/03 10:45:32.816957 =====================================================
+2026/12/03 10:45:32.911977 [INFO] Terhubung ke PostgreSQL Staging Engine.
+2026/12/03 10:45:32.911977 [ERROR] SQL Server Maximo belum dapat dihubungi saat startup (invalid encrypt 'disable lokal-pc'). Pull Worker tetap jalan & akan retry otomatis tiap siklus.
+2026/12/03 10:45:33.524257 [INFO] Migrasi finance (RICEF 1-9) selesai.
+[GIN-debug] [WARNING] Creating an Engine instance with the Logger and Recovery middleware already attached.
+
+[GIN-debug] [WARNING] Running in "debug" mode. Switch to "release" mode in production.
+ - using env:	export GIN_MODE=release
+ - using code:	gin.SetMode(gin.ReleaseMode)
+
+2026/12/03 10:45:33.605953 [WORKER] Scheduler per modul aktif (15 modul, cek tiap 1 menit, real time via notifikasi antrean). Atur mode di Panel > Scheduler.
+2026/12/03 10:45:33.606458 [WARN] ENGINE_API_KEY kosong: API Engine TANPA autentikasi. Isi ENGINE_API_KEY di luar lingkungan lokal.
+[GIN-debug] GET    /                         --> golang-bpi-testing/internal/routes.SetupRouter.func2 (5 handlers)
+[GIN-debug] GET    /swagger                  --> golang-bpi-testing/internal/routes.SetupRouter.func3 (5 handlers)
+[GIN-debug] GET    /swagger/*any             --> github.com/swaggo/gin-swagger.CustomWrapHandler.func1 (5 handlers)
+[GIN-debug] GET    /api/v1/health            --> golang-bpi-testing/internal/controller.(*WebController).HealthCheck-fm (5 handlers)
+[GIN-debug] GET    /api/v1/system/connections --> golang-bpi-testing/internal/controller.(*WebController).GetSystemConnections-fm (5 handlers)
+[GIN-debug] GET    /api/v1/system/logs       --> golang-bpi-testing/internal/controller.(*WebController).GetSystemLogs-fm (5 handlers)
+[GIN-debug] GET    /api/v1/documents         --> golang-bpi-testing/internal/controller.(*WebController).GetDocuments-fm (5 handlers)
+[GIN-debug] GET    /api/v1/integration-logs  --> golang-bpi-testing/internal/controller.(*WebController).GetIntegrationLogs-fm (5 handlers)
+[GIN-debug] POST   /api/v1/ingest/po         --> golang-bpi-testing/internal/controller.(*WebController).IngestManualPO-fm (5 handlers)
+[GIN-debug] POST   /api/v1/ingest/vendor     --> golang-bpi-testing/internal/controller.(*WebController).IngestManualVendor-fm (5 handlers)
+[GIN-debug] POST   /api/v1/ingest/bp         --> golang-bpi-testing/internal/controller.(*WebController).IngestManualVendor-fm (5 handlers)
+[GIN-debug] POST   /api/v1/ingest/item       --> golang-bpi-testing/internal/controller.(*WebController).IngestManualItem-fm (5 handlers)
+[GIN-debug] POST   /api/v1/ingest/product    --> golang-bpi-testing/internal/controller.(*WebController).IngestManualItem-fm (5 handlers)
+[GIN-debug] POST   /api/v1/trigger/push      --> golang-bpi-testing/internal/controller.(*WebController).TriggerPush-fm (5 handlers)
+[GIN-debug] POST   /api/v1/trigger/pull      --> golang-bpi-testing/internal/controller.(*WebController).TriggerPull-fm (5 handlers)
+[GIN-debug] GET    /api/v1/trigger/pull      --> golang-bpi-testing/internal/controller.(*WebController).TriggerPull-fm (5 handlers)
+[GIN-debug] GET    /api/v1/sap/endpoints     --> golang-bpi-testing/internal/controller.(*WebController).GetSAPEndpoints-fm (5 handlers)
+[GIN-debug] POST   /api/v1/sap/endpoints/test --> golang-bpi-testing/internal/controller.(*WebController).TestSAPEndpoint-fm (5 handlers)
+[GIN-debug] POST   /api/v1/sap/endpoints     --> golang-bpi-testing/internal/controller.(*WebController).SaveSAPEndpoint-fm (5 handlers)
+[GIN-debug] POST   /api/v1/sap/execute-test  --> golang-bpi-testing/internal/controller.(*WebController).ExecuteSAPTest-fm (5 handlers)
+[GIN-debug] POST   /api/v1/exchange-rate     --> golang-bpi-testing/internal/controller.(*WebController).ReceiveExchangeRate-fm (5 handlers)
+[GIN-debug] GET    /api/v1/exchange-rates    --> golang-bpi-testing/internal/controller.(*WebController).GetExchangeRates-fm (5 handlers)
+[GIN-debug] GET    /api/v1/uom-mappings      --> golang-bpi-testing/internal/controller.(*WebController).GetUOMMappings-fm (5 handlers)
+[GIN-debug] GET    /api/v1/sap/material-document/:doc_no --> golang-bpi-testing/internal/controller.(*WebController).GetSAPMaterialDocumentDetail-fm (5 handlers)
+[GIN-debug] POST   /api/v1/documents/transform-preview --> golang-bpi-testing/internal/controller.(*WebController).PreviewTransform-fm (5 handlers)
+[GIN-debug] GET    /api/v1/po-outstanding    --> golang-bpi-testing/internal/controller.(*WebController).ListPOOutstanding-fm (5 handlers)
+[GIN-debug] GET    /api/v1/po-outstanding/template --> golang-bpi-testing/internal/controller.(*WebController).POOutstandingTemplate-fm (5 handlers)
+[GIN-debug] POST   /api/v1/po-outstanding/upload --> golang-bpi-testing/internal/controller.(*WebController).UploadPOOutstanding-fm (5 handlers)
+[GIN-debug] POST   /api/v1/po-outstanding/sync --> golang-bpi-testing/internal/controller.(*WebController).SyncPOOutstanding-fm (5 handlers)
+[GIN-debug] GET    /admin/integration-logs   --> golang-bpi-testing/internal/controller.(*WebController).GetIntegrationLogs-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/budget/masters --> golang-bpi-testing/internal/controller.(*FinanceController).ListBudgetMasters-fm (5 handlers)
+[GIN-debug] POST   /api/v1/finance/budget/masters --> golang-bpi-testing/internal/controller.(*FinanceController).SaveBudgetMaster-fm (5 handlers)
+[GIN-debug] POST   /api/v1/finance/budget/supplement --> golang-bpi-testing/internal/controller.(*FinanceController).SupplementBudget-fm (5 handlers)
+[GIN-debug] POST   /api/v1/finance/budget/transfer --> golang-bpi-testing/internal/controller.(*FinanceController).TransferBudget-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/budget/locks --> golang-bpi-testing/internal/controller.(*FinanceController).ListBudgetLocks-fm (5 handlers)
+[GIN-debug] POST   /api/v1/finance/budget/locks/release --> golang-bpi-testing/internal/controller.(*FinanceController).ReleaseBudgetLock-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/journal-entries --> golang-bpi-testing/internal/controller.(*FinanceController).ListJournalEntries-fm (5 handlers)
+[GIN-debug] POST   /api/v1/finance/journal-entries --> golang-bpi-testing/internal/controller.(*FinanceController).CreateJournalEntry-fm (5 handlers)
+[GIN-debug] POST   /api/v1/finance/goods-issue-adjustment --> golang-bpi-testing/internal/controller.(*FinanceController).ProcessGoodsIssueOrAdjustment-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/valuation-class-mappings --> golang-bpi-testing/internal/controller.(*FinanceController).ListValuationClassGLMappings-fm (5 handlers)
+[GIN-debug] POST   /api/v1/finance/valuation-class-mappings --> golang-bpi-testing/internal/controller.(*FinanceController).SaveValuationClassGLMapping-fm (5 handlers)
+[GIN-debug] POST   /api/v1/finance/inventory/sync --> golang-bpi-testing/internal/controller.(*FinanceController).SyncInventoryJournals-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/sap-environment --> golang-bpi-testing/internal/controller.(*FinanceController).GetSAPEnvironment-fm (5 handlers)
+[GIN-debug] PUT    /api/v1/finance/sap-environment --> golang-bpi-testing/internal/controller.(*FinanceController).SetSAPEnvironment-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/gl-line-items --> golang-bpi-testing/internal/controller.(*FinanceController).ListGLLineItems-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/gl-line-items/detail --> golang-bpi-testing/internal/controller.(*FinanceController).GetGLLineItemDetail-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/payment-proposals --> golang-bpi-testing/internal/controller.(*FinanceController).ListPaymentProposals-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/payment-proposals/bank-file --> golang-bpi-testing/internal/controller.(*FinanceController).DownloadBankFile-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/fixed-assets --> golang-bpi-testing/internal/controller.(*FinanceController).ListFixedAssets-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/fixed-assets/detail --> golang-bpi-testing/internal/controller.(*FinanceController).GetFixedAssetDetail-fm (5 handlers)
+[GIN-debug] POST   /api/v1/finance/sync/:target --> golang-bpi-testing/internal/controller.(*FinanceController).TriggerSync-fm (5 handlers)
+[GIN-debug] POST   /api/v1/finance/exchange-rates/queue --> golang-bpi-testing/internal/controller.(*FinanceController).QueueExchangeRates-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/exchange-rates/documents --> golang-bpi-testing/internal/controller.(*FinanceController).ListExchangeRateDocuments-fm (5 handlers)
+[GIN-debug] POST   /api/v1/finance/exchange-rates/documents/:id/retry --> golang-bpi-testing/internal/controller.(*FinanceController).RetryExchangeRateDocument-fm (5 handlers)
+[GIN-debug] DELETE /api/v1/finance/exchange-rates/documents/:id --> golang-bpi-testing/internal/controller.(*FinanceController).DeleteExchangeRateDocument-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/exchange-rates/kmk-list --> golang-bpi-testing/internal/controller.(*FinanceController).ListExchangeRateKMKs-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/exchange-rates/logs --> golang-bpi-testing/internal/controller.(*FinanceController).ListExchangeRateLogs-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/gl-document-types --> golang-bpi-testing/internal/controller.(*FinanceController).ListGLDocumentTypes-fm (5 handlers)
+[GIN-debug] POST   /api/v1/finance/gl-document-types --> golang-bpi-testing/internal/controller.(*FinanceController).SaveGLDocumentType-fm (5 handlers)
+[GIN-debug] DELETE /api/v1/finance/gl-document-types/:code --> golang-bpi-testing/internal/controller.(*FinanceController).DeleteGLDocumentType-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/scheduler/modules --> golang-bpi-testing/internal/controller.(*FinanceController).ListModuleSchedules-fm (5 handlers)
+[GIN-debug] PUT    /api/v1/finance/scheduler/modules/:code --> golang-bpi-testing/internal/controller.(*FinanceController).UpdateModuleSchedule-fm (5 handlers)
+[GIN-debug] POST   /api/v1/finance/scheduler/modules/:code/run --> golang-bpi-testing/internal/controller.(*FinanceController).RunModuleNow-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/exchange-rates/transactions --> golang-bpi-testing/internal/controller.(*FinanceController).ListExchangeRateTransactions-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/exchange-rates/allowed-currencies --> golang-bpi-testing/internal/controller.(*FinanceController).ListAllowedCurrencies-fm (5 handlers)
+[GIN-debug] POST   /api/v1/finance/exchange-rates/allowed-currencies --> golang-bpi-testing/internal/controller.(*FinanceController).SaveAllowedCurrency-fm (5 handlers)
+[GIN-debug] DELETE /api/v1/finance/exchange-rates/allowed-currencies/:code --> golang-bpi-testing/internal/controller.(*FinanceController).DeleteAllowedCurrency-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/exchange-rates/batch-preview --> golang-bpi-testing/internal/controller.(*FinanceController).PreviewExchangeRateBatch-fm (5 handlers)
+[GIN-debug] POST   /api/v1/finance/supplier-invoices/upload --> golang-bpi-testing/internal/controller.(*FinanceController).UploadSupplierInvoices-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/supplier-invoices --> golang-bpi-testing/internal/controller.(*FinanceController).ListSupplierInvoices-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/supplier-invoices/template --> golang-bpi-testing/internal/controller.(*FinanceController).SupplierInvoiceTemplate-fm (5 handlers)
+[GIN-debug] PUT    /api/v1/finance/supplier-invoices/:id --> golang-bpi-testing/internal/controller.(*FinanceController).UpdateSupplierInvoice-fm (5 handlers)
+[GIN-debug] POST   /api/v1/finance/supplier-invoices/:id/enqueue --> golang-bpi-testing/internal/controller.(*FinanceController).EnqueueSupplierInvoice-fm (5 handlers)
+[GIN-debug] POST   /api/v1/finance/supplier-invoices/:id/retry --> golang-bpi-testing/internal/controller.(*FinanceController).RetrySupplierInvoice-fm (5 handlers)
+[GIN-debug] DELETE /api/v1/finance/supplier-invoices/:id --> golang-bpi-testing/internal/controller.(*FinanceController).DeleteSupplierInvoice-fm (5 handlers)
+[GIN-debug] DELETE /api/v1/finance/supplier-invoices/batches/:id --> golang-bpi-testing/internal/controller.(*FinanceController).DeleteUploadBatch-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/reimbursement-mappings --> golang-bpi-testing/internal/controller.(*FinanceController).ListReimbursementMappings-fm (5 handlers)
+[GIN-debug] POST   /api/v1/finance/reimbursement-mappings --> golang-bpi-testing/internal/controller.(*FinanceController).SaveReimbursementMapping-fm (5 handlers)
+[GIN-debug] PUT    /api/v1/finance/reimbursement-mappings/:id --> golang-bpi-testing/internal/controller.(*FinanceController).UpdateReimbursementMapping-fm (5 handlers)
+[GIN-debug] DELETE /api/v1/finance/reimbursement-mappings/:id --> golang-bpi-testing/internal/controller.(*FinanceController).DeleteReimbursementMapping-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/employee-vendors --> golang-bpi-testing/internal/controller.(*FinanceController).ListEmployeeVendors-fm (5 handlers)
+[GIN-debug] POST   /api/v1/finance/employee-vendors --> golang-bpi-testing/internal/controller.(*FinanceController).SaveEmployeeVendor-fm (5 handlers)
+[GIN-debug] POST   /api/v1/finance/employee-vendors/import --> golang-bpi-testing/internal/controller.(*FinanceController).ImportEmployeeVendors-fm (5 handlers)
+[GIN-debug] DELETE /api/v1/finance/employee-vendors/:code --> golang-bpi-testing/internal/controller.(*FinanceController).DeleteEmployeeVendor-fm (5 handlers)
+[GIN-debug] POST   /api/v1/finance/vendor-master/sync-sap --> golang-bpi-testing/internal/controller.(*FinanceController).SyncVendorMaster-fm (5 handlers)
+[GIN-debug] POST   /api/v1/finance/maximo/export --> golang-bpi-testing/internal/controller.(*FinanceController).ExportToMaximo-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/maximo/exports --> golang-bpi-testing/internal/controller.(*FinanceController).ListMaximoExports-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/assets/acquisitions --> golang-bpi-testing/internal/controller.(*FinanceController).ListAssetAcquisitions-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/assets/acquisitions/export --> golang-bpi-testing/internal/controller.(*FinanceController).ExportAssetAcquisitions-fm (5 handlers)
+[GIN-debug] POST   /api/v1/finance/assets/acquisitions --> golang-bpi-testing/internal/controller.(*FinanceController).ParkAssetAcquisition-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/assets/offsetting-accounts --> golang-bpi-testing/internal/controller.(*FinanceController).ListMasterOffsettingAccounts-fm (5 handlers)
+[GIN-debug] POST   /api/v1/finance/assets/offsetting-accounts --> golang-bpi-testing/internal/controller.(*FinanceController).CreateMasterOffsettingAccount-fm (5 handlers)
+[GIN-debug] PUT    /api/v1/finance/assets/offsetting-accounts/:account_no --> golang-bpi-testing/internal/controller.(*FinanceController).UpdateMasterOffsettingAccount-fm (5 handlers)
+[GIN-debug] DELETE /api/v1/finance/assets/offsetting-accounts/:account_no --> golang-bpi-testing/internal/controller.(*FinanceController).DeleteMasterOffsettingAccount-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/assets/acquisitions/:id --> golang-bpi-testing/internal/controller.(*FinanceController).GetAssetAcquisition-fm (5 handlers)
+[GIN-debug] PUT    /api/v1/finance/assets/acquisitions/:id --> golang-bpi-testing/internal/controller.(*FinanceController).EditAssetAcquisition-fm (5 handlers)
+[GIN-debug] POST   /api/v1/finance/assets/acquisitions/:id/print --> golang-bpi-testing/internal/controller.(*FinanceController).PrintAssetAcquisition-fm (5 handlers)
+[GIN-debug] POST   /api/v1/finance/assets/acquisitions/:id/approve --> golang-bpi-testing/internal/controller.(*FinanceController).ApproveAssetAcquisition-fm (5 handlers)
+[GIN-debug] POST   /api/v1/finance/assets/acquisitions/:id/reject --> golang-bpi-testing/internal/controller.(*FinanceController).RejectAssetAcquisition-fm (5 handlers)
+2026/12/03 10:45:33.614987 [INFO] Swagger OpenAPI UI: http://localhost:8085/swagger/index.html
+2026/12/03 10:45:33.614987 [INFO] HTTP API Server mendengarkan di port :8085
+2026/12/03 10:46:33.632437 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/03 10:46:33.670344 [SKIP] Dokumen 2024/PR-10271 (PR) dilewati: Pemetaan tabel 'PR' ke SAP sedang NONAKTIF di Table-to-API Mapping Matrix
+2026/12/03 10:47:33.611528 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/03 10:48:33.612068 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/03 10:49:33.610915 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/03 10:50:33.611659 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+[GIN] 2026/12/03 - 10:51:29 | 200 |      14.405ms |             ::1 | GET      "/api/v1/finance/scheduler/modules"
+2026/12/03 10:51:33.611155 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+[GIN] 2026/12/03 - 10:51:59 | 200 |      2.6839ms |             ::1 | GET      "/api/v1/finance/scheduler/modules"
+[GIN] 2026/12/03 - 10:52:08 | 200 |       6.005ms |             ::1 | GET      "/api/v1/finance/gl-document-types"
+[GIN] 2026/12/03 - 10:52:08 | 200 |     66.4111ms |             ::1 | GET      "/api/v1/finance/gl-line-items?category=&doc_type=&from=&q=&to="
+2026/12/03 10:52:33.609205 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+[GIN] 2026/12/03 - 10:52:48 | 200 |     10.4059ms |             ::1 | GET      "/api/v1/finance/gl-document-types"
+[GIN] 2026/12/03 - 10:52:48 | 200 |      78.462ms |             ::1 | GET      "/api/v1/finance/gl-line-items?category=&doc_type=&from=&q=&to="
+[GIN] 2026/12/03 - 10:52:51 | 200 |      6.8813ms |             ::1 | GET      "/api/v1/finance/payment-proposals?q="
+[GIN] 2026/12/03 - 10:52:52 | 200 |      6.3382ms |             ::1 | GET      "/api/v1/finance/gl-line-items?category=&doc_type=&from=&q=&to="
+[GIN] 2026/12/03 - 10:53:12 | 200 |      3.3157ms |             ::1 | GET      "/api/v1/finance/assets/offsetting-accounts"
+[GIN] 2026/12/03 - 10:53:12 | 200 |      9.7818ms |             ::1 | GET      "/api/v1/finance/assets/acquisitions"
+[GIN] 2026/12/03 - 10:53:12 | 200 |     13.5216ms |             ::1 | GET      "/api/v1/finance/fixed-assets"
+2026/12/03 10:53:33.613183 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+[GIN] 2026/12/03 - 10:54:03 | 200 |     25.6725ms |             ::1 | GET      "/api/v1/finance/supplier-invoices"
+[GIN] 2026/12/03 - 10:54:03 | 200 |     10.2634ms |             ::1 | GET      "/api/v1/finance/reimbursement-mappings"
+[GIN] 2026/12/03 - 10:54:13 | 200 |      2.6957ms |             ::1 | GET      "/api/v1/finance/assets/offsetting-accounts"
+[GIN] 2026/12/03 - 10:54:13 | 200 |      4.5724ms |             ::1 | GET      "/api/v1/finance/assets/acquisitions"
+[GIN] 2026/12/03 - 10:54:13 | 200 |      2.2215ms |             ::1 | GET      "/api/v1/finance/fixed-assets"
+[GIN] 2026/12/03 - 10:54:17 | 200 |      2.0895ms |             ::1 | GET      "/api/v1/finance/gl-document-types"
+[GIN] 2026/12/03 - 10:54:17 | 200 |     13.0502ms |             ::1 | GET      "/api/v1/finance/gl-line-items?category=&doc_type=&from=&q=&to="
+[GIN] 2026/12/03 - 10:54:19 | 200 |      1.5053ms |             ::1 | GET      "/api/v1/finance/assets/offsetting-accounts"
+[GIN] 2026/12/03 - 10:54:19 | 200 |      1.5104ms |             ::1 | GET      "/api/v1/finance/assets/acquisitions"
+[GIN] 2026/12/03 - 10:54:19 | 200 |       1.907ms |             ::1 | GET      "/api/v1/finance/fixed-assets"
+2026/12/03 10:54:33.610104 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+[GIN] 2026/12/03 - 10:54:42 | 200 |       6.468ms |             ::1 | GET      "/api/v1/finance/supplier-invoices"
+[GIN] 2026/12/03 - 10:54:42 | 200 |      2.4835ms |             ::1 | GET      "/api/v1/finance/reimbursement-mappings"
+[GIN] 2026/12/03 - 10:54:42 | 200 |      6.3887ms |             ::1 | GET      "/api/v1/finance/exchange-rates/kmk-list"
+[GIN] 2026/12/03 - 10:54:42 | 200 |      7.5009ms |             ::1 | GET      "/api/v1/finance/exchange-rates/allowed-currencies"
+[GIN] 2026/12/03 - 10:54:42 | 200 |      4.0599ms |             ::1 | GET      "/api/v1/finance/exchange-rates/documents?limit=200"
+[GIN] 2026/12/03 - 10:54:45 | 200 |     12.5995ms |             ::1 | GET      "/api/v1/finance/gl-line-items?category=&doc_type=&from=&q=&to="
+[GIN] 2026/12/03 - 10:54:47 | 200 |      2.9462ms |             ::1 | GET      "/api/v1/finance/payment-proposals?q="
+2026/12/03 10:55:33.610298 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+[GIN] 2026/12/03 - 10:55:34 | 200 |      3.9618ms |             ::1 | GET      "/api/v1/finance/gl-document-types"
+[GIN] 2026/12/03 - 10:55:34 | 200 |     11.0096ms |             ::1 | GET      "/api/v1/finance/gl-line-items?category=&doc_type=&from=&q=&to="
+[GIN] 2026/12/03 - 10:55:37 | 200 |      4.1629ms |             ::1 | GET      "/api/v1/finance/payment-proposals?q="
+[GIN] 2026/12/03 - 10:55:59 | 200 |      1.5817ms |             ::1 | GET      "/api/v1/finance/exchange-rates/kmk-list"
+[GIN] 2026/12/03 - 10:55:59 | 200 |      2.4313ms |             ::1 | GET      "/api/v1/finance/exchange-rates/allowed-currencies"
+[GIN] 2026/12/03 - 10:55:59 | 200 |      2.2205ms |             ::1 | GET      "/api/v1/finance/exchange-rates/documents?limit=200"
+[GIN] 2026/12/03 - 10:56:04 | 200 |      1.6483ms |             ::1 | GET      "/api/v1/finance/payment-proposals?q="
+2026/12/03 10:56:33.628041 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+[GIN] 2026/12/03 - 10:57:17 | 200 |      2.1033ms |             ::1 | GET      "/api/v1/finance/gl-document-types"
+[GIN] 2026/12/03 - 10:57:17 | 200 |     13.5461ms |             ::1 | GET      "/api/v1/finance/gl-line-items?category=&doc_type=&from=&q=&to="
+[GIN] 2026/12/03 - 10:57:18 | 200 |       2.409ms |             ::1 | GET      "/api/v1/finance/payment-proposals?q="
+2026/12/03 10:57:33.610441 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/03 10:57:33.636012 [SKIP] Dokumen 2024/PR-10271 (PR) dilewati: Pemetaan tabel 'PR' ke SAP sedang NONAKTIF di Table-to-API Mapping Matrix
+[GIN] 2026/12/03 - 10:57:39 | 200 |      9.4313ms |             ::1 | GET      "/api/v1/finance/gl-line-items?category=&doc_type=&from=&q=&to="
+2026/12/03 10:58:33.609647 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/03 10:59:33.608158 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/03 11:00:33.609583 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/03 11:01:33.609980 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/03 11:02:33.608936 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/03 11:03:33.610520 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/03 11:04:33.609740 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/03 11:05:33.610650 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/03 11:06:33.610879 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/03 11:07:33.610614 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/03 11:08:33.611397 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/03 11:08:33.655551 [SKIP] Dokumen 2024/PR-10271 (PR) dilewati: Pemetaan tabel 'PR' ke SAP sedang NONAKTIF di Table-to-API Mapping Matrix
+2026/12/03 11:09:33.610409 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/03 11:10:33.609793 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/03 11:11:33.610615 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/03 11:12:33.609844 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/03 11:13:33.610081 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/03 11:14:33.610288 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/03 11:15:33.610544 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/03 11:16:33.610892 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/03 11:17:33.609714 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/03 11:18:33.611748 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/03 11:18:33.626586 [SKIP] Dokumen 2024/PR-10271 (PR) dilewati: Pemetaan tabel 'PR' ke SAP sedang NONAKTIF di Table-to-API Mapping Matrix
+2026/12/03 11:19:33.610295 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/03 11:20:33.610549 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/03 11:21:33.610180 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/03 11:22:33.609193 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/03 11:23:33.610703 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/03 11:24:33.610893 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/03 11:25:33.610499 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/03 11:26:32.019946 [INFO] Mematikan service secara graceful...
+2026/12/03 11:26:32.025437 [INFO] Engine berhasil dimatikan dengan aman.
