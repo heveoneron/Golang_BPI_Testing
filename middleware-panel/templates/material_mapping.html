@@ -8,63 +8,14 @@
     <link href="/static/css/fonts.css" rel="stylesheet">
     <link href="/static/css/bootstrap.min.css" rel="stylesheet">
     <link href="/static/css/bootstrap-icons.css" rel="stylesheet">
-    <link href="/static/css/sidebar.css?v=6" rel="stylesheet">    
-    <style>
-        :root {
-            --bg-body: #F8FAFC;
-            --sidebar-bg: #0B1220; 
-            --border-soft: #E2E8F0;
-            --text-main: #0F172A;
-            --text-muted: #64748B;
-            --primary: #2563EB;
-            --accent-green: #10B981;
-            --shadow-card: 0 1px 3px 0 rgba(0, 0, 0, 0.1), 0 1px 2px -1px rgba(0, 0, 0, 0.1);
-        }
-
-        html { background-color: var(--bg-body); overscroll-behavior: none; }
-        body { background-color: var(--bg-body); overflow-x: hidden; font-family: 'Inter', sans-serif; color: var(--text-main); overscroll-behavior: none; }        
-       
-        .top-nav { display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px; }
-        .top-nav-title h3 { font-weight: 800; color: var(--text-main); margin: 0; font-size: 24px; display: flex; align-items: center; gap: 8px;}
-        .main-card { background-color: #ffffff; border-radius: 12px; box-shadow: var(--shadow-card); border: 1px solid var(--border-soft); overflow: hidden; width: 100%; margin-bottom: 24px; }
-        
-        .stat-card { background: #ffffff; border-radius: 12px; border: 1px solid var(--border-soft); padding: 18px 22px; box-shadow: var(--shadow-card); }
-        .stat-val { font-size: 26px; font-weight: 800; line-height: 1.1; margin-top: 6px; }
-
-        .table-custom th { background-color: #F8FAFC; color: #64748B; font-size: 12px; font-weight: 700; text-transform: uppercase; padding: 14px 18px; border-bottom: 1px solid var(--border-soft); }
-        .table-custom td { padding: 14px 18px; font-size: 13.5px; vertical-align: middle; border-bottom: 1px solid var(--border-soft); color: var(--text-main); }
-        .table-custom tbody tr:hover td { background-color: #F8FAFC; }
-
-        .pagination-sm .page-link {
-            font-size: 13px;
-            font-weight: 600;
-            padding: 5px 10px;
-            border-radius: 6px;
-            color: var(--text-main);
-            border-color: var(--border-soft);
-        }
-        .pagination-sm .page-item.active .page-link {
-            background-color: var(--primary);
-            border-color: var(--primary);
-            color: #ffffff;
-        }
-        .pagination-sm .page-item.disabled .page-link {
-            background-color: #F8FAFC;
-            color: var(--text-muted);
-            border-color: var(--border-soft);
-        }
-
-        .maximo-code-badge { background-color: #EFF6FF; color: #1D4ED8; font-family: 'SFMono-Regular', Consolas, monospace; font-weight: 700; padding: 4px 10px; border-radius: 6px; font-size: 13px; border: 1px solid #BFDBFE; display: inline-flex; align-items: center; gap: 6px; }
-        .sap-code-badge { background-color: #F0FDF4; color: #15803D; font-family: 'SFMono-Regular', Consolas, monospace; font-weight: 700; font-size: 13px; padding: 4px 10px; border-radius: 6px; border: 1px solid #BBF7D0; display: inline-flex; align-items: center; gap: 6px; }
-
-        .nav-tabs .nav-link { font-weight: 700; font-size: 14px; color: var(--text-muted); border: none; border-bottom: 3px solid transparent; padding: 12px 20px; }
-        .nav-tabs .nav-link.active { color: var(--primary); background: transparent; border-bottom: 3px solid var(--primary); }
-    </style>
+    <link href="/static/css/sidebar.css?v=8" rel="stylesheet">    
+    <link href="/static/css/app.css?v=6" rel="stylesheet">
+    <link href="/static/css/pages/material_mapping.css?v=3" rel="stylesheet">
 </head>
 <body class="d-flex">
 
     <!-- Toast Notifications -->
-    <div class="toast-container position-fixed top-0 end-0 p-4" style="z-index: 1080;">
+    <div class="toast-container position-fixed top-0 end-0 p-4 z-toast">
         <div id="liveToast" class="toast align-items-center text-white border-0 shadow-lg" role="alert" aria-live="assertive" aria-atomic="true">
             <div class="d-flex">
                 <div class="toast-body d-flex align-items-center gap-2" id="toastMessage"></div>
@@ -77,15 +28,15 @@
     {{ template "sidebar" . }}
 
     <!-- Content Body -->
-    <div class="flex-grow-1 p-4" style="max-width: 100%;">
+    <div class="flex-grow-1 p-4 mw-full">
         <div class="top-nav">
             <div class="top-nav-title">
                 <h3><i class="bi bi-box-seam text-primary"></i> Material &amp; Item Config Master</h3>
-                <div class="text-muted small">Konfigurasi pemetaan Item Group (ITEMGROUPID &rarr; ValuationClass), Item Type (ITEMTYPE &rarr; ProductType), dan Stock Type (StockType &rarr; ProductGroup) dari IBM Maximo ke SAP S/4HANA Grow</div>
+                <div class="text-muted small">Maps item group (ITEMGROUPID &rarr; ValuationClass), item type (ITEMTYPE &rarr; ProductType) and stock type (StockType &rarr; ProductGroup) from Maximo to SAP S/4HANA Grow</div>
             </div>
             <div class="d-flex gap-2">
                 <button type="button" class="btn btn-primary fw-bold d-flex align-items-center gap-2 shadow-sm" onclick="openAddModal()">
-                    <i class="bi bi-plus-circle"></i> Tambah Mapping
+                    <i class="bi bi-plus-circle"></i> Add mapping
                 </button>
             </div>
         </div>
@@ -94,28 +45,28 @@
         <div class="row g-3 mb-4">
             <div class="col-md-3">
                 <div class="stat-card">
-                    <div class="text-muted small fw-bold text-uppercase">Total Pemetaan</div>
+                    <div class="text-muted small fw-bold">Total mappings</div>
                     <div class="stat-val text-dark">{{ .Total }}</div>
-                    <div class="text-muted small mt-1"><i class="bi bi-check-circle-fill text-success me-1"></i>{{ .ActiveCount }} Aktif</div>
+                    <div class="text-muted small mt-1"><i class="bi bi-check-circle-fill text-success me-1"></i>{{ .ActiveCount }} active</div>
                 </div>
             </div>
             <div class="col-md-3">
                 <div class="stat-card">
-                    <div class="text-muted small fw-bold text-uppercase">Item Groups (ITEMGROUPID)</div>
+                    <div class="text-muted small fw-bold">Item Groups (ITEMGROUPID)</div>
                     <div class="stat-val text-primary">{{ .ItemGroupCount }}</div>
                     <div class="text-muted small mt-1">IN, IS, SG, SO Series &rarr; ValuationClass (3000)</div>
                 </div>
             </div>
             <div class="col-md-3">
                 <div class="stat-card">
-                    <div class="text-muted small fw-bold text-uppercase">Item Types (ITEMTYPE)</div>
+                    <div class="text-muted small fw-bold">Item Types (ITEMTYPE)</div>
                     <div class="stat-val text-info">{{ .ItemTypeCount }}</div>
                     <div class="text-muted small mt-1">Item &rarr; ZITM, Service &rarr; ZSVC</div>
                 </div>
             </div>
             <div class="col-md-3">
                 <div class="stat-card">
-                    <div class="text-muted small fw-bold text-uppercase">Stock Types (StockType)</div>
+                    <div class="text-muted small fw-bold">Stock Types (StockType)</div>
                     <div class="stat-val text-success">{{ .StockTypeCount }}</div>
                     <div class="text-muted small mt-1">Stock &rarr; ZSTK, Non-stock &rarr; ZNST, Service &rarr; ZSVC</div>
                 </div>
@@ -149,26 +100,26 @@
                 <!-- TAB 1: ITEM GROUP -->
                 <div class="tab-pane fade show active p-4" id="tab-item-group" role="tabpanel">
                     <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
-                        <div class="input-group" style="max-width: 320px;">
+                        <div class="input-group maxw-320">
                             <span class="input-group-text bg-white border-end-0"><i class="bi bi-search text-muted"></i></span>
-                            <input type="text" id="searchItemGroup" class="form-control border-start-0 ps-0" placeholder="Cari Item Group Maximo / SAP...">
+                            <input type="text" id="searchItemGroup" class="form-control border-start-0 ps-0" placeholder="Search item group">
                         </div>
-                        <div class="text-muted small">Menampilkan pemetaan grup material dari Maximo ke SAP Valuation Class (Contoh: IN-01 &rarr; 3000)</div>
+                        <div class="text-muted small">Maps Maximo material groups to SAP valuation classes (e.g. IN-01 &rarr; 3000)</div>
                     </div>
                     <div class="table-responsive">
                         <table class="table table-custom mb-0" id="tableItemGroup">
                             <thead>
                                 <tr>
-                                    <th style="width: 60px;">ID</th>
-                                    <th style="width: 170px;">Maximo ITEMGROUPID</th>
-                                    <th style="width: 170px;">SAP Valuation Class</th>
-                                    <th style="width: 150px;">Inventory Posting</th>
-                                    <th style="width: 130px;">Goods Issue</th>
-                                    <th style="width: 130px;">Stock Adj</th>
-                                    <th style="width: 120px;">Cost Center</th>
-                                    <th>Keterangan</th>
-                                    <th style="width: 100px;" class="text-center">Status</th>
-                                    <th style="width: 110px;" class="text-end">Aksi</th>
+                                    <th class="wpx-60">ID</th>
+                                    <th class="wpx-170">Maximo ITEMGROUPID</th>
+                                    <th class="wpx-170">SAP Valuation Class</th>
+                                    <th class="wpx-150">Inventory Posting</th>
+                                    <th class="wpx-130">Goods Issue</th>
+                                    <th class="wpx-130">Stock Adj</th>
+                                    <th class="wpx-120">Cost Center</th>
+                                    <th>Notes</th>
+                                    <th class="text-center wpx-100">Status</th>
+                                    <th class="text-end wpx-110">Actions</th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -198,14 +149,14 @@
                                 </tr>
                                 {{ else }}
                                 <tr>
-                                    <td colspan="10" class="text-center text-muted py-4">Belum ada data Item Group</td>
+                                    <td colspan="10" class="text-center text-muted py-4">No item groups yet</td>
                                 </tr>
                                 {{ end }}
                             </tbody>
                         </table>
                     </div>
                     <div class="d-flex justify-content-between align-items-center mt-3 pt-3 border-top flex-wrap gap-2">
-                        <div class="text-muted small" id="infoItemGroup">Menampilkan 1–20 entri</div>
+                        <div class="text-muted small" id="infoItemGroup">Showing 1–20</div>
                         <nav>
                             <ul class="pagination pagination-sm mb-0 gap-1" id="paginationItemGroup"></ul>
                         </nav>
@@ -215,22 +166,22 @@
                 <!-- TAB 2: ITEM TYPE -->
                 <div class="tab-pane fade p-4" id="tab-item-type" role="tabpanel">
                     <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
-                        <div class="input-group" style="max-width: 320px;">
+                        <div class="input-group maxw-320">
                             <span class="input-group-text bg-white border-end-0"><i class="bi bi-search text-muted"></i></span>
-                            <input type="text" id="searchItemType" class="form-control border-start-0 ps-0" placeholder="Cari Item Type Maximo / SAP...">
+                            <input type="text" id="searchItemType" class="form-control border-start-0 ps-0" placeholder="Search item type">
                         </div>
-                        <div class="text-muted small">Pemetaan Tipe Dokumen/Item: <strong>Item</strong> &rarr; <code>ZITM</code>, <strong>Service</strong> &rarr; <code>ZSVC</code></div>
+                        <div class="text-muted small">Document / item type mapping: <strong>Item</strong> &rarr; <code>ZITM</code>, <strong>Service</strong> &rarr; <code>ZSVC</code></div>
                     </div>
                     <div class="table-responsive">
                         <table class="table table-custom mb-0" id="tableItemType">
                             <thead>
                                 <tr>
-                                    <th style="width: 70px;">ID</th>
-                                    <th style="width: 220px;">Maximo ITEMTYPE</th>
-                                    <th style="width: 220px;">SAP Product Type</th>
-                                    <th>Keterangan</th>
-                                    <th style="width: 130px;" class="text-center">Status</th>
-                                    <th style="width: 140px;" class="text-end">Aksi</th>
+                                    <th class="wpx-70">ID</th>
+                                    <th class="wpx-220">Maximo ITEMTYPE</th>
+                                    <th class="wpx-220">SAP Product Type</th>
+                                    <th>Notes</th>
+                                    <th class="text-center wpx-130">Status</th>
+                                    <th class="text-end wpx-140">Actions</th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -256,7 +207,7 @@
                                 </tr>
                                 {{ else }}
                                 <tr>
-                                    <td colspan="6" class="text-center text-muted py-4">Belum ada data Item Type</td>
+                                    <td colspan="6" class="text-center text-muted py-4">No item types yet</td>
                                 </tr>
                                 {{ end }}
                             </tbody>
@@ -273,22 +224,22 @@
                 <!-- TAB 3: STOCK TYPE -->
                 <div class="tab-pane fade p-4" id="tab-stock-type" role="tabpanel">
                     <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
-                        <div class="input-group" style="max-width: 320px;">
+                        <div class="input-group maxw-320">
                             <span class="input-group-text bg-white border-end-0"><i class="bi bi-search text-muted"></i></span>
-                            <input type="text" id="searchStockType" class="form-control border-start-0 ps-0" placeholder="Cari Stock Type Maximo / SAP...">
+                            <input type="text" id="searchStockType" class="form-control border-start-0 ps-0" placeholder="Search stock type">
                         </div>
-                        <div class="text-muted small">Pemetaan Kategori Stok: <strong>Stock</strong> &rarr; <code>ZSTK</code>, <strong>Non-stock</strong> &rarr; <code>ZNST</code>, <strong>Service</strong> &rarr; <code>ZSVC</code></div>
+                        <div class="text-muted small">Stock type mapping: <strong>Stock</strong> &rarr; <code>ZSTK</code>, <strong>Non-stock</strong> &rarr; <code>ZNST</code>, <strong>Service</strong> &rarr; <code>ZSVC</code></div>
                     </div>
                     <div class="table-responsive">
                         <table class="table table-custom mb-0" id="tableStockType">
                             <thead>
                                 <tr>
-                                    <th style="width: 70px;">ID</th>
-                                    <th style="width: 220px;">Maximo StockType</th>
-                                    <th style="width: 220px;">SAP Product Group</th>
-                                    <th>Keterangan</th>
-                                    <th style="width: 130px;" class="text-center">Status</th>
-                                    <th style="width: 140px;" class="text-end">Aksi</th>
+                                    <th class="wpx-70">ID</th>
+                                    <th class="wpx-220">Maximo StockType</th>
+                                    <th class="wpx-220">SAP Product Group</th>
+                                    <th>Notes</th>
+                                    <th class="text-center wpx-130">Status</th>
+                                    <th class="text-end wpx-140">Actions</th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -314,7 +265,7 @@
                                 </tr>
                                 {{ else }}
                                 <tr>
-                                    <td colspan="6" class="text-center text-muted py-4">Belum ada data Stock Type</td>
+                                    <td colspan="6" class="text-center text-muted py-4">No stock types yet</td>
                                 </tr>
                                 {{ end }}
                             </tbody>
@@ -336,14 +287,14 @@
         <div class="modal-dialog modal-dialog-centered">
             <div class="modal-content border-0 shadow-lg rounded-4">
                 <div class="modal-header border-bottom px-4 py-3">
-                    <h5 class="modal-title fw-bold" id="modalTitle"><i class="bi bi-plus-circle text-primary me-2"></i>Tambah Pemetaan Material</h5>
+                    <h5 class="modal-title fw-bold" id="modalTitle"><i class="bi bi-plus-circle text-primary me-2"></i>Add material mapping</h5>
                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                 </div>
                 <div class="modal-body px-4 py-3">
                     <form id="mappingForm">
                         <input type="hidden" id="mappingId" value="0">
                         <div class="mb-3">
-                            <label class="form-label fw-bold small text-muted">Kategori Konfigurasi</label>
+                            <label class="form-label fw-bold small text-muted">Configuration category</label>
                             <select id="configType" class="form-select" required onchange="toggleConfigTypeFields()">
                                 <option value="ITEM_GROUP">Item Group (ITEMGROUPID &rarr; ValuationClass)</option>
                                 <option value="ITEM_TYPE">Item Type (ITEMTYPE &rarr; ProductType)</option>
@@ -351,49 +302,49 @@
                             </select>
                         </div>
                         <div class="mb-3">
-                            <label class="form-label fw-bold small text-muted">Nilai Maximo</label>
-                            <input type="text" id="maximoValue" class="form-control" placeholder="Contoh: IN-01, Item, Stock" required>
+                            <label class="form-label fw-bold small text-muted">Maximo value</label>
+                            <input type="text" id="maximoValue" class="form-control" placeholder="e.g. IN-01, Item, Stock" required>
                         </div>
                         <div class="mb-3">
-                            <label class="form-label fw-bold small text-muted">Nilai SAP Grow</label>
-                            <input type="text" id="sapValue" class="form-control" placeholder="Contoh: 3000, S001, ZITM, ZSTK" required oninput="checkValuationPreset()">
+                            <label class="form-label fw-bold small text-muted">SAP Grow value</label>
+                            <input type="text" id="sapValue" class="form-control" placeholder="e.g. 3000, S001, ZITM, ZSTK" required oninput="checkValuationPreset()">
                         </div>
                         <div id="itemGroupExtraFields">
                             <div class="p-3 mb-3 rounded-2" style="background-color: #F8FAFC; border: 1px dashed #CBD5E1;">
-                                <div class="fw-bold small text-primary mb-2"><i class="bi bi-diagram-3 me-1"></i>Konfigurasi Finansial Valuation Class (DJ-MM-ENH-ZME003)</div>
+                                <div class="fw-bold small text-primary mb-2"><i class="bi bi-diagram-3 me-1"></i>Valuation class configuration (DJ-MM-ENH-ZME003)</div>
                                 <div class="row g-2">
                                     <div class="col-md-6 mb-2">
                                         <label class="form-label small text-muted fw-bold mb-1">Inventory Posting (GL)</label>
-                                        <input type="text" id="inventoryPostingGL" class="form-control form-control-sm" placeholder="Contoh: 114001">
+                                        <input type="text" id="inventoryPostingGL" class="form-control form-control-sm" placeholder="e.g. 114001">
                                     </div>
                                     <div class="col-md-6 mb-2">
                                         <label class="form-label small text-muted fw-bold mb-1">Goods Issue (GL)</label>
-                                        <input type="text" id="goodsIssueGL" class="form-control form-control-sm" placeholder="Contoh: 512033">
+                                        <input type="text" id="goodsIssueGL" class="form-control form-control-sm" placeholder="e.g. 512033">
                                     </div>
                                     <div class="col-md-6">
                                         <label class="form-label small text-muted fw-bold mb-1">Stock Adj (GL)</label>
-                                        <input type="text" id="stockAdjGL" class="form-control form-control-sm" placeholder="Contoh: 512033">
+                                        <input type="text" id="stockAdjGL" class="form-control form-control-sm" placeholder="e.g. 512033">
                                     </div>
                                     <div class="col-md-6">
                                         <label class="form-label small text-muted fw-bold mb-1">Cost Center</label>
-                                        <input type="text" id="costCenter" class="form-control form-control-sm" placeholder="Contoh: 71098">
+                                        <input type="text" id="costCenter" class="form-control form-control-sm" placeholder="e.g. 71098">
                                     </div>
                                 </div>
                             </div>
                         </div>
                         <div class="mb-3">
-                            <label class="form-label fw-bold small text-muted">Keterangan / Catatan</label>
-                            <input type="text" id="description" class="form-control" placeholder="Deskripsi pemetaan">
+                            <label class="form-label fw-bold small text-muted">Notes</label>
+                            <input type="text" id="description" class="form-control" placeholder="Mapping description">
                         </div>
                         <div class="form-check form-switch mb-2">
                             <input class="form-check-input" type="checkbox" id="isActive" checked>
-                            <label class="form-check-label small fw-bold" for="isActive">Status Aktif</label>
+                            <label class="form-check-label small fw-bold" for="isActive">Active</label>
                         </div>
                     </form>
                 </div>
                 <div class="modal-footer border-top px-4 py-3">
-                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Batal</button>
-                    <button type="button" class="btn btn-primary fw-bold px-4" onclick="saveMapping()">Simpan</button>
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="button" class="btn btn-primary fw-bold px-4" onclick="saveMapping()">Save</button>
                 </div>
             </div>
         </div>
@@ -455,9 +406,9 @@
                 const infoEl = document.getElementById(paginationInfoId);
                 if (infoEl) {
                     if (total === 0) {
-                        infoEl.innerText = 'Tidak ada entri yang cocok';
+                        infoEl.innerText = 'No matching entries';
                     } else {
-                        infoEl.innerHTML = `Menampilkan <b class="text-dark">${startIdx + 1}–${endIdx}</b> dari <b class="text-dark">${total}</b> entri (20 per halaman)`;
+                        infoEl.innerHTML = `<b class="text-dark">${startIdx + 1}–${endIdx}</b> of <b class="text-dark">${total}</b>`;
                     }
                 }
 
@@ -575,7 +526,7 @@
         }
 
         function openAddModal() {
-            document.getElementById('modalTitle').innerHTML = '<i class="bi bi-plus-circle text-primary me-2"></i>Tambah Pemetaan Material';
+            document.getElementById('modalTitle').innerHTML = '<i class="bi bi-plus-circle text-primary me-2"></i>Add material mapping';
             document.getElementById('mappingId').value = 0;
             document.getElementById('configType').value = 'ITEM_GROUP';
             document.getElementById('configType').disabled = false;
@@ -592,7 +543,7 @@
         }
 
         function openEditModal(id, configType, maximoVal, sapVal, desc, isActive, invGL = '', giGL = '', saGL = '', cc = '') {
-            document.getElementById('modalTitle').innerHTML = '<i class="bi bi-pencil-square text-primary me-2"></i>Edit Pemetaan Material';
+            document.getElementById('modalTitle').innerHTML = '<i class="bi bi-pencil-square text-primary me-2"></i>Edit material mapping';
             document.getElementById('mappingId').value = id;
             document.getElementById('configType').value = configType;
             document.getElementById('configType').disabled = true;
@@ -622,7 +573,7 @@
             const costCenter = document.getElementById('costCenter').value.trim();
 
             if (!maximoValue || !sapValue) {
-                showToast('Nilai Maximo dan Nilai SAP wajib diisi', false);
+                showToast('Maximo and SAP values are required', false);
                 return;
             }
 
@@ -645,14 +596,14 @@
             .then(res => res.json())
             .then(data => {
                 if (data.status === 'success') {
-                    showToast('Pemetaan berhasil disimpan', true);
+                    showToast('Mapping saved', true);
                     setTimeout(() => location.reload(), 800);
                 } else {
-                    showToast(data.message || 'Gagal menyimpan', false);
+                    showToast(data.message || 'Could not save', false);
                 }
             })
             .catch(err => {
-                showToast('Terjadi kesalahan jaringan', false);
+                showToast('Network error', false);
             });
         }
 
@@ -661,32 +612,32 @@
             .then(res => res.json())
             .then(data => {
                 if (data.status === 'success') {
-                    showToast('Status berhasil diubah', true);
+                    showToast('Status changed', true);
                 } else {
-                    showToast(data.message || 'Gagal mengubah status', false);
+                    showToast(data.message || 'Could not change status', false);
                     setTimeout(() => location.reload(), 1000);
                 }
             })
             .catch(() => {
-                showToast('Terjadi kesalahan jaringan', false);
+                showToast('Network error', false);
                 setTimeout(() => location.reload(), 1000);
             });
         }
 
         function deleteMapping(id, name) {
-            if (!confirm(`Apakah Anda yakin ingin menghapus pemetaan '${name}'?`)) return;
+            if (!confirm(`Delete mapping '${name}'?`)) return;
             fetch('/api/material-mapping/' + id, { method: 'DELETE' })
             .then(res => res.json())
             .then(data => {
                 if (data.status === 'success') {
-                    showToast('Pemetaan berhasil dihapus', true);
+                    showToast('Mapping deleted', true);
                     setTimeout(() => location.reload(), 800);
                 } else {
-                    showToast(data.message || 'Gagal menghapus', false);
+                    showToast(data.message || 'Could not delete', false);
                 }
             })
             .catch(() => {
-                showToast('Terjadi kesalahan jaringan', false);
+                showToast('Network error', false);
             });
         }
     </script>

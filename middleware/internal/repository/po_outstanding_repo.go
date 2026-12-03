@@ -126,7 +126,7 @@ func (r *PostgresRepository) UpsertPOOutstanding(ctx context.Context, batchID, u
 			l.Vendor, l.BPIBudgetCode, l.POLDescLD, l.ItemNum, l.OrderQty, l.OrderUnit, l.POLineNum, l.TaxCode1,
 			l.UnitCost, uploadedBy)
 		if err != nil {
-			return 0, fmt.Errorf("PO %s baris %d: %w", l.PONum, l.POLineNum, err)
+			return 0, fmt.Errorf("PO %s line %d: %w", l.PONum, l.POLineNum, err)
 		}
 		saved += int(tag.RowsAffected())
 	}

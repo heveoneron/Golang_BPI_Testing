@@ -31,7 +31,7 @@ func (s *syncService) SendToSAPServiceLayer(docType string, documentNo string, t
 	// 1. Ambil dokumen menggunakan kombinasi doc_type + document_no
 	doc, err := s.repo.GetDocumentByTypeAndNo(docType, documentNo)
 	if err != nil {
-		return errors.New("data dokumen tidak ditemukan")
+		return errors.New("document not found")
 	}
 
 	// 2. Validasi parent jika ada
@@ -43,21 +43,21 @@ func (s *syncService) SendToSAPServiceLayer(docType string, documentNo string, t
 		parentDoc, perr := s.repo.GetDocumentByTypeAndNo(parentDocType, *doc.ParentDocumentNo)
 		if perr != nil {
 			doc.Status = "blocked"
-			errMsg := "Parent document tidak ditemukan: " + *doc.ParentDocumentNo
+			errMsg := "Parent document not found: " + *doc.ParentDocumentNo
 			doc.ErrorMessage = &errMsg
 			blockReason := "Parent document missing"
 			doc.BlockedReason = &blockReason
 			s.repo.UpdateDocument(&doc)
-			return errors.New("parent document tidak ditemukan")
+			return errors.New("parent document not found")
 		}
 		if parentDoc.Status != "success" {
 			doc.Status = "blocked"
-			errMsg := fmt.Sprintf("Tidak bisa dikirim, parent document %s masih berstatus '%s'", *doc.ParentDocumentNo, parentDoc.Status)
+			errMsg := fmt.Sprintf("Cannot send: parent document %s is still '%s'", *doc.ParentDocumentNo, parentDoc.Status)
 			doc.ErrorMessage = &errMsg
 			blockReason := "Waiting for parent document to succeed"
 			doc.BlockedReason = &blockReason
 			s.repo.UpdateDocument(&doc)
-			return errors.New("parent document belum success")
+			return errors.New("parent document not successful yet")
 		}
 	}
 
@@ -65,7 +65,7 @@ func (s *syncService) SendToSAPServiceLayer(docType string, documentNo string, t
 	//    (tanpa force) ditolak agar tidak terjadi posting ganda di SAP.
 	n, err := s.repo.RequeueDocument(docType, documentNo, force)
 	if err != nil {
-		return fmt.Errorf("gagal update status dokumen: %w", err)
+		return fmt.Errorf("could not update document status: %w", err)
 	}
 	if n == 0 {
 		return ErrDocumentLocked
@@ -83,7 +83,7 @@ func (s *syncService) SendToSAPServiceLayer(docType string, documentNo string, t
 	client := &http.Client{Timeout: 10 * time.Minute}
 	resp, err := client.Post(endpoint, "application/json", nil)
 	if err != nil {
-		errMsg := fmt.Sprintf("Gagal menghubungi Middleware Engine di %s: %v", endpoint, err)
+		errMsg := fmt.Sprintf("Could not reach the middleware engine at %s: %v", endpoint, err)
 		doc.Status = "error_conn"
 		doc.ErrorMessage = &errMsg
 		_ = s.repo.UpdateDocument(&doc)
@@ -93,7 +93,7 @@ func (s *syncService) SendToSAPServiceLayer(docType string, documentNo string, t
 
 	if resp.StatusCode != http.StatusOK {
 		respBytes, _ := ioutil.ReadAll(resp.Body)
-		errMsg := fmt.Sprintf("Middleware Engine mengembalikan status %d: %s", resp.StatusCode, string(respBytes))
+		errMsg := fmt.Sprintf("Middleware engine returned status %d: %s", resp.StatusCode, string(respBytes))
 		doc.Status = "error_conn"
 		doc.ErrorMessage = &errMsg
 		_ = s.repo.UpdateDocument(&doc)

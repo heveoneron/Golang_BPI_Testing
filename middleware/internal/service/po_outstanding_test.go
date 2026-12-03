@@ -49,7 +49,7 @@ func TestParsePOOutstandingFile_Validation(t *testing.T) {
 	for _, e := range errs {
 		joined += e.Field + ":" + e.Message + "|"
 	}
-	for _, want := range []string{"orderdate:2025-01-01 bukan PO < 2025", "orderqty:", "polinenum:duplikat", "vendor:berbeda"} {
+	for _, want := range []string{"orderdate:2025-01-01 is not before 2025", "orderqty:", "polinenum:duplicate", "vendor:differs"} {
 		if !strings.Contains(joined, want) {
 			t.Errorf("missing error %q in %s", want, joined)
 		}

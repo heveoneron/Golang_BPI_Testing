@@ -183,13 +183,13 @@ func (r *PostgresRepository) InsertExchangeRateReceipt(ctx context.Context, p *m
 		headerID, receiptNo, p.Event, p.Source, p.SentAt, strings.TrimSpace(p.Period.KMKNumber),
 		nullableDate(p.Period.ValidFrom), nullableDate(p.Period.ValidTo), p.Period.DocumentURL,
 		hash, isDup, dupRef, via, strings.TrimSpace(meta.ReceivedBy), raw); err != nil {
-		return nil, fmt.Errorf("gagal mencatat header kurs: %w", err)
+		return nil, fmt.Errorf("could not log rate header: %w", err)
 	}
 
 	res := &model.ExchangeRateReceipt{HeaderID: headerID, ReceiptNo: receiptNo, KMKNumber: strings.TrimSpace(p.Period.KMKNumber), Duplicate: isDup, DuplicateOf: dupReceipt}
 	status, errMsg := model.ExRateLogReceived, ""
 	if isDup {
-		status, errMsg = model.ExRateLogDuplicate, "kiriman identik dengan "+dupReceipt
+		status, errMsg = model.ExRateLogDuplicate, "identical to "+dupReceipt
 	}
 	for _, rt := range p.Rates {
 		ccy := model.NormalizeExchangeRateCurrencyCode(rt.CurrencyCode)
@@ -206,7 +206,7 @@ func (r *PostgresRepository) InsertExchangeRateReceipt(ctx context.Context, p *m
 			INSERT INTO exchange_rate_logs (header_id, currency_code, currency_name, rate, unit, rate_per_unit, change, status, error_message)
 			VALUES ($1,$2,$3,$4,$5,$6,$7,$8,NULLIF($9::text,''))
 			RETURNING id`, headerID, ccy, rt.CurrencyName, rt.Rate, unit, rpu, rt.Change, status, errMsg).Scan(&id); err != nil {
-			return nil, fmt.Errorf("gagal mencatat rate %s: %w", ccy, err)
+			return nil, fmt.Errorf("could not log rate %s: %w", ccy, err)
 		}
 		res.LogIDs = append(res.LogIDs, id)
 	}
@@ -469,7 +469,7 @@ func (r *PostgresRepository) MarkExchangeRateDocumentSent(ctx context.Context, d
 			it.LogID, it.SourceCurrency, it.TargetCurrency, it.ExchangeRateType, it.Quotation,
 			nullableDate(it.EffectiveDate), it.SAPRate, it.IsReverse, docNo, sapDocNo)
 		if err != nil {
-			return 0, fmt.Errorf("gagal menyimpan transaksi kurs log %d: %w", it.LogID, err)
+			return 0, fmt.Errorf("could not save rate transaction for log %d: %w", it.LogID, err)
 		}
 		inserted += int(tag.RowsAffected())
 	}

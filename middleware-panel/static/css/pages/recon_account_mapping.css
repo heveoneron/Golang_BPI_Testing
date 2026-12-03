@@ -1,0 +1,4 @@
+/* CSS khusus halaman recon_account_mapping (dipindah dari template). Token & komponen bersama ada di app.css. */
+.maximo-group-badge { background-color: #EFF6FF; color: #1D4ED8; font-family: 'SFMono-Regular', Consolas, monospace; font-weight: 700; padding: 4px 10px; border-radius: 6px; font-size: 13px; border: 1px solid #BFDBFE; display: inline-flex; align-items: center; gap: 6px; }
+.recon-badge { background-color: #FEF3C7; color: #B45309; font-family: 'SFMono-Regular', Consolas, monospace; font-weight: 700; font-size: 13px; padding: 4px 10px; border-radius: 6px; border: 1px solid #FDE68A; display: inline-flex; align-items: center; gap: 6px; }
+.company-badge { background-color: #F1F5F9; color: #475569; font-family: 'SFMono-Regular', Consolas, monospace; font-weight: 600; font-size: 12px; padding: 3px 8px; border-radius: 4px; border: 1px solid #CBD5E1; }

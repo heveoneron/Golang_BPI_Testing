@@ -67,7 +67,7 @@ type xlsxRels struct {
 func readZipFile(files map[string]*zip.File, name string) ([]byte, error) {
 	f, ok := files[name]
 	if !ok {
-		return nil, fmt.Errorf("bagian %s tidak ada di file xlsx", name)
+		return nil, fmt.Errorf("part %s is missing from the xlsx file", name)
 	}
 	rc, err := f.Open()
 	if err != nil {
@@ -97,7 +97,7 @@ func columnIndex(ref string) int {
 func readXLSX(data []byte) ([][]string, error) {
 	zr, err := zip.NewReader(bytes.NewReader(data), int64(len(data)))
 	if err != nil {
-		return nil, fmt.Errorf("file bukan xlsx yang valid: %w", err)
+		return nil, fmt.Errorf("not a valid xlsx file: %w", err)
 	}
 	files := map[string]*zip.File{}
 	for _, f := range zr.File {
@@ -108,7 +108,7 @@ func readXLSX(data []byte) ([][]string, error) {
 	if b, err := readZipFile(files, "xl/sharedStrings.xml"); err == nil {
 		var sst xlsxSST
 		if err := xml.Unmarshal(b, &sst); err != nil {
-			return nil, fmt.Errorf("sharedStrings tidak valid: %w", err)
+			return nil, fmt.Errorf("invalid sharedStrings: %w", err)
 		}
 		for _, si := range sst.Items {
 			s := si.T
@@ -146,7 +146,7 @@ func readXLSX(data []byte) ([][]string, error) {
 	}
 	var sheet xlsxSheet
 	if err := xml.Unmarshal(sb, &sheet); err != nil {
-		return nil, fmt.Errorf("sheet tidak valid: %w", err)
+		return nil, fmt.Errorf("invalid sheet: %w", err)
 	}
 
 	var rows [][]string
@@ -189,7 +189,7 @@ func readXLSX(data []byte) ([][]string, error) {
 		}
 		rows = append(rows, row)
 		if len(rows) > maxUploadRows+1 {
-			return nil, fmt.Errorf("file melebihi batas %d baris", maxUploadRows)
+			return nil, fmt.Errorf("file exceeds %d rows", maxUploadRows)
 		}
 	}
 	return rows, nil
@@ -209,10 +209,10 @@ func readCSV(data []byte) ([][]string, error) {
 	r.TrimLeadingSpace = true
 	rows, err := r.ReadAll()
 	if err != nil {
-		return nil, fmt.Errorf("CSV tidak valid: %w", err)
+		return nil, fmt.Errorf("invalid CSV: %w", err)
 	}
 	if len(rows) > maxUploadRows+1 {
-		return nil, fmt.Errorf("file melebihi batas %d baris", maxUploadRows)
+		return nil, fmt.Errorf("file exceeds %d rows", maxUploadRows)
 	}
 	return rows, nil
 }
@@ -295,7 +295,7 @@ func readTable(fileName string, data []byte) ([][]string, error) {
 	case ".xls":
 		return readLegacyXLS(data)
 	}
-	return nil, fmt.Errorf("format file harus .xlsx, .xls (ekspor Talenta) atau .csv")
+	return nil, fmt.Errorf("file must be .xlsx, .xls (Talenta export) or .csv")
 }
 
 // headerIndex mencari baris header pertama yang tidak kosong dan memetakan nama kolom ternormalisasi.
@@ -332,7 +332,7 @@ func ParseSupplierInvoiceFile(fileName string, data []byte) ([]model.SupplierInv
 	}
 	headerRow, colIdx := headerIndex(table)
 	if headerRow < 0 {
-		return nil, nil, newValidation("file kosong")
+		return nil, nil, newValidation("file is empty")
 	}
 	var missing []string
 	for _, c := range invoiceRequiredColumns {
@@ -343,10 +343,10 @@ func ParseSupplierInvoiceFile(fileName string, data []byte) ([]model.SupplierInv
 	policyCol := firstColumn(colIdx, policyHeaderAliases)
 	cipCol := firstColumn(colIdx, cipHeaderAliases)
 	if _, ok := colIdx["glaccount"]; !ok && policyCol == "" {
-		missing = append(missing, "glaccount atau policyname")
+		missing = append(missing, "glaccount or policyname")
 	}
 	if len(missing) > 0 {
-		return nil, nil, newValidation("kolom wajib tidak ditemukan: " + strings.Join(missing, ", "))
+		return nil, nil, newValidation("required columns missing: " + strings.Join(missing, ", "))
 	}
 
 	get := func(r []string, col string) string {
@@ -394,7 +394,7 @@ func ParseSupplierInvoiceFile(fileName string, data []byte) ([]model.SupplierInv
 				if flag, ok := model.NormalizeCIPFlag(raw); ok {
 					row.CIPFlag = flag
 				} else {
-					addErr("CIP", "harus CIP atau Non CIP")
+					addErr("CIP", "must be CIP or Non CIP")
 				}
 			}
 		}
@@ -410,40 +410,40 @@ func ParseSupplierInvoiceFile(fileName string, data []byte) ([]model.SupplierInv
 			row.TaxCode = envOr("FIN_INVOICE_DEFAULT_TAX_CODE", "V0")
 		}
 		if row.InvoiceRef == "" {
-			addErr("InvoiceRef", "wajib diisi")
+			addErr("InvoiceRef", "required")
 		} else if len(row.InvoiceRef) > 16 {
-			addErr("InvoiceRef", "maksimal 16 karakter (batas SupplierInvoiceIDByInvcgParty)")
+			addErr("InvoiceRef", "max 16 characters (SupplierInvoiceIDByInvcgParty limit)")
 		}
 		if row.InvoicingParty == "" {
-			addErr("InvoicingParty", "wajib diisi")
+			addErr("InvoicingParty", "required")
 		}
 		if row.GLAccount == "" && row.PolicyName == "" {
-			addErr("GLAccount", "wajib diisi bila PolicyName kosong")
+			addErr("GLAccount", "required when PolicyName is empty")
 		}
 		if d, ok := parseFlexibleDate(get(r, "documentdate")); ok {
 			row.DocumentDate = d
 		} else {
-			addErr("DocumentDate", "tanggal tidak valid")
+			addErr("DocumentDate", "invalid date")
 		}
 		if d, ok := parseFlexibleDate(get(r, "postingdate")); ok {
 			row.PostingDate = d
 		} else {
-			addErr("PostingDate", "tanggal tidak valid")
+			addErr("PostingDate", "invalid date")
 		}
 		if v, ok := parseAmount(get(r, "grossamount")); ok && v > 0 {
 			row.GrossAmount = round2(v)
 		} else {
-			addErr("GrossAmount", "harus angka lebih dari 0")
+			addErr("GrossAmount", "must be a number greater than 0")
 		}
 		if v, ok := parseAmount(get(r, "amount")); ok && v > 0 {
 			row.Amount = round2(v)
 		} else {
-			addErr("Amount", "harus angka lebih dari 0")
+			addErr("Amount", "must be a number greater than 0")
 		}
 		rows = append(rows, row)
 	}
 	if len(rows) == 0 {
-		return nil, nil, newValidation("tidak ada baris data di bawah header")
+		return nil, nil, newValidation("no data rows under the header")
 	}
 	return rows, rowErrs, nil
 }
@@ -480,7 +480,7 @@ func ResolveReimbursementGL(rows []model.SupplierInvoiceRow, glLookup GLLookup, 
 		}
 		if flag == "" {
 			errs = append(errs, model.UploadRowError{Row: r.RowNumber, Field: "InvoicingParty",
-				Message: fmt.Sprintf("vendor karyawan %s belum terdaftar CIP/Non CIP; isi kolom CIP atau daftarkan di mapping vendor karyawan", r.InvoicingParty)})
+				Message: fmt.Sprintf("employee vendor %s has no CIP/Non CIP status; fill the CIP column or register it in the employee vendor mapping", r.InvoicingParty)})
 			continue
 		}
 		r.CIPFlag = flag
@@ -490,7 +490,7 @@ func ResolveReimbursementGL(rows []model.SupplierInvoiceRow, glLookup GLLookup, 
 		}
 		if !found {
 			errs = append(errs, model.UploadRowError{Row: r.RowNumber, Field: "PolicyName",
-				Message: fmt.Sprintf("kebijakan %q (%s) tidak ada di mapping GL reimbursement", r.PolicyName, flag)})
+				Message: fmt.Sprintf("policy %q (%s) is not in the reimbursement GL mapping", r.PolicyName, flag)})
 			continue
 		}
 		r.GLAccount, r.BudgetCode = gl, bc
@@ -511,12 +511,12 @@ func ParseEmployeeVendorFile(fileName string, data []byte) ([]model.EmployeeVend
 	}
 	headerRow, colIdx := headerIndex(table)
 	if headerRow < 0 {
-		return nil, nil, newValidation("file kosong")
+		return nil, nil, newValidation("file is empty")
 	}
 	vendorCol := firstColumn(colIdx, []string{"vendorcode", "vendor", "invoicingparty"})
 	cipCol := firstColumn(colIdx, cipHeaderAliases)
 	if vendorCol == "" || cipCol == "" {
-		return nil, nil, newValidation("kolom wajib: Vendor Code dan CIP / Comment (CIP/Non CIP)")
+		return nil, nil, newValidation("required columns: Vendor Code and CIP / Comment (CIP/Non CIP)")
 	}
 	descCol := firstColumn(colIdx, []string{"description", "name", "nama"})
 	get := func(r []string, col string) string {
@@ -537,11 +537,11 @@ func ParseEmployeeVendorFile(fileName string, data []byte) ([]model.EmployeeVend
 		flag, ok := model.NormalizeCIPFlag(get(r, cipCol))
 		switch {
 		case code == "":
-			errs = append(errs, model.UploadRowError{Row: i + 1, Field: "VendorCode", Message: "wajib diisi"})
+			errs = append(errs, model.UploadRowError{Row: i + 1, Field: "VendorCode", Message: "required"})
 		case !ok:
-			errs = append(errs, model.UploadRowError{Row: i + 1, Field: "CIP", Message: "harus CIP atau Non CIP"})
+			errs = append(errs, model.UploadRowError{Row: i + 1, Field: "CIP", Message: "must be CIP or Non CIP"})
 		case seen[code] > 0:
-			errs = append(errs, model.UploadRowError{Row: i + 1, Field: "VendorCode", Message: fmt.Sprintf("duplikat dengan baris %d", seen[code])})
+			errs = append(errs, model.UploadRowError{Row: i + 1, Field: "VendorCode", Message: fmt.Sprintf("duplicate of row %d", seen[code])})
 		default:
 			seen[code] = i + 1
 			desc := ""
@@ -610,7 +610,7 @@ func BuildSupplierInvoices(rows []model.SupplierInvoiceRow) ([]SupplierInvoiceDr
 				r.DocumentDate != h.DocumentDate || r.PostingDate != h.PostingDate || r.GrossAmount != h.GrossAmount ||
 				r.DocType != h.DocType || r.PaymentTerms != h.PaymentTerms {
 				errs = append(errs, model.UploadRowError{Row: r.RowNumber, Field: "InvoiceRef",
-					Message: fmt.Sprintf("kolom header (CompanyCode, InvoicingParty, Currency, tanggal, GrossAmount, DocType, PaymentTerms) berbeda dengan baris %d untuk invoice %s", h.RowNumber, ref)})
+					Message: fmt.Sprintf("header columns (CompanyCode, InvoicingParty, Currency, dates, GrossAmount, DocType, PaymentTerms) differ from row %d for invoice %s", h.RowNumber, ref)})
 			}
 			sum += r.Amount
 			if !isZeroTaxCode(r.TaxCode) {
@@ -631,11 +631,11 @@ func BuildSupplierInvoices(rows []model.SupplierInvoiceRow) ([]SupplierInvoiceDr
 		sum = round2(sum)
 		if !hasTax && sum != h.GrossAmount {
 			errs = append(errs, model.UploadRowError{Row: h.RowNumber, Field: "GrossAmount",
-				Message: fmt.Sprintf("GrossAmount %.2f tidak sama dengan jumlah Amount %.2f untuk invoice %s", h.GrossAmount, sum, ref)})
+				Message: fmt.Sprintf("GrossAmount %.2f does not equal the Amount total %.2f for invoice %s", h.GrossAmount, sum, ref)})
 		}
 		if hasTax && sum > h.GrossAmount {
 			errs = append(errs, model.UploadRowError{Row: h.RowNumber, Field: "GrossAmount",
-				Message: fmt.Sprintf("jumlah Amount %.2f melebihi GrossAmount %.2f untuk invoice %s", sum, h.GrossAmount, ref)})
+				Message: fmt.Sprintf("Amount total %.2f exceeds GrossAmount %.2f for invoice %s", sum, h.GrossAmount, ref)})
 		}
 		purOrdRefs := []model.SAPSupplierInvoicePurOrdRefItem{{
 			SupplierInvoiceItem:         "1",
@@ -736,7 +736,7 @@ func (f *FinanceService) UploadSupplierInvoices(ctx context.Context, fileName, u
 				InvoiceRef: d.InvoiceRef,
 				Row:        d.Rows[0].RowNumber,
 				Status:     status,
-				Reason:     fmt.Sprintf("invoice %s sudah %s di SAP / sedang dikirim", d.InvoiceRef, status),
+				Reason:     fmt.Sprintf("invoice %s is already %s in SAP or being sent", d.InvoiceRef, status),
 			})
 			continue
 		}
@@ -793,7 +793,7 @@ func (f *FinanceService) UploadSupplierInvoices(ctx context.Context, fileName, u
 		}
 		res.Invoices = append(res.Invoices, d.InvoiceRef)
 		_ = f.PGRepo.InsertIntegrationLog(ctx, "GRP-SUPPLIER_INVOICE-"+d.InvoiceRef, "TALENTA/MEKARI", "MIDDLEWARE", model.DocTypeSupplierInvoice, d.InvoiceRef, "RECEIVED", "",
-			fmt.Sprintf("Supplier invoice dari %s (%d baris) diantre oleh %s", fileName, len(d.Rows), uploadedBy))
+			fmt.Sprintf("Supplier invoice from %s (%d row(s)) queued by %s", fileName, len(d.Rows), uploadedBy))
 	}
 	if len(res.Invoices) == 0 && len(res.Skipped) > 0 {
 		for _, s := range res.Skipped {
@@ -1090,7 +1090,7 @@ func reimbursementRequestToRow(req *model.ReimbursementRequest) model.SupplierIn
 
 func buildDocumentFromReimbursementRequests(reqs []model.ReimbursementRequest, source string) (model.Document, string, error) {
 	if len(reqs) == 0 {
-		return model.Document{}, "", fmt.Errorf("tidak ada baris invoice")
+		return model.Document{}, "", fmt.Errorf("no invoice lines")
 	}
 	rows := make([]model.SupplierInvoiceRow, 0, len(reqs))
 	for i := range reqs {
@@ -1102,10 +1102,10 @@ func buildDocumentFromReimbursementRequests(reqs []model.ReimbursementRequest, s
 	}
 	drafts, rowErrs := BuildSupplierInvoices(rows)
 	if len(rowErrs) > 0 {
-		return model.Document{}, "", fmt.Errorf("validasi gagal: %s", rowErrs[0].Message)
+		return model.Document{}, "", fmt.Errorf("validation failed: %s", rowErrs[0].Message)
 	}
 	if len(drafts) == 0 {
-		return model.Document{}, "", fmt.Errorf("tidak ada payload invoice yang dapat dibentuk")
+		return model.Document{}, "", fmt.Errorf("no invoice payload could be built")
 	}
 	d := drafts[0]
 	raw, _ := json.Marshal(map[string]interface{}{"source": source, "file": reqs[0].FileName, "rows": d.Rows})
@@ -1145,7 +1145,7 @@ func (f *FinanceService) UpdateSupplierInvoice(ctx context.Context, id int64, in
 	req, err := f.PGRepo.GetReimbursementRequestByID(ctx, id)
 	if err != nil {
 		if errors.Is(err, repository.ErrNotFound) {
-			return "", fmt.Errorf("data pengajuan tidak ditemukan: %w", repository.ErrNotFound)
+			return "", fmt.Errorf("invoice not found: %w", repository.ErrNotFound)
 		}
 		return "", err
 	}
@@ -1154,7 +1154,7 @@ func (f *FinanceService) UpdateSupplierInvoice(ctx context.Context, id int64, in
 		return "", err
 	}
 	if found && (status == "success" || status == "processing") {
-		return "", fmt.Errorf("invoice %s sudah %s di SAP sehingga tidak dapat diubah: %w", req.TransactionID, status, repository.ErrAlreadyPosted)
+		return "", fmt.Errorf("invoice %s is already %s in SAP, so it cannot be changed: %w", req.TransactionID, status, repository.ErrAlreadyPosted)
 	}
 
 	row := reimbursementRequestToRow(req)
@@ -1260,7 +1260,7 @@ func (f *FinanceService) UpdateSupplierInvoice(ctx context.Context, id int64, in
 		return "", err
 	}
 	_ = f.PGRepo.InsertIntegrationLog(ctx, "GRP-SUPPLIER_INVOICE-"+req.TransactionID, "TALENTA/MEKARI", "MIDDLEWARE", model.DocTypeSupplierInvoice, req.TransactionID, "RECEIVED", "",
-		fmt.Sprintf("Supplier invoice %s diperbarui dari panel", req.TransactionID))
+		fmt.Sprintf("Supplier invoice %s updated from the panel", req.TransactionID))
 
 	if input.RetryNow {
 		return f.RetrySupplierInvoice(ctx, id)
@@ -1272,7 +1272,7 @@ func (f *FinanceService) UpdateSupplierInvoice(ctx context.Context, id int64, in
 func (f *FinanceService) EnqueueSupplierInvoice(ctx context.Context, id int64) error {
 	req, err := f.PGRepo.GetReimbursementRequestByID(ctx, id)
 	if err != nil {
-		return fmt.Errorf("data pengajuan tidak ditemukan: %w", err)
+		return fmt.Errorf("invoice not found: %w", err)
 	}
 
 	siblings, _ := f.PGRepo.ListReimbursementRequestsByTransactionID(ctx, req.TransactionID)
@@ -1288,7 +1288,7 @@ func (f *FinanceService) EnqueueSupplierInvoice(ctx context.Context, id int64) e
 	}
 
 	_ = f.PGRepo.InsertIntegrationLog(ctx, "GRP-SUPPLIER_INVOICE-"+invoiceRef, "TALENTA/MEKARI", "MIDDLEWARE", model.DocTypeSupplierInvoice, invoiceRef, "RECEIVED", "",
-		fmt.Sprintf("Supplier invoice %s dimasukkan ke antrean tracking manual", invoiceRef))
+		fmt.Sprintf("Supplier invoice %s queued manually", invoiceRef))
 
 	if f.PGRepo.Pool != nil {
 		_, _ = f.PGRepo.Pool.Exec(ctx, `UPDATE reimbursement_requests SET status = 'QUEUED', error_message = NULL, updated_at = NOW() WHERE transaction_id = $1`, req.TransactionID)
@@ -1305,7 +1305,7 @@ func (f *FinanceService) DeleteSupplierInvoice(ctx context.Context, id int64) er
 func (f *FinanceService) RetrySupplierInvoice(ctx context.Context, id int64) (string, error) {
 	req, err := f.PGRepo.GetReimbursementRequestByID(ctx, id)
 	if err != nil {
-		return "", fmt.Errorf("data pengajuan tidak ditemukan: %w", err)
+		return "", fmt.Errorf("invoice not found: %w", err)
 	}
 
 	// 1. Pastikan dokumen ada di documents dengan payload terbaru dan status 'pending'
@@ -1335,7 +1335,7 @@ func (f *FinanceService) RetrySupplierInvoice(ctx context.Context, id int64) (st
 				`, model.DocTypeSupplierInvoice, req.TransactionID)
 			}
 			if err != nil {
-				return "", fmt.Errorf("gagal mereset status antrean dokumen: %w", err)
+				return "", fmt.Errorf("could not reset document queue status: %w", err)
 			}
 		}
 

@@ -1,0 +1,25 @@
+/* CSS khusus halaman material_mapping (dipindah dari template). Token & komponen bersama ada di app.css. */
+.pagination-sm .page-link {
+    font-size: 13px;
+    font-weight: 600;
+    padding: 5px 10px;
+    border-radius: 6px;
+    color: var(--text-main);
+    border-color: var(--border-soft);
+}
+.pagination-sm .page-item.active .page-link {
+    background-color: var(--primary);
+    border-color: var(--primary);
+    color: #ffffff;
+}
+.pagination-sm .page-item.disabled .page-link {
+    background-color: #F8FAFC;
+    color: var(--text-muted);
+    border-color: var(--border-soft);
+}
+
+.maximo-code-badge { background-color: #EFF6FF; color: #1D4ED8; font-family: 'SFMono-Regular', Consolas, monospace; font-weight: 700; padding: 4px 10px; border-radius: 6px; font-size: 13px; border: 1px solid #BFDBFE; display: inline-flex; align-items: center; gap: 6px; }
+.sap-code-badge { background-color: #F0FDF4; color: #15803D; font-family: 'SFMono-Regular', Consolas, monospace; font-weight: 700; font-size: 13px; padding: 4px 10px; border-radius: 6px; border: 1px solid #BBF7D0; display: inline-flex; align-items: center; gap: 6px; }
+
+.nav-tabs .nav-link { font-weight: 700; font-size: 14px; color: var(--text-muted); border: none; border-bottom: 3px solid transparent; padding: 12px 20px; }
+.nav-tabs .nav-link.active { color: var(--primary); background: transparent; border-bottom: 3px solid var(--primary); }

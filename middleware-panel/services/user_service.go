@@ -36,10 +36,10 @@ func (s *userService) GetUserByID(id uint) (*models.User, error) {
 func (s *userService) CreateUser(u *models.User) error {
 	u.Username = strings.TrimSpace(u.Username)
 	if u.Username == "" {
-		return errors.New("Username tidak boleh kosong")
+		return errors.New("Username is required")
 	}
 	if u.Password == "" {
-		return errors.New("Password tidak boleh kosong")
+		return errors.New("Password is required")
 	}
 	if u.Role == "" {
 		u.Role = "operator"
@@ -58,10 +58,10 @@ func (s *userService) ToggleActive(id uint) error {
 func (s *userService) DeleteUser(id uint, currentUsername string) error {
 	user, err := s.repo.GetByID(id)
 	if err != nil {
-		return errors.New("Pengguna tidak ditemukan")
+		return errors.New("User not found")
 	}
 	if strings.EqualFold(user.Username, currentUsername) {
-		return errors.New("Tidak dapat menghapus akun yang sedang Anda gunakan untuk login saat ini")
+		return errors.New("You cannot delete the account you are signed in with")
 	}
 	return s.repo.Delete(id)
 }

@@ -1,0 +1,23 @@
+/* CSS khusus halaman vendor_master (dipindah dari template). Token & komponen bersama ada di app.css. */
+.pagination-sm .page-link {
+    font-size: 13px;
+    font-weight: 600;
+    padding: 5px 10px;
+    border-radius: 6px;
+    color: var(--text-main);
+    border-color: var(--border-soft);
+}
+.pagination-sm .page-item.active .page-link {
+    background-color: var(--primary);
+    border-color: var(--primary);
+    color: #ffffff;
+}
+.pagination-sm .page-item.disabled .page-link {
+    background-color: #F8FAFC;
+    color: var(--text-muted);
+    border-color: var(--border-soft);
+}
+
+.vendor-code-badge { background-color: #EFF6FF; color: #1D4ED8; font-family: 'SFMono-Regular', Consolas, monospace; font-weight: 700; padding: 4px 10px; border-radius: 6px; font-size: 13px; border: 1px solid #BFDBFE; display: inline-flex; align-items: center; gap: 6px; }
+.cip-badge { background-color: #F0FDF4; color: #15803D; font-weight: 700; font-size: 12px; padding: 4px 8px; border-radius: 6px; border: 1px solid #BBF7D0; }
+.non-cip-badge { background-color: #F8FAFC; color: #475569; font-weight: 700; font-size: 12px; padding: 4px 8px; border-radius: 6px; border: 1px solid #E2E8F0; }

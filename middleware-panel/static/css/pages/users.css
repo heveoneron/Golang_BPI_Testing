@@ -1,0 +1,5 @@
+/* CSS khusus halaman users (dipindah dari template). Token & komponen bersama ada di app.css. */
+.user-avatar { width: 38px; height: 38px; border-radius: 50%; background: linear-gradient(135deg, #2563EB 0%, #1D4ED8 100%); color: #ffffff; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 14px; text-transform: uppercase; }
+.role-admin { background-color: #EFF6FF; color: #1D4ED8; border: 1px solid #BFDBFE; font-weight: 700; font-size: 11.5px; padding: 4px 10px; border-radius: 6px; }
+.role-operator { background-color: #FAF5FF; color: #7E22CE; border: 1px solid #E9D5FF; font-weight: 700; font-size: 11.5px; padding: 4px 10px; border-radius: 6px; }
+.role-auditor { background-color: #F0FDFA; color: #0F766E; border: 1px solid #99F6E4; font-weight: 700; font-size: 11.5px; padding: 4px 10px; border-radius: 6px; }

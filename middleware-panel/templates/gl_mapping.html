@@ -8,67 +8,17 @@
     <link href="/static/css/fonts.css" rel="stylesheet">
     <link href="/static/css/bootstrap.min.css" rel="stylesheet">
     <link href="/static/css/bootstrap-icons.css" rel="stylesheet">
-    <link href="/static/css/sidebar.css?v=6" rel="stylesheet">    
+    <link href="/static/css/sidebar.css?v=8" rel="stylesheet">    
     
-    <style>
-        :root {
-            --bg-body: #F8FAFC;
-            --sidebar-bg: #0B1220; 
-            --border-soft: #E2E8F0;
-            --text-main: #0F172A;
-            --text-muted: #64748B;
-            --shadow-card: 0 1px 3px 0 rgba(0, 0, 0, 0.1), 0 1px 2px -1px rgba(0, 0, 0, 0.1);
-        }
-
-        body { background-color: var(--bg-body); overflow-x: hidden; font-family: 'Inter', sans-serif; color: var(--text-main); }
-
-        /* TOP NAV & MAIN CARD */
-        .top-nav { display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px; }
-        .logout-btn-cancel { background:#F1F5F9; color:#334155; border:none; border-radius:10px; padding:11px; font-size:13.5px; text-decoration:none; cursor:pointer; transition: background .2s ease; }
-        .logout-btn-cancel:hover { background:#E2E8F0; color:#334155; }
-        .logout-btn-confirm { background:#DC2626; color:#fff; border:none; border-radius:10px; padding:11px; font-size:13.5px; text-decoration:none; display:inline-block; transition: background .2s ease; }
-        .logout-btn-confirm:hover { background:#B91C1C; color:#fff; }
-        .profile-btn { background: #fff; border: 1px solid var(--border-soft); border-radius: 50rem; padding: 6px 16px 6px 6px; display: flex; align-items: center; gap: 12px; cursor: pointer; transition: all 0.2s ease; box-shadow: 0 2px 4px rgba(0,0,0,0.02); }
-        .profile-btn:hover { border-color: #CBD5E1; box-shadow: 0 4px 6px rgba(0,0,0,0.04); transform: translateY(-1px); }
-        .profile-avatar { width: 32px; height: 32px; background-color: #EFF6FF; color: #2563EB; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 14px; }
-        .top-nav-title h3 { font-weight: 800; color: var(--text-main); margin: 0; font-size: 24px; display: flex; align-items: center; gap: 8px;}
-        .main-card { background-color: #ffffff; border-radius: 12px; box-shadow: var(--shadow-card); border: 1px solid var(--border-soft); overflow: hidden; width: 100%; margin-bottom: 24px; }
-        
-        /* Table Styles */
-        .table-custom th { background-color: #F8FAFC; color: #64748B; font-size: 12px; font-weight: 700; text-transform: uppercase; padding: 16px 20px; border-bottom: 1px solid var(--border-soft); }
-        .table-custom td { padding: 16px 20px; font-size: 14px; vertical-align: middle; border-bottom: 1px solid var(--border-soft); color: var(--text-main); transition: background-color 0.2s ease;}
-        .table-custom tbody tr:hover td { background-color: #F8FAFC; }
-        .table-custom tr:last-child td { border-bottom: none; }
-        
-        .identifier-badge { background-color: #F1F5F9; color: #334155; font-family: 'SFMono-Regular', Consolas, monospace; font-weight: 600; padding: 4px 10px; border-radius: 6px; font-size: 13px; border: 1px solid #E2E8F0;}
-        .gl-badge { background-color: #EFF6FF; color: #1D4ED8; font-family: 'SFMono-Regular', Consolas, monospace; font-weight: 600; padding: 4px 10px; border-radius: 6px; font-size: 13px; border: 1px solid #BFDBFE;}
-
-        /* Ghost Action Buttons */
-        .btn-ghost-primary { color: #64748B; background: transparent; border: none; font-weight: 600; font-size: 13.5px; transition: all 0.2s ease; padding: 6px 12px; border-radius: 6px; }
-        .btn-ghost-primary:hover { color: #2563EB; background: #EFF6FF; }
-        .btn-ghost-danger { color: #64748B; background: transparent; border: none; font-weight: 600; font-size: 13.5px; transition: all 0.2s ease; padding: 6px 12px; border-radius: 6px; }
-        .btn-ghost-danger:hover { color: #EF4444; background: #FEF2F2; }
-        
-        /* Status Badges */
-        .badge-status { padding: 4px 10px; border-radius: 6px; font-size: 12px; font-weight: 700; letter-spacing: 0.02em; display: inline-flex; align-items: center; gap: 6px; }
-        .badge-active { background-color: #DCFCE7; color: #166534; border: 1px solid #BBF7D0;}
-        .badge-inactive { background-color: #FEE2E2; color: #991B1B; border: 1px solid #FECACA;}
-
-        /* FORM MODAL */
-        .form-label { font-size: 13px; font-weight: 700; color: var(--text-main); margin-bottom: 8px; display: block; text-transform: uppercase; letter-spacing: 0.05em; color: #64748B;}
-        .form-control { border: 1px solid var(--border-soft); border-radius: 8px; font-size: 14px; font-weight: 500; padding: 10px 14px; background-color: #F8FAFC; color: var(--text-main); transition: all 0.2s; }
-        .form-control:focus { border-color: #3B82F6; background-color: #ffffff; box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.15); outline: none; }
-        
-        /* Spinner */
-        .spinner-custom { width: 1.2rem; height: 1.2rem; border-width: 0.15em; }
-    </style>
+    <link href="/static/css/app.css?v=6" rel="stylesheet">
+    <link href="/static/css/pages/gl_mapping.css?v=3" rel="stylesheet">
 </head>
 <body class="d-flex">
 
-    <div class="toast-container position-fixed top-0 end-0 p-4" style="z-index: 1080;">
+    <div class="toast-container position-fixed top-0 end-0 p-4 z-toast">
         <div id="liveToast" class="toast align-items-center text-white border-0 shadow-lg" role="alert" aria-live="assertive" aria-atomic="true">
             <div class="d-flex">
-                <div class="toast-body fw-medium" id="toastMessage" style="font-size: 14px;">
+                <div class="toast-body fw-medium t-base" id="toastMessage">
                     </div>
                 <button type="button" class="btn-close btn-close-white me-3 m-auto" data-bs-dismiss="toast" aria-label="Close"></button>
             </div>
@@ -86,10 +36,10 @@
             <div class="dropdown">
                 <div class="profile-btn" data-bs-toggle="dropdown">
                     <div class="profile-avatar"><i class="bi bi-person-fill"></i></div>
-                    <span style="font-weight: 600; font-size: 14px; color: #0F172A;">{{ .Username }}</span>
-                    <i class="bi bi-chevron-down text-muted" style="font-size: 12px;"></i>
+                    <span class="fw-semibold t-base text-ink">{{ .Username }}</span>
+                    <i class="bi bi-chevron-down text-muted t-sm"></i>
                 </div>
-                <ul class="dropdown-menu dropdown-menu-end shadow-lg border-0 p-2 mt-2" style="border-radius: 12px;">
+                <ul class="dropdown-menu dropdown-menu-end shadow-lg border-0 p-2 mt-2 r-lg">
                     <li><h6 class="dropdown-header fw-bold">Signed in as</h6></li>
                     <li><span class="dropdown-item-text small text-muted">{{ .Username }}</span></li>
                     <li><hr class="dropdown-divider my-2"></li>
@@ -104,7 +54,7 @@
                     <h5 class="fw-bold mb-1">Mapping Rules</h5>
                     <span class="text-muted small">Manage dynamic GL Account mapping rules for SAP Integration.</span>
                 </div>
-                <button class="btn btn-primary fw-bold rounded-2 px-3 shadow-sm" onclick="openModal()" style="font-size: 13.5px;">
+                <button class="btn btn-primary fw-bold rounded-2 px-3 shadow-sm t-base" onclick="openModal()">
                     <i class="bi bi-plus-lg me-1"></i> Add New Mapping
                 </button>
             </div>
@@ -114,17 +64,17 @@
                     <thead>
                         <tr>
                             <th style="width: 8%;">ID</th>
-                            <th style="width: 20%;">CTG ITEM</th>
-                            <th style="width: 15%;">GL ACCOUNT</th>
-                            <th style="width: 25%;">DESCRIPTION</th>
-                            <th style="width: 12%;">STATUS</th>
-                            <th style="width: 20%; text-align: right;">ACTION</th>
+                            <th style="width: 20%;">Ctg item</th>
+                            <th style="width: 15%;">GL account</th>
+                            <th style="width: 25%;">Description</th>
+                            <th style="width: 12%;">Status</th>
+                            <th style="width: 20%;" class="text-end">Action</th>
                         </tr>
                     </thead>
                     <tbody>
                         {{ range .Mappings }}
                         <tr>
-                            <td class="text-muted fw-bold" style="font-size: 12px;">#{{ .ID }}</td>
+                            <td class="text-muted fw-bold t-sm">#{{ .ID }}</td>
                             <td><span class="identifier-badge">{{ .CtgItem }}</span></td>
                             <td><span class="gl-badge">{{ .GlAccount }}</span></td>
                             <td><span class="text-muted">{{ .Description }}</span></td>
@@ -136,7 +86,7 @@
                                 {{ end }}
                             </td>
                             <td class="text-end">
-                                <button class="btn-ghost-primary" title="Edit Data" 
+                                <button class="btn-ghost-primary" title="Edit" 
                                     data-id="{{ .ID }}" data-ctg="{{ .CtgItem }}" 
                                     data-gl="{{ .GlAccount }}" data-desc="{{ .Description }}" 
                                     data-active="{{ .IsActive }}" onclick="editData(this)">
@@ -166,7 +116,7 @@
 
     <div class="modal fade" id="formModal" tabindex="-1" aria-hidden="true">
         <div class="modal-dialog modal-dialog-centered">
-            <div class="modal-content border-0 shadow-lg" style="border-radius: 12px;">
+            <div class="modal-content border-0 shadow-lg r-lg">
                 <div class="modal-header pt-4 px-4 border-bottom-0">
                     <h5 class="modal-title fw-bold" id="modalTitle">Add New Mapping</h5>
                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
@@ -251,7 +201,7 @@
         }
 
         function editData(btn) {
-            document.getElementById('modalTitle').innerText = 'Edit Mapping Data';
+            document.getElementById('modalTitle').innerText = 'Edit mapping';
             document.getElementById('mappingId').value = btn.getAttribute('data-id');
             document.getElementById('ctgItem').value = btn.getAttribute('data-ctg');
             document.getElementById('glAccount').value = btn.getAttribute('data-gl');
@@ -336,16 +286,16 @@
         }
     </script>
     <div class="modal fade" id="logoutConfirmModal" tabindex="-1" aria-hidden="true">
-        <div class="modal-dialog modal-dialog-centered" style="max-width: 380px;">
-            <div class="modal-content border-0 shadow-lg" style="border-radius: 20px; overflow: hidden;">
+        <div class="modal-dialog modal-dialog-centered maxw-380">
+            <div class="modal-content border-0 shadow-lg r-xl clip">
                 <div class="text-center pt-5 pb-4 px-4">
-                    <div style="width: 56px; height: 56px; background: #FEF2F2; color: #DC2626; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 24px; margin: 0 auto 18px auto;">
+                    <div class="icon-circle-danger">
                         <i class="bi bi-box-arrow-right"></i>
                     </div>
-                    <h5 class="fw-bold mb-2" style="color: #0F172A; font-size: 17px; letter-spacing: -0.01em;">Are you sure you want to sign out?</h5>
-                    <p class="text-muted mb-0" style="font-size: 13px; line-height: 1.5;">You will need to sign in again to access the Integration Tracking Panel.</p>
+                    <h5 class="fw-bold mb-2 text-ink t-lg ls-tight">Are you sure you want to sign out?</h5>
+                    <p class="text-muted mb-0 t-base lh-relaxed">You will need to sign in again to access the Integration Tracking Panel.</p>
                 </div>
-                <div class="d-flex px-4 pb-4" style="gap: 10px;">
+                <div class="d-flex px-4 pb-4 gap-10">
                     <button type="button" class="flex-fill fw-semibold logout-btn-cancel" data-bs-dismiss="modal">Cancel</button>
                     <a href="/logout" class="flex-fill fw-semibold text-center logout-btn-confirm">Sign Out</a>
                 </div>

@@ -34,7 +34,7 @@ func NewFinanceController(svc *service.FinanceService) *FinanceController {
 
 // ValidationErrorResponse dipakai untuk error validasi (HTTP 422).
 type ValidationErrorResponse struct {
-	Error   string   `json:"error" example:"validasi gagal"`
+	Error   string   `json:"error" example:"validation failed"`
 	Details []string `json:"details"`
 }
 
@@ -50,7 +50,7 @@ func respondFinanceError(ctx *gin.Context, err error) {
 	var vErr *service.ValidationError
 	switch {
 	case errors.As(err, &vErr):
-		ctx.JSON(http.StatusUnprocessableEntity, ValidationErrorResponse{Error: "validasi gagal", Details: vErr.Messages})
+		ctx.JSON(http.StatusUnprocessableEntity, ValidationErrorResponse{Error: "validation failed", Details: vErr.Messages})
 	case errors.Is(err, repository.ErrInUse):
 		ctx.JSON(http.StatusConflict, ErrorResponse{Error: err.Error()})
 	case errors.Is(err, repository.ErrAlreadyPosted):
@@ -123,11 +123,11 @@ func (c *FinanceController) SaveBudgetMaster(ctx *gin.Context) {
 	}
 	var errs []string
 	if strings.TrimSpace(req.MainAccount) == "" || strings.TrimSpace(req.BudgetCode) == "" || req.Year <= 0 || req.ApprovedBudget < 0 {
-		errs = append(errs, "main_account, budget_code, year wajib diisi dan approved_budget tidak boleh negatif")
+		errs = append(errs, "main_account, budget_code and year are required and approved_budget cannot be negative")
 	}
 	req.Type = strings.ToUpper(strings.TrimSpace(req.Type))
 	if req.Type != "" && req.Type != "OPX" && req.Type != "CPX" {
-		errs = append(errs, "type harus OPX atau CPX")
+		errs = append(errs, "type must be OPX or CPX")
 	}
 	if len(errs) > 0 {
 		respondFinanceError(ctx, &service.ValidationError{Messages: errs})
@@ -235,7 +235,7 @@ func (c *FinanceController) ReleaseBudgetLock(ctx *gin.Context) {
 	}
 	var req releaseLockRequest
 	if err := ctx.ShouldBindJSON(&req); err != nil || req.ReferenceDocType == "" || req.ReferenceDocNo == "" {
-		ctx.JSON(http.StatusBadRequest, ErrorResponse{Error: "reference_doc_type dan reference_doc_no wajib diisi"})
+		ctx.JSON(http.StatusBadRequest, ErrorResponse{Error: "reference_doc_type and reference_doc_no are required"})
 		return
 	}
 	n, err := c.Svc.PGRepo.ReleaseBudgetLocksManual(ctx.Request.Context(), strings.ToUpper(req.ReferenceDocType), req.ReferenceDocNo)
@@ -244,7 +244,7 @@ func (c *FinanceController) ReleaseBudgetLock(ctx *gin.Context) {
 		return
 	}
 	if n == 0 {
-		ctx.JSON(http.StatusNotFound, ErrorResponse{Error: "tidak ada lock aktif untuk referensi tersebut"})
+		ctx.JSON(http.StatusNotFound, ErrorResponse{Error: "no active lock for that reference"})
 		return
 	}
 	ctx.JSON(http.StatusOK, gin.H{"status": "success", "released": n})
@@ -309,7 +309,7 @@ func (c *FinanceController) ProcessGoodsIssueOrAdjustment(ctx *gin.Context) {
 		"status":      "queued",
 		"doc_type":    model.DocTypeJournalGI,
 		"document_no": ref,
-		"message":     "Journal entry berhasil dideterminasi dan diantrekan",
+		"message":     "Journal entry determined and queued",
 	})
 }
 
@@ -385,7 +385,7 @@ func glRequestedTypes(allowed []string, raw, purpose string) ([]string, error) {
 			avail = "-"
 		}
 		return nil, &service.ValidationError{Messages: []string{fmt.Sprintf(
-			"tipe dokumen %s tidak terdaftar/aktif untuk %s di Master Tipe Dokumen G/L (tersedia: %s)",
+			"document type %s is not registered or active for %s in G/L document types (available: %s)",
 			strings.Join(bad, ", "), purpose, avail)}}
 	}
 	return out, nil
@@ -435,7 +435,7 @@ func (c *FinanceController) SaveGLDocumentType(ctx *gin.Context) {
 	}
 	var req glDocumentTypeRequest
 	if err := ctx.ShouldBindJSON(&req); err != nil {
-		ctx.JSON(http.StatusBadRequest, ErrorResponse{Error: "JSON tidak valid: " + err.Error()})
+		ctx.JSON(http.StatusBadRequest, ErrorResponse{Error: "invalid JSON: " + err.Error()})
 		return
 	}
 	boolOr := func(b *bool) bool { return b == nil || *b }
@@ -452,7 +452,7 @@ func (c *FinanceController) SaveGLDocumentType(ctx *gin.Context) {
 		respondFinanceError(ctx, err)
 		return
 	}
-	ctx.JSON(http.StatusOK, gin.H{"status": "success", "message": "Tipe dokumen " + t.Code + " disimpan", "data": t})
+	ctx.JSON(http.StatusOK, gin.H{"status": "success", "message": "Document type " + t.Code + " saved", "data": t})
 }
 
 // DeleteGLDocumentType godoc
@@ -470,7 +470,7 @@ func (c *FinanceController) DeleteGLDocumentType(ctx *gin.Context) {
 		respondFinanceError(ctx, err)
 		return
 	}
-	ctx.JSON(http.StatusOK, gin.H{"status": "success", "message": "Tipe dokumen dihapus"})
+	ctx.JSON(http.StatusOK, gin.H{"status": "success", "message": "Document type deleted"})
 }
 
 // ListGLLineItems godoc
@@ -557,7 +557,7 @@ func (c *FinanceController) GetGLLineItemDetail(ctx *gin.Context) {
 		return
 	}
 
-	ctx.JSON(http.StatusNotFound, gin.H{"status": "error", "message": "Line item dokumen tidak ditemukan"})
+	ctx.JSON(http.StatusNotFound, gin.H{"status": "error", "message": "No line items for this document"})
 }
 
 // ListPaymentProposals godoc
@@ -648,7 +648,7 @@ func (c *FinanceController) DownloadBankFile(ctx *gin.Context) {
 	if v := strings.TrimSpace(ctx.Query("value_date")); v != "" {
 		t, err := time.Parse("2006-01-02", v)
 		if err != nil {
-			ctx.JSON(http.StatusUnprocessableEntity, gin.H{"status": "error", "message": "value_date harus YYYY-MM-DD"})
+			ctx.JSON(http.StatusUnprocessableEntity, gin.H{"status": "error", "message": "value_date must be YYYY-MM-DD"})
 			return
 		}
 		valueDate = t
@@ -681,7 +681,7 @@ func (c *FinanceController) DownloadBankFile(ctx *gin.Context) {
 		return
 	}
 	if len(items) >= maxBankRows {
-		ctx.JSON(http.StatusUnprocessableEntity, gin.H{"status": "error", "message": "hasil lebih dari 2000 baris; persempit dengan run_id atau q agar file tidak terpotong"})
+		ctx.JSON(http.StatusUnprocessableEntity, gin.H{"status": "error", "message": "more than 2000 rows; narrow it with run_id or q so the file is not cut off"})
 		return
 	}
 	if run != "" && keysParam == "" {
@@ -694,7 +694,7 @@ func (c *FinanceController) DownloadBankFile(ctx *gin.Context) {
 		items = filtered
 	}
 	if len(items) == 0 {
-		ctx.JSON(http.StatusNotFound, gin.H{"status": "error", "message": "tidak ada payment proposal untuk filter / pilihan ini"})
+		ctx.JSON(http.StatusNotFound, gin.H{"status": "error", "message": "no payment proposals for this filter or selection"})
 		return
 	}
 	vendorList, err := c.Svc.PGRepo.ListEmployeeVendors(ctx.Request.Context(), "", 5000)
@@ -710,7 +710,7 @@ func (c *FinanceController) DownloadBankFile(ctx *gin.Context) {
 	case "BRI":
 		data, err = service.BuildBRIFile(items, valueDate, vendors)
 	default:
-		ctx.JSON(http.StatusUnprocessableEntity, gin.H{"status": "error", "message": "bank harus BTMU atau BRI"})
+		ctx.JSON(http.StatusUnprocessableEntity, gin.H{"status": "error", "message": "bank must be BTMU or BRI"})
 		return
 	}
 	if err != nil {
@@ -747,7 +747,7 @@ func (c *FinanceController) SyncInventoryJournals(ctx *gin.Context) {
 		return
 	}
 	if c.Svc.InventoryReader == nil {
-		ctx.JSON(http.StatusServiceUnavailable, gin.H{"status": "error", "message": "koneksi SQL Server Maximo tidak tersedia"})
+		ctx.JSON(http.StatusServiceUnavailable, gin.H{"status": "error", "message": "Maximo SQL Server connection is not available"})
 		return
 	}
 	days := queryInt(ctx, "days", 7)
@@ -820,14 +820,14 @@ func (c *FinanceController) TriggerSync(ctx *gin.Context) {
 		from, to := ctx.Query("from"), ctx.Query("to")
 		for _, d := range []string{from, to} {
 			if d != "" && !isISODate(d) {
-				respondFinanceError(ctx, &service.ValidationError{Messages: []string{"from/to wajib format YYYY-MM-DD"}})
+				respondFinanceError(ctx, &service.ValidationError{Messages: []string{"from/to must be YYYY-MM-DD"}})
 				return
 			}
 		}
 		docTypes := glPullTypes(reqCtx, c.Svc, ctx.Query("category"))
 		if raw := ctx.Query("doc_type"); strings.TrimSpace(raw) != "" {
 			var err error
-			if docTypes, err = glRequestedTypes(c.Svc.GLPullDocTypes(reqCtx, ctx.Query("category")), raw, "ditarik dari SAP"); err != nil {
+			if docTypes, err = glRequestedTypes(c.Svc.GLPullDocTypes(reqCtx, ctx.Query("category")), raw, "pulled from SAP"); err != nil {
 				respondFinanceError(ctx, err)
 				return
 			}
@@ -850,7 +850,7 @@ func (c *FinanceController) TriggerSync(ctx *gin.Context) {
 		from, to := ctx.Query("from"), ctx.Query("to")
 		for _, d := range []string{from, to} {
 			if d != "" && !isISODate(d) {
-				respondFinanceError(ctx, &service.ValidationError{Messages: []string{"from/to wajib format YYYY-MM-DD"}})
+				respondFinanceError(ctx, &service.ValidationError{Messages: []string{"from/to must be YYYY-MM-DD"}})
 				return
 			}
 		}
@@ -866,7 +866,7 @@ func (c *FinanceController) TriggerSync(ctx *gin.Context) {
 	case "all":
 		results = c.Svc.SyncAll(reqCtx)
 	default:
-		ctx.JSON(http.StatusBadRequest, ErrorResponse{Error: "target harus gl, payment, asset, invoice, atau all"})
+		ctx.JSON(http.StatusBadRequest, ErrorResponse{Error: "target must be gl, payment, asset, invoice or all"})
 		return
 	}
 	status := http.StatusOK
@@ -1008,14 +1008,14 @@ func (c *FinanceController) RetryExchangeRateDocument(ctx *gin.Context) {
 	}
 	id, err := uuid.Parse(ctx.Param("id"))
 	if err != nil {
-		ctx.JSON(http.StatusBadRequest, ErrorResponse{Error: "id dokumen tidak valid"})
+		ctx.JSON(http.StatusBadRequest, ErrorResponse{Error: "invalid document id"})
 		return
 	}
 	if err := c.Svc.PGRepo.RetryExchangeRateDocument(ctx.Request.Context(), id); err != nil {
 		respondFinanceError(ctx, err)
 		return
 	}
-	ctx.JSON(http.StatusOK, gin.H{"status": "success", "message": "Dokumen KMK diantre ulang untuk dikirim ke SAP"})
+	ctx.JSON(http.StatusOK, gin.H{"status": "success", "message": "KMK document queued again for SAP"})
 }
 
 // DeleteExchangeRateDocument menghapus satu dokumen antrean kurs KMK.
@@ -1025,14 +1025,14 @@ func (c *FinanceController) DeleteExchangeRateDocument(ctx *gin.Context) {
 	}
 	id, err := uuid.Parse(ctx.Param("id"))
 	if err != nil {
-		ctx.JSON(http.StatusBadRequest, ErrorResponse{Error: "id dokumen tidak valid"})
+		ctx.JSON(http.StatusBadRequest, ErrorResponse{Error: "invalid document id"})
 		return
 	}
 	if err := c.Svc.PGRepo.DeleteExchangeRateDocument(ctx.Request.Context(), id); err != nil {
 		respondFinanceError(ctx, err)
 		return
 	}
-	ctx.JSON(http.StatusOK, gin.H{"status": "success", "message": "Dokumen KMK berhasil dihapus dari antrean"})
+	ctx.JSON(http.StatusOK, gin.H{"status": "success", "message": "KMK document removed from the queue"})
 }
 
 // ===================== RICEF 7 =====================
@@ -1055,15 +1055,15 @@ func (c *FinanceController) UploadSupplierInvoices(ctx *gin.Context) {
 	ctx.Request.Body = http.MaxBytesReader(ctx.Writer, ctx.Request.Body, maxUploadBytes+1<<20)
 	fh, err := ctx.FormFile("file")
 	if err != nil {
-		ctx.JSON(http.StatusBadRequest, ErrorResponse{Error: "field 'file' wajib berisi file Excel .xlsx"})
+		ctx.JSON(http.StatusBadRequest, ErrorResponse{Error: "field 'file' must contain an Excel .xlsx file"})
 		return
 	}
 	if !strings.EqualFold(path.Ext(fh.Filename), ".xlsx") {
-		ctx.JSON(http.StatusBadRequest, ErrorResponse{Error: "format file harus Excel .xlsx (file .xls / .csv tidak diterima)"})
+		ctx.JSON(http.StatusBadRequest, ErrorResponse{Error: "file must be Excel .xlsx (.xls and .csv are not accepted)"})
 		return
 	}
 	if fh.Size > maxUploadBytes {
-		ctx.JSON(http.StatusRequestEntityTooLarge, ErrorResponse{Error: "ukuran file maksimal 10 MB"})
+		ctx.JSON(http.StatusRequestEntityTooLarge, ErrorResponse{Error: "file size limit is 10 MB"})
 		return
 	}
 	f, err := fh.Open()
@@ -1169,7 +1169,7 @@ func (c *FinanceController) SaveAllowedCurrency(ctx *gin.Context) {
 	}
 	code := model.NormalizeExchangeRateCurrencyCode(req.CurrencyCode)
 	if code == "" {
-		ctx.JSON(http.StatusBadRequest, ErrorResponse{Error: "currency_code wajib diisi"})
+		ctx.JSON(http.StatusBadRequest, ErrorResponse{Error: "currency_code is required"})
 		return
 	}
 	active := true
@@ -1203,7 +1203,7 @@ func (c *FinanceController) DeleteAllowedCurrency(ctx *gin.Context) {
 		respondFinanceError(ctx, err)
 		return
 	}
-	ctx.JSON(http.StatusOK, gin.H{"status": "success", "message": "Mata uang dihapus dari whitelist"})
+	ctx.JSON(http.StatusOK, gin.H{"status": "success", "message": "Currency removed"})
 }
 
 // ListSupplierInvoices godoc
@@ -1239,14 +1239,14 @@ func (c *FinanceController) DeleteUploadBatch(ctx *gin.Context) {
 	}
 	id, err := strconv.ParseInt(ctx.Param("id"), 10, 64)
 	if err != nil || id <= 0 {
-		ctx.JSON(http.StatusBadRequest, gin.H{"error": "id batch tidak valid"})
+		ctx.JSON(http.StatusBadRequest, gin.H{"error": "invalid batch id"})
 		return
 	}
 	if err := c.Svc.PGRepo.DeleteUploadBatch(ctx.Request.Context(), id); err != nil {
 		respondFinanceError(ctx, err)
 		return
 	}
-	ctx.JSON(http.StatusOK, gin.H{"status": "success", "message": "Batch dan data terkait berhasil dihapus"})
+	ctx.JSON(http.StatusOK, gin.H{"status": "success", "message": "Upload and its data deleted"})
 }
 
 // EnqueueSupplierInvoice godoc
@@ -1262,14 +1262,14 @@ func (c *FinanceController) EnqueueSupplierInvoice(ctx *gin.Context) {
 	}
 	id, err := strconv.ParseInt(ctx.Param("id"), 10, 64)
 	if err != nil || id <= 0 {
-		ctx.JSON(http.StatusBadRequest, gin.H{"error": "id pengajuan tidak valid"})
+		ctx.JSON(http.StatusBadRequest, gin.H{"error": "invalid invoice id"})
 		return
 	}
 	if err := c.Svc.EnqueueSupplierInvoice(ctx.Request.Context(), id); err != nil {
 		respondFinanceError(ctx, err)
 		return
 	}
-	ctx.JSON(http.StatusOK, gin.H{"status": "success", "message": "Supplier invoice berhasil dimasukkan ke antrean tracking"})
+	ctx.JSON(http.StatusOK, gin.H{"status": "success", "message": "Supplier invoice queued"})
 }
 
 // UpdateSupplierInvoice godoc
@@ -1287,7 +1287,7 @@ func (c *FinanceController) UpdateSupplierInvoice(ctx *gin.Context) {
 	}
 	id, err := strconv.ParseInt(ctx.Param("id"), 10, 64)
 	if err != nil || id <= 0 {
-		ctx.JSON(http.StatusBadRequest, gin.H{"error": "id pengajuan tidak valid"})
+		ctx.JSON(http.StatusBadRequest, gin.H{"error": "invalid invoice id"})
 		return
 	}
 	var req service.UpdateSupplierInvoiceInput
@@ -1310,11 +1310,11 @@ func (c *FinanceController) UpdateSupplierInvoice(ctx *gin.Context) {
 		respondFinanceError(ctx, err)
 		return
 	}
-	msg := "Data supplier invoice berhasil diperbarui dan diantrekan ulang"
+	msg := "Supplier invoice updated and queued again"
 	if req.RetryNow {
-		msg = "Data diperbarui dan dokumen supplier invoice berhasil diposting ke SAP"
+		msg = "Supplier invoice updated and posted to SAP"
 		if sapDocNo != "" {
-			msg += fmt.Sprintf(" (Nomor Dokumen: %s)", sapDocNo)
+			msg += fmt.Sprintf(" (document %s)", sapDocNo)
 		}
 	}
 	ctx.JSON(http.StatusOK, gin.H{
@@ -1337,14 +1337,14 @@ func (c *FinanceController) DeleteSupplierInvoice(ctx *gin.Context) {
 	}
 	id, err := strconv.ParseInt(ctx.Param("id"), 10, 64)
 	if err != nil || id <= 0 {
-		ctx.JSON(http.StatusBadRequest, gin.H{"error": "id pengajuan tidak valid"})
+		ctx.JSON(http.StatusBadRequest, gin.H{"error": "invalid invoice id"})
 		return
 	}
 	if err := c.Svc.DeleteSupplierInvoice(ctx.Request.Context(), id); err != nil {
 		respondFinanceError(ctx, err)
 		return
 	}
-	ctx.JSON(http.StatusOK, gin.H{"status": "success", "message": "Supplier invoice berhasil dihapus"})
+	ctx.JSON(http.StatusOK, gin.H{"status": "success", "message": "Supplier invoice deleted"})
 }
 
 // RetrySupplierInvoice godoc
@@ -1360,7 +1360,7 @@ func (c *FinanceController) RetrySupplierInvoice(ctx *gin.Context) {
 	}
 	id, err := strconv.ParseInt(ctx.Param("id"), 10, 64)
 	if err != nil || id <= 0 {
-		ctx.JSON(http.StatusBadRequest, gin.H{"error": "id pengajuan tidak valid"})
+		ctx.JSON(http.StatusBadRequest, gin.H{"error": "invalid invoice id"})
 		return
 	}
 	sapDocNo, err := c.Svc.RetrySupplierInvoice(ctx.Request.Context(), id)
@@ -1371,9 +1371,9 @@ func (c *FinanceController) RetrySupplierInvoice(ctx *gin.Context) {
 		})
 		return
 	}
-	msg := "Dokumen supplier invoice berhasil diposting ke SAP"
+	msg := "Supplier invoice posted to SAP"
 	if sapDocNo != "" {
-		msg += fmt.Sprintf(" (Nomor Dokumen: %s)", sapDocNo)
+		msg += fmt.Sprintf(" (document %s)", sapDocNo)
 	}
 	ctx.JSON(http.StatusOK, gin.H{
 		"status":          "success",
@@ -1412,14 +1412,14 @@ func (c *FinanceController) CreateMasterOffsettingAccount(ctx *gin.Context) {
 	}
 	var req model.MasterOffsettingAccount
 	if err := ctx.ShouldBindJSON(&req); err != nil {
-		ctx.JSON(http.StatusBadRequest, gin.H{"status": "error", "message": "payload tidak valid: " + err.Error()})
+		ctx.JSON(http.StatusBadRequest, gin.H{"status": "error", "message": "invalid payload: " + err.Error()})
 		return
 	}
 	if err := c.Svc.PGRepo.CreateMasterOffsettingAccount(ctx.Request.Context(), req); err != nil {
 		respondFinanceError(ctx, err)
 		return
 	}
-	ctx.JSON(http.StatusOK, gin.H{"status": "success", "message": "akun offsetting berhasil disimpan"})
+	ctx.JSON(http.StatusOK, gin.H{"status": "success", "message": "offsetting account saved"})
 }
 
 // UpdateMasterOffsettingAccount godoc
@@ -1435,14 +1435,14 @@ func (c *FinanceController) UpdateMasterOffsettingAccount(ctx *gin.Context) {
 	oldAcctNo := ctx.Param("account_no")
 	var req model.MasterOffsettingAccount
 	if err := ctx.ShouldBindJSON(&req); err != nil {
-		ctx.JSON(http.StatusBadRequest, gin.H{"status": "error", "message": "payload tidak valid: " + err.Error()})
+		ctx.JSON(http.StatusBadRequest, gin.H{"status": "error", "message": "invalid payload: " + err.Error()})
 		return
 	}
 	if err := c.Svc.PGRepo.UpdateMasterOffsettingAccount(ctx.Request.Context(), oldAcctNo, req); err != nil {
 		respondFinanceError(ctx, err)
 		return
 	}
-	ctx.JSON(http.StatusOK, gin.H{"status": "success", "message": "akun offsetting berhasil diperbarui"})
+	ctx.JSON(http.StatusOK, gin.H{"status": "success", "message": "offsetting account updated"})
 }
 
 // DeleteMasterOffsettingAccount godoc
@@ -1459,7 +1459,7 @@ func (c *FinanceController) DeleteMasterOffsettingAccount(ctx *gin.Context) {
 		respondFinanceError(ctx, err)
 		return
 	}
-	ctx.JSON(http.StatusOK, gin.H{"status": "success", "message": "akun offsetting berhasil dihapus"})
+	ctx.JSON(http.StatusOK, gin.H{"status": "success", "message": "offsetting account deleted"})
 }
 
 // ListReimbursementMappings godoc
@@ -1519,7 +1519,7 @@ func (c *FinanceController) SaveValuationClassGLMapping(ctx *gin.Context) {
 		respondFinanceError(ctx, err)
 		return
 	}
-	ctx.JSON(http.StatusOK, gin.H{"status": "success", "message": "Valuation class mapping berhasil disimpan"})
+	ctx.JSON(http.StatusOK, gin.H{"status": "success", "message": "Valuation class mapping saved"})
 }
 
 // SaveReimbursementMapping godoc
@@ -1544,7 +1544,7 @@ func (c *FinanceController) SaveReimbursementMapping(ctx *gin.Context) {
 	flag, ok := model.NormalizeCIPFlag(m.CIPFlag)
 	m.PolicyName, m.GLAccount, m.BudgetCode = strings.TrimSpace(m.PolicyName), strings.TrimSpace(m.GLAccount), strings.TrimSpace(m.BudgetCode)
 	if !ok || m.PolicyName == "" || m.GLAccount == "" || m.BudgetCode == "" {
-		respondFinanceError(ctx, &service.ValidationError{Messages: []string{"policy_name, cip_flag (CIP / Non CIP), gl_account, budget_code wajib diisi"}})
+		respondFinanceError(ctx, &service.ValidationError{Messages: []string{"policy_name, cip_flag (CIP / Non CIP), gl_account and budget_code are required"}})
 		return
 	}
 	m.CIPFlag = flag
@@ -1570,7 +1570,7 @@ func (c *FinanceController) UpdateReimbursementMapping(ctx *gin.Context) {
 	}
 	id, err := strconv.Atoi(ctx.Param("id"))
 	if err != nil {
-		ctx.JSON(http.StatusBadRequest, ErrorResponse{Error: "id tidak valid"})
+		ctx.JSON(http.StatusBadRequest, ErrorResponse{Error: "invalid id"})
 		return
 	}
 	m := model.ReimbursementGLMapping{IsActive: true}
@@ -1581,7 +1581,7 @@ func (c *FinanceController) UpdateReimbursementMapping(ctx *gin.Context) {
 	flag, ok := model.NormalizeCIPFlag(m.CIPFlag)
 	m.PolicyName, m.GLAccount, m.BudgetCode = strings.TrimSpace(m.PolicyName), strings.TrimSpace(m.GLAccount), strings.TrimSpace(m.BudgetCode)
 	if !ok || m.PolicyName == "" || m.GLAccount == "" || m.BudgetCode == "" {
-		respondFinanceError(ctx, &service.ValidationError{Messages: []string{"policy_name, cip_flag (CIP / Non CIP), gl_account, budget_code wajib diisi"}})
+		respondFinanceError(ctx, &service.ValidationError{Messages: []string{"policy_name, cip_flag (CIP / Non CIP), gl_account and budget_code are required"}})
 		return
 	}
 	m.CIPFlag = flag
@@ -1589,7 +1589,7 @@ func (c *FinanceController) UpdateReimbursementMapping(ctx *gin.Context) {
 		respondFinanceError(ctx, err)
 		return
 	}
-	ctx.JSON(http.StatusOK, gin.H{"status": "success", "message": "mapping berhasil diperbarui"})
+	ctx.JSON(http.StatusOK, gin.H{"status": "success", "message": "mapping updated"})
 }
 
 // DeleteReimbursementMapping godoc
@@ -1604,7 +1604,7 @@ func (c *FinanceController) DeleteReimbursementMapping(ctx *gin.Context) {
 	}
 	id, err := strconv.Atoi(ctx.Param("id"))
 	if err != nil {
-		ctx.JSON(http.StatusBadRequest, ErrorResponse{Error: "id tidak valid"})
+		ctx.JSON(http.StatusBadRequest, ErrorResponse{Error: "invalid id"})
 		return
 	}
 	if err := c.Svc.PGRepo.DeleteReimbursementMapping(ctx.Request.Context(), id); err != nil {
@@ -1653,7 +1653,7 @@ func (c *FinanceController) SaveEmployeeVendor(ctx *gin.Context) {
 	flag, ok := model.NormalizeCIPFlag(m.CIPFlag)
 	m.VendorCode = strings.TrimSpace(m.VendorCode)
 	if !ok || m.VendorCode == "" {
-		respondFinanceError(ctx, &service.ValidationError{Messages: []string{"vendor_code dan cip_flag (CIP / Non CIP) wajib diisi"}})
+		respondFinanceError(ctx, &service.ValidationError{Messages: []string{"vendor_code and cip_flag (CIP / Non CIP) are required"}})
 		return
 	}
 	m.CIPFlag = flag
@@ -1681,7 +1681,7 @@ func (c *FinanceController) ImportEmployeeVendors(ctx *gin.Context) {
 	ctx.Request.Body = http.MaxBytesReader(ctx.Writer, ctx.Request.Body, maxUploadBytes+1<<20)
 	fh, err := ctx.FormFile("file")
 	if err != nil || fh.Size > maxUploadBytes {
-		ctx.JSON(http.StatusBadRequest, ErrorResponse{Error: "field 'file' wajib berisi file .xlsx / .csv (maks 10 MB)"})
+		ctx.JSON(http.StatusBadRequest, ErrorResponse{Error: "field 'file' must contain an .xlsx or .csv file (max 10 MB)"})
 		return
 	}
 	f, err := fh.Open()
@@ -1741,7 +1741,7 @@ func (c *FinanceController) SyncVendorMaster(ctx *gin.Context) {
 	}
 	ctx.JSON(http.StatusOK, gin.H{
 		"status":  "success",
-		"message": fmt.Sprintf("Berhasil sinkronisasi %d vendor dari SAP (%d data baru/diperbarui)", res.Fetched, res.Upserted),
+		"message": fmt.Sprintf("Synced %d vendor(s) from SAP (%d new or updated)", res.Fetched, res.Upserted),
 		"data":    res,
 	})
 }
@@ -1860,7 +1860,7 @@ func (c *FinanceController) GetAssetAcquisition(ctx *gin.Context) {
 	}
 	id, err := uuid.Parse(ctx.Param("id"))
 	if err != nil {
-		ctx.JSON(http.StatusBadRequest, ErrorResponse{Error: "id tidak valid"})
+		ctx.JSON(http.StatusBadRequest, ErrorResponse{Error: "invalid id"})
 		return
 	}
 	a, err := c.Svc.PGRepo.GetAssetAcquisition(ctx.Request.Context(), id)
@@ -1934,7 +1934,7 @@ func (c *FinanceController) EditAssetAcquisition(ctx *gin.Context) {
 	}
 	id, err := uuid.Parse(ctx.Param("id"))
 	if err != nil {
-		ctx.JSON(http.StatusBadRequest, ErrorResponse{Error: "id tidak valid"})
+		ctx.JSON(http.StatusBadRequest, ErrorResponse{Error: "invalid id"})
 		return
 	}
 	var req EditAssetAcquisitionRequest
@@ -1983,7 +1983,7 @@ func (c *FinanceController) assetTransition(ctx *gin.Context, mode string) {
 	}
 	id, err := uuid.Parse(ctx.Param("id"))
 	if err != nil {
-		ctx.JSON(http.StatusBadRequest, ErrorResponse{Error: "id tidak valid"})
+		ctx.JSON(http.StatusBadRequest, ErrorResponse{Error: "invalid id"})
 		return
 	}
 	var req model.ApprovalRequest
@@ -2017,7 +2017,7 @@ type moduleScheduleRequest struct {
 
 func (c *FinanceController) schedulerReady(ctx *gin.Context) bool {
 	if c.Scheduler == nil || c.Svc == nil || c.Svc.PGRepo == nil || c.Svc.PGRepo.Pool == nil {
-		ctx.JSON(http.StatusServiceUnavailable, ErrorResponse{Error: "scheduler per modul belum siap (PostgreSQL tidak terhubung)"})
+		ctx.JSON(http.StatusServiceUnavailable, ErrorResponse{Error: "module scheduler is not ready (PostgreSQL not connected)"})
 		return false
 	}
 	return true
@@ -2056,7 +2056,7 @@ func (c *FinanceController) UpdateModuleSchedule(ctx *gin.Context) {
 	}
 	var req moduleScheduleRequest
 	if err := ctx.ShouldBindJSON(&req); err != nil {
-		ctx.JSON(http.StatusBadRequest, ErrorResponse{Error: "body JSON tidak valid"})
+		ctx.JSON(http.StatusBadRequest, ErrorResponse{Error: "invalid JSON body"})
 		return
 	}
 	m, err := c.Scheduler.Update(ctx.Request.Context(), ctx.Param("code"), req.Mode, req.IntervalMinutes, req.BatchLimit, req.UpdatedBy)
@@ -2064,7 +2064,7 @@ func (c *FinanceController) UpdateModuleSchedule(ctx *gin.Context) {
 		respondFinanceError(ctx, err)
 		return
 	}
-	ctx.JSON(http.StatusOK, gin.H{"status": "success", "message": "Pengaturan modul " + c.Scheduler.ModuleName(m.Code) + " disimpan", "data": m})
+	ctx.JSON(http.StatusOK, gin.H{"status": "success", "message": c.Scheduler.ModuleName(m.Code) + " saved", "data": m})
 }
 
 // RunModuleNow godoc

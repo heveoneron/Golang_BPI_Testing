@@ -126,7 +126,7 @@ func odataRecords(body []byte) ([]map[string]interface{}, error) {
 	if v, ok := root["value"]; ok {
 		return toList(v), nil
 	}
-	return nil, fmt.Errorf("format response OData tidak dikenali")
+	return nil, fmt.Errorf("unrecognized OData response format")
 }
 
 // rawRecord menyimpan record tanpa __metadata dan navigasi deferred.
@@ -488,11 +488,11 @@ func (f *FinanceService) pullPagesQ(ctx context.Context, serviceCode, filter, ex
 	res := model.SyncResult{Target: serviceCode}
 	ep, err := f.PGRepo.GetSAPEndpointByCode(ctx, serviceCode)
 	if err != nil || ep == nil {
-		res.Error = fmt.Sprintf("endpoint SAP '%s' tidak terdaftar", serviceCode)
+		res.Error = fmt.Sprintf("SAP endpoint '%s' is not registered", serviceCode)
 		return res
 	}
 	if !ep.IsActive {
-		res.Error = fmt.Sprintf("endpoint SAP '%s' nonaktif", serviceCode)
+		res.Error = fmt.Sprintf("SAP endpoint '%s' is inactive", serviceCode)
 		return res
 	}
 	for page := 0; page < pullMaxPages; page++ {
@@ -537,7 +537,7 @@ func (f *FinanceService) SyncGLLineItems(ctx context.Context, o GLSyncOptions) m
 	}
 	if len(o.DocTypes) == 0 {
 		// Tanpa filter tipe, tarikan akan mengambil SEMUA dokumen G/L; batalkan.
-		return model.SyncResult{Target: model.ServiceGLLineItems, Error: "tidak ada tipe dokumen G/L aktif (tarik dari SAP) di master Tipe Dokumen G/L"}
+		return model.SyncResult{Target: model.ServiceGLLineItems, Error: "no active G/L document type with Pull from SAP"}
 	}
 	res := f.pullPages(ctx, model.ServiceGLLineItems, BuildGLFilter(o), func(body []byte) (int, int, error) {
 		items, err := ParseGLLineItems(body)
@@ -624,11 +624,11 @@ func (f *FinanceService) SyncAll(ctx context.Context) []model.SyncResult {
 func (f *FinanceService) GetGLLineItemDetail(ctx context.Context, key string) (json.RawMessage, error) {
 	key = strings.TrimSpace(key)
 	if key == "" {
-		return nil, newValidation("key wajib diisi")
+		return nil, newValidation("key is required")
 	}
 	ep, err := f.PGRepo.GetSAPEndpointByCode(ctx, model.ServiceGLLineItems)
 	if err != nil || ep == nil {
-		return nil, fmt.Errorf("endpoint SAP '%s' tidak terdaftar", model.ServiceGLLineItems)
+		return nil, fmt.Errorf("SAP endpoint '%s' is not registered", model.ServiceGLLineItems)
 	}
 	path := fmt.Sprintf("%s('%s')", ep.EndpointPath, url.PathEscape(odataLiteral(key)))
 	_, body, err := f.SAPClient.GetOData(ep, path)
@@ -647,11 +647,11 @@ func (f *FinanceService) GetFixedAssetDetail(ctx context.Context, companyCode, m
 		fixedAsset = "0"
 	}
 	if strings.TrimSpace(masterFixedAsset) == "" {
-		return nil, newValidation("master_fixed_asset wajib diisi")
+		return nil, newValidation("master_fixed_asset is required")
 	}
 	ep, err := f.PGRepo.GetSAPEndpointByCode(ctx, model.ServiceFixedAsset)
 	if err != nil || ep == nil {
-		return nil, fmt.Errorf("endpoint SAP '%s' tidak terdaftar", model.ServiceFixedAsset)
+		return nil, fmt.Errorf("SAP endpoint '%s' is not registered", model.ServiceFixedAsset)
 	}
 	path := fmt.Sprintf("%s(CompanyCode='%s',MasterFixedAsset='%s',FixedAsset='%s')", ep.EndpointPath,
 		url.PathEscape(odataLiteral(companyCode)), url.PathEscape(odataLiteral(masterFixedAsset)), url.PathEscape(odataLiteral(fixedAsset)))
@@ -672,7 +672,7 @@ func (f *FinanceService) SyncVendorMasterFromSAP(ctx context.Context) model.Sync
 		return res
 	}
 	if !ep.IsActive {
-		res.Error = "endpoint SAP 'BP' nonaktif"
+		res.Error = "SAP endpoint 'BP' is inactive"
 		return res
 	}
 
@@ -818,7 +818,7 @@ func (f *FinanceService) SyncVendorMasterFromSAP(ctx context.Context) model.Sync
 	}
 	_, body, err := f.SAPClient.GetOData(ep, addrPath)
 	if err != nil {
-		res.Error = fmt.Sprintf("gagal mengambil A_BusinessPartnerAddress dari SAP: %v", err)
+		res.Error = fmt.Sprintf("could not read A_BusinessPartnerAddress from SAP: %v", err)
 		return res
 	}
 
@@ -912,7 +912,7 @@ func (f *FinanceService) SyncVendorMasterFromSAP(ctx context.Context) model.Sync
 			BankKey:       bankKey,
 			BankAccount:   bankAccount,
 			AccountHolder: accHolder,
-			Description:   "Tersinkronisasi dari SAP OData",
+			Description:   "Synced from SAP OData",
 			IsActive:      true,
 			BankAccounts:  bankAccounts,
 		})

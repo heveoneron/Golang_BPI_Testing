@@ -9,11 +9,11 @@ import (
 )
 
 // ErrInUse dipakai dengan errors.Is untuk mengenali master yang tidak boleh dihapus.
-var ErrInUse = errors.New("master sudah dipakai")
+var ErrInUse = errors.New("master data in use")
 
 // InUseError: master data sudah dipakai transaksi/dokumen sehingga tidak boleh dihapus (cukup dinonaktifkan).
 type InUseError struct {
-	Master  string // mis. "Tipe dokumen G/L"
+	Master  string // mis. "G/L document type"
 	Key     string // mis. "KR"
 	Where   string // mis. "line item G/L dari SAP"
 	Count   int
@@ -25,7 +25,7 @@ func (e *InUseError) Error() string {
 	if e.Example != "" {
 		ex = " (contoh: " + e.Example + ")"
 	}
-	return fmt.Sprintf("%s %s tidak bisa dihapus karena sudah dipakai di %d %s%s. Nonaktifkan saja bila tidak ingin dipakai lagi.",
+	return fmt.Sprintf("%s %s cannot be deleted because it is used in %d %s%s. Deactivate it instead.",
 		e.Master, e.Key, e.Count, e.Where, ex)
 }
 
@@ -55,14 +55,14 @@ func jsonValueRe(keyPattern, value string) string {
 
 func (r *PostgresRepository) glDocumentTypeUsage(ctx context.Context, code string) error {
 	code = strings.ToUpper(strings.TrimSpace(code))
-	return r.checkUsage(ctx, "Tipe dokumen G/L", code, "line item G/L hasil tarikan SAP", `
+	return r.checkUsage(ctx, "G/L document type", code, "line item G/L hasil tarikan SAP", `
 		SELECT COUNT(*), COALESCE(MIN(accounting_document), '') FROM sap_gl_line_items
 		WHERE UPPER(accounting_document_type) = $1`, code)
 }
 
 func (r *PostgresRepository) allowedCurrencyUsage(ctx context.Context, code string) error {
 	code = strings.ToUpper(strings.TrimSpace(code))
-	return r.checkUsage(ctx, "Mata uang", code, "log kurs KMK", `
+	return r.checkUsage(ctx, "Currency", code, "KMK rate logs", `
 		SELECT COUNT(*), COALESCE(MIN(h.kmk_number), '') FROM exchange_rate_logs l
 		LEFT JOIN exchange_rate_log_headers h ON h.id = l.header_id
 		WHERE UPPER(l.currency_code) = $1`, code)
@@ -80,7 +80,7 @@ func (r *PostgresRepository) employeeVendorUsage(ctx context.Context, code strin
 	code = strings.TrimSpace(code)
 	clean := strings.TrimPrefix(code, "VND-") // sama seperti LookupEmployeeVendorCIP
 	re := jsonValueRe(`[A-Za-z_]+`, code)
-	return r.checkUsage(ctx, "Vendor", code, "data reimbursement / dokumen integrasi", `
+	return r.checkUsage(ctx, "Vendor", code, "reimbursement data / integration documents", `
 		SELECT (SELECT COUNT(*) FROM reimbursement_requests WHERE employee_id IN ($2, $3))
 		     + (SELECT COUNT(*) FROM documents WHERE sap_payload::text ~* $1 OR raw_payload::text ~* $1),
 		       COALESCE((SELECT MIN('reimbursement ' || transaction_id) FROM reimbursement_requests WHERE employee_id IN ($2, $3)),
@@ -90,7 +90,7 @@ func (r *PostgresRepository) employeeVendorUsage(ctx context.Context, code strin
 
 func (r *PostgresRepository) offsettingAccountUsage(ctx context.Context, accountNo string) error {
 	accountNo = strings.TrimSpace(accountNo)
-	return r.checkUsage(ctx, "Akun offsetting", accountNo, "perolehan aset", `
+	return r.checkUsage(ctx, "Offsetting account", accountNo, "perolehan aset", `
 		SELECT COUNT(*), COALESCE(MIN(reference_no), '') FROM asset_acquisitions
 		WHERE offsetting_account = $1`, accountNo)
 }

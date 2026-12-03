@@ -40,11 +40,11 @@ func readLegacyXLS(data []byte) ([][]string, error) {
 			table = append(table, cells)
 		}
 		if len(table) == 0 {
-			return nil, fmt.Errorf("tabel tidak ditemukan di file .xls")
+			return nil, fmt.Errorf("no table found in the .xls file")
 		}
 		return table, nil
 	}
-	return nil, fmt.Errorf("file .xls biner (Excel 97-2003) belum didukung; buka di Excel lalu simpan sebagai .xlsx atau .csv")
+	return nil, fmt.Errorf("binary .xls (Excel 97-2003) is not supported; open it in Excel and save as .xlsx or .csv")
 }
 
 func talentaKey(h string) string {

@@ -22,7 +22,7 @@ func FriendlySAPError(status int, body string) string {
 		return hint
 	}
 	if looksLikeHTML(body) {
-		return fmt.Sprintf("SAP mengembalikan halaman error (HTTP %d)", status)
+		return fmt.Sprintf("SAP returned an error page (HTTP %d)", status)
 	}
 	return truncate(collapseSpaces(body), 300)
 }
@@ -145,13 +145,13 @@ func statusHint(status int) string {
 	case status == 401:
 		return "Kredensial SAP ditolak (HTTP 401): cek user/password communication arrangement"
 	case status == 403:
-		return "Akses ke layanan SAP ditolak (HTTP 403): cek otorisasi communication arrangement"
+		return "SAP denied access (HTTP 403): check the communication arrangement authorization"
 	case status == 404:
-		return "Endpoint SAP tidak ditemukan (HTTP 404): cek path di menu SAP Endpoint"
+		return "SAP endpoint not found (HTTP 404): check the path under SAP Integration"
 	case status == 408 || status == 504:
 		return fmt.Sprintf("SAP tidak merespons tepat waktu (HTTP %d)", status)
 	case status >= 500:
-		return fmt.Sprintf("SAP sedang bermasalah (HTTP %d); coba lagi nanti", status)
+		return fmt.Sprintf("SAP is having problems (HTTP %d); try again later", status)
 	}
 	return ""
 }

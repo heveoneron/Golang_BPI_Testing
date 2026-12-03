@@ -151,7 +151,7 @@ func (c *DashboardController) HandleSendToSAP(ctx *gin.Context) {
 	if err := ctx.ShouldBindJSON(&requestBody); err != nil {
 		ctx.JSON(http.StatusBadRequest, gin.H{
 			"status":  "error",
-			"message": "Format parameter tidak valid",
+			"message": "Invalid parameters",
 		})
 		return
 	}
@@ -275,7 +275,7 @@ func (c *DashboardController) GetAuditTrailAPI(ctx *gin.Context) {
 func (c *DashboardController) HandleDeleteDocument(ctx *gin.Context) {
 	session := sessions.Default(ctx)
 	if session.Get("user_id") == nil {
-		ctx.JSON(http.StatusUnauthorized, gin.H{"status": "error", "message": "Unauthorized. Silakan login kembali."})
+		ctx.JSON(http.StatusUnauthorized, gin.H{"status": "error", "message": "Session expired. Please sign in again."})
 		return
 	}
 
@@ -298,18 +298,18 @@ func (c *DashboardController) HandleDeleteDocument(ctx *gin.Context) {
 	}
 
 	if req.DocNo == "" {
-		ctx.JSON(http.StatusBadRequest, gin.H{"status": "error", "message": "Nomor dokumen (doc_no) wajib diisi"})
+		ctx.JSON(http.StatusBadRequest, gin.H{"status": "error", "message": "Document number (doc_no) is required"})
 		return
 	}
 
 	if err := c.dashService.DeleteDocument(req.DocType, req.DocNo); err != nil {
-		ctx.JSON(http.StatusInternalServerError, gin.H{"status": "error", "message": "Gagal menghapus dokumen: " + err.Error()})
+		ctx.JSON(http.StatusInternalServerError, gin.H{"status": "error", "message": "Could not delete document: " + err.Error()})
 		return
 	}
 
 	ctx.JSON(http.StatusOK, gin.H{
 		"status":  "success",
-		"message": fmt.Sprintf("Dokumen %s (%s) berhasil dihapus beserta log terkait", req.DocNo, req.DocType),
+		"message": fmt.Sprintf("Document %s (%s) and its logs deleted", req.DocNo, req.DocType),
 	})
 }
 
@@ -317,7 +317,7 @@ func (c *DashboardController) HandleDeleteDocument(ctx *gin.Context) {
 func (c *DashboardController) HandleBulkDelete(ctx *gin.Context) {
 	session := sessions.Default(ctx)
 	if session.Get("user_id") == nil {
-		ctx.JSON(http.StatusUnauthorized, gin.H{"status": "error", "message": "Unauthorized. Silakan login kembali."})
+		ctx.JSON(http.StatusUnauthorized, gin.H{"status": "error", "message": "Session expired. Please sign in again."})
 		return
 	}
 
@@ -339,19 +339,19 @@ func (c *DashboardController) HandleBulkDelete(ctx *gin.Context) {
 	}
 
 	if len(items) == 0 {
-		ctx.JSON(http.StatusBadRequest, gin.H{"status": "error", "message": "Pilih minimal satu dokumen untuk dihapus"})
+		ctx.JSON(http.StatusBadRequest, gin.H{"status": "error", "message": "Select at least one document to delete"})
 		return
 	}
 
 	deletedCount, err := c.dashService.BulkDeleteDocuments(items)
 	if err != nil {
-		ctx.JSON(http.StatusInternalServerError, gin.H{"status": "error", "message": "Terjadi kesalahan saat menghapus: " + err.Error()})
+		ctx.JSON(http.StatusInternalServerError, gin.H{"status": "error", "message": "Error while deleting: " + err.Error()})
 		return
 	}
 
 	ctx.JSON(http.StatusOK, gin.H{
 		"status":        "success",
-		"message":       fmt.Sprintf("%d dokumen berhasil dihapus beserta seluruh log & staging terkait", deletedCount),
+		"message":       fmt.Sprintf("%d document(s) and their logs and staging data deleted", deletedCount),
 		"deleted_count": deletedCount,
 	})
 }
@@ -360,18 +360,18 @@ func (c *DashboardController) HandleBulkDelete(ctx *gin.Context) {
 func (c *DashboardController) HandleClearAll(ctx *gin.Context) {
 	session := sessions.Default(ctx)
 	if session.Get("user_id") == nil {
-		ctx.JSON(http.StatusUnauthorized, gin.H{"status": "error", "message": "Unauthorized. Silakan login kembali."})
+		ctx.JSON(http.StatusUnauthorized, gin.H{"status": "error", "message": "Session expired. Please sign in again."})
 		return
 	}
 
 	if err := c.dashService.ClearAllDocuments(); err != nil {
-		ctx.JSON(http.StatusInternalServerError, gin.H{"status": "error", "message": "Gagal membersihkan data: " + err.Error()})
+		ctx.JSON(http.StatusInternalServerError, gin.H{"status": "error", "message": "Could not clear data: " + err.Error()})
 		return
 	}
 
 	ctx.JSON(http.StatusOK, gin.H{
 		"status":  "success",
-		"message": "Seluruh data dokumen, staging, dan log integrasi berhasil dibersihkan",
+		"message": "All documents, staging data and integration logs cleared",
 	})
 }
 
@@ -379,7 +379,7 @@ func (c *DashboardController) HandleClearAll(ctx *gin.Context) {
 func (c *DashboardController) HandleTriggerPush(ctx *gin.Context) {
 	session := sessions.Default(ctx)
 	if session.Get("user_id") == nil {
-		ctx.JSON(http.StatusUnauthorized, gin.H{"status": "error", "message": "Unauthorized. Silakan login kembali."})
+		ctx.JSON(http.StatusUnauthorized, gin.H{"status": "error", "message": "Session expired. Please sign in again."})
 		return
 	}
 
@@ -394,7 +394,7 @@ func (c *DashboardController) HandleTriggerPush(ctx *gin.Context) {
 	if err != nil {
 		ctx.JSON(http.StatusInternalServerError, gin.H{
 			"status":  "error",
-			"message": fmt.Sprintf("Gagal menghubungi Middleware Engine di %s: %v", endpoint, err),
+			"message": fmt.Sprintf("Could not reach the middleware engine at %s: %v", endpoint, err),
 		})
 		return
 	}
@@ -405,7 +405,7 @@ func (c *DashboardController) HandleTriggerPush(ctx *gin.Context) {
 	if err := json.Unmarshal(bodyBytes, &result); err != nil {
 		ctx.JSON(http.StatusOK, gin.H{
 			"status":  "success",
-			"message": "Push trigger berhasil dikirim ke middleware engine",
+			"message": "Send to SAP started",
 		})
 		return
 	}
@@ -417,20 +417,20 @@ func (c *DashboardController) HandleTriggerPush(ctx *gin.Context) {
 func (c *DashboardController) HandleIngestTestPO(ctx *gin.Context) {
 	session := sessions.Default(ctx)
 	if session.Get("user_id") == nil {
-		ctx.JSON(http.StatusUnauthorized, gin.H{"status": "error", "message": "Unauthorized. Silakan login kembali."})
+		ctx.JSON(http.StatusUnauthorized, gin.H{"status": "error", "message": "Session expired. Please sign in again."})
 		return
 	}
 
 	bodyBytes, err := io.ReadAll(ctx.Request.Body)
 	if err != nil || len(bodyBytes) == 0 {
-		ctx.JSON(http.StatusBadRequest, gin.H{"status": "error", "message": "Payload JSON tidak boleh kosong"})
+		ctx.JSON(http.StatusBadRequest, gin.H{"status": "error", "message": "JSON payload is empty"})
 		return
 	}
 
 	// Validasi format JSON
 	var testJSON interface{}
 	if err := json.Unmarshal(bodyBytes, &testJSON); err != nil {
-		ctx.JSON(http.StatusBadRequest, gin.H{"status": "error", "message": "Format JSON tidak valid: " + err.Error()})
+		ctx.JSON(http.StatusBadRequest, gin.H{"status": "error", "message": "Invalid JSON: " + err.Error()})
 		return
 	}
 
@@ -444,7 +444,7 @@ func (c *DashboardController) HandleIngestTestPO(ctx *gin.Context) {
 	if err != nil {
 		ctx.JSON(http.StatusInternalServerError, gin.H{
 			"status":  "error",
-			"message": fmt.Sprintf("Gagal menghubungi Middleware Engine di %s: %v", endpoint, err),
+			"message": fmt.Sprintf("Could not reach the middleware engine at %s: %v", endpoint, err),
 		})
 		return
 	}
@@ -455,7 +455,7 @@ func (c *DashboardController) HandleIngestTestPO(ctx *gin.Context) {
 	if err := json.Unmarshal(respBody, &result); err != nil {
 		ctx.JSON(resp.StatusCode, gin.H{
 			"status":  "success",
-			"message": "PO berhasil dikirim ke middleware engine",
+			"message": "PO sent to the middleware engine",
 		})
 		return
 	}
@@ -475,7 +475,7 @@ func (c *DashboardController) HandleUpdatePayload(ctx *gin.Context) {
 	}
 
 	if err := ctx.ShouldBindJSON(&req); err != nil {
-		ctx.JSON(http.StatusBadRequest, gin.H{"status": "error", "message": "Parameter tidak valid: " + err.Error()})
+		ctx.JSON(http.StatusBadRequest, gin.H{"status": "error", "message": "Invalid parameters: " + err.Error()})
 		return
 	}
 
@@ -490,14 +490,14 @@ func (c *DashboardController) HandleUpdatePayload(ctx *gin.Context) {
 		}
 		var testJSON interface{}
 		if err := json.Unmarshal([]byte(p.val), &testJSON); err != nil {
-			ctx.JSON(http.StatusBadRequest, gin.H{"status": "error", "message": "Format JSON " + p.name + " tidak valid: " + err.Error()})
+			ctx.JSON(http.StatusBadRequest, gin.H{"status": "error", "message": "Format JSON " + p.name + " is invalid: " + err.Error()})
 			return
 		}
 		v := p.val
 		*p.dst = &v
 	}
 	if rawPtr == nil && sapPtr == nil {
-		ctx.JSON(http.StatusBadRequest, gin.H{"status": "error", "message": "raw_payload atau sap_payload wajib diisi"})
+		ctx.JSON(http.StatusBadRequest, gin.H{"status": "error", "message": "raw_payload or sap_payload is required"})
 		return
 	}
 
@@ -506,7 +506,7 @@ func (c *DashboardController) HandleUpdatePayload(ctx *gin.Context) {
 		if errors.Is(err, services.ErrDocumentLocked) {
 			code = http.StatusConflict
 		}
-		ctx.JSON(code, gin.H{"status": "error", "message": "Gagal menyimpan payload: " + err.Error()})
+		ctx.JSON(code, gin.H{"status": "error", "message": "Could not save payload: " + err.Error()})
 		return
 	}
 
@@ -517,11 +517,11 @@ func (c *DashboardController) HandleUpdatePayload(ctx *gin.Context) {
 			tokenStr = token.(string)
 		}
 		if err := c.syncService.SendToSAPServiceLayer(req.DocType, req.DocumentNo, tokenStr, false); err != nil {
-			ctx.JSON(http.StatusUnprocessableEntity, gin.H{"status": "error", "message": "Payload tersimpan, tetapi kirim ulang gagal: " + err.Error()})
+			ctx.JSON(http.StatusUnprocessableEntity, gin.H{"status": "error", "message": "Payload saved, but resend failed: " + err.Error()})
 			return
 		}
 	}
 
-	ctx.JSON(http.StatusOK, gin.H{"status": "success", "message": "Payload berhasil diperbarui"})
+	ctx.JSON(http.StatusOK, gin.H{"status": "success", "message": "Payload updated"})
 }
 

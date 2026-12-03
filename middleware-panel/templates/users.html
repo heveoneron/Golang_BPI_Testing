@@ -8,43 +8,14 @@
     <link href="/static/css/fonts.css" rel="stylesheet">
     <link href="/static/css/bootstrap.min.css" rel="stylesheet">
     <link href="/static/css/bootstrap-icons.css" rel="stylesheet">
-    <link href="/static/css/sidebar.css?v=6" rel="stylesheet">    
-    <style>
-        :root {
-            --bg-body: #F8FAFC;
-            --sidebar-bg: #0B1220; 
-            --border-soft: #E2E8F0;
-            --text-main: #0F172A;
-            --text-muted: #64748B;
-            --primary: #2563EB;
-            --accent-green: #10B981;
-            --shadow-card: 0 1px 3px 0 rgba(0, 0, 0, 0.1), 0 1px 2px -1px rgba(0, 0, 0, 0.1);
-        }
-
-        html { background-color: var(--bg-body); overscroll-behavior: none; }
-        body { background-color: var(--bg-body); overflow-x: hidden; font-family: 'Inter', sans-serif; color: var(--text-main); overscroll-behavior: none; }        
-       
-        .top-nav { display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px; }
-        .top-nav-title h3 { font-weight: 800; color: var(--text-main); margin: 0; font-size: 24px; display: flex; align-items: center; gap: 8px;}
-        .main-card { background-color: #ffffff; border-radius: 12px; box-shadow: var(--shadow-card); border: 1px solid var(--border-soft); overflow: hidden; width: 100%; margin-bottom: 24px; }
-        
-        .stat-card { background: #ffffff; border-radius: 12px; border: 1px solid var(--border-soft); padding: 18px 22px; box-shadow: var(--shadow-card); }
-        .stat-val { font-size: 26px; font-weight: 800; line-height: 1.1; margin-top: 6px; }
-
-        .table-custom th { background-color: #F8FAFC; color: #64748B; font-size: 12px; font-weight: 700; text-transform: uppercase; padding: 14px 18px; border-bottom: 1px solid var(--border-soft); }
-        .table-custom td { padding: 16px 18px; font-size: 13.5px; vertical-align: middle; border-bottom: 1px solid var(--border-soft); color: var(--text-main); }
-        .table-custom tbody tr:hover td { background-color: #F8FAFC; }
-
-        .user-avatar { width: 38px; height: 38px; border-radius: 50%; background: linear-gradient(135deg, #2563EB 0%, #1D4ED8 100%); color: #ffffff; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 14px; text-transform: uppercase; }
-        .role-admin { background-color: #EFF6FF; color: #1D4ED8; border: 1px solid #BFDBFE; font-weight: 700; font-size: 11.5px; padding: 4px 10px; border-radius: 6px; }
-        .role-operator { background-color: #FAF5FF; color: #7E22CE; border: 1px solid #E9D5FF; font-weight: 700; font-size: 11.5px; padding: 4px 10px; border-radius: 6px; }
-        .role-auditor { background-color: #F0FDFA; color: #0F766E; border: 1px solid #99F6E4; font-weight: 700; font-size: 11.5px; padding: 4px 10px; border-radius: 6px; }
-    </style>
+    <link href="/static/css/sidebar.css?v=8" rel="stylesheet">    
+    <link href="/static/css/app.css?v=6" rel="stylesheet">
+    <link href="/static/css/pages/users.css?v=3" rel="stylesheet">
 </head>
 <body class="d-flex">
 
     <!-- Toast Notifications -->
-    <div class="toast-container position-fixed top-0 end-0 p-4" style="z-index: 1080;">
+    <div class="toast-container position-fixed top-0 end-0 p-4 z-toast">
         <div id="liveToast" class="toast align-items-center text-white border-0 shadow-lg" role="alert" aria-live="assertive" aria-atomic="true">
             <div class="d-flex">
                 <div class="toast-body d-flex align-items-center gap-2" id="toastMessage"></div>
@@ -57,15 +28,15 @@
     {{ template "sidebar" . }}
 
     <!-- Content Body -->
-    <div class="flex-grow-1 p-4" style="max-width: 100%;">
+    <div class="flex-grow-1 p-4 mw-full">
         <div class="top-nav">
             <div class="top-nav-title">
                 <h3><i class="bi bi-people-fill text-primary"></i> User Access Management</h3>
-                <span class="text-muted" style="font-size: 13.5px;">Kelola akun pengguna, hak akses peran (Role), dan izin masuk Web Panel Middleware</span>
+                <span class="text-muted t-base">Manage panel users, roles and menu access</span>
             </div>
             <div>
                 <button class="btn btn-primary btn-sm rounded-3 fw-bold shadow-sm" onclick="openAddUserModal()">
-                    <i class="bi bi-person-plus-fill me-1"></i> Tambah Pengguna Baru
+                    <i class="bi bi-person-plus-fill me-1"></i> Add user
                 </button>
             </div>
         </div>
@@ -75,21 +46,21 @@
             <div class="col-md-3">
                 <div class="stat-card">
                     <div class="d-flex justify-content-between align-items-center text-muted small fw-bold">
-                        <span>TOTAL PENGGUNA</span>
+                        <span>Total users</span>
                         <i class="bi bi-people text-primary fs-5"></i>
                     </div>
                     <div class="stat-val text-dark">{{ .TotalUsers }}</div>
-                    <span class="text-muted small">Akun Terdaftar di Sistem</span>
+                    <span class="text-muted small">Registered accounts</span>
                 </div>
             </div>
             <div class="col-md-3">
                 <div class="stat-card">
                     <div class="d-flex justify-content-between align-items-center text-muted small fw-bold">
-                        <span>AKUN AKTIF</span>
+                        <span>Active accounts</span>
                         <i class="bi bi-person-check-fill text-success fs-5"></i>
                     </div>
                     <div class="stat-val text-success">{{ .ActiveCount }}</div>
-                    <span class="text-muted small">Dapat Login ke Panel</span>
+                    <span class="text-muted small">Can sign in</span>
                 </div>
             </div>
             <div class="col-md-3">
@@ -99,7 +70,7 @@
                         <i class="bi bi-shield-lock-fill text-info fs-5"></i>
                     </div>
                     <div class="stat-val text-info">{{ .AdminCount }}</div>
-                    <span class="text-muted small">Akses Penuh Konfigurasi</span>
+                    <span class="text-muted small">Full configuration access</span>
                 </div>
             </div>
             <div class="col-md-3">
@@ -118,8 +89,8 @@
         <div class="main-card">
             <div class="d-flex justify-content-between align-items-center p-3 border-bottom bg-light">
                 <div>
-                    <h5 class="m-0 fw-bold" style="font-size: 15px;"><i class="bi bi-person-lines-fill me-2 text-primary"></i>Daftar Pengguna Web Panel</h5>
-                    <span class="text-muted" style="font-size: 12px;">Data akun yang memiliki izin autentikasi ke panel monitoring middleware</span>
+                    <h5 class="m-0 fw-bold t-md"><i class="bi bi-person-lines-fill me-2 text-primary"></i>Panel users</h5>
+                    <span class="text-muted t-sm">Accounts that can sign in to the middleware panel</span>
                 </div>
             </div>
 
@@ -127,12 +98,12 @@
                 <table class="table table-custom m-0">
                     <thead>
                         <tr>
-                            <th width="25%">Pengguna</th>
+                            <th width="25%">User</th>
                             <th width="20%">Email</th>
-                            <th width="15%">Peran (Role)</th>
-                            <th width="15%">Login Terakhir</th>
+                            <th width="15%">Role</th>
+                            <th width="15%">Last sign-in</th>
                             <th width="12%">Status</th>
-                            <th width="13%" class="text-end">Aksi</th>
+                            <th width="13%" class="text-end">Actions</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -144,13 +115,13 @@
                                         {{ slice .Username 0 1 }}
                                     </div>
                                     <div>
-                                        <div class="fw-bold text-dark" style="font-size: 14px;">
+                                        <div class="fw-bold text-dark t-base">
                                             {{ .Username }}
                                             {{ if eq .Username $.Username }}
-                                            <span class="badge bg-primary bg-opacity-10 text-primary small ms-1" style="font-size: 10px;">Anda</span>
+                                            <span class="badge bg-primary bg-opacity-10 text-primary small ms-1" style="font-size: 10px;">You</span>
                                             {{ end }}
                                         </div>
-                                        <div class="text-muted small" style="font-size: 12px;">{{ .FullName }}</div>
+                                        <div class="text-muted small t-sm">{{ .FullName }}</div>
                                     </div>
                                 </div>
                             </td>
@@ -168,8 +139,8 @@
                                 <span class="badge bg-secondary"><i class="bi bi-person-fill me-1"></i> Custom</span>
                                 {{ end }}
                                 <div class="mt-1">
-                                    <span class="badge bg-light text-primary border" style="font-size: 10.5px;">
-                                        <i class="bi bi-ui-checks-grid me-1"></i>{{ .GetMenuCount }} Menu Akses
+                                    <span class="badge bg-light text-primary border t-xs">
+                                        <i class="bi bi-ui-checks-grid me-1"></i>{{ .GetMenuCount }} menus
                                     </span>
                                 </div>
                             </td>
@@ -178,7 +149,7 @@
                                     {{ if .LastLoginAt }}
                                     <i class="bi bi-clock me-1 text-primary"></i> {{ .LastLoginAt.Format "02 Jan 2006 15:04" }}
                                     {{ else }}
-                                    <span class="text-muted fst-italic">Belum pernah login</span>
+                                    <span class="text-muted fst-italic">Never signed in</span>
                                     {{ end }}
                                 </span>
                             </td>
@@ -186,21 +157,21 @@
                                 <div class="form-check form-switch m-0 d-flex align-items-center gap-2">
                                     <input class="form-check-input" type="checkbox" id="user-toggle-{{ .ID }}" {{ if .IsActive }}checked{{ end }} onchange="toggleUserActive('{{ .ID }}')" style="cursor: pointer; width: 2.2rem; height: 1.2rem;">
                                     <span class="small fw-semibold" id="user-status-text-{{ .ID }}">
-                                        {{ if .IsActive }}<span class="text-success">Aktif</span>{{ else }}<span class="text-muted">Mati</span>{{ end }}
+                                        {{ if .IsActive }}<span class="text-success">Active</span>{{ else }}<span class="text-muted">Inactive</span>{{ end }}
                                     </span>
                                 </div>
                             </td>
                             <td class="text-end">
                                 <div class="btn-group btn-group-sm">
-                                    <button class="btn btn-outline-secondary btn-sm" onclick="openEditUserModal('{{ .ID }}', '{{ .Username }}', '{{ .FullName }}', '{{ .Email }}', '{{ .Role }}', '{{ .AllowedMenus }}', {{ .IsActive }})" title="Edit Pengguna">
+                                    <button class="btn btn-outline-secondary btn-sm" onclick="openEditUserModal('{{ .ID }}', '{{ .Username }}', '{{ .FullName }}', '{{ .Email }}', '{{ .Role }}', '{{ .AllowedMenus }}', {{ .IsActive }})" title="Edit user">
                                         <i class="bi bi-pencil-fill"></i>
                                     </button>
                                     {{ if ne .Username $.Username }}
-                                    <button class="btn btn-outline-danger btn-sm" onclick="confirmDeleteUser('{{ .ID }}', '{{ .Username }}')" title="Hapus Pengguna">
+                                    <button class="btn btn-outline-danger btn-sm" onclick="confirmDeleteUser('{{ .ID }}', '{{ .Username }}')" title="Delete user">
                                         <i class="bi bi-trash-fill"></i>
                                     </button>
                                     {{ else }}
-                                    <button class="btn btn-outline-secondary btn-sm disabled" title="Tidak dapat menghapus akun sendiri" disabled>
+                                    <button class="btn btn-outline-secondary btn-sm disabled" title="You cannot delete your own account" disabled>
                                         <i class="bi bi-trash-fill"></i>
                                     </button>
                                     {{ end }}
@@ -211,7 +182,7 @@
                         <tr>
                             <td colspan="6" class="text-center py-5 text-muted">
                                 <i class="bi bi-people fs-2 d-block mb-2"></i>
-                                Belum ada data pengguna.
+                                No users yet.
                             </td>
                         </tr>
                         {{ end }}
@@ -221,44 +192,44 @@
         </div>
     </div>
 
-    <!-- Modal Tambah Pengguna Baru -->
+    <!-- Modal Add user -->
     <div class="modal fade" id="addUserModal" tabindex="-1" aria-hidden="true">
         <div class="modal-dialog modal-dialog-centered">
             <div class="modal-content border-0 shadow">
                 <div class="modal-header border-bottom">
-                    <h5 class="modal-title fw-bold"><i class="bi bi-person-plus-fill me-2 text-primary"></i>Tambah Pengguna Baru</h5>
+                    <h5 class="modal-title fw-bold"><i class="bi bi-person-plus-fill me-2 text-primary"></i>Add user</h5>
                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                 </div>
                 <div class="modal-body p-4">
                     <form id="addUserForm" onsubmit="saveNewUser(event)">
                         <div class="mb-3">
                             <label class="form-label fw-bold small">Username Login</label>
-                            <input type="text" id="newUsername" class="form-control" placeholder="Contoh: operator1" required autocomplete="off">
-                            <span class="text-muted small" style="font-size: 11px;">Digunakan untuk masuk ke Web Panel</span>
+                            <input type="text" id="newUsername" class="form-control" placeholder="e.g. operator1" required autocomplete="off">
+                            <span class="text-muted small t-xs">Used to sign in</span>
                         </div>
 
                         <div class="mb-3">
-                            <label class="form-label fw-bold small">Nama Lengkap</label>
-                            <input type="text" id="newFullName" class="form-control" placeholder="Contoh: Budi Santoso" required>
+                            <label class="form-label fw-bold small">Full name</label>
+                            <input type="text" id="newFullName" class="form-control" placeholder="e.g. Budi Santoso" required>
                         </div>
 
                         <div class="mb-3">
-                            <label class="form-label fw-bold small">Email (Opsional)</label>
-                            <input type="email" id="newEmail" class="form-control" placeholder="Contoh: budi@company.com">
+                            <label class="form-label fw-bold small">Email (optional)</label>
+                            <input type="email" id="newEmail" class="form-control" placeholder="e.g. budi@company.com">
                         </div>
 
                         <div class="row g-2 mb-3">
                             <div class="col-md-6">
                                 <label class="form-label fw-bold small">Password</label>
-                                <input type="password" id="newPassword" class="form-control" placeholder="Minimal 6 karakter" required minlength="4">
+                                <input type="password" id="newPassword" class="form-control" placeholder="At least 6 characters" required minlength="4">
                             </div>
                             <div class="col-md-6">
-                                <label class="form-label fw-bold small">Peran (Role)</label>
+                                <label class="form-label fw-bold small">Role</label>
                                 <select id="newRole" class="form-select" onchange="onRoleChange('new')" required>
-                                    <option value="operator" selected>Operator (Operasional)</option>
-                                    <option value="admin">Administrator (Penuh)</option>
-                                    <option value="auditor">Auditor (Lihat Saja)</option>
-                                    <option value="custom">Kustom (Pilih Menu)</option>
+                                    <option value="operator" selected>Operator (operations)</option>
+                                    <option value="admin">Administrator (full)</option>
+                                    <option value="auditor">Auditor (read only)</option>
+                                    <option value="custom">Custom (choose menus)</option>
                                 </select>
                             </div>
                         </div>
@@ -267,13 +238,13 @@
                         <div class="mb-3 p-3 bg-light rounded-3 border">
                             <div class="d-flex justify-content-between align-items-center mb-2 flex-wrap gap-1">
                                 <label class="form-label fw-bold small m-0 text-dark">
-                                    <i class="bi bi-shield-lock-fill text-primary me-1"></i> Izin Akses Menu Navigasi
+                                    <i class="bi bi-shield-lock-fill text-primary me-1"></i> Menu access
                                 </label>
                                 <div class="btn-group btn-group-sm">
-                                    <button type="button" class="btn btn-outline-primary btn-xs py-0 px-2" style="font-size: 11px;" onclick="applyMenuPreset('new', 'admin')">Semua</button>
-                                    <button type="button" class="btn btn-outline-secondary btn-xs py-0 px-2" style="font-size: 11px;" onclick="applyMenuPreset('new', 'operator')">Operator</button>
-                                    <button type="button" class="btn btn-outline-info btn-xs py-0 px-2" style="font-size: 11px;" onclick="applyMenuPreset('new', 'auditor')">Auditor</button>
-                                    <button type="button" class="btn btn-outline-danger btn-xs py-0 px-2" style="font-size: 11px;" onclick="applyMenuPreset('new', 'none')">Reset</button>
+                                    <button type="button" class="btn btn-outline-primary btn-xs py-0 px-2 t-xs" onclick="applyMenuPreset('new', 'admin')">All</button>
+                                    <button type="button" class="btn btn-outline-secondary btn-xs py-0 px-2 t-xs" onclick="applyMenuPreset('new', 'operator')">Operator</button>
+                                    <button type="button" class="btn btn-outline-info btn-xs py-0 px-2 t-xs" onclick="applyMenuPreset('new', 'auditor')">Auditor</button>
+                                    <button type="button" class="btn btn-outline-danger btn-xs py-0 px-2 t-xs" onclick="applyMenuPreset('new', 'none')">Reset</button>
                                 </div>
                             </div>
                             <div class="row g-2" id="newMenuCheckboxes">
@@ -366,13 +337,13 @@
 
                         <div class="form-check form-switch mb-3">
                             <input class="form-check-input" type="checkbox" id="newIsActive" checked>
-                            <label class="form-check-label fw-bold small" for="newIsActive">Status Akun Aktif</label>
+                            <label class="form-check-label fw-bold small" for="newIsActive">Account is active</label>
                         </div>
 
                         <div class="d-flex justify-content-end gap-2 mt-4">
-                            <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Batal</button>
+                            <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
                             <button type="submit" class="btn btn-primary btn-sm fw-bold">
-                                <i class="bi bi-save me-1"></i> Simpan Pengguna
+                                <i class="bi bi-save me-1"></i> Save user
                             </button>
                         </div>
                     </form>
@@ -381,12 +352,12 @@
         </div>
     </div>
 
-    <!-- Modal Edit Pengguna -->
+    <!-- Modal Edit user -->
     <div class="modal fade" id="editUserModal" tabindex="-1" aria-hidden="true">
         <div class="modal-dialog modal-dialog-centered">
             <div class="modal-content border-0 shadow">
                 <div class="modal-header border-bottom">
-                    <h5 class="modal-title fw-bold" id="editUserTitle"><i class="bi bi-pencil-square me-2 text-primary"></i>Edit Pengguna</h5>
+                    <h5 class="modal-title fw-bold" id="editUserTitle"><i class="bi bi-pencil-square me-2 text-primary"></i>Edit user</h5>
                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                 </div>
                 <div class="modal-body p-4">
@@ -399,7 +370,7 @@
                         </div>
 
                         <div class="mb-3">
-                            <label class="form-label fw-bold small">Nama Lengkap</label>
+                            <label class="form-label fw-bold small">Full name</label>
                             <input type="text" id="editFullName" class="form-control" required>
                         </div>
 
@@ -410,16 +381,16 @@
 
                         <div class="row g-2 mb-3">
                             <div class="col-md-6">
-                                <label class="form-label fw-bold small">Reset Password (Opsional)</label>
-                                <input type="password" id="editPassword" class="form-control" placeholder="Kosongkan jika tidak diubah">
+                                <label class="form-label fw-bold small">Reset password (optional)</label>
+                                <input type="password" id="editPassword" class="form-control" placeholder="Leave empty to keep the current password">
                             </div>
                             <div class="col-md-6">
-                                <label class="form-label fw-bold small">Peran (Role)</label>
+                                <label class="form-label fw-bold small">Role</label>
                                 <select id="editRole" class="form-select" onchange="onRoleChange('edit')" required>
-                                    <option value="operator">Operator (Operasional)</option>
-                                    <option value="admin">Administrator (Penuh)</option>
-                                    <option value="auditor">Auditor (Lihat Saja)</option>
-                                    <option value="custom">Kustom (Pilih Menu)</option>
+                                    <option value="operator">Operator (operations)</option>
+                                    <option value="admin">Administrator (full)</option>
+                                    <option value="auditor">Auditor (read only)</option>
+                                    <option value="custom">Custom (choose menus)</option>
                                 </select>
                             </div>
                         </div>
@@ -428,13 +399,13 @@
                         <div class="mb-3 p-3 bg-light rounded-3 border">
                             <div class="d-flex justify-content-between align-items-center mb-2 flex-wrap gap-1">
                                 <label class="form-label fw-bold small m-0 text-dark">
-                                    <i class="bi bi-shield-lock-fill text-primary me-1"></i> Izin Akses Menu Navigasi
+                                    <i class="bi bi-shield-lock-fill text-primary me-1"></i> Menu access
                                 </label>
                                 <div class="btn-group btn-group-sm">
-                                    <button type="button" class="btn btn-outline-primary btn-xs py-0 px-2" style="font-size: 11px;" onclick="applyMenuPreset('edit', 'admin')">Semua</button>
-                                    <button type="button" class="btn btn-outline-secondary btn-xs py-0 px-2" style="font-size: 11px;" onclick="applyMenuPreset('edit', 'operator')">Operator</button>
-                                    <button type="button" class="btn btn-outline-info btn-xs py-0 px-2" style="font-size: 11px;" onclick="applyMenuPreset('edit', 'auditor')">Auditor</button>
-                                    <button type="button" class="btn btn-outline-danger btn-xs py-0 px-2" style="font-size: 11px;" onclick="applyMenuPreset('edit', 'none')">Reset</button>
+                                    <button type="button" class="btn btn-outline-primary btn-xs py-0 px-2 t-xs" onclick="applyMenuPreset('edit', 'admin')">All</button>
+                                    <button type="button" class="btn btn-outline-secondary btn-xs py-0 px-2 t-xs" onclick="applyMenuPreset('edit', 'operator')">Operator</button>
+                                    <button type="button" class="btn btn-outline-info btn-xs py-0 px-2 t-xs" onclick="applyMenuPreset('edit', 'auditor')">Auditor</button>
+                                    <button type="button" class="btn btn-outline-danger btn-xs py-0 px-2 t-xs" onclick="applyMenuPreset('edit', 'none')">Reset</button>
                                 </div>
                             </div>
                             <div class="row g-2" id="editMenuCheckboxes">
@@ -527,13 +498,13 @@
 
                         <div class="form-check form-switch mb-3">
                             <input class="form-check-input" type="checkbox" id="editIsActive">
-                            <label class="form-check-label fw-bold small" for="editIsActive">Status Akun Aktif</label>
+                            <label class="form-check-label fw-bold small" for="editIsActive">Account is active</label>
                         </div>
 
                         <div class="d-flex justify-content-end gap-2 mt-4">
-                            <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Batal</button>
+                            <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
                             <button type="submit" class="btn btn-primary btn-sm fw-bold">
-                                <i class="bi bi-check-lg me-1"></i> Perbarui Data
+                                <i class="bi bi-check-lg me-1"></i> Save changes
                             </button>
                         </div>
                     </form>
@@ -650,7 +621,7 @@
             document.getElementById('editPassword').value = '';
             document.getElementById('editIsActive').checked = (isActive === true || isActive === 'true');
             setSelectedMenus('edit', allowedMenus || (role === 'admin' ? '*' : 'dashboard,exchange_rates,uom_mapping'));
-            document.getElementById('editUserTitle').innerHTML = `<i class="bi bi-pencil-square me-2 text-primary"></i>Edit Pengguna: ${username}`;
+            document.getElementById('editUserTitle').innerHTML = `<i class="bi bi-pencil-square me-2 text-primary"></i>Edit user: ${username}`;
             const modal = new bootstrap.Modal(document.getElementById('editUserModal'));
             modal.show();
         }
@@ -678,7 +649,7 @@
                     showToast(res.message, true);
                     setTimeout(() => location.reload(), 1000);
                 } else {
-                    showToast(res.message || 'Gagal menambahkan pengguna', false);
+                    showToast(res.message || 'Could not add user', false);
                 }
             } catch (err) {
                 showToast('Error: ' + err.message, false);
@@ -708,7 +679,7 @@
                     showToast(res.message, true);
                     setTimeout(() => location.reload(), 1000);
                 } else {
-                    showToast(res.message || 'Gagal memperbarui data', false);
+                    showToast(res.message || 'Could not update user', false);
                 }
             } catch (err) {
                 showToast('Error: ' + err.message, false);
@@ -724,10 +695,10 @@
                     const toggle = document.getElementById(`user-toggle-${id}`);
                     const text = document.getElementById(`user-status-text-${id}`);
                     if (toggle && text) {
-                        text.innerHTML = toggle.checked ? '<span class="text-success">Aktif</span>' : '<span class="text-muted">Mati</span>';
+                        text.innerHTML = toggle.checked ? '<span class="text-success">Active</span>' : '<span class="text-muted">Inactive</span>';
                     }
                 } else {
-                    showToast(res.message || 'Gagal mengubah status', false);
+                    showToast(res.message || 'Could not change status', false);
                 }
             } catch (err) {
                 showToast('Error: ' + err.message, false);
@@ -735,7 +706,7 @@
         }
 
         async function confirmDeleteUser(id, username) {
-            if (!confirm(`Apakah Anda yakin ingin menghapus akun pengguna [${username}]? Tindakan ini tidak dapat dibatalkan.`)) {
+            if (!confirm(`Delete user ${username}? This cannot be undone.`)) {
                 return;
             }
             try {
@@ -746,7 +717,7 @@
                     const row = document.getElementById(`user-row-${id}`);
                     if (row) row.remove();
                 } else {
-                    showToast(res.message || 'Gagal menghapus pengguna', false);
+                    showToast(res.message || 'Could not delete user', false);
                 }
             } catch (err) {
                 showToast('Error: ' + err.message, false);

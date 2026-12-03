@@ -24,10 +24,10 @@ var financeMigrationSQL string
 var enhancementMigrationSQL string
 
 // ErrAlreadyPosted dikembalikan saat dokumen dengan kunci yang sama sudah sukses diposting ke SAP.
-var ErrAlreadyPosted = errors.New("dokumen dengan nomor yang sama sudah sukses diposting ke SAP")
+var ErrAlreadyPosted = errors.New("a document with the same number is already posted to SAP")
 
 // ErrNotFound dikembalikan saat data yang dicari tidak ada.
-var ErrNotFound = errors.New("data tidak ditemukan")
+var ErrNotFound = errors.New("not found")
 
 // nullIfEmpty mengubah string kosong menjadi NULL untuk kolom DATE / opsional.
 func nullIfEmpty(s string) interface{} {
@@ -390,10 +390,10 @@ func (r *PostgresRepository) CreateBudgetAdjustment(ctx context.Context, adj *mo
 			return err
 		}
 		if !found {
-			return fmt.Errorf("pagu asal %s tahun %d belum terdaftar di budget master", adj.FromCombination, adj.BudgetYear)
+			return fmt.Errorf("source budget %s for %d is not in the budget master", adj.FromCombination, adj.BudgetYear)
 		}
 		if avail < adj.Amount {
-			return fmt.Errorf("sisa pagu asal %s tidak cukup: tersedia %.2f, diminta %.2f", adj.FromCombination, avail, adj.Amount)
+			return fmt.Errorf("source budget %s is insufficient: available %.2f, requested %.2f", adj.FromCombination, avail, adj.Amount)
 		}
 		if _, err := tx.Exec(ctx, `
 			INSERT INTO budget_transaction_locks (budget_combination, budget_year, reference_doc_type, reference_doc_no, lock_amount, lock_status, created_at, updated_at)
@@ -923,7 +923,7 @@ func (r *PostgresRepository) MarkPaymentProposalsGenerated(ctx context.Context, 
 	} else if bank == "BRI" {
 		query = `UPDATE sap_payment_proposals SET is_generated_bri = TRUE, generated_bri_at = NOW() WHERE record_key = ANY($1)`
 	} else {
-		return fmt.Errorf("bank %q tidak dikenal", bank)
+		return fmt.Errorf("unknown bank %q", bank)
 	}
 	_, err := r.Pool.Exec(ctx, query, keys)
 	return err
@@ -1133,7 +1133,7 @@ func (r *PostgresRepository) CreateMasterOffsettingAccount(ctx context.Context, 
 	acct.AccountNo = strings.TrimSpace(acct.AccountNo)
 	acct.Description = strings.TrimSpace(acct.Description)
 	if acct.AccountNo == "" || acct.Description == "" {
-		return fmt.Errorf("nomor akun dan deskripsi wajib diisi")
+		return fmt.Errorf("account number and description are required")
 	}
 	_, err := r.Pool.Exec(ctx, `
 		INSERT INTO master_offsetting_accounts (account_no, description, is_active, created_at)
@@ -1152,7 +1152,7 @@ func (r *PostgresRepository) UpdateMasterOffsettingAccount(ctx context.Context, 
 	acct.AccountNo = strings.TrimSpace(acct.AccountNo)
 	acct.Description = strings.TrimSpace(acct.Description)
 	if oldAccountNo == "" || acct.AccountNo == "" || acct.Description == "" {
-		return fmt.Errorf("nomor akun dan deskripsi wajib diisi")
+		return fmt.Errorf("account number and description are required")
 	}
 	tag, err := r.Pool.Exec(ctx, `
 		UPDATE master_offsetting_accounts
@@ -1172,7 +1172,7 @@ func (r *PostgresRepository) DeleteMasterOffsettingAccount(ctx context.Context, 
 	}
 	accountNo = strings.TrimSpace(accountNo)
 	if accountNo == "" {
-		return fmt.Errorf("nomor akun tidak boleh kosong")
+		return fmt.Errorf("account number is required")
 	}
 	if err := r.offsettingAccountUsage(ctx, accountNo); err != nil {
 		return err
@@ -1446,7 +1446,7 @@ func (r *PostgresRepository) UpsertAllowedCurrency(ctx context.Context, item mod
 	}
 	code := model.NormalizeExchangeRateCurrencyCode(item.CurrencyCode)
 	if code == "" {
-		return nil, fmt.Errorf("currency_code wajib diisi")
+		return nil, fmt.Errorf("currency_code is required")
 	}
 	quot := strings.ToUpper(strings.TrimSpace(item.Quotation))
 	if quot != "I" {
@@ -1773,7 +1773,7 @@ func (r *PostgresRepository) DeleteSingleReimbursementRequest(ctx context.Contex
 	var txID string
 	err := r.Pool.QueryRow(ctx, `SELECT transaction_id FROM reimbursement_requests WHERE id = $1`, id).Scan(&txID)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return fmt.Errorf("pengajuan invoice tidak ditemukan: %w", ErrNotFound)
+		return fmt.Errorf("invoice not found: %w", ErrNotFound)
 	}
 	if err != nil {
 		return err
@@ -1784,7 +1784,7 @@ func (r *PostgresRepository) DeleteSingleReimbursementRequest(ctx context.Contex
 			return stErr
 		}
 		if found && (status == "success" || status == "processing") {
-			return fmt.Errorf("invoice %s sudah %s di SAP sehingga tidak dapat dihapus: %w", txID, status, ErrAlreadyPosted)
+			return fmt.Errorf("invoice %s is already %s in SAP, so it cannot be deleted: %w", txID, status, ErrAlreadyPosted)
 		}
 	}
 	if _, err := r.Pool.Exec(ctx, `DELETE FROM reimbursement_requests WHERE id = $1`, id); err != nil {
@@ -1832,7 +1832,7 @@ func (r *PostgresRepository) DeleteUploadBatch(ctx context.Context, batchID int6
 			LIMIT 1
 		`, model.DocTypeSupplierInvoice, docNos).Scan(&lockedNo, &lockedStatus)
 		if err == nil {
-			return fmt.Errorf("batch tidak dapat dihapus karena invoice %s sudah %s di SAP: %w", lockedNo, lockedStatus, ErrAlreadyPosted)
+			return fmt.Errorf("upload cannot be deleted because invoice %s is already %s in SAP: %w", lockedNo, lockedStatus, ErrAlreadyPosted)
 		}
 		if !errors.Is(err, pgx.ErrNoRows) {
 			return err

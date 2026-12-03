@@ -1,0 +1,17 @@
+/* CSS khusus halaman po_outstanding (dipindah dari template). Token & komponen bersama ada di app.css. */
+.main-card { background-color: #ffffff; border-radius: 12px; box-shadow: var(--shadow-card); border: 1px solid var(--border-soft); margin-bottom: 20px; }
+.stat-card { background: #fff; border-radius: 12px; border: 1px solid var(--border-soft); padding: 14px 18px; box-shadow: var(--shadow-card); cursor: pointer; }
+.stat-card.active { outline: 2px solid #2563EB; }
+
+.grid-wrap { max-height: 60vh; overflow: auto; }
+.grid { font-size: 12.5px; white-space: nowrap; }
+.grid th { position: sticky; top: 0; z-index: 2; background: #F8FAFC; color: #64748B; font-size: 11px; font-weight: 700; border-bottom: 1px solid var(--border-soft); }
+.grid td.num { text-align: right; font-variant-numeric: tabular-nums; }
+.grid td.desc { max-width: 260px; overflow: hidden; text-overflow: ellipsis; }
+.grid td.err { max-width: 320px; white-space: normal; color: #B91C1C; font-size: 12px; }
+.st { font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 999px; }
+.st-PENDING { background: #FEF3C7; color: #92400E; }
+.st-PROCESSING { background: #EDE9FE; color: #5B21B6; }
+.st-SYNCED { background: #DCFCE7; color: #15803D; }
+.st-FAILED { background: #FEE2E2; color: #B91C1C; }
+.upload-errors { max-height: 220px; overflow: auto; font-size: 12.5px; }

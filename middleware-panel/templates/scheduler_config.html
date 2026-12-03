@@ -8,108 +8,16 @@
     <link href="/static/css/fonts.css" rel="stylesheet">
     <link href="/static/css/bootstrap.min.css" rel="stylesheet">
     <link href="/static/css/bootstrap-icons.css" rel="stylesheet">
-    <link href="/static/css/sidebar.css?v=6" rel="stylesheet">    
-    <style>
-        :root {
-            --bg-body: #F8FAFC;
-            --sidebar-bg: #0B1220; 
-            --border-soft: #E2E8F0;
-            --text-main: #0F172A;
-            --text-muted: #64748B;
-            --primary: #2563EB;
-            --primary-hover: #1D4ED8;
-            --shadow-card: 0 1px 3px 0 rgba(0, 0, 0, 0.1), 0 1px 2px -1px rgba(0, 0, 0, 0.1);
-            --shadow-hover: 0 10px 15px -3px rgba(0, 0, 0, 0.08), 0 4px 6px -4px rgba(0, 0, 0, 0.04);
-        }
-        
-        html { background-color: var(--bg-body); overscroll-behavior: none; }
-        body { background-color: var(--bg-body); overflow-x: hidden; font-family: 'Inter', sans-serif; color: var(--text-main); overscroll-behavior: none; }        
-
-        .top-nav { display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px; }
-        .logout-btn-cancel { background:#F1F5F9; color:#334155; border:none; border-radius:10px; padding:11px; font-size:13.5px; text-decoration:none; cursor:pointer; transition: background .2s ease; }
-        .logout-btn-cancel:hover { background:#E2E8F0; color:#334155; }
-        .logout-btn-confirm { background:#DC2626; color:#fff; border:none; border-radius:10px; padding:11px; font-size:13.5px; text-decoration:none; display:inline-block; transition: background .2s ease; }
-        .logout-btn-confirm:hover { background:#B91C1C; color:#fff; }
-        .top-nav-title h3 { font-weight: 800; color: var(--text-main); margin: 0; font-size: 24px; display: flex; align-items: center; gap: 8px;}
-        .profile-btn { background: #fff; border: 1px solid var(--border-soft); border-radius: 50rem; padding: 6px 16px 6px 6px; display: flex; align-items: center; gap: 12px; cursor: pointer; transition: all 0.2s ease; box-shadow: 0 2px 4px rgba(0,0,0,0.02); }
-        .profile-btn:hover { border-color: #CBD5E1; box-shadow: 0 4px 6px rgba(0,0,0,0.04); transform: translateY(-1px); }
-        .profile-avatar { width: 32px; height: 32px; background-color: #EFF6FF; color: var(--primary); border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 14px; }
-
-        /* FORM & CARD STYLING */
-        .main-card { background-color: #ffffff; border-radius: 16px; box-shadow: var(--shadow-card); border: 1px solid var(--border-soft); overflow: hidden; padding: 32px; width: 100%; transition: all 0.3s ease; }
-        .form-label { font-size: 12.5px; font-weight: 700; color: var(--text-main); margin-bottom: 8px; display: block; text-transform: uppercase; letter-spacing: 0.03em; }
-        .form-control, .form-select { border: 1px solid var(--border-soft); border-radius: 10px; font-size: 14px; font-weight: 500; padding: 10px 16px; background-color: #F8FAFC; color: var(--text-main); transition: all 0.2s; }
-        .form-control:focus, .form-select:focus { border-color: var(--primary); background-color: #fff; box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.15); outline: none; }
-        
-        .btn-primary-custom { background-color: var(--primary); color: white; border: none; font-weight: 600; border-radius: 10px; padding: 12px 16px; font-size: 14px; width: 100%; transition: all 0.2s; display: flex; align-items: center; justify-content: center; gap: 8px; box-shadow: 0 2px 4px rgba(37,99,235,0.1);}
-        .btn-primary-custom:hover { background-color: var(--primary-hover); transform: translateY(-1px); box-shadow: 0 4px 6px rgba(37,99,235,0.2); }
-        .btn-primary-custom:disabled { opacity: 0.8; transform: none; cursor: not-allowed; }
-
-        .scheduler-grid-box { border: 1px solid var(--border-soft); border-radius: 12px; background-color: #F8FAFC; padding: 24px; min-height: 250px; }
-        .radio-group-vertical { display: flex; flex-direction: column; gap: 16px; }
-        
-        .custom-radio-container { position: relative; display: flex; align-items: center; cursor: pointer; padding: 12px 16px; border-radius: 10px; border: 1.5px solid transparent; transition: all 0.2s ease; margin-bottom: 0; }
-        .custom-radio-container:hover { background-color: #f1f5f9; border-color: #cbd5e1; }
-        .custom-radio-container input[type="radio"] { position: absolute; opacity: 0; cursor: pointer; height: 0; width: 0; }
-        
-        /* FIX RADIO BOX GEOMETRY */
-        .custom-radio-mark { display: flex; align-items: center; justify-content: center; width: 20px; height: 20px; min-width: 20px; flex-shrink: 0; border: 2px solid #94a3b8; border-radius: 50%; margin-right: 12px; transition: all 0.2s ease; }
-        .custom-radio-container input:checked ~ .custom-radio-mark { border-color: var(--primary); background-color: #eff6ff; }
-        .custom-radio-container input:checked ~ .custom-radio-mark::after { content: ""; display: block; width: 10px; height: 10px; border-radius: 50%; background: var(--primary); }
-        .custom-radio-container input:checked ~ .radio-text { color: var(--primary); font-weight: 700; }
-        
-        /* FIX RADIO TEXT GEOMETRY */
-        .radio-text { font-size: 14px; font-weight: 600; color: var(--text-main); transition: all 0.2s ease; white-space: nowrap; }
-        
-        .custom-radio-container.active { background-color: #eff6ff; border-color: #bfdbfe; box-shadow: 0 2px 4px rgba(59,130,246,0.05); }
-
-        .smart-option-group { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 16px; }
-        .smart-option-card { position: relative; display: inline-flex; cursor: pointer; margin: 0; }
-        .smart-option-card input { position: absolute; opacity: 0; cursor: pointer; }
-        .smart-option-label { border: 1.5px solid var(--border-soft); background-color: #fff; border-radius: 8px; padding: 8px 16px; font-size: 13.5px; font-weight: 600; color: var(--text-muted); cursor: pointer; transition: all 0.2s; display: flex; align-items: center; gap: 8px; margin: 0; box-shadow: 0 1px 2px rgba(0,0,0,0.02); }
-        .smart-option-card:hover .smart-option-label { border-color: #cbd5e1; color: var(--text-main); background-color: #f8fafc; }
-        .smart-option-card input:checked + .smart-option-label { border-color: var(--primary); background-color: #eff6ff; color: var(--primary); box-shadow: 0 0 0 3px rgba(59,130,246,0.15); }
-
-        .advanced-settings-box { border: 1px solid var(--border-soft); border-radius: 12px; padding: 24px; background-color: #ffffff; margin-top: 24px; }
-        
-        .disabled-scheduler-panel { opacity: 0.5; pointer-events: none; filter: grayscale(20%); transition: all 0.3s ease; }
-        .disabled-sub-panel { opacity: 0.65; pointer-events: none; transition: all 0.2s ease; }
-        
-        .smart-pill-input { display: none; }
-        .smart-pill-label { border: 1.5px solid var(--border-soft); background-color: #fff; border-radius: 8px; padding: 8px 14px; font-size: 13.5px; font-weight: 600; color: var(--text-muted); cursor: pointer; transition: all 0.2s; text-align: center; flex-grow: 1; margin: 0; box-shadow: 0 1px 2px rgba(0,0,0,0.02); }
-        .smart-pill-label:hover { border-color: #CBD5E1; background-color: #F8FAFC; color: var(--text-main); }
-        .smart-pill-input:checked + .smart-pill-label { background-color: var(--primary); border-color: var(--primary); color: #fff; box-shadow: 0 4px 6px rgba(37, 99, 235, 0.2); transform: translateY(-1px); }
-
-        .calendar-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 8px; }
-        .calendar-day-input { display: none; }
-        .calendar-day-label { border: 1px solid var(--border-soft); background-color: #fff; border-radius: 6px; padding: 8px 0; font-size: 13px; font-weight: 600; color: var(--text-main); cursor: pointer; text-align: center; transition: all 0.2s; margin: 0; box-shadow: 0 1px 2px rgba(0,0,0,0.02); }
-        .calendar-day-label:hover { border-color: #CBD5E1; background-color: #F8FAFC; }
-        .calendar-day-input:checked + .calendar-day-label { background-color: var(--primary); border-color: var(--primary); color: white; box-shadow: 0 2px 4px rgba(37, 99, 235, 0.2); }
-        
-        .label-last-day { background-color: #f1f5f9; color: #475569; border-color: #cbd5e1; }
-        .calendar-day-input:checked + .label-last-day { background-color: var(--primary); border-color: var(--primary); color: white; }
-
-        .preview-box { background-color: #F8FAFC; border: 1px solid var(--border-soft); border-left: 4px solid var(--primary); border-radius: 12px; padding: 20px 24px; margin-top: 24px; transition: all 0.3s ease; }
-        .preview-title { font-size: 11.5px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-muted); font-weight: 800; margin-bottom: 10px; display: flex; align-items: center; gap: 6px; }
-        .preview-text { font-size: 14.5px; font-weight: 500; line-height: 1.6; color: var(--text-main); }
-        .highlight-text { color: var(--primary); font-weight: 700; background-color: #EFF6FF; padding: 2px 6px; border-radius: 6px; }
-
-        .pattern-builder-select { border: 1.5px solid var(--border-soft); border-radius: 10px; font-size: 14px; font-weight: 600; padding: 10px 16px; background-color: #fff; color: var(--text-main); transition: all 0.2s; width: 100%; cursor: pointer; box-shadow: 0 1px 2px rgba(0,0,0,0.02); appearance: none; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='%2364748B' class='bi bi-chevron-down' viewBox='0 0 16 16'%3E%3Cpath fill-rule='evenodd' d='M1.646 4.646a.5.5 0 0 1 .708 0L8 10.293l5.646-5.647a.5.5 0 0 1 .708.708l-6 6a.5.5 0 0 1-.708 0l-6-6a.5.5 0 0 1 0-.708z'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 1rem center; background-size: 16px 12px; }
-        .pattern-builder-select:focus { border-color: var(--primary); box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.15); outline: none; }
-
-        .input-wrap-anim { animation: fadeIn 0.3s ease-out; }
-        @keyframes fadeIn { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: translateY(0); } }
-        
-        /* Spinner Custom */
-        .spinner-custom { width: 1.2rem; height: 1.2rem; border-width: 0.15em; }
-    </style>
+    <link href="/static/css/sidebar.css?v=8" rel="stylesheet">    
+    <link href="/static/css/app.css?v=6" rel="stylesheet">
+    <link href="/static/css/pages/scheduler_config.css?v=3" rel="stylesheet">
 </head>
 <body class="d-flex">
 
-    <div class="toast-container position-fixed top-0 end-0 p-4" style="z-index: 1080;">
+    <div class="toast-container position-fixed top-0 end-0 p-4 z-toast">
         <div id="liveToast" class="toast align-items-center text-white border-0 shadow-lg" role="alert" aria-live="assertive" aria-atomic="true">
             <div class="d-flex">
-                <div class="toast-body fw-medium" id="toastMessage" style="font-size: 14px;"></div>
+                <div class="toast-body fw-medium t-base" id="toastMessage"></div>
                 <button type="button" class="btn-close btn-close-white me-3 m-auto" data-bs-dismiss="toast" aria-label="Close"></button>
             </div>
         </div>
@@ -119,7 +27,7 @@
 
     <div class="flex-grow-1 p-5" style="height: 100vh; overflow-y: auto; overscroll-behavior: none;">        
         <!-- WRAPPER TAMBAHAN AGAR CENTERED & MAX-WIDTH -->
-        <div class="mx-auto w-100" style="max-width: 1440px;">
+        <div class="mx-auto w-100 maxw-1440">
 
             <div class="top-nav">
                 <div class="top-nav-title">
@@ -128,10 +36,10 @@
                 <div class="dropdown">
                     <div class="profile-btn" data-bs-toggle="dropdown">
                         <div class="profile-avatar"><i class="bi bi-person-fill"></i></div>
-                        <span style="font-weight: 600; font-size: 14px; color: #0F172A;">{{ .Username }}</span>
-                        <i class="bi bi-chevron-down text-muted" style="font-size: 12px;"></i>
+                        <span class="fw-semibold t-base text-ink">{{ .Username }}</span>
+                        <i class="bi bi-chevron-down text-muted t-sm"></i>
                     </div>
-                    <ul class="dropdown-menu dropdown-menu-end shadow-lg border-0 p-2 mt-2" style="border-radius: 12px;">
+                    <ul class="dropdown-menu dropdown-menu-end shadow-lg border-0 p-2 mt-2 r-lg">
                         <li><h6 class="dropdown-header fw-bold">Signed in as</h6></li>
                         <li><span class="dropdown-item-text small text-muted">{{ .Username }}</span></li>
                         <li><hr class="dropdown-divider my-2"></li>
@@ -158,28 +66,28 @@
             <div class="main-card" id="moduleSchedCard">
                 <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
                     <div>
-                        <h5 class="fw-bold mb-1"><i class="bi bi-diagram-3 text-primary me-2"></i>Jadwal per Modul Integrasi</h5>
-                        <div class="text-muted small">Alur data: <b>ambil dari Maximo</b> → <b>kirim ke SAP</b>; data SAP ditarik terpisah. Atur tiap modul: <b>Otomatis</b> dijalankan sesuai interval, <b>Real time</b> langsung berjalan begitu ada data baru, <b>Manual</b> hanya berjalan saat tombol <i class="bi bi-play-fill"></i> Jalankan ditekan. Dokumen modul manual tetap menunggu di antrean sampai dijalankan.</div>
+                        <h5 class="fw-bold mb-1"><i class="bi bi-diagram-3 text-primary me-2"></i>Integration module schedule</h5>
+                        <div class="text-muted small">Data flows <b>from Maximo</b> → <b>to SAP</b>; SAP data is pulled separately. <b>Auto</b> runs on the interval, <b>Real time</b> runs as soon as new data arrives, <b>Manual</b> runs only when you press <i class="bi bi-play-fill"></i> Run. Documents of a manual module wait in the queue until it runs.</div>
                     </div>
                     <button type="button" class="btn btn-outline-secondary btn-sm" id="btnModRefresh"><i class="bi bi-arrow-clockwise me-1"></i>Refresh</button>
                 </div>
                 <div class="table-responsive">
-                    <table class="table table-hover align-middle mb-0" style="font-size: 13px;">
+                    <table class="table table-hover align-middle mb-0 t-base">
                         <thead class="table-light">
                             <tr>
-                                <th>Modul</th>
-                                <th>Arah</th>
-                                <th style="min-width: 150px;">Mode</th>
-                                <th style="min-width: 120px;">Interval (menit)</th>
-                                <th style="min-width: 220px;">Terakhir jalan</th>
-                                <th>Berikutnya</th>
-                                <th class="text-end" style="min-width: 170px;">Aksi</th>
+                                <th>Module</th>
+                                <th>Direction</th>
+                                <th class="minw-150">Mode</th>
+                                <th class="minw-120">Interval (min)</th>
+                                <th class="minw-220">Last run</th>
+                                <th>Next run</th>
+                                <th class="text-end minw-170">Actions</th>
                             </tr>
                         </thead>
-                        <tbody id="modSchedBody"><tr><td colspan="7" class="text-center text-muted py-4">Memuat...</td></tr></tbody>
+                        <tbody id="modSchedBody"><tr><td colspan="7" class="text-center text-muted py-4">Loading…</td></tr></tbody>
                     </table>
                 </div>
-                <div class="small text-muted mt-2"><i class="bi bi-info-circle me-1"></i>Tipe dokumen baru yang belum masuk modul mana pun tetap dikirim otomatis tiap menit. Mode <b>Real time</b>: modul kirim langsung mengirim dokumen begitu masuk antrean (dicek ulang tiap menit untuk yang gagal koneksi); modul ambil dari Maximo membaca SQL Server tiap ±10 detik. Tarik dari SAP & kirim ke Maximo tidak punya mode real time karena sumbernya tidak memberi tahu bila ada data baru.</div>
+                <div class="small text-muted mt-2"><i class="bi bi-info-circle me-1"></i>Document types not assigned to any module are still sent automatically every minute. <b>Real time</b>: send modules push documents as soon as they are queued (connection failures retry every minute); Maximo read modules check SQL Server about every 10 seconds. SAP pulls and Maximo export have no real-time mode because their source does not signal new data.</div>
             </div>
         </div>
     </div>
@@ -202,15 +110,15 @@
 
     </script>
     <div class="modal fade" id="logoutConfirmModal" tabindex="-1" aria-hidden="true">
-            <div class="modal-content border-0 shadow-lg" style="border-radius: 20px; overflow: hidden;">
+            <div class="modal-content border-0 shadow-lg r-xl clip">
                 <div class="text-center pt-5 pb-4 px-4">
-                    <div style="width: 56px; height: 56px; background: #FEF2F2; color: #DC2626; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 24px; margin: 0 auto 18px auto;">
+                    <div class="icon-circle-danger">
                         <i class="bi bi-box-arrow-right"></i>
                     </div>
-                    <h5 class="fw-bold mb-2" style="color: #0F172A; font-size: 17px; letter-spacing: -0.01em;">Are you sure you want to sign out?</h5>
-                    <p class="text-muted mb-0" style="font-size: 13px; line-height: 1.5;">You will need to sign in again to access the Integration Tracking Panel.</p>
+                    <h5 class="fw-bold mb-2 text-ink t-lg ls-tight">Are you sure you want to sign out?</h5>
+                    <p class="text-muted mb-0 t-base lh-relaxed">You will need to sign in again to access the Integration Tracking Panel.</p>
                 </div>
-                <div class="d-flex px-4 pb-4" style="gap: 10px;">
+                <div class="d-flex px-4 pb-4 gap-10">
                     <button type="button" class="flex-fill fw-semibold logout-btn-cancel" data-bs-dismiss="modal">Cancel</button>
                     <a href="/logout" class="flex-fill fw-semibold text-center logout-btn-confirm">Sign Out</a>
                 </div>
@@ -221,10 +129,10 @@
         (function () {
             const body = document.getElementById('modSchedBody');
             const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-            const fmt = v => v ? new Date(v).toLocaleString('id-ID', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) : '-';
-            const groupName = { source: 'Ambil dari Maximo', push: 'Kirim ke SAP', pull: 'Tarik dari SAP', export: 'Kirim ke Maximo' };
-            const triggerName = { AUTO: 'otomatis', MANUAL: 'manual', REALTIME: 'real time' };
-            const realtimeBadge = m => `<span class="badge bg-success-subtle text-success-emphasis"><i class="bi bi-lightning-charge-fill me-1"></i>${m.group === 'push' ? 'Saat ada data' : 'Tiap ±10 detik'}</span>`;
+            const fmt = v => v ? new Date(v).toLocaleString('en-GB', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) : '-';
+            const groupName = { source: 'Read from Maximo', push: 'Send to SAP', pull: 'Pull from SAP', export: 'Send to Maximo' };
+            const triggerName = { AUTO: 'auto', MANUAL: 'manual', REALTIME: 'real time' };
+            const realtimeBadge = m => `<span class="badge bg-success-subtle text-success-emphasis"><i class="bi bi-lightning-charge-fill me-1"></i>${m.group === 'push' ? 'On new data' : 'Every ~10 s'}</span>`;
             let modules = [];
 
             async function call(method, path, payload) {
@@ -240,28 +148,28 @@
 
             function row(m) {
                 const last = m.last_run_at
-                    ? `<div>${fmt(m.last_run_at)} <span class="badge ${m.last_status === 'OK' ? 'bg-success-subtle text-success-emphasis' : 'bg-danger-subtle text-danger-emphasis'}">${esc(m.last_status)}</span> <span class="text-muted">(${triggerName[m.last_trigger] || 'otomatis'})</span></div>`
+                    ? `<div>${fmt(m.last_run_at)} <span class="badge ${m.last_status === 'OK' ? 'bg-success-subtle text-success-emphasis' : 'bg-danger-subtle text-danger-emphasis'}">${esc(m.last_status)}</span> <span class="text-muted">(${triggerName[m.last_trigger] || 'auto'})</span></div>`
                       + (m.last_message ? `<div class="small ${m.last_status === 'OK' ? 'text-muted' : 'text-danger'}" ${m.last_status === 'OK' ? '' : 'data-ux-error'}>${esc(m.last_message)}</div>` : '')
-                    : '<span class="text-muted">Belum pernah</span>';
-                const next = m.running ? '<span class="badge bg-primary-subtle text-primary-emphasis"><span class="spinner-border spinner-border-sm me-1" style="width:.7rem;height:.7rem"></span>Berjalan</span>'
+                    : '<span class="text-muted">Never</span>';
+                const next = m.running ? '<span class="badge bg-primary-subtle text-primary-emphasis"><span class="spinner-border spinner-border-sm me-1" style="width:.7rem;height:.7rem"></span>Running</span>'
                     : m.mode === 'REALTIME' ? realtimeBadge(m)
-                    : (m.mode === 'AUTO' && m.next_run_at ? fmt(m.next_run_at) : '<span class="text-muted">Saat dijalankan</span>');
-                const pending = m.group === 'push' ? `<div class="small mt-1"><span class="badge ${m.pending ? 'bg-warning-subtle text-warning-emphasis' : 'bg-light text-secondary border'}">${m.pending || 0} dokumen antre</span></div>` : '';
+                    : (m.mode === 'AUTO' && m.next_run_at ? fmt(m.next_run_at) : '<span class="text-muted">When run</span>');
+                const pending = m.group === 'push' ? `<div class="small mt-1"><span class="badge ${m.pending ? 'bg-warning-subtle text-warning-emphasis' : 'bg-light text-secondary border'}">${m.pending || 0} queued</span></div>` : '';
                 return `<tr data-code="${esc(m.code)}">
                     <td><div class="fw-semibold">${esc(m.name)} ${m.ricef ? `<span class="badge bg-light text-secondary border">${esc(m.ricef)}</span>` : ''}</div>
                         <div class="small text-muted">${esc(m.description)}</div>${pending}</td>
                     <td class="text-nowrap small">${esc(m.direction)}</td>
                     <td><select class="form-select form-select-sm" data-f="mode">
-                        <option value="AUTO" ${m.mode === 'AUTO' ? 'selected' : ''}>Otomatis</option>
+                        <option value="AUTO" ${m.mode === 'AUTO' ? 'selected' : ''}>Auto</option>
                         ${m.realtime ? `<option value="REALTIME" ${m.mode === 'REALTIME' ? 'selected' : ''}>Real time</option>` : ''}
                         <option value="MANUAL" ${m.mode === 'MANUAL' ? 'selected' : ''}>Manual</option></select></td>
-                    <td><input type="number" class="form-control form-control-sm" data-f="interval" min="1" max="10080" value="${esc(m.interval_minutes)}" ${m.mode === 'REALTIME' ? 'disabled title="Tidak dipakai di mode Real time"' : ''}>
-                        ${m.batch ? `<div class="input-group input-group-sm mt-1" title="Jumlah record per tarikan"><input type="number" class="form-control" data-f="batch" min="1" max="1000" value="${esc(m.batch_limit || 1)}"><span class="input-group-text">record</span></div>` : ''}</td>
+                    <td><input type="number" class="form-control form-control-sm" data-f="interval" min="1" max="10080" value="${esc(m.interval_minutes)}" ${m.mode === 'REALTIME' ? 'disabled title="Not used in real-time mode"' : ''}>
+                        ${m.batch ? `<div class="input-group input-group-sm mt-1" title="Records per run"><input type="number" class="form-control" data-f="batch" min="1" max="1000" value="${esc(m.batch_limit || 1)}"><span class="input-group-text">records</span></div>` : ''}</td>
                     <td>${last}</td>
                     <td class="small text-nowrap">${next}</td>
                     <td class="text-end text-nowrap">
-                        <button type="button" class="btn btn-primary btn-sm" data-act="save"><i class="bi bi-save me-1"></i>Simpan</button>
-                        <button type="button" class="btn btn-outline-success btn-sm" data-act="run" ${m.running ? 'disabled' : ''}><i class="bi bi-play-fill me-1"></i>Jalankan</button>
+                        <button type="button" class="btn btn-primary btn-sm" data-act="save"><i class="bi bi-save me-1"></i>Save</button>
+                        <button type="button" class="btn btn-outline-success btn-sm" data-act="run" ${m.running ? 'disabled' : ''}><i class="bi bi-play-fill me-1"></i>Run</button>
                     </td></tr>`;
             }
 
@@ -271,12 +179,12 @@
                     modules = d.data || [];
                     let html = '', g = null;
                     modules.forEach(m => {
-                        if (m.group !== g) { g = m.group; html += `<tr class="table-light"><td colspan="7" class="fw-bold small text-uppercase text-secondary">${esc(groupName[g] || g)}</td></tr>`; }
+                        if (m.group !== g) { g = m.group; html += `<tr class="table-light"><td colspan="7" class="fw-bold small text-secondary">${esc(groupName[g] || g)}</td></tr>`; }
                         html += row(m);
                     });
-                    body.innerHTML = html || '<tr><td colspan="7" class="text-center text-muted py-4">Belum ada modul</td></tr>';
+                    body.innerHTML = html || '<tr><td colspan="7" class="text-center text-muted py-4">No modules</td></tr>';
                 } catch (e) {
-                    body.innerHTML = `<tr><td colspan="7" class="text-danger py-3">Gagal memuat modul: ${esc(e.message)}</td></tr>`;
+                    body.innerHTML = `<tr><td colspan="7" class="text-danger py-3">Could not load modules: ${esc(e.message)}</td></tr>`;
                 }
             }
 
@@ -294,10 +202,10 @@
                     catch (e) { showToast(esc(e.message), 'danger'); }
                     finally { btn.disabled = false; }
                 } else {
-                    const target = m.group === 'push' ? 'mengirim dokumen antrean ke SAP' : (m.group === 'export' ? 'menulis data ke Maximo' : 'menarik/membaca data');
-                    if (!confirm(`Jalankan modul "${m.name}" sekarang? Ini akan ${target}.`)) return;
+                    const target = m.group === 'push' ? 'send queued documents to SAP' : (m.group === 'export' ? 'write data to Maximo' : 'pull or read data');
+                    if (!confirm(`Run "${m.name}" now? This will ${target}.`)) return;
                     btn.disabled = true;
-                    btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Berjalan';
+                    btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Running';
                     try { const r = await call('POST', '/' + encodeURIComponent(code) + '/run', {}); showToast(esc(m.name + ': ' + r.message), 'success'); }
                     catch (e) { showToast(esc(m.name + ': ' + e.message), 'danger'); }
                     finally { load(); }
@@ -314,7 +222,7 @@
                 if (!sel) return;
                 const iv = sel.closest('tr').querySelector('[data-f="interval"]');
                 iv.disabled = sel.value === 'REALTIME';
-                iv.title = iv.disabled ? 'Tidak dipakai di mode Real time' : '';
+                iv.title = iv.disabled ? 'Not used in real-time mode' : '';
             });
             document.getElementById('btnModRefresh').addEventListener('click', load);
             load();

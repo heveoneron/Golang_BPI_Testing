@@ -79,10 +79,10 @@ func envDefault(key, def string) string {
 // sehingga data ter-replace bersih dan baris detail terbaru ditambahkan.
 func (r *SQLServerRepository) WriteMxInvoiceMessage(ctx context.Context, rows []model.MxInvoiceRow, replace bool) ([]int64, error) {
 	if r == nil || r.DB == nil {
-		return nil, fmt.Errorf("SQL Server Maximo tidak dikonfigurasi (SQL_CONN_STRING kosong)")
+		return nil, fmt.Errorf("Maximo SQL Server is not configured (SQL_CONN_STRING empty)")
 	}
 	if len(rows) == 0 {
-		return nil, fmt.Errorf("tidak ada baris untuk ditulis")
+		return nil, fmt.Errorf("no rows to write")
 	}
 
 	tx, err := r.DB.BeginTx(ctx, nil)
@@ -100,7 +100,7 @@ func (r *SQLServerRepository) WriteMxInvoiceMessage(ctx context.Context, rows []
 		}
 		if existingCount > 0 {
 			if !replace {
-				return nil, fmt.Errorf("dokumen %s sudah ada di Maximo (dbo.mxinvoice ditemukan %d baris), pengiriman dibatalkan agar tidak duplikat (gunakan Kirim Ulang untuk me-replace)", invoiceNum, existingCount)
+				return nil, fmt.Errorf("document %s already exists in Maximo (%d row(s) in dbo.mxinvoice); not sent to avoid duplicates (use Resend to replace)", invoiceNum, existingCount)
 			}
 			// Mode replace: Hapus baris lama di dbo.mxinvoice murni via query DELETE tanpa mengubah kondisi/skema DB Maximo
 			if _, err := tx.ExecContext(ctx, `DELETE FROM dbo.mxinvoice WHERE invoicenum = @p1`, invoiceNum); err != nil {

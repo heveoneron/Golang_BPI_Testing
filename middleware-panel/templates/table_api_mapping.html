@@ -8,44 +8,14 @@
     <link href="/static/css/fonts.css" rel="stylesheet">
     <link href="/static/css/bootstrap.min.css" rel="stylesheet">
     <link href="/static/css/bootstrap-icons.css" rel="stylesheet">
-    <link href="/static/css/sidebar.css?v=6" rel="stylesheet">    
-    <style>
-        :root {
-            --bg-body: #F8FAFC;
-            --sidebar-bg: #0B1220; 
-            --border-soft: #E2E8F0;
-            --text-main: #0F172A;
-            --text-muted: #64748B;
-            --primary: #2563EB;
-            --accent-green: #10B981;
-            --shadow-card: 0 1px 3px 0 rgba(0, 0, 0, 0.1), 0 1px 2px -1px rgba(0, 0, 0, 0.1);
-        }
-
-        html { background-color: var(--bg-body); overscroll-behavior: none; }
-        body { background-color: var(--bg-body); overflow-x: hidden; font-family: 'Inter', sans-serif; color: var(--text-main); overscroll-behavior: none; }        
-       
-        .top-nav { display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px; }
-        .top-nav-title h3 { font-weight: 800; color: var(--text-main); margin: 0; font-size: 24px; display: flex; align-items: center; gap: 8px;}
-        .main-card { background-color: #ffffff; border-radius: 12px; box-shadow: var(--shadow-card); border: 1px solid var(--border-soft); overflow: hidden; width: 100%; margin-bottom: 24px; }
-        
-        .stat-card { background: #ffffff; border-radius: 12px; border: 1px solid var(--border-soft); padding: 18px 22px; box-shadow: var(--shadow-card); }
-        .stat-val { font-size: 26px; font-weight: 800; line-height: 1.1; margin-top: 6px; }
-
-        .table-custom th { background-color: #F8FAFC; color: #64748B; font-size: 12px; font-weight: 700; text-transform: uppercase; padding: 14px 18px; border-bottom: 1px solid var(--border-soft); }
-        .table-custom td { padding: 16px 18px; font-size: 13.5px; vertical-align: middle; border-bottom: 1px solid var(--border-soft); color: var(--text-main); }
-        .table-custom tbody tr:hover td { background-color: #F8FAFC; }
-
-        .table-badge { background-color: #EFF6FF; color: #1D4ED8; font-family: 'SFMono-Regular', Consolas, monospace; font-weight: 700; padding: 5px 10px; border-radius: 6px; font-size: 13px; border: 1px solid #BFDBFE; display: inline-flex; align-items: center; gap: 6px; }
-        .target-api-badge { background-color: #F0FDF4; color: #15803D; font-weight: 700; font-size: 12px; padding: 4px 10px; border-radius: 6px; border: 1px solid #BBF7D0; }
-        
-        .api-select { font-size: 13px; font-weight: 600; border-radius: 8px; border: 1px solid #CBD5E1; padding: 6px 12px; background-color: #F8FAFC; }
-        .api-select:focus { background-color: #ffffff; border-color: var(--primary); box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.15); }
-    </style>
+    <link href="/static/css/sidebar.css?v=8" rel="stylesheet">    
+    <link href="/static/css/app.css?v=6" rel="stylesheet">
+    <link href="/static/css/pages/table_api_mapping.css?v=3" rel="stylesheet">
 </head>
 <body class="d-flex">
 
     <!-- Toast Notifications -->
-    <div class="toast-container position-fixed top-0 end-0 p-4" style="z-index: 1080;">
+    <div class="toast-container position-fixed top-0 end-0 p-4 z-toast">
         <div id="liveToast" class="toast align-items-center text-white border-0 shadow-lg" role="alert" aria-live="assertive" aria-atomic="true">
             <div class="d-flex">
                 <div class="toast-body d-flex align-items-center gap-2" id="toastMessage"></div>
@@ -58,18 +28,18 @@
     {{ template "sidebar" . }}
 
     <!-- Content Body -->
-    <div class="flex-grow-1 p-4" style="max-width: 100%;">
+    <div class="flex-grow-1 p-4 mw-full">
         <div class="top-nav">
             <div class="top-nav-title">
                 <h3><i class="bi bi-diagram-3-fill text-primary"></i> Table to SAP API Mapping Matrix</h3>
-                <span class="text-muted" style="font-size: 13.5px;">Atur pemetaan antrean tabel Maximo ke endpoint layanan API SAP Grow S/4HANA Cloud</span>
+                <span class="text-muted t-base">Route each Maximo staging table to an SAP Grow S/4HANA Cloud API</span>
             </div>
             <div class="d-flex gap-2">
                 <a href="/sap-endpoints" class="btn btn-outline-primary btn-sm rounded-3">
                     <i class="bi bi-cloud-arrow-up-fill me-1"></i> SAP Services Registry
                 </a>
                 <button class="btn btn-primary btn-sm rounded-3 fw-bold shadow-sm" onclick="openAddModal()">
-                    <i class="bi bi-plus-circle-fill me-1"></i> Tambah Mapping Tabel
+                    <i class="bi bi-plus-circle-fill me-1"></i> Add table mapping
                 </button>
             </div>
         </div>
@@ -79,27 +49,27 @@
             <div class="col-md-3">
                 <div class="stat-card">
                     <div class="d-flex justify-content-between align-items-center text-muted small fw-bold">
-                        <span>TOTAL MAPPED TABLES</span>
+                        <span>Total mapped tables</span>
                         <i class="bi bi-table text-primary fs-5"></i>
                     </div>
                     <div class="stat-val text-dark">{{ .TotalMappings }}</div>
-                    <span class="text-muted small">Tabel Maximo Terdaftar</span>
+                    <span class="text-muted small">Registered Maximo tables</span>
                 </div>
             </div>
             <div class="col-md-3">
                 <div class="stat-card">
                     <div class="d-flex justify-content-between align-items-center text-muted small fw-bold">
-                        <span>ACTIVE PIPELINES</span>
+                        <span>Active pipelines</span>
                         <i class="bi bi-check-circle-fill text-success fs-5"></i>
                     </div>
                     <div class="stat-val text-success">{{ .ActiveCount }}</div>
-                    <span class="text-muted small">Rute Aktif Terhubung</span>
+                    <span class="text-muted small">Active connected routes</span>
                 </div>
             </div>
             <div class="col-md-3">
                 <div class="stat-card">
                     <div class="d-flex justify-content-between align-items-center text-muted small fw-bold">
-                        <span>OUTBOUND FLOW</span>
+                        <span>Outbound flow</span>
                         <i class="bi bi-arrow-right-circle-fill text-info fs-5"></i>
                     </div>
                     <div class="stat-val text-info">{{ .OutboundCount }}</div>
@@ -109,7 +79,7 @@
             <div class="col-md-3">
                 <div class="stat-card">
                     <div class="d-flex justify-content-between align-items-center text-muted small fw-bold">
-                        <span>CONNECTED SAP APIS</span>
+                        <span>Connected SAP APIs</span>
                         <i class="bi bi-clouds-fill text-warning fs-5"></i>
                     </div>
                     <div class="stat-val text-warning">{{ len .Endpoints }}</div>
@@ -122,8 +92,8 @@
         <div class="main-card">
             <div class="d-flex justify-content-between align-items-center p-3 border-bottom bg-light">
                 <div>
-                    <h5 class="m-0 fw-bold" style="font-size: 15px;"><i class="bi bi-signpost-split-fill me-2 text-primary"></i>Daftar Pemetaan Tabel &rarr; SAP API</h5>
-                    <span class="text-muted" style="font-size: 12px;">Pilih secara langsung ke API SAP mana data dari tabel ini akan dialirkan</span>
+                    <h5 class="m-0 fw-bold t-md"><i class="bi bi-signpost-split-fill me-2 text-primary"></i>Table &rarr; SAP API mappings</h5>
+                    <span class="text-muted t-sm">Choose which SAP API receives data from each table</span>
                 </div>
             </div>
 
@@ -132,12 +102,12 @@
                     <thead>
                         <tr>
                             <th width="15%">Source Table (Maximo)</th>
-                            <th width="22%">Deskripsi Entitas</th>
-                            <th width="12%">Arah Aliran</th>
+                            <th width="22%">Entity description</th>
+                            <th width="12%">Direction</th>
                             <th width="23%">Target SAP API Endpoint</th>
                             <th width="12%">Mode Trigger</th>
                             <th width="8%">Status</th>
-                            <th width="8%" class="text-end">Aksi</th>
+                            <th width="8%" class="text-end">Actions</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -149,8 +119,8 @@
                                 </span>
                             </td>
                             <td>
-                                <div class="fw-bold text-dark" style="font-size: 13.5px;">{{ .SourceDesc }}</div>
-                                <div class="text-muted small" style="font-size: 11.5px;">{{ .Notes }}</div>
+                                <div class="fw-bold text-dark t-base">{{ .SourceDesc }}</div>
+                                <div class="text-muted small t-xs">{{ .Notes }}</div>
                             </td>
                             <td>
                                 {{ if eq .Direction "OUTBOUND" }}
@@ -173,7 +143,7 @@
                                         </option>
                                         {{ end }}
                                     </select>
-                                    <button class="btn btn-sm btn-outline-primary d-none" id="btn-save-{{ .ID }}" onclick="saveInlineChange('{{ .ID }}')" title="Simpan Perubahan">
+                                    <button class="btn btn-sm btn-outline-primary d-none" id="btn-save-{{ .ID }}" onclick="saveInlineChange('{{ .ID }}')" title="Save changes">
                                         <i class="bi bi-check-lg"></i>
                                     </button>
                                 </div>
@@ -200,10 +170,10 @@
                             </td>
                             <td class="text-end">
                                 <div class="btn-group btn-group-sm">
-                                    <button class="btn btn-outline-secondary btn-sm" onclick="openEditModal('{{ .ID }}', '{{ .SourceTable }}', '{{ .SourceDesc }}', '{{ .TargetServiceCode }}', '{{ .Direction }}', '{{ .SyncMode }}', '{{ .Notes }}')" title="Edit Lengkap">
+                                    <button class="btn btn-outline-secondary btn-sm" onclick="openEditModal('{{ .ID }}', '{{ .SourceTable }}', '{{ .SourceDesc }}', '{{ .TargetServiceCode }}', '{{ .Direction }}', '{{ .SyncMode }}', '{{ .Notes }}')" title="Edit all fields">
                                         <i class="bi bi-pencil-fill"></i>
                                     </button>
-                                    <button class="btn btn-outline-danger btn-sm" onclick="confirmDelete('{{ .ID }}', '{{ .SourceTable }}')" title="Hapus Mapping">
+                                    <button class="btn btn-outline-danger btn-sm" onclick="confirmDelete('{{ .ID }}', '{{ .SourceTable }}')" title="Delete mapping">
                                         <i class="bi bi-trash-fill"></i>
                                     </button>
                                 </div>
@@ -213,7 +183,7 @@
                         <tr>
                             <td colspan="7" class="text-center py-5 text-muted">
                                 <i class="bi bi-inbox fs-2 d-block mb-2"></i>
-                                Belum ada mapping tabel yang dikonfigurasi. Klik tombol <b>"Tambah Mapping Tabel"</b> untuk membuat pemetaan baru.
+                                No table mappings yet. Use <b>"Add table mapping"</b> to create one.
                             </td>
                         </tr>
                         {{ end }}
@@ -228,7 +198,7 @@
         <div class="modal-dialog modal-dialog-centered">
             <div class="modal-content border-0 shadow">
                 <div class="modal-header border-bottom">
-                    <h5 class="modal-title fw-bold" id="modalTitle"><i class="bi bi-diagram-3 me-2 text-primary"></i>Mapping Tabel &rarr; SAP API</h5>
+                    <h5 class="modal-title fw-bold" id="modalTitle"><i class="bi bi-diagram-3 me-2 text-primary"></i>Table &rarr; SAP API mapping</h5>
                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                 </div>
                 <div class="modal-body p-4">
@@ -236,36 +206,36 @@
                         <input type="hidden" id="mappingId" value="">
 
                         <div class="mb-3">
-                            <label class="form-label fw-bold small">Nama Tabel Sumber (Maximo)</label>
-                            <input type="text" id="sourceTable" class="form-control" placeholder="Contoh: ITEM, PO, COMPANIES, MATRECTRANS" required style="text-transform: uppercase;">
-                            <span class="text-muted small" style="font-size: 11px;">Nama tabel staging atau objek dokumen Maximo</span>
+                            <label class="form-label fw-bold small">Source table (Maximo)</label>
+                            <input type="text" id="sourceTable" class="form-control text-uppercase" placeholder="e.g. ITEM, PO, COMPANIES, MATRECTRANS" required>
+                            <span class="text-muted small t-xs">Maximo staging table or document object</span>
                         </div>
 
                         <div class="mb-3">
-                            <label class="form-label fw-bold small">Deskripsi Entitas Bisnis</label>
-                            <input type="text" id="sourceDesc" class="form-control" placeholder="Contoh: Master Item & Material" required>
+                            <label class="form-label fw-bold small">Business entity description</label>
+                            <input type="text" id="sourceDesc" class="form-control" placeholder="e.g. Item & material master" required>
                         </div>
 
                         <div class="mb-3">
-                            <label class="form-label fw-bold small">Hubungkan ke SAP API Endpoint</label>
+                            <label class="form-label fw-bold small">SAP API endpoint</label>
                             <select id="targetServiceCode" class="form-select" required>
                                 {{ range .Endpoints }}
                                 <option value="{{ .ServiceCode }}">[{{ .ServiceCode }}] {{ .ServiceName }} ({{ .ODataVersion }})</option>
                                 {{ end }}
                             </select>
-                            <span class="text-muted small" style="font-size: 11px;">Endpoint SAP Grow yang menerima payload dari tabel ini</span>
+                            <span class="text-muted small t-xs">SAP Grow endpoint that receives this table</span>
                         </div>
 
                         <div class="row g-2 mb-3">
                             <div class="col-md-6">
-                                <label class="form-label fw-bold small">Arah Aliran Data</label>
+                                <label class="form-label fw-bold small">Data direction</label>
                                 <select id="direction" class="form-select">
                                     <option value="OUTBOUND" selected>OUTBOUND (Maximo &rarr; SAP)</option>
                                     <option value="INBOUND">INBOUND (SAP &rarr; Maximo)</option>
                                 </select>
                             </div>
                             <div class="col-md-6">
-                                <label class="form-label fw-bold small">Mode Sinkronisasi</label>
+                                <label class="form-label fw-bold small">Sync mode</label>
                                 <select id="syncMode" class="form-select">
                                     <option value="BATCH_SCHEDULE" selected>Batch Poller (Scheduler)</option>
                                     <option value="REALTIME">Real-Time Ingestion</option>
@@ -275,19 +245,19 @@
                         </div>
 
                         <div class="mb-3">
-                            <label class="form-label fw-bold small">Catatan / Keterangan Integrasi</label>
-                            <textarea id="notes" class="form-control" rows="2" placeholder="Catatan teknis transformasi atau perlakuan data..."></textarea>
+                            <label class="form-label fw-bold small">Integration notes</label>
+                            <textarea id="notes" class="form-control" rows="2" placeholder="Technical notes about the transformation"></textarea>
                         </div>
 
                         <div class="form-check form-switch mb-3">
                             <input class="form-check-input" type="checkbox" id="isActive" checked>
-                            <label class="form-check-label fw-bold small" for="isActive">Aktifkan Mapping Ini</label>
+                            <label class="form-check-label fw-bold small" for="isActive">Mapping is active</label>
                         </div>
 
                         <div class="d-flex justify-content-end gap-2 mt-4">
-                            <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Batal</button>
+                            <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
                             <button type="submit" class="btn btn-primary btn-sm fw-bold">
-                                <i class="bi bi-save me-1"></i> Simpan Mapping
+                                <i class="bi bi-save me-1"></i> Save mapping
                             </button>
                         </div>
                     </form>
@@ -316,7 +286,7 @@
             document.getElementById('syncMode').value = 'BATCH_SCHEDULE';
             document.getElementById('notes').value = '';
             document.getElementById('isActive').checked = true;
-            document.getElementById('modalTitle').innerHTML = '<i class="bi bi-plus-circle me-2 text-primary"></i>Tambah Mapping Tabel Baru';
+            document.getElementById('modalTitle').innerHTML = '<i class="bi bi-plus-circle me-2 text-primary"></i>Add table mapping';
             const modal = new bootstrap.Modal(document.getElementById('mappingModal'));
             modal.show();
         }
@@ -367,7 +337,7 @@
                     showToast(res.message, true);
                     saveBtn.classList.add('d-none');
                 } else {
-                    showToast(res.message || 'Gagal mengubah target API', false);
+                    showToast(res.message || 'Could not change target API', false);
                 }
             } catch (err) {
                 showToast('Error: ' + err.message, false);
@@ -384,7 +354,7 @@
                 if (res.status === 'success') {
                     showToast(res.message, true);
                 } else {
-                    showToast(res.message || 'Gagal mengubah status', false);
+                    showToast(res.message || 'Could not change status', false);
                 }
             } catch (err) {
                 showToast('Error: ' + err.message, false);
@@ -392,7 +362,7 @@
         }
 
         async function confirmDelete(id, name) {
-            if (!confirm(`Apakah Anda yakin ingin menghapus mapping untuk tabel [${name}]?`)) {
+            if (!confirm(`Delete the mapping for table ${name}?`)) {
                 return;
             }
             try {
@@ -403,7 +373,7 @@
                     const row = document.getElementById(`row-${id}`);
                     if (row) row.remove();
                 } else {
-                    showToast(res.message || 'Gagal menghapus', false);
+                    showToast(res.message || 'Could not delete', false);
                 }
             } catch (err) {
                 showToast('Error: ' + err.message, false);
@@ -437,7 +407,7 @@
                     showToast(res.message, true);
                     setTimeout(() => location.reload(), 1000);
                 } else {
-                    showToast(res.message || 'Gagal menyimpan', false);
+                    showToast(res.message || 'Could not save', false);
                 }
             } catch (err) {
                 showToast('Error: ' + err.message, false);

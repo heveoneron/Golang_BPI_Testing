@@ -80,7 +80,7 @@ func (c *FinanceController) SchedulerModulesProxy(ctx *gin.Context) {
 
 func (c *FinanceController) proxyPath(ctx *gin.Context, path string) {
 	if strings.Contains(path, "..") {
-		ctx.JSON(http.StatusBadRequest, gin.H{"error": "path tidak valid"})
+		ctx.JSON(http.StatusBadRequest, gin.H{"error": "invalid path"})
 		return
 	}
 	user := sessionUsername(ctx)
@@ -99,7 +99,7 @@ func (c *FinanceController) proxyPath(ctx *gin.Context, path string) {
 	if ctx.Request.Method != http.MethodGet && ctx.Request.Body != nil {
 		raw, err := io.ReadAll(io.LimitReader(ctx.Request.Body, 12<<20))
 		if err != nil {
-			ctx.JSON(http.StatusBadRequest, gin.H{"error": "gagal membaca request"})
+			ctx.JSON(http.StatusBadRequest, gin.H{"error": "could not read request"})
 			return
 		}
 		// Selalu ditimpa apa pun Content-Type-nya: Engine membaca body sebagai JSON tanpa melihat header.
@@ -108,7 +108,7 @@ func (c *FinanceController) proxyPath(ctx *gin.Context, path string) {
 			if len(bytes.TrimSpace(raw)) == 0 {
 				obj = map[string]interface{}{}
 			} else if err := json.Unmarshal(raw, &obj); err != nil {
-				ctx.JSON(http.StatusBadRequest, gin.H{"error": "JSON tidak valid"})
+				ctx.JSON(http.StatusBadRequest, gin.H{"error": "invalid JSON"})
 				return
 			}
 			for _, f := range fields {
@@ -132,7 +132,7 @@ func (c *FinanceController) proxyPath(ctx *gin.Context, path string) {
 
 	resp, err := c.client.Do(req)
 	if err != nil {
-		ctx.JSON(http.StatusBadGateway, gin.H{"error": "Middleware Engine tidak dapat dihubungi: " + err.Error()})
+		ctx.JSON(http.StatusBadGateway, gin.H{"error": "Cannot reach the middleware engine: " + err.Error()})
 		return
 	}
 	defer resp.Body.Close()

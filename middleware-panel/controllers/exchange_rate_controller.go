@@ -157,7 +157,7 @@ func (c *ExchangeRateController) ShowExchangeRates(ctx *gin.Context) {
 	}
 
 	data := gin.H{
-		"Title":          "Master Data Exchange Rate (Kurs Pajak)",
+		"Title":          "Exchange rates",
 		"Username":       username,
 		"View":           view,
 		"Summary":        summary,
@@ -205,16 +205,16 @@ func (c *ExchangeRateController) HandleUploadJSON(ctx *gin.Context) {
 		var err error
 		rawBytes, err = io.ReadAll(io.LimitReader(ctx.Request.Body, 5<<20))
 		if err != nil {
-			ctx.JSON(http.StatusBadRequest, gin.H{"status": "error", "message": "Gagal membaca body request: " + err.Error()})
+			ctx.JSON(http.StatusBadRequest, gin.H{"status": "error", "message": "Could not read request body: " + err.Error()})
 			return
 		}
 	}
 	if len(bytes.TrimSpace(rawBytes)) == 0 {
-		ctx.JSON(http.StatusBadRequest, gin.H{"status": "error", "message": "Payload JSON kosong"})
+		ctx.JSON(http.StatusBadRequest, gin.H{"status": "error", "message": "JSON payload is empty"})
 		return
 	}
 	if !json.Valid(rawBytes) {
-		ctx.JSON(http.StatusBadRequest, gin.H{"status": "error", "message": "Format JSON tidak valid"})
+		ctx.JSON(http.StatusBadRequest, gin.H{"status": "error", "message": "Invalid JSON"})
 		return
 	}
 
@@ -230,7 +230,7 @@ func (c *ExchangeRateController) HandleUploadJSON(ctx *gin.Context) {
 	req.Header.Set("Content-Type", "application/json")
 	resp, err := (&http.Client{Timeout: 60 * time.Second}).Do(req)
 	if err != nil {
-		ctx.JSON(http.StatusBadGateway, gin.H{"status": "error", "message": "Middleware Engine tidak dapat dihubungi: " + err.Error()})
+		ctx.JSON(http.StatusBadGateway, gin.H{"status": "error", "message": "Cannot reach the middleware engine: " + err.Error()})
 		return
 	}
 	defer resp.Body.Close()
@@ -255,7 +255,7 @@ func (c *ExchangeRateController) HandleUploadJSON(ctx *gin.Context) {
 	}
 	msg, _ := engine["message"].(string)
 	if qe, ok := engine["queue_error"].(string); ok && qe != "" {
-		msg += " — antre ke SAP gagal: " + qe
+		msg += " — queueing for SAP failed: " + qe
 	}
 	ctx.JSON(http.StatusOK, gin.H{"status": "success", "message": msg, "engine": engine})
 }

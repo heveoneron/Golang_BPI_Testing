@@ -73,7 +73,7 @@ func (c *UOMMappingController) HandleSave(ctx *gin.Context) {
 	}
 
 	if m.MaximoUOM == "" || m.SAPUOM == "" {
-		ctx.JSON(http.StatusBadRequest, gin.H{"status": "error", "message": "Maximo UOM dan SAP UOM wajib diisi"})
+		ctx.JSON(http.StatusBadRequest, gin.H{"status": "error", "message": "Maximo UOM and SAP UOM are required"})
 		return
 	}
 
@@ -84,7 +84,7 @@ func (c *UOMMappingController) HandleSave(ctx *gin.Context) {
 
 	ctx.JSON(http.StatusOK, gin.H{
 		"status":  "success",
-		"message": "Data UOM Mapping berhasil disimpan",
+		"message": "UOM mapping saved",
 		"data":    m,
 	})
 }
@@ -99,7 +99,7 @@ func (c *UOMMappingController) HandleToggleActive(ctx *gin.Context) {
 	idStr := ctx.Param("id")
 	id, err := strconv.Atoi(idStr)
 	if err != nil {
-		ctx.JSON(http.StatusBadRequest, gin.H{"status": "error", "message": "ID tidak valid"})
+		ctx.JSON(http.StatusBadRequest, gin.H{"status": "error", "message": "Invalid ID"})
 		return
 	}
 
@@ -108,7 +108,7 @@ func (c *UOMMappingController) HandleToggleActive(ctx *gin.Context) {
 		return
 	}
 
-	ctx.JSON(http.StatusOK, gin.H{"status": "success", "message": "Status UOM mapping berhasil diubah"})
+	ctx.JSON(http.StatusOK, gin.H{"status": "success", "message": "UOM mapping status changed"})
 }
 
 func (c *UOMMappingController) HandleDelete(ctx *gin.Context) {
@@ -121,7 +121,7 @@ func (c *UOMMappingController) HandleDelete(ctx *gin.Context) {
 	idStr := ctx.Param("id")
 	id, err := strconv.Atoi(idStr)
 	if err != nil {
-		ctx.JSON(http.StatusBadRequest, gin.H{"status": "error", "message": "ID tidak valid"})
+		ctx.JSON(http.StatusBadRequest, gin.H{"status": "error", "message": "Invalid ID"})
 		return
 	}
 
@@ -130,5 +130,5 @@ func (c *UOMMappingController) HandleDelete(ctx *gin.Context) {
 		return
 	}
 
-	ctx.JSON(http.StatusOK, gin.H{"status": "success", "message": "UOM mapping berhasil dihapus"})
+	ctx.JSON(http.StatusOK, gin.H{"status": "success", "message": "UOM mapping deleted"})
 }

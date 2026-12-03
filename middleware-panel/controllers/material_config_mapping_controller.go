@@ -90,7 +90,7 @@ func (c *MaterialConfigMappingController) HandleSave(ctx *gin.Context) {
 	}
 
 	if err := ctx.ShouldBindJSON(&req); err != nil {
-		ctx.JSON(http.StatusBadRequest, gin.H{"status": "error", "message": "Input tidak valid: " + err.Error()})
+		ctx.JSON(http.StatusBadRequest, gin.H{"status": "error", "message": "Invalid input: " + err.Error()})
 		return
 	}
 
@@ -108,11 +108,11 @@ func (c *MaterialConfigMappingController) HandleSave(ctx *gin.Context) {
 	}
 
 	if err := c.svc.SaveMapping(&mapping); err != nil {
-		ctx.JSON(http.StatusInternalServerError, gin.H{"status": "error", "message": "Gagal menyimpan: " + err.Error()})
+		ctx.JSON(http.StatusInternalServerError, gin.H{"status": "error", "message": "Could not save: " + err.Error()})
 		return
 	}
 
-	ctx.JSON(http.StatusOK, gin.H{"status": "success", "message": "Pemetaan berhasil disimpan", "data": mapping})
+	ctx.JSON(http.StatusOK, gin.H{"status": "success", "message": "Mapping saved", "data": mapping})
 }
 
 func (c *MaterialConfigMappingController) HandleToggleActive(ctx *gin.Context) {
@@ -125,16 +125,16 @@ func (c *MaterialConfigMappingController) HandleToggleActive(ctx *gin.Context) {
 	idStr := ctx.Param("id")
 	id, err := strconv.ParseUint(idStr, 10, 32)
 	if err != nil {
-		ctx.JSON(http.StatusBadRequest, gin.H{"status": "error", "message": "ID tidak valid"})
+		ctx.JSON(http.StatusBadRequest, gin.H{"status": "error", "message": "Invalid ID"})
 		return
 	}
 
 	if err := c.svc.ToggleActive(uint(id)); err != nil {
-		ctx.JSON(http.StatusInternalServerError, gin.H{"status": "error", "message": "Gagal mengubah status: " + err.Error()})
+		ctx.JSON(http.StatusInternalServerError, gin.H{"status": "error", "message": "Could not change status: " + err.Error()})
 		return
 	}
 
-	ctx.JSON(http.StatusOK, gin.H{"status": "success", "message": "Status pemetaan berhasil diubah"})
+	ctx.JSON(http.StatusOK, gin.H{"status": "success", "message": "Mapping status changed"})
 }
 
 func (c *MaterialConfigMappingController) HandleDelete(ctx *gin.Context) {
@@ -147,15 +147,15 @@ func (c *MaterialConfigMappingController) HandleDelete(ctx *gin.Context) {
 	idStr := ctx.Param("id")
 	id, err := strconv.ParseUint(idStr, 10, 32)
 	if err != nil {
-		ctx.JSON(http.StatusBadRequest, gin.H{"status": "error", "message": "ID tidak valid"})
+		ctx.JSON(http.StatusBadRequest, gin.H{"status": "error", "message": "Invalid ID"})
 		return
 	}
 
 	if err := c.svc.DeleteMapping(uint(id)); err != nil {
-		ctx.JSON(deleteErrorStatus(err), gin.H{"status": "error", "message": "Gagal menghapus: " + err.Error()})
+		ctx.JSON(deleteErrorStatus(err), gin.H{"status": "error", "message": "Could not delete: " + err.Error()})
 		return
 	}
 
-	ctx.JSON(http.StatusOK, gin.H{"status": "success", "message": "Pemetaan berhasil dihapus"})
+	ctx.JSON(http.StatusOK, gin.H{"status": "success", "message": "Mapping deleted"})
 }
 

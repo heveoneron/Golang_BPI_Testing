@@ -91,7 +91,7 @@ func (c *VendorMasterController) HandleSave(ctx *gin.Context) {
 	}
 
 	if err := ctx.ShouldBindJSON(&req); err != nil {
-		ctx.JSON(http.StatusBadRequest, gin.H{"status": "error", "message": "Input tidak valid: " + err.Error()})
+		ctx.JSON(http.StatusBadRequest, gin.H{"status": "error", "message": "Invalid input: " + err.Error()})
 		return
 	}
 
@@ -140,11 +140,11 @@ func (c *VendorMasterController) HandleSave(ctx *gin.Context) {
 	}
 
 	if err := c.svc.SaveVendor(&vm); err != nil {
-		ctx.JSON(http.StatusInternalServerError, gin.H{"status": "error", "message": "Gagal menyimpan vendor: " + err.Error()})
+		ctx.JSON(http.StatusInternalServerError, gin.H{"status": "error", "message": "Could not save vendor: " + err.Error()})
 		return
 	}
 
-	ctx.JSON(http.StatusOK, gin.H{"status": "success", "message": "Vendor berhasil disimpan", "data": vm})
+	ctx.JSON(http.StatusOK, gin.H{"status": "success", "message": "Vendor saved", "data": vm})
 }
 
 func (c *VendorMasterController) HandleGetByCode(ctx *gin.Context) {
@@ -156,13 +156,13 @@ func (c *VendorMasterController) HandleGetByCode(ctx *gin.Context) {
 
 	code := ctx.Param("code")
 	if strings.TrimSpace(code) == "" {
-		ctx.JSON(http.StatusBadRequest, gin.H{"status": "error", "message": "Vendor code wajib diisi"})
+		ctx.JSON(http.StatusBadRequest, gin.H{"status": "error", "message": "Vendor code is required"})
 		return
 	}
 
 	vm, err := c.svc.GetVendorByCode(code)
 	if err != nil {
-		ctx.JSON(http.StatusNotFound, gin.H{"status": "error", "message": "Vendor tidak ditemukan: " + err.Error()})
+		ctx.JSON(http.StatusNotFound, gin.H{"status": "error", "message": "Vendor not found: " + err.Error()})
 		return
 	}
 
@@ -178,16 +178,16 @@ func (c *VendorMasterController) HandleDelete(ctx *gin.Context) {
 
 	code := ctx.Param("code")
 	if strings.TrimSpace(code) == "" {
-		ctx.JSON(http.StatusBadRequest, gin.H{"status": "error", "message": "Vendor code wajib diisi"})
+		ctx.JSON(http.StatusBadRequest, gin.H{"status": "error", "message": "Vendor code is required"})
 		return
 	}
 
 	if err := c.svc.DeleteVendor(code); err != nil {
-		ctx.JSON(deleteErrorStatus(err), gin.H{"status": "error", "message": "Gagal menghapus: " + err.Error()})
+		ctx.JSON(deleteErrorStatus(err), gin.H{"status": "error", "message": "Could not delete: " + err.Error()})
 		return
 	}
 
-	ctx.JSON(http.StatusOK, gin.H{"status": "success", "message": "Vendor " + code + " berhasil dihapus"})
+	ctx.JSON(http.StatusOK, gin.H{"status": "success", "message": "Vendor " + code + " deleted"})
 }
 
 func (c *VendorMasterController) HandleToggleActive(ctx *gin.Context) {
@@ -199,16 +199,16 @@ func (c *VendorMasterController) HandleToggleActive(ctx *gin.Context) {
 
 	code := ctx.Param("code")
 	if strings.TrimSpace(code) == "" {
-		ctx.JSON(http.StatusBadRequest, gin.H{"status": "error", "message": "Vendor code wajib diisi"})
+		ctx.JSON(http.StatusBadRequest, gin.H{"status": "error", "message": "Vendor code is required"})
 		return
 	}
 
 	if err := c.svc.ToggleActive(code); err != nil {
-		ctx.JSON(http.StatusInternalServerError, gin.H{"status": "error", "message": "Gagal update status: " + err.Error()})
+		ctx.JSON(http.StatusInternalServerError, gin.H{"status": "error", "message": "Could not update status: " + err.Error()})
 		return
 	}
 
-	ctx.JSON(http.StatusOK, gin.H{"status": "success", "message": "Status vendor diperbarui"})
+	ctx.JSON(http.StatusOK, gin.H{"status": "success", "message": "Vendor status updated"})
 }
 
 func (c *VendorMasterController) HandleSyncSAP(ctx *gin.Context) {
@@ -221,7 +221,7 @@ func (c *VendorMasterController) HandleSyncSAP(ctx *gin.Context) {
 	targetURL := middlewareBaseURL() + "/finance/vendor-master/sync-sap"
 	req, err := http.NewRequestWithContext(ctx.Request.Context(), http.MethodPost, targetURL, nil)
 	if err != nil {
-		ctx.JSON(http.StatusInternalServerError, gin.H{"status": "error", "message": "Gagal membuat request sync: " + err.Error()})
+		ctx.JSON(http.StatusInternalServerError, gin.H{"status": "error", "message": "Could not create sync request: " + err.Error()})
 		return
 	}
 	req.Header.Set("Accept", "application/json")
@@ -229,7 +229,7 @@ func (c *VendorMasterController) HandleSyncSAP(ctx *gin.Context) {
 	client := &http.Client{Timeout: 60 * time.Second}
 	resp, err := client.Do(req)
 	if err != nil {
-		ctx.JSON(http.StatusBadGateway, gin.H{"status": "error", "message": "Middleware Engine tidak dapat dihubungi: " + err.Error()})
+		ctx.JSON(http.StatusBadGateway, gin.H{"status": "error", "message": "Cannot reach the middleware engine: " + err.Error()})
 		return
 	}
 	defer resp.Body.Close()

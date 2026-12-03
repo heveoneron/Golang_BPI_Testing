@@ -41,7 +41,7 @@ func (r *PostgresRepository) SetClosePeriods(ctx context.Context, items []CloseP
 	}
 	for _, p := range items {
 		if p.Month < 1 || p.Month > 12 || p.Year < 2000 {
-			return fmt.Errorf("periode tidak valid: %d-%02d", p.Year, p.Month)
+			return fmt.Errorf("invalid period: %d-%02d", p.Year, p.Month)
 		}
 		if _, err := r.Pool.Exec(ctx, `
 			INSERT INTO close_periods (period_year, period_month, is_closed, updated_by, updated_at)

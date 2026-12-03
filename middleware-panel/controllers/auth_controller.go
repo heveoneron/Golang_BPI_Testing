@@ -27,12 +27,12 @@ func (c *AuthController) ProcessLogin(ctx *gin.Context) {
 	}
 
 	if err := ctx.ShouldBindJSON(&req); err != nil {
-		ctx.JSON(http.StatusBadRequest, gin.H{"status": "error", "message": "Format request tidak valid."})
+		ctx.JSON(http.StatusBadRequest, gin.H{"status": "error", "message": "Invalid request."})
 		return
 	}
 
 	if req.Username == "" || req.Password == "" {
-		ctx.JSON(http.StatusBadRequest, gin.H{"status": "error", "message": "Username dan Password wajib diisi."})
+		ctx.JSON(http.StatusBadRequest, gin.H{"status": "error", "message": "Username and password are required."})
 		return
 	}
 

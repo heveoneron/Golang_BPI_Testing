@@ -22,7 +22,7 @@ func requireMenuGuard(menuKey string) gin.HandlerFunc {
 		userId := session.Get("user_id")
 		if userId == nil {
 			if strings.HasPrefix(c.Request.URL.Path, "/api/") || strings.HasPrefix(c.Request.URL.Path, "/sync/") || strings.HasPrefix(c.Request.URL.Path, "/documents/") {
-				c.JSON(http.StatusUnauthorized, gin.H{"status": "error", "message": "Sesi telah berakhir. Silakan login kembali."})
+				c.JSON(http.StatusUnauthorized, gin.H{"status": "error", "message": "Session expired. Please sign in again."})
 			} else {
 				c.Redirect(http.StatusFound, "/login")
 			}
@@ -55,7 +55,7 @@ func requireMenuGuard(menuKey string) gin.HandlerFunc {
 			if strings.HasPrefix(c.Request.URL.Path, "/api/") || strings.HasPrefix(c.Request.URL.Path, "/sync/") || strings.HasPrefix(c.Request.URL.Path, "/documents/") {
 				c.JSON(http.StatusForbidden, gin.H{
 					"status":  "error",
-					"message": "Akses ditolak: Akun Anda tidak memiliki izin untuk fitur " + menuKey,
+					"message": "Access denied: your account cannot use " + menuKey,
 				})
 			} else {
 				fallback := "/dashboard"

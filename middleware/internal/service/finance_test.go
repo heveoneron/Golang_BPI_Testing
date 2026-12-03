@@ -250,7 +250,7 @@ func TestResolveReimbursementGL(t *testing.T) {
 
 func TestParseSupplierInvoiceFile_RequiresGLOrPolicy(t *testing.T) {
 	_, _, err := ParseSupplierInvoiceFile("x.csv", []byte("InvoiceRef,DocumentDate,PostingDate,InvoicingParty,GrossAmount,Amount\nA,2026-11-05,2026-11-05,E,1,1\n"))
-	if err == nil || !strings.Contains(err.Error(), "glaccount atau policyname") {
+	if err == nil || !strings.Contains(err.Error(), "glaccount or policyname") {
 		t.Errorf("expected missing GL/policy column error, got %v", err)
 	}
 	_, rowErrs, err := ParseSupplierInvoiceFile("x.csv", []byte("InvoiceRef,DocumentDate,PostingDate,InvoicingParty,GrossAmount,Amount,PolicyName,CIP\nA,2026-11-05,2026-11-05,E,1,1,,maybe\n"))
@@ -546,7 +546,7 @@ func TestExecuteExchangeRateBatchDocument_PostsToBatchAndValidatesSubResponses(t
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	if code != http.StatusOK || !strings.Contains(sapDocNo, "3/3 kurs OK") {
+	if code != http.StatusOK || !strings.Contains(sapDocNo, "3/3 rates OK") {
 		t.Fatalf("unexpected result: code=%d sapDocNo=%q", code, sapDocNo)
 	}
 	if len(hitPaths) < 2 || !strings.HasSuffix(hitPaths[1], "/0001/$batch") {

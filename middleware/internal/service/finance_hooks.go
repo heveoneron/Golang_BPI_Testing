@@ -28,7 +28,7 @@ func toJSONResponse(body string) json.RawMessage {
 func (s *SyncService) executeSOAPDocument(ep *model.SAPEndpoint, payload json.RawMessage) (int, string, string, error) {
 	var envelope string
 	if err := json.Unmarshal(payload, &envelope); err != nil || strings.TrimSpace(envelope) == "" {
-		return -1, "", "", fmt.Errorf("sap_payload SOAP tidak valid: harus berupa string XML")
+		return -1, "", "", fmt.Errorf("invalid SOAP sap_payload: must be an XML string")
 	}
 	statusCode, body, err := s.SAPClient.ExecuteSOAP(ep, envelope)
 	if err != nil {
@@ -39,7 +39,7 @@ func (s *SyncService) executeSOAPDocument(ep *model.SAPEndpoint, payload json.Ra
 		return statusCode, "", body, perr
 	}
 	if !conf.Posted() {
-		msg := "SAP tidak mengembalikan nomor AccountingDocument"
+		msg := "SAP returned no AccountingDocument number"
 		if len(conf.Notes) > 0 {
 			msg += ": " + strings.Join(conf.Notes, "; ")
 		}
@@ -62,7 +62,7 @@ func (s *SyncService) executeExchangeRateBatchDocument(ep *model.SAPEndpoint, do
 	if len(batchReq.Requests) == 0 {
 		var single model.SAPExchangeRatePayload
 		if err := json.Unmarshal(payload, &single); err != nil || strings.TrimSpace(single.SourceCurrencyForEdit) == "" {
-			return -1, "", "", fmt.Errorf("sap_payload EXCHANGE_RATE tidak valid (harus berisi array requests atau object kurs)")
+			return -1, "", "", fmt.Errorf("invalid EXCHANGE_RATE sap_payload (must contain a requests array or a rate object)")
 		}
 		batchReq = model.SAPExchangeRateBatchRequest{
 			Requests: []model.SAPExchangeRateSubRequest{
@@ -118,7 +118,7 @@ func validateODataBatchResponse(docNo string, statusCode int, batchReq *model.SA
 	}
 	if err := json.Unmarshal([]byte(respBody), &parsed); err != nil || len(parsed.Responses) == 0 {
 		// Mock SAP response tidak memiliki array responses; dianggap sukses seluruh item.
-		return statusCode, fmt.Sprintf("%s (%d kurs)", docNo, len(batchReq.Requests)), respBody, nil
+		return statusCode, fmt.Sprintf("%s (%d rates)", docNo, len(batchReq.Requests)), respBody, nil
 	}
 
 	// Ringkas per item: alasan penolakan SAP dibaca dari body error; item 424 (tidak diproses karena
@@ -143,17 +143,17 @@ func validateODataBatchResponse(docNo string, statusCode int, batchReq *model.SA
 		failures = append(failures, fmt.Sprintf("%s: %s", label, client.FriendlySAPError(sub.Status, string(sub.Body))))
 	}
 	if len(failures) > 0 || len(notProcessed) > 0 {
-		msg := fmt.Sprintf("SAP menolak %d dari %d kurs", len(failures), len(parsed.Responses))
+		msg := fmt.Sprintf("SAP rejected %d of %d rates", len(failures), len(parsed.Responses))
 		if len(failures) > 0 {
 			msg += " — " + strings.Join(failures, "; ")
 		}
 		if len(notProcessed) > 0 {
-			msg = strings.TrimRight(msg, ". ") + fmt.Sprintf(". %d kurs lain tidak diproses karena bergantung pada kurs yang gagal (%s)", len(notProcessed), strings.Join(notProcessed, ", "))
+			msg = strings.TrimRight(msg, ". ") + fmt.Sprintf(". %d other rate(s) skipped because they depend on the failed rate (%s)", len(notProcessed), strings.Join(notProcessed, ", "))
 		}
 		return httpStatusBadRequestOr(firstStatus), "", respBody, fmt.Errorf("%s", msg)
 	}
 
-	return statusCode, fmt.Sprintf("%s (%d/%d kurs OK)", docNo, len(parsed.Responses), len(batchReq.Requests)), respBody, nil
+	return statusCode, fmt.Sprintf("%s (%d/%d rates OK)", docNo, len(parsed.Responses), len(batchReq.Requests)), respBody, nil
 }
 
 func httpStatusBadRequestOr(code int) int {

@@ -82,7 +82,7 @@ func (c *ReconAccountMappingController) HandleSave(ctx *gin.Context) {
 	}
 
 	if m.VendorGroup == "" {
-		ctx.JSON(http.StatusBadRequest, gin.H{"status": "error", "message": "Maximo Vendor Type wajib diisi"})
+		ctx.JSON(http.StatusBadRequest, gin.H{"status": "error", "message": "Maximo vendor type is required"})
 		return
 	}
 
@@ -93,7 +93,7 @@ func (c *ReconAccountMappingController) HandleSave(ctx *gin.Context) {
 
 	ctx.JSON(http.StatusOK, gin.H{
 		"status":  "success",
-		"message": "Data Reconciliation Account Mapping berhasil disimpan",
+		"message": "Reconciliation account mapping saved",
 		"data":    m,
 	})
 }
@@ -108,7 +108,7 @@ func (c *ReconAccountMappingController) HandleToggleActive(ctx *gin.Context) {
 	idStr := ctx.Param("id")
 	id, err := strconv.Atoi(idStr)
 	if err != nil {
-		ctx.JSON(http.StatusBadRequest, gin.H{"status": "error", "message": "ID tidak valid"})
+		ctx.JSON(http.StatusBadRequest, gin.H{"status": "error", "message": "Invalid ID"})
 		return
 	}
 
@@ -117,7 +117,7 @@ func (c *ReconAccountMappingController) HandleToggleActive(ctx *gin.Context) {
 		return
 	}
 
-	ctx.JSON(http.StatusOK, gin.H{"status": "success", "message": "Status Recon Account mapping berhasil diubah"})
+	ctx.JSON(http.StatusOK, gin.H{"status": "success", "message": "Recon account mapping status changed"})
 }
 
 func (c *ReconAccountMappingController) HandleDelete(ctx *gin.Context) {
@@ -130,7 +130,7 @@ func (c *ReconAccountMappingController) HandleDelete(ctx *gin.Context) {
 	idStr := ctx.Param("id")
 	id, err := strconv.Atoi(idStr)
 	if err != nil {
-		ctx.JSON(http.StatusBadRequest, gin.H{"status": "error", "message": "ID tidak valid"})
+		ctx.JSON(http.StatusBadRequest, gin.H{"status": "error", "message": "Invalid ID"})
 		return
 	}
 
@@ -139,5 +139,5 @@ func (c *ReconAccountMappingController) HandleDelete(ctx *gin.Context) {
 		return
 	}
 
-	ctx.JSON(http.StatusOK, gin.H{"status": "success", "message": "Recon Account mapping berhasil dihapus"})
+	ctx.JSON(http.StatusOK, gin.H{"status": "success", "message": "Recon account mapping deleted"})
 }
