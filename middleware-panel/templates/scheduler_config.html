@@ -154,285 +154,36 @@
             </script>
             {{ end }}
 
-            <div class="main-card">
-                <form action="/scheduler-config" method="POST" id="schedulerForm">
-                    <div class="row">
-                        <div class="col-lg-8 pe-lg-5">
-                            <!-- Header On/Off Auto Get Data from Maximo -->
-                            <div class="card border-0 shadow-sm rounded-4 mb-4 p-4" style="background: linear-gradient(135deg, #F8FAFC 0%, #FFFFFF 100%); border-left: 5px solid {{ if .SchedConfig.IsActive }}#10B981{{ else }}#EF4444{{ end }} !important;">
-                                <div class="d-flex flex-wrap align-items-center justify-content-between gap-3">
-                                    <div class="d-flex align-items-center">
-                                        <div class="form-check form-switch m-0 d-flex align-items-center">
-                                            <input class="form-check-input ms-0 me-3 mt-0" type="checkbox" id="isActiveToggle" name="is_active" {{ if .SchedConfig.IsActive }}checked{{ end }} style="width: 3.4rem; height: 1.8rem; cursor: pointer;">
-                                            <div>
-                                                <label class="form-check-label fw-bold text-dark fs-5 d-block" for="isActiveToggle" style="cursor: pointer;">
-                                                    Auto Get Data from Maximo
-                                                </label>
-                                                <span class="text-muted small">Penarikan otomatis antrean tabel <code>mxout_inter_trans</code> dari SQL Server ke PostgreSQL Buffer</span>
-                                            </div>
-                                        </div>
-                                    </div>
-                                    <div class="d-flex align-items-center gap-2">
-                                        {{ if .SchedConfig.IsActive }}
-                                        <span id="badgeAutoPull" class="badge bg-success bg-opacity-10 text-success border border-success border-opacity-25 px-3 py-2 rounded-pill fw-bold">
-                                            <i class="bi bi-check-circle-fill me-1"></i> STATUS: AKTIF (ON)
-                                        </span>
-                                        {{ else }}
-                                        <span id="badgeAutoPull" class="badge bg-secondary bg-opacity-10 text-secondary border border-secondary border-opacity-25 px-3 py-2 rounded-pill fw-bold">
-                                            <i class="bi bi-pause-circle-fill me-1"></i> STATUS: NONAKTIF (OFF)
-                                        </span>
-                                        {{ end }}
-                                        <button type="button" id="btnQuickToggle" class="btn btn-sm btn-outline-primary rounded-pill px-3 py-1.5 fw-semibold shadow-sm" onclick="quickToggleAutoPull()">
-                                            <i class="bi bi-arrow-repeat me-1"></i> Quick Toggle
-                                        </button>
-                                    </div>
-                                </div>
-
-                                <!-- Status Environment Info Box -->
-                                <div class="mt-3 pt-3 border-top d-flex flex-wrap align-items-center justify-content-between gap-2 small">
-                                    <div class="text-muted d-flex align-items-center">
-                                        <i class="bi bi-file-earmark-code text-primary me-2 fs-6"></i>
-                                        <span>Konfigurasi ENV: <code class="fw-bold">AUTO_PULL_ENABLED={{ .EnvSetting }}</code></span>
-                                        {{ if .IsEnvHardOff }}
-                                        <span class="badge bg-danger ms-2"><i class="bi bi-exclamation-triangle-fill me-1"></i> Hard Kill via .env (Off)</span>
-                                        {{ end }}
-                                    </div>
-                                    <div class="text-muted small">
-                                        <i class="bi bi-info-circle text-info me-1"></i> <i>Bisa diatur melalui switch ini atau melalui file <code>middleware/.env</code>. Penarikan manual tetap aktif kapan saja.</i>
-                                    </div>
-                                </div>
-                            </div>
-
-                            <div id="masterSchedulerPanel" class="{{ if not .SchedConfig.IsActive }}disabled-scheduler-panel{{ end }}">
-                                <h6 class="form-label text-muted mb-3">Trigger Settings</h6>
-                                
-                                <!-- GRID LAYOUT FIX: align-items-stretch agar kotak presisi saat di-zoom -->
-                                <div class="row g-3 align-items-stretch">
-                                    
-                                    <!-- KOLOM KIRI: Ambil spasi sesuai isinya -->
-                                    <div class="col-12 col-md-auto">
-                                        <div class="scheduler-grid-box radio-group-vertical p-3 shadow-sm border-0 h-100" style="min-width: 170px;">
-                                            <label class="custom-radio-container" id="cont_freqRealtime">
-                                                <input type="radio" name="frequency" id="freqRealtime" value="realtime" onchange="syncUI()" {{ if eq .SchedConfig.Frequency "realtime" }}checked{{ end }}><span class="custom-radio-mark"></span><span class="radio-text text-success">Real Time</span>
-                                            </label>
-                                            <hr class="my-0 opacity-25">
-                                            
-                                            <label class="custom-radio-container" id="cont_freqOneTime">
-                                                <input type="radio" name="frequency" id="freqOneTime" value="one_time" onchange="syncUI()" {{ if eq .SchedConfig.Frequency "one_time" }}checked{{ end }}><span class="custom-radio-mark"></span><span class="radio-text">One time</span>
-                                            </label>
-                                            <label class="custom-radio-container" id="cont_freqDaily">
-                                                <input type="radio" name="frequency" id="freqDaily" value="daily" onchange="syncUI()" {{ if eq .SchedConfig.Frequency "daily" }}checked{{ end }}><span class="custom-radio-mark"></span><span class="radio-text">Daily</span>
-                                            </label>
-                                            <label class="custom-radio-container" id="cont_freqWeekly">
-                                                <input type="radio" name="frequency" id="freqWeekly" value="weekly" onchange="syncUI()" {{ if eq .SchedConfig.Frequency "weekly" }}checked{{ end }}><span class="custom-radio-mark"></span><span class="radio-text">Weekly</span>
-                                            </label>
-                                            <label class="custom-radio-container" id="cont_freqMonthly">
-                                                <input type="radio" name="frequency" id="freqMonthly" value="monthly" onchange="syncUI()" {{ if eq .SchedConfig.Frequency "monthly" }}checked{{ end }}><span class="custom-radio-mark"></span><span class="radio-text">Monthly</span>
-                                            </label>
-                                        </div>
-                                    </div>
-
-                                    <!-- KOLOM KANAN: Otomatis mengisi sisanya -->
-                                    <div class="col-12 col-md">
-                                        <div class="scheduler-grid-box d-flex flex-column p-4 shadow-sm border-0 h-100" style="background-color: #ffffff;">
-                                            <div class="row mb-4 pb-4 border-bottom" id="dateTimeRow">
-                                                <div class="col-sm-6">
-                                                    <label class="form-label text-muted" style="font-size: 11px;">Start Date</label>
-                                                    <input type="date" class="form-control" name="start_date" id="startDateInput" value="{{ .SchedConfig.StartDate }}" onchange="syncUI()" required>
-                                                </div>
-                                                <div class="col-sm-6">
-                                                    <label class="form-label text-muted" style="font-size: 11px;">Start Time</label>
-                                                    <input type="time" class="form-control" name="start_time" id="startTimeInput" value="{{ .SchedConfig.StartTime }}" onchange="syncUI()" required>
-                                                </div>
-                                            </div>
-                                            
-                                            <div id="dynamicContentArea">
-                                                <div id="panelRealtime" class="input-wrap-anim" style="display: none;">
-                                                    <div class="alert alert-light border border-success" style="background-color: #F0FDF4; border-radius: 12px; padding: 20px;">
-                                                        <h6 class="text-success fw-bold mb-2"><i class="bi bi-lightning-charge-fill me-2"></i>Real-Time Engine Active</h6>
-                                                        <span class="text-muted" style="font-size: 13.5px; line-height: 1.5; display: block;">The automation will loop continuously without waiting for a specific schedule.</span>
-                                                    </div>
-                                                </div>
-
-                                                <div id="panelOneTime" class="input-wrap-anim" style="display: none;">
-                                                    <div class="alert alert-light border border-info" style="background-color: #EFF6FF;"><i class="bi bi-info-circle-fill text-primary me-2"></i> Task will execute exactly once.</div>
-                                                </div>
-                                                <div id="panelDaily" class="input-wrap-anim" style="display: none;">
-                                                    <div class="d-flex align-items-center mt-2 p-3 bg-light rounded-3 border">
-                                                        <span class="fw-bold me-3 text-dark">Recur every:</span>
-                                                        <input type="number" class="form-control text-center mx-2 shadow-sm" name="recur_daily" id="recurDailyInput" value="{{ .SchedConfig.RecurEvery }}" style="width: 90px; font-weight: 700;" min="1" onchange="syncUI()">
-                                                        <span class="fw-bold ms-2 text-dark">days</span>
-                                                    </div>
-                                                </div>
-                                                <div id="panelWeekly" class="input-wrap-anim" style="display: none;">
-                                                    <div class="d-flex align-items-center mb-4 p-3 bg-light rounded-3 border">
-                                                        <span class="fw-bold me-3 text-dark">Recur every:</span>
-                                                        <input type="number" class="form-control text-center mx-2 shadow-sm" name="recur_weekly" id="recurWeeklyInput" value="{{ .SchedConfig.RecurEvery }}" style="width: 90px; font-weight: 700;" min="1" onchange="syncUI()">
-                                                        <span class="fw-bold ms-2 text-dark">weeks on:</span>
-                                                    </div>
-                                                    <div class="d-flex flex-wrap gap-2 px-1">
-                                                        <input type="checkbox" class="smart-pill-input" name="weekly_days[]" value="MON" id="wdMON" onchange="syncUI()"> <label class="smart-pill-label" for="wdMON">Mon</label>
-                                                        <input type="checkbox" class="smart-pill-input" name="weekly_days[]" value="TUE" id="wdTUE" onchange="syncUI()"> <label class="smart-pill-label" for="wdTUE">Tue</label>
-                                                        <input type="checkbox" class="smart-pill-input" name="weekly_days[]" value="WED" id="wdWED" onchange="syncUI()"> <label class="smart-pill-label" for="wdWED">Wed</label>
-                                                        <input type="checkbox" class="smart-pill-input" name="weekly_days[]" value="THU" id="wdTHU" onchange="syncUI()"> <label class="smart-pill-label" for="wdTHU">Thu</label>
-                                                        <input type="checkbox" class="smart-pill-input" name="weekly_days[]" value="FRI" id="wdFRI" onchange="syncUI()"> <label class="smart-pill-label" for="wdFRI">Fri</label>
-                                                        <input type="checkbox" class="smart-pill-input" name="weekly_days[]" value="SAT" id="wdSAT" onchange="syncUI()"> <label class="smart-pill-label" for="wdSAT">Sat</label>
-                                                        <input type="checkbox" class="smart-pill-input" name="weekly_days[]" value="SUN" id="wdSUN" onchange="syncUI()"> <label class="smart-pill-label" for="wdSUN">Sun</label>
-                                                    </div>
-                                                </div>
-                                                <div id="panelMonthly" class="input-wrap-anim" style="display: none;">
-                                                    <div class="mb-4">
-                                                        <label class="form-label">Months</label>
-                                                        <div class="dropdown">
-                                                            <button class="pattern-builder-select text-start d-flex justify-content-between align-items-center" type="button" id="monthDropdown" data-bs-toggle="dropdown" aria-expanded="false" data-bs-auto-close="outside">
-                                                                <span>Select active months...</span>
-                                                            </button>
-                                                            <div class="dropdown-menu p-3 shadow-lg border-0" style="width: 100%; border-radius: 12px; max-height: 250px; overflow-y: auto;">
-                                                                <div class="row g-2">
-                                                                    <div class="col-4"><div class="form-check"><input class="form-check-input" type="checkbox" name="monthly_months[]" value="JAN" id="mmJAN" onchange="syncUI()"><label class="form-check-label" for="mmJAN">January</label></div></div>
-                                                                    <div class="col-4"><div class="form-check"><input class="form-check-input" type="checkbox" name="monthly_months[]" value="FEB" id="mmFEB" onchange="syncUI()"><label class="form-check-label" for="mmFEB">February</label></div></div>
-                                                                    <div class="col-4"><div class="form-check"><input class="form-check-input" type="checkbox" name="monthly_months[]" value="MAR" id="mmMAR" onchange="syncUI()"><label class="form-check-label" for="mmMAR">March</label></div></div>
-                                                                    <div class="col-4"><div class="form-check"><input class="form-check-input" type="checkbox" name="monthly_months[]" value="APR" id="mmAPR" onchange="syncUI()"><label class="form-check-label" for="mmAPR">April</label></div></div>
-                                                                    <div class="col-4"><div class="form-check"><input class="form-check-input" type="checkbox" name="monthly_months[]" value="MAY" id="mmMAY" onchange="syncUI()"><label class="form-check-label" for="mmMAY">May</label></div></div>
-                                                                    <div class="col-4"><div class="form-check"><input class="form-check-input" type="checkbox" name="monthly_months[]" value="JUN" id="mmJUN" onchange="syncUI()"><label class="form-check-label" for="mmJUN">June</label></div></div>
-                                                                    <div class="col-4"><div class="form-check"><input class="form-check-input" type="checkbox" name="monthly_months[]" value="JUL" id="mmJUL" onchange="syncUI()"><label class="form-check-label" for="mmJUL">July</label></div></div>
-                                                                    <div class="col-4"><div class="form-check"><input class="form-check-input" type="checkbox" name="monthly_months[]" value="AUG" id="mmAUG" onchange="syncUI()"><label class="form-check-label" for="mmAUG">August</label></div></div>
-                                                                    <div class="col-4"><div class="form-check"><input class="form-check-input" type="checkbox" name="monthly_months[]" value="SEP" id="mmSEP" onchange="syncUI()"><label class="form-check-label" for="mmSEP">September</label></div></div>
-                                                                    <div class="col-4"><div class="form-check"><input class="form-check-input" type="checkbox" name="monthly_months[]" value="OCT" id="mmOCT" onchange="syncUI()"><label class="form-check-label" for="mmOCT">October</label></div></div>
-                                                                    <div class="col-4"><div class="form-check"><input class="form-check-input" type="checkbox" name="monthly_months[]" value="NOV" id="mmNOV" onchange="syncUI()"><label class="form-check-label" for="mmNOV">November</label></div></div>
-                                                                    <div class="col-4"><div class="form-check"><input class="form-check-input" type="checkbox" name="monthly_months[]" value="DEC" id="mmDEC" onchange="syncUI()"><label class="form-check-label" for="mmDEC">December</label></div></div>
-                                                                </div>
-                                                            </div>
-                                                        </div>
-                                                    </div>
-                                                    <div class="mb-4">
-                                                        <label class="form-label">Run on</label>
-                                                        <div class="smart-option-group">
-                                                            <label class="smart-option-card">
-                                                                <input type="radio" name="monthly_logic" value="specific_day" id="logicSpecific" onchange="toggleMonthlyLogic()" checked>
-                                                                <span class="smart-option-label"><i class="bi bi-calendar-day me-2"></i> Specific Day</span>
-                                                            </label>
-                                                            <label class="smart-option-card">
-                                                                <input type="radio" name="monthly_logic" value="last_day" id="logicLast" onchange="toggleMonthlyLogic()">
-                                                                <span class="smart-option-label"><i class="bi bi-calendar-x me-2"></i> Last day of month</span>
-                                                            </label>
-                                                            <label class="smart-option-card">
-                                                                <input type="radio" name="monthly_logic" value="multiple_days" id="logicMultiple" onchange="toggleMonthlyLogic()">
-                                                                <span class="smart-option-label"><i class="bi bi-calendar-plus me-2"></i> Multiple Days</span>
-                                                            </label>
-                                                        </div>
-                                                    </div>
-                                                    <div id="monthlySpecificArea" class="input-wrap-anim">
-                                                        <label class="form-label text-muted" style="font-size: 11px;">Day</label>
-                                                        <select class="pattern-builder-select" id="singleDaySelect" onchange="syncUI()" style="width: 150px;"></select>
-                                                    </div>
-                                                    <div id="monthlyMultipleArea" class="input-wrap-anim" style="display: none;">
-                                                        <label class="form-label text-muted" style="font-size: 11px;">Select Dates</label>
-                                                        <div class="calendar-grid bg-light p-3 rounded-3 border" id="calendarGridContainer"></div>
-                                                    </div>
-                                                    <div id="hiddenFallbackInput" style="display: none;"></div>
-                                                </div>
-                                            </div>
-                                        </div>
-                                    </div>
-                                </div>
-
-                                <div class="preview-box shadow-sm">
-                                    <div class="preview-title"><i class="bi bi-magic text-primary"></i> Live Preview</div>
-                                    <div class="preview-text" id="previewText">
-                                        Loading preview...
-                                    </div>
-                                </div>
-
-                                <div class="advanced-settings-box shadow-sm border-0" id="advancedSettingsBox">
-                                    <label class="form-label text-muted mb-3" style="font-size: 11px;">Advanced settings</label>
-                                    <div class="form-check d-flex align-items-center mb-3">
-                                        <input class="form-check-input m-0" type="checkbox" id="repeatCheckbox" name="is_repeat_enabled" {{ if .SchedConfig.IsRepeatEnabled }}checked{{ end }} onchange="syncRepeatUI()" style="width: 1.5rem; height: 1.5rem; cursor: pointer;">
-                                        <label class="form-check-label fw-bold text-dark ms-3" for="repeatCheckbox" style="cursor: pointer;">Repeat task every:</label>
-                                    </div>
-                                    <div id="repeatSubPanel" class="row align-items-center ms-5 mt-2 {{ if not .SchedConfig.IsRepeatEnabled }}disabled-sub-panel{{ end }}">
-                                        <div class="col-auto">
-                                            <input type="number" class="form-control text-center shadow-sm fw-bold border-primary text-primary" name="repeat_interval_mins" id="repeatIntervalInput" value="{{ .SchedConfig.RepeatIntervalMins }}" style="width: 100px; background-color: #EFF6FF;" min="1" onchange="syncUI()" {{ if not .SchedConfig.IsRepeatEnabled }}disabled{{ end }}>
-                                        </div>
-                                        <div class="col-auto">
-                                            <span class="text-muted fw-bold small text-uppercase">Minutes</span>
-                                        </div>
-                                    </div>
-
-                                    <div class="mt-4 pt-3 border-top">
-                                        <label class="form-label text-muted mb-2" style="font-size: 11px;">Auto Batch Pull Limit (Data Per Extraction)</label>
-                                        <div class="row align-items-center">
-                                            <div class="col-auto">
-                                                <input type="number" class="form-control text-center shadow-sm fw-bold border-primary text-primary" name="batch_limit" id="batchLimitInput" value="{{ if .SchedConfig.BatchLimit }}{{ .SchedConfig.BatchLimit }}{{ else }}1{{ end }}" style="width: 100px; background-color: #EFF6FF;" min="1" max="1000">
-                                            </div>
-                                            <div class="col-auto">
-                                                <span class="text-muted small">Record per penarikan otomatis (Default: <b>1</b> agar data tidak numpuk saat testing)</span>
-                                            </div>
-                                        </div>
-                                    </div>
-                                </div>
-
-                            </div>
-                        </div>
-
-                        <div class="col-lg-4 border-start ps-lg-4 d-flex flex-column justify-content-between">
-                            <div>
-                                <button id="btnSaveScheduler" type="submit" class="btn-primary-custom mb-4 py-3 shadow-sm d-flex align-items-center justify-content-center">
-                                    <span class="spinner-border spinner-custom me-2 d-none" id="spinnerSave" role="status"></span>
-                                    <i class="bi bi-floppy-fill fs-5 me-2" id="iconSave"></i>
-                                    <span id="textSave" class="fs-6">Save Configuration</span>
-                                </button>
-
-                                <!-- Testing Card Manual SQL Server Pull -->
-                                <div class="card border border-primary border-opacity-25 shadow-sm rounded-4 mb-4" style="background: linear-gradient(180deg, #F0F7FF 0%, #FFFFFF 100%);">
-                                    <div class="card-body p-3">
-                                        <div class="d-flex align-items-center justify-content-between mb-2">
-                                            <span class="badge bg-primary text-white rounded-pill px-2.5 py-1" style="font-size: 11px;"><i class="bi bi-lightning-charge-fill me-1"></i> Testing Mode</span>
-                                            <span class="fw-bold text-dark small">Manual Data Pull</span>
-                                        </div>
-                                        <p class="text-muted small mb-3" style="font-size: 12.5px; line-height: 1.5;">Tarik antrean dari tabel <code>mxout_inter_trans</code> SQL Server secara terkontrol satu-per-satu tanpa menunggu jadwal cron.</p>
-                                        
-                                        <div class="mb-3">
-                                            <label class="form-label text-muted mb-1" style="font-size: 11px;">Berapa data yang ditarik?</label>
-                                            <div class="input-group">
-                                                <input type="number" id="manualPullLimit" class="form-control text-center fw-bold" value="1" min="1" max="100">
-                                                <span class="input-group-text bg-white text-muted small fw-semibold">Record</span>
-                                            </div>
-                                        </div>
-
-                                        <button type="button" id="btnManualPull" class="btn btn-primary w-100 fw-bold py-2.5 rounded-3 shadow-sm d-flex align-items-center justify-content-center gap-2" onclick="executeManualPull()">
-                                            <span class="spinner-border spinner-border-sm d-none" id="spinnerPull" role="status"></span>
-                                            <i class="bi bi-play-circle-fill" id="iconPull"></i>
-                                            <span id="textPull">Execute Pull Now</span>
-                                        </button>
-                                        <div id="pullResultAlert" class="mt-2 small d-none"></div>
-                                    </div>
-                                </div>
-                                
-                                <div class="alert alert-light border shadow-sm" style="font-size: 13.5px; line-height: 1.6; color: var(--text-main); border-radius: 16px;">
-                                    <h6 class="fw-bold mb-3 text-dark"><i class="bi bi-info-circle-fill text-primary me-2"></i> Logic Guide</h6>
-                                    <ul class="ps-3 mb-0 text-muted">
-                                        <li class="mb-2"><b class="text-success">Real Time:</b> Continuous loop polling.</li>
-                                        <li class="mb-2"><b class="text-dark">One Time:</b> Run once only.</li>
-                                        <li class="mb-2"><b class="text-dark">Daily:</b> Repeat every day.</li>
-                                        <li class="mb-2"><b class="text-dark">Weekly:</b> Run on specific weekdays.</li>
-                                        <li class="mb-0"><b class="text-dark">Monthly:</b> Run on selected dates.</li>
-                                    </ul>
-                                </div>
-                            </div>
-                        </div>
-
+            <!-- ===== Jadwal per modul integrasi (Engine: integration_module_schedules) ===== -->
+            <div class="main-card" id="moduleSchedCard">
+                <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
+                    <div>
+                        <h5 class="fw-bold mb-1"><i class="bi bi-diagram-3 text-primary me-2"></i>Jadwal per Modul Integrasi</h5>
+                        <div class="text-muted small">Alur data: <b>ambil dari Maximo</b> → <b>kirim ke SAP</b>; data SAP ditarik terpisah. Atur tiap modul: <b>Otomatis</b> dijalankan sesuai interval, <b>Real time</b> langsung berjalan begitu ada data baru, <b>Manual</b> hanya berjalan saat tombol <i class="bi bi-play-fill"></i> Jalankan ditekan. Dokumen modul manual tetap menunggu di antrean sampai dijalankan.</div>
                     </div>
-                </form>
+                    <button type="button" class="btn btn-outline-secondary btn-sm" id="btnModRefresh"><i class="bi bi-arrow-clockwise me-1"></i>Refresh</button>
+                </div>
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0" style="font-size: 13px;">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Modul</th>
+                                <th>Arah</th>
+                                <th style="min-width: 150px;">Mode</th>
+                                <th style="min-width: 120px;">Interval (menit)</th>
+                                <th style="min-width: 220px;">Terakhir jalan</th>
+                                <th>Berikutnya</th>
+                                <th class="text-end" style="min-width: 170px;">Aksi</th>
+                            </tr>
+                        </thead>
+                        <tbody id="modSchedBody"><tr><td colspan="7" class="text-center text-muted py-4">Memuat...</td></tr></tbody>
+                    </table>
+                </div>
+                <div class="small text-muted mt-2"><i class="bi bi-info-circle me-1"></i>Tipe dokumen baru yang belum masuk modul mana pun tetap dikirim otomatis tiap menit. Mode <b>Real time</b>: modul kirim langsung mengirim dokumen begitu masuk antrean (dicek ulang tiap menit untuk yang gagal koneksi); modul ambil dari Maximo membaca SQL Server tiap ±10 detik. Tarik dari SAP & kirim ke Maximo tidak punya mode real time karena sumbernya tidak memberi tahu bila ada data baru.</div>
             </div>
-            
         </div>
     </div>
 
-    <div id="dbData" 
-        data-weekly="{{ .SchedConfig.WeeklyDays }}" 
-        data-months="{{ .SchedConfig.MonthlyMonths }}" 
-        data-days="{{ .SchedConfig.MonthlyDays }}" style="display: none;"></div>
 
     <script src="/static/js/bootstrap.bundle.min.js"></script>
     <script>
@@ -449,356 +200,6 @@
             toast.show();
         }
 
-        function setupDynamicDOM() {
-            const select = document.getElementById('singleDaySelect');
-            let opts = "";
-            for(let i=1; i<=31; i++) opts += `<option value="${i}">${i}</option>`;
-            select.innerHTML = opts;
-
-            const grid = document.getElementById('calendarGridContainer');
-            let gridHTML = "";
-            for(let i=1; i<=31; i++) {
-                gridHTML += `<input type="checkbox" class="calendar-day-input" name="monthly_days[]" value="${i}" id="md${i}" onchange="syncUI()"><label class="calendar-day-label" for="md${i}">${i}</label>`;
-            }
-            gridHTML += `<input type="checkbox" class="calendar-day-input" name="monthly_days[]" value="L" id="mdL" onchange="syncUI()"><label class="calendar-day-label label-last-day fw-bold" for="mdL" title="Last day of the month">Last</label>`;
-            grid.innerHTML = gridHTML;
-        }
-
-        function initData() {
-            const dbData = document.getElementById('dbData');
-            const wRaw = dbData.getAttribute('data-weekly') || "";
-            if (wRaw) wRaw.split(',').forEach(val => { const cb = document.getElementById('wd'+val); if(cb) cb.checked = true; });
-            const mRaw = dbData.getAttribute('data-months') || "";
-            if (mRaw) mRaw.split(',').forEach(val => { const cb = document.getElementById('mm'+val); if(cb) cb.checked = true; });
-            const dRaw = dbData.getAttribute('data-days') || "";
-            if (dRaw) {
-                const daysArr = dRaw.split(',');
-                if (daysArr.length === 1 && daysArr[0] === 'L') {
-                    document.getElementById('logicLast').checked = true;
-                } else if (daysArr.length === 1 && daysArr[0] !== '') {
-                    document.getElementById('logicSpecific').checked = true;
-                    document.getElementById('singleDaySelect').value = daysArr[0];
-                } else if (daysArr.length > 1) {
-                    document.getElementById('logicMultiple').checked = true;
-                    daysArr.forEach(val => { const cb = document.getElementById('md'+val); if(cb) cb.checked = true; });
-                }
-            }
-            
-            toggleMonthlyLogic(false);
-            syncFrequencyUI(); 
-            syncUI();          
-        }
-
-        function toggleMonthlyLogic(clearOldData = true) {
-            const logicEl = document.querySelector('input[name="monthly_logic"]:checked');
-            if(!logicEl) return;
-            
-            const logic = logicEl.value;
-            const specificArea = document.getElementById('monthlySpecificArea');
-            const multipleArea = document.getElementById('monthlyMultipleArea');
-            const fallback = document.getElementById('hiddenFallbackInput');
-            fallback.innerHTML = ''; 
-            
-            if (clearOldData) {
-                document.querySelectorAll('.calendar-day-input').forEach(cb => cb.checked = false);
-            }
-
-            if (logic === 'specific_day') {
-                specificArea.style.display = 'block';
-                multipleArea.style.display = 'none';
-            } else if (logic === 'last_day') {
-                specificArea.style.display = 'none';
-                multipleArea.style.display = 'none';
-            } else if (logic === 'multiple_days') {
-                specificArea.style.display = 'none';
-                multipleArea.style.display = 'block';
-            }
-            syncUI();
-        }
-
-        function syncFrequencyUI() {
-            const freqEl = document.querySelector('input[name="frequency"]:checked');
-            if(!freqEl) return;
-            const freq = freqEl.value;
-            
-            // Sembunyikan semua panel terlebih dahulu
-            ['panelOneTime', 'panelDaily', 'panelWeekly', 'panelMonthly', 'panelRealtime'].forEach(id => {
-                document.getElementById(id).style.display = 'none';
-            });
-            
-            const repeatCb = document.getElementById('repeatCheckbox');
-            const startDate = document.getElementById('startDateInput');
-            const startTime = document.getElementById('startTimeInput');
-            const dateRow = document.getElementById('dateTimeRow');
-            const advancedBox = document.getElementById('advancedSettingsBox');
-            
-            if (freq === 'realtime') {
-                document.getElementById('panelRealtime').style.display = 'block';
-                if(dateRow) dateRow.style.display = 'none';
-                if(advancedBox) advancedBox.style.display = 'none';
-                repeatCb.disabled = true;
-                
-                // Matikan required karena input disembunyikan
-                startDate.required = false;
-                startTime.required = false;
-            } else {
-                if(dateRow) dateRow.style.display = 'flex';
-                if(advancedBox) advancedBox.style.display = 'block';
-                
-                // Nyalakan required kembali
-                startDate.required = true;
-                startTime.required = true;
-
-                if (freq === 'one_time') {
-                    document.getElementById('panelOneTime').style.display = 'block';
-                    repeatCb.checked = false;
-                    repeatCb.disabled = true;
-                    syncRepeatUI();
-                } else {
-                    repeatCb.disabled = false;
-                    if (freq === 'daily') document.getElementById('panelDaily').style.display = 'block';
-                    else if (freq === 'weekly') document.getElementById('panelWeekly').style.display = 'block';
-                    else if (freq === 'monthly') document.getElementById('panelMonthly').style.display = 'block';
-                }
-            }
-        }
-
-        function syncRepeatUI() {
-            const isChecked = document.getElementById('repeatCheckbox').checked;
-            const subPanel = document.getElementById('repeatSubPanel');
-            const input = document.getElementById('repeatIntervalInput');
-
-            if (isChecked) {
-                subPanel.classList.remove('disabled-sub-panel');
-                input.disabled = false;
-                if(input.value == "0" || input.value === "") input.value = "60";
-            } else {
-                subPanel.classList.add('disabled-sub-panel');
-                input.disabled = true;
-            }
-            syncUI();
-        }
-
-        function syncUI() {
-            const freqEl = document.querySelector('input[name="frequency"]:checked');
-            if(!freqEl) return;
-            
-            const freq = freqEl.value;
-            const sDate = document.getElementById('startDateInput').value;
-            const sTime = document.getElementById('startTimeInput').value;
-            
-            ['freqOneTime', 'freqDaily', 'freqWeekly', 'freqMonthly', 'freqRealtime'].forEach(id => {
-                const el = document.getElementById('cont_' + id);
-                if(document.getElementById(id).checked) el.classList.add('active');
-                else el.classList.remove('active');
-            });
-            
-            let previewHTML = `<span class="highlight-text">At ${sTime || '[Time]'}</span> `;
-
-            if (freq === 'realtime') {
-                previewHTML = `<div class="d-flex align-items-center text-success fw-bold"><i class="bi bi-arrow-repeat me-2 fs-5"></i> Automation will run continuously in Real-Time loop.</div>`;
-            }
-            else if (freq === 'one_time') {
-                previewHTML += `on <span class="highlight-text">${sDate || '[Date]'}</span>. It will not repeat.`;
-            } 
-            else {
-                if (freq === 'daily') {
-                    document.getElementById('recurDailyInput').name = "recur_every";
-                    document.getElementById('recurWeeklyInput').name = ""; 
-                    
-                    const recurD = document.getElementById('recurDailyInput').value;
-                    if(recurD == 1) previewHTML += `every day.`;
-                    else previewHTML += `every <span class="highlight-text">${recurD}</span> days.`;
-                } 
-                else if (freq === 'weekly') {
-                    document.getElementById('recurDailyInput').name = "";
-                    document.getElementById('recurWeeklyInput').name = "recur_every";
-                    
-                    const recurW = document.getElementById('recurWeeklyInput').value;
-                    const checkedDays = Array.from(document.querySelectorAll('input[name="weekly_days[]"]:checked')).map(cb => cb.nextElementSibling.innerText);
-                    
-                    let dayStr = checkedDays.length > 0 ? `<span class="highlight-text">${checkedDays.join(', ')}</span>` : '<span class="text-danger">[Select days]</span>';
-                    
-                    if(recurW == 1) previewHTML += `every week on ${dayStr}.`;
-                    else previewHTML += `every <span class="highlight-text">${recurW}</span> weeks on ${dayStr}.`;
-                } 
-                else if (freq === 'monthly') {
-                    document.getElementById('recurDailyInput').name = "";
-                    document.getElementById('recurWeeklyInput').name = "";
-
-                    const checkedMonths = Array.from(document.querySelectorAll('input[name="monthly_months[]"]:checked')).map(cb => cb.nextElementSibling.innerText);
-                    const monthBtn = document.getElementById('monthDropdown').querySelector('span');
-                    if(checkedMonths.length === 0) monthBtn.innerText = "Select active months...";
-                    else if(checkedMonths.length <= 3) monthBtn.innerText = checkedMonths.join(', ');
-                    else monthBtn.innerText = `${checkedMonths.length} months selected`;
-
-                    let monthStr = checkedMonths.length > 0 ? `<span class="highlight-text">${checkedMonths.join(', ')}</span>` : '<span class="text-danger">[Select month]</span>';
-                    const logicEl = document.querySelector('input[name="monthly_logic"]:checked');
-                    const fallback = document.getElementById('hiddenFallbackInput');
-                    let dayStr = "";
-                    if (logicEl) {
-                        const logic = logicEl.value;
-                        if(logic === 'specific_day') {
-                            const d = document.getElementById('singleDaySelect').value;
-                            fallback.innerHTML = `<input type="hidden" name="monthly_days[]" value="${d}">`;
-                            dayStr = `day <span class="highlight-text">${d}</span>`;
-                        } else if(logic === 'last_day') {
-                            fallback.innerHTML = `<input type="hidden" name="monthly_days[]" value="L">`;
-                            dayStr = `<span class="highlight-text">the last day</span>`;
-                        } else if(logic === 'multiple_days') {
-                            const checkedDates = Array.from(document.querySelectorAll('.calendar-day-input:checked')).map(cb => cb.nextElementSibling.innerText);
-                            if(checkedDates.length === 0) dayStr = `<span class="text-danger">[Select dates]</span>`;
-                            else dayStr = `days <span class="highlight-text">${checkedDates.join(', ')}</span>`;
-                        }
-                    }
-
-                    previewHTML += `on ${dayStr} of ${monthStr}.`;
-                }
-
-                if (document.getElementById('repeatCheckbox').checked) {
-                    const rm = document.getElementById('repeatIntervalInput').value;
-                    previewHTML += `<div class="mt-3 pt-3 border-top" style="border-color: rgba(0,0,0,0.05) !important;">
-                        <i class="bi bi-arrow-repeat text-primary me-1"></i> 
-                        <span class="text-muted">After triggering, task will repeat</span> 
-                        every <span class="highlight-text">${rm}</span> minutes.
-                    </div>`;
-                }
-            }
-            
-            document.getElementById('previewText').innerHTML = previewHTML;
-        }
-
-        document.getElementById('isActiveToggle').addEventListener('change', function() {
-            const masterPanel = document.getElementById('masterSchedulerPanel');
-            const badge = document.getElementById('badgeAutoPull');
-            if (this.checked) {
-                masterPanel.classList.remove('disabled-scheduler-panel');
-                if (badge) {
-                    badge.className = "badge bg-success bg-opacity-10 text-success border border-success border-opacity-25 px-3 py-2 rounded-pill fw-bold";
-                    badge.innerHTML = `<i class="bi bi-check-circle-fill me-1"></i> STATUS: AKTIF (ON)`;
-                }
-            } else {
-                masterPanel.classList.add('disabled-scheduler-panel');
-                if (badge) {
-                    badge.className = "badge bg-secondary bg-opacity-10 text-secondary border border-secondary border-opacity-25 px-3 py-2 rounded-pill fw-bold";
-                    badge.innerHTML = `<i class="bi bi-pause-circle-fill me-1"></i> STATUS: NONAKTIF (OFF)`;
-                }
-            }
-        });
-
-        async function quickToggleAutoPull() {
-            const toggle = document.getElementById('isActiveToggle');
-            const targetVal = !toggle.checked;
-            const btn = document.getElementById('btnQuickToggle');
-            const originalHTML = btn.innerHTML;
-            btn.innerHTML = `<span class="spinner-border spinner-border-sm me-1"></span> Updating...`;
-            btn.disabled = true;
-
-            try {
-                const res = await fetch(`/scheduler/toggle?active=${targetVal}`, { method: 'POST' });
-                const data = await res.json();
-                if (res.ok && data.status === 'success') {
-                    toggle.checked = targetVal;
-                    const masterPanel = document.getElementById('masterSchedulerPanel');
-                    const badge = document.getElementById('badgeAutoPull');
-                    if (targetVal) {
-                        masterPanel.classList.remove('disabled-scheduler-panel');
-                        if (badge) {
-                            badge.className = "badge bg-success bg-opacity-10 text-success border border-success border-opacity-25 px-3 py-2 rounded-pill fw-bold";
-                            badge.innerHTML = `<i class="bi bi-check-circle-fill me-1"></i> STATUS: AKTIF (ON)`;
-                        }
-                    } else {
-                        masterPanel.classList.add('disabled-scheduler-panel');
-                        if (badge) {
-                            badge.className = "badge bg-secondary bg-opacity-10 text-secondary border border-secondary border-opacity-25 px-3 py-2 rounded-pill fw-bold";
-                            badge.innerHTML = `<i class="bi bi-pause-circle-fill me-1"></i> STATUS: NONAKTIF (OFF)`;
-                        }
-                    }
-                    showToast(data.message || "Status Auto Get Data from Maximo berhasil diperbarui!", "success");
-                } else {
-                    showToast(data.message || "Gagal mengubah status", "danger");
-                }
-            } catch (err) {
-                showToast("Error menghubungi server: " + err.message, "danger");
-            } finally {
-                btn.innerHTML = originalHTML;
-                btn.disabled = false;
-            }
-        }
-
-        document.querySelectorAll('input[name="frequency"]').forEach(radio => {
-            radio.addEventListener('change', () => { syncFrequencyUI(); syncUI(); });
-        });
-
-        document.getElementById('schedulerForm').addEventListener('submit', function(e) {
-            document.getElementById('repeatIntervalInput').disabled = false;
-            
-            const btn = document.getElementById('btnSaveScheduler');
-            const spinner = document.getElementById('spinnerSave');
-            const icon = document.getElementById('iconSave');
-            const text = document.getElementById('textSave');
-            
-            btn.setAttribute('disabled', 'true');
-            spinner.classList.remove('d-none');
-            icon.classList.add('d-none');
-            text.innerText = "Saving...";
-        });
-
-        function executeManualPull() {
-            const limit = document.getElementById('manualPullLimit').value || 1;
-            const btn = document.getElementById('btnManualPull');
-            const spinner = document.getElementById('spinnerPull');
-            const icon = document.getElementById('iconPull');
-            const text = document.getElementById('textPull');
-            const resultBox = document.getElementById('pullResultAlert');
-
-            btn.disabled = true;
-            spinner.classList.remove('d-none');
-            icon.classList.add('d-none');
-            text.innerText = "Tarik data...";
-            resultBox.className = "mt-2 small d-none";
-
-            fetch(`/scheduler/pull?limit=${encodeURIComponent(limit)}`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' }
-            })
-            .then(async res => {
-                const data = await res.json();
-                if (!res.ok) {
-                    throw new Error(data.message || 'Gagal mengeksekusi pull data');
-                }
-                return data;
-            })
-            .then(data => {
-                const pulled = data.pulled_count || 0;
-                const transformed = data.transformed_count || 0;
-                if (pulled > 0) {
-                    showToast(`Berhasil menarik ${pulled} record baru dari SQL Server!`, 'success');
-                    resultBox.className = "alert alert-success py-2 px-3 mt-2 small mb-0";
-                    resultBox.innerHTML = `<strong>Berhasil:</strong> Ditarik <b>${pulled}</b> record, ditransformasi <b>${transformed}</b> dokumen ke PostgreSQL.`;
-                } else {
-                    showToast("Antrean SQL Server kosong (Tidak ada transaksi baru dengan AX = 0)", "info");
-                    resultBox.className = "alert alert-info py-2 px-3 mt-2 small mb-0";
-                    resultBox.innerHTML = `<strong>Info:</strong> Antrean kosong. Seluruh transaksi di tabel <code>mxout_inter_trans</code> sudah berstatus <code>AX = 1</code> (sudah selesai diproses).`;
-                }
-            })
-            .catch(err => {
-                showToast(err.message, 'danger');
-                resultBox.className = "alert alert-danger py-2 px-3 mt-2 small mb-0";
-                resultBox.innerHTML = `<strong>Error:</strong> ${err.message}`;
-            })
-            .finally(() => {
-                btn.disabled = false;
-                spinner.classList.add('d-none');
-                icon.classList.remove('d-none');
-                text.innerText = "Execute Pull Now";
-            });
-        }
-
-        document.addEventListener("DOMContentLoaded", function() {
-            setupDynamicDOM();
-            initData();
-        });
     </script>
     <div class="modal fade" id="logoutConfirmModal" tabindex="-1" aria-hidden="true">
             <div class="modal-content border-0 shadow-lg" style="border-radius: 20px; overflow: hidden;">
@@ -815,5 +216,110 @@
                 </div>
             </div>
     </div>
+    <script>
+        // ---------- Jadwal per modul integrasi ----------
+        (function () {
+            const body = document.getElementById('modSchedBody');
+            const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+            const fmt = v => v ? new Date(v).toLocaleString('id-ID', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) : '-';
+            const groupName = { source: 'Ambil dari Maximo', push: 'Kirim ke SAP', pull: 'Tarik dari SAP', export: 'Kirim ke Maximo' };
+            const triggerName = { AUTO: 'otomatis', MANUAL: 'manual', REALTIME: 'real time' };
+            const realtimeBadge = m => `<span class="badge bg-success-subtle text-success-emphasis"><i class="bi bi-lightning-charge-fill me-1"></i>${m.group === 'push' ? 'Saat ada data' : 'Tiap ±10 detik'}</span>`;
+            let modules = [];
+
+            async function call(method, path, payload) {
+                const res = await fetch('/api/scheduler/modules' + path, {
+                    method, headers: payload ? { 'Content-Type': 'application/json' } : {},
+                    body: payload ? JSON.stringify(payload) : undefined
+                });
+                let data = {};
+                try { data = await res.json(); } catch (e) { }
+                if (!res.ok) throw new Error((data.details && data.details.join('; ')) || data.error || data.message || ('HTTP ' + res.status));
+                return data;
+            }
+
+            function row(m) {
+                const last = m.last_run_at
+                    ? `<div>${fmt(m.last_run_at)} <span class="badge ${m.last_status === 'OK' ? 'bg-success-subtle text-success-emphasis' : 'bg-danger-subtle text-danger-emphasis'}">${esc(m.last_status)}</span> <span class="text-muted">(${triggerName[m.last_trigger] || 'otomatis'})</span></div>`
+                      + (m.last_message ? `<div class="small ${m.last_status === 'OK' ? 'text-muted' : 'text-danger'}" ${m.last_status === 'OK' ? '' : 'data-ux-error'}>${esc(m.last_message)}</div>` : '')
+                    : '<span class="text-muted">Belum pernah</span>';
+                const next = m.running ? '<span class="badge bg-primary-subtle text-primary-emphasis"><span class="spinner-border spinner-border-sm me-1" style="width:.7rem;height:.7rem"></span>Berjalan</span>'
+                    : m.mode === 'REALTIME' ? realtimeBadge(m)
+                    : (m.mode === 'AUTO' && m.next_run_at ? fmt(m.next_run_at) : '<span class="text-muted">Saat dijalankan</span>');
+                const pending = m.group === 'push' ? `<div class="small mt-1"><span class="badge ${m.pending ? 'bg-warning-subtle text-warning-emphasis' : 'bg-light text-secondary border'}">${m.pending || 0} dokumen antre</span></div>` : '';
+                return `<tr data-code="${esc(m.code)}">
+                    <td><div class="fw-semibold">${esc(m.name)} ${m.ricef ? `<span class="badge bg-light text-secondary border">${esc(m.ricef)}</span>` : ''}</div>
+                        <div class="small text-muted">${esc(m.description)}</div>${pending}</td>
+                    <td class="text-nowrap small">${esc(m.direction)}</td>
+                    <td><select class="form-select form-select-sm" data-f="mode">
+                        <option value="AUTO" ${m.mode === 'AUTO' ? 'selected' : ''}>Otomatis</option>
+                        ${m.realtime ? `<option value="REALTIME" ${m.mode === 'REALTIME' ? 'selected' : ''}>Real time</option>` : ''}
+                        <option value="MANUAL" ${m.mode === 'MANUAL' ? 'selected' : ''}>Manual</option></select></td>
+                    <td><input type="number" class="form-control form-control-sm" data-f="interval" min="1" max="10080" value="${esc(m.interval_minutes)}" ${m.mode === 'REALTIME' ? 'disabled title="Tidak dipakai di mode Real time"' : ''}>
+                        ${m.batch ? `<div class="input-group input-group-sm mt-1" title="Jumlah record per tarikan"><input type="number" class="form-control" data-f="batch" min="1" max="1000" value="${esc(m.batch_limit || 1)}"><span class="input-group-text">record</span></div>` : ''}</td>
+                    <td>${last}</td>
+                    <td class="small text-nowrap">${next}</td>
+                    <td class="text-end text-nowrap">
+                        <button type="button" class="btn btn-primary btn-sm" data-act="save"><i class="bi bi-save me-1"></i>Simpan</button>
+                        <button type="button" class="btn btn-outline-success btn-sm" data-act="run" ${m.running ? 'disabled' : ''}><i class="bi bi-play-fill me-1"></i>Jalankan</button>
+                    </td></tr>`;
+            }
+
+            async function load() {
+                try {
+                    const d = await call('GET', '');
+                    modules = d.data || [];
+                    let html = '', g = null;
+                    modules.forEach(m => {
+                        if (m.group !== g) { g = m.group; html += `<tr class="table-light"><td colspan="7" class="fw-bold small text-uppercase text-secondary">${esc(groupName[g] || g)}</td></tr>`; }
+                        html += row(m);
+                    });
+                    body.innerHTML = html || '<tr><td colspan="7" class="text-center text-muted py-4">Belum ada modul</td></tr>';
+                } catch (e) {
+                    body.innerHTML = `<tr><td colspan="7" class="text-danger py-3">Gagal memuat modul: ${esc(e.message)}</td></tr>`;
+                }
+            }
+
+            body.addEventListener('click', async ev => {
+                const btn = ev.target.closest('[data-act]');
+                if (!btn) return;
+                const tr = btn.closest('tr'), code = tr.dataset.code;
+                const m = modules.find(x => x.code === code) || { name: code };
+                if (btn.dataset.act === 'save') {
+                    const payload = { mode: tr.querySelector('[data-f="mode"]').value, interval_minutes: parseInt(tr.querySelector('[data-f="interval"]').value, 10) || 0 };
+                    const batchEl = tr.querySelector('[data-f="batch"]');
+                    if (batchEl) payload.batch_limit = parseInt(batchEl.value, 10) || 0;
+                    btn.disabled = true;
+                    try { const r = await call('PUT', '/' + encodeURIComponent(code), payload); showToast(esc(r.message), 'success'); load(); }
+                    catch (e) { showToast(esc(e.message), 'danger'); }
+                    finally { btn.disabled = false; }
+                } else {
+                    const target = m.group === 'push' ? 'mengirim dokumen antrean ke SAP' : (m.group === 'export' ? 'menulis data ke Maximo' : 'menarik/membaca data');
+                    if (!confirm(`Jalankan modul "${m.name}" sekarang? Ini akan ${target}.`)) return;
+                    btn.disabled = true;
+                    btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Berjalan';
+                    try { const r = await call('POST', '/' + encodeURIComponent(code) + '/run', {}); showToast(esc(m.name + ': ' + r.message), 'success'); }
+                    catch (e) { showToast(esc(m.name + ': ' + e.message), 'danger'); }
+                    finally { load(); }
+                }
+            });
+            // Interval tidak dipakai di mode Real time.
+            // Baris yang sudah diubah tapi belum disimpan tidak boleh tertimpa refresh otomatis.
+            const dirty = () => !!body.querySelector('tr[data-dirty]');
+            body.addEventListener('input', ev => { const tr = ev.target.closest('tr[data-code]'); if (tr) tr.dataset.dirty = '1'; });
+            body.addEventListener('change', ev => {
+                const tr = ev.target.closest('tr[data-code]');
+                if (tr) tr.dataset.dirty = '1';
+                const sel = ev.target.closest('[data-f="mode"]');
+                if (!sel) return;
+                const iv = sel.closest('tr').querySelector('[data-f="interval"]');
+                iv.disabled = sel.value === 'REALTIME';
+                iv.title = iv.disabled ? 'Tidak dipakai di mode Real time' : '';
+            });
+            document.getElementById('btnModRefresh').addEventListener('click', load);
+            load();
+            setInterval(() => { if (!document.hidden && !dirty() && !body.contains(document.activeElement)) load(); }, 30000);
+        })();
+    </script>
 </body>
 </html>

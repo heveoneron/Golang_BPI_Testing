@@ -38,6 +38,10 @@ func (s *materialConfigMappingService) ToggleActive(id uint) error {
 }
 
 func (s *materialConfigMappingService) DeleteMapping(id uint) error {
+	// Master yang sudah dipakai dokumen/transaksi tidak boleh dihapus.
+	if err := CheckMaterialConfigUsage(id); err != nil {
+		return err
+	}
 	return s.repo.Delete(id)
 }
 

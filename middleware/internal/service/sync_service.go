@@ -1421,7 +1421,13 @@ func (s *SyncService) transformGRN(ctx context.Context, raw json.RawMessage) ([]
 }
 
 func (s *SyncService) PushDocumentsToSAP(ctx context.Context) int {
-	docs, err := s.PGRepo.FetchAndLockPendingDocuments(ctx, 20)
+	return s.PushDocumentsToSAPFiltered(ctx, nil, nil)
+}
+
+// PushDocumentsToSAPFiltered mengirim dokumen antrean yang tipenya ada di onlyTypes (nil = semua)
+// dan tidak ada di excludeTypes. Dipakai scheduler per modul (mode AUTO/MANUAL per tipe dokumen).
+func (s *SyncService) PushDocumentsToSAPFiltered(ctx context.Context, onlyTypes, excludeTypes []string) int {
+	docs, err := s.PGRepo.FetchAndLockPendingDocumentsFiltered(ctx, 20, onlyTypes, excludeTypes)
 	if err != nil || len(docs) == 0 {
 		return 0
 	}

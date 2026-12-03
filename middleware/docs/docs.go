@@ -395,57 +395,6 @@ const docTemplate = `{
                 "responses": {}
             }
         },
-        "/scheduler/status": {
-            "get": {
-                "description": "Memeriksa status aktif/nonaktif fitur penarikan data otomatis dari Maximo (berdasarkan .env dan DB)",
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "Scheduler"
-                ],
-                "summary": "Cek Status Pengaturan Auto-Pull",
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "$ref": "#/definitions/controller.SchedulerStatusResponse"
-                        }
-                    }
-                }
-            }
-        },
-        "/scheduler/toggle": {
-            "post": {
-                "description": "Mengubah status aktif/nonaktif auto get data from Maximo pada database runtime",
-                "consumes": [
-                    "application/json"
-                ],
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "Scheduler"
-                ],
-                "summary": "Ubah Status On/Off Auto-Pull di Database",
-                "parameters": [
-                    {
-                        "type": "boolean",
-                        "description": "Status aktif (true/false)",
-                        "name": "active",
-                        "in": "query"
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "$ref": "#/definitions/controller.SchedulerStatusResponse"
-                        }
-                    }
-                }
-            }
-        },
         "/trigger/pull": {
             "post": {
                 "description": "Memicu eksekusi manual worker pull untuk menarik data antrean mxout_inter_trans dari SQL Server Maximo ke PostgreSQL staging_documents",

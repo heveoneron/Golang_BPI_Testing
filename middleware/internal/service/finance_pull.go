@@ -436,6 +436,48 @@ func DocTypesFor(category string) []string {
 	return []string{}
 }
 
+// noDocTypeMatch dipakai sebagai filter tipe dokumen yang pasti tidak cocok (kategori tanpa tipe terdaftar);
+// daftar kosong di repository berarti "tanpa filter" sehingga tidak boleh dipakai untuk kasus ini.
+var noDocTypeMatch = []string{"__NONE__"}
+
+// GLDocTypes mengembalikan tipe dokumen G/L dari master gl_document_types (Panel) untuk kategori
+// journal/invoice ("" = semua) dan tujuan "pull" (tarik SAP), "export" (ke Maximo) atau "" (semua terdaftar).
+// Bila tabel tidak bisa dibaca, jatuh ke env lama FIN_JE_DOC_TYPES / FIN_INVOICE_DOC_TYPES.
+func (f *FinanceService) GLDocTypes(ctx context.Context, category, purpose string) []string {
+	if f.PGRepo != nil && f.PGRepo.Pool != nil {
+		codes, err := f.PGRepo.GLDocTypeCodes(ctx, category, purpose)
+		if err == nil {
+			return codes
+		}
+		log.Printf("[WARN] Baca master tipe dokumen G/L gagal, pakai env: %v", err)
+	}
+	if strings.TrimSpace(category) == "" {
+		return append(DocTypesFor("journal"), DocTypesFor("invoice")...)
+	}
+	return DocTypesFor(category)
+}
+
+// GLViewDocTypes adalah filter tampilan daftar GL per kategori: nil = semua, kategori tanpa tipe = tidak ada hasil.
+func (f *FinanceService) GLViewDocTypes(ctx context.Context, category string) []string {
+	if strings.TrimSpace(category) == "" {
+		return nil
+	}
+	if codes := f.GLDocTypes(ctx, category, ""); len(codes) > 0 {
+		return codes
+	}
+	return noDocTypeMatch
+}
+
+// GLPullDocTypes adalah tipe dokumen yang ditarik dari SAP untuk kategori ("" = semua kategori).
+// Hasil tidak pernah nil: daftar kosong berarti tidak ada tipe aktif sehingga tarikan dibatalkan.
+func (f *FinanceService) GLPullDocTypes(ctx context.Context, category string) []string {
+	codes := f.GLDocTypes(ctx, category, "pull")
+	if codes == nil {
+		codes = []string{}
+	}
+	return codes
+}
+
 // pullPages menjalankan GET berhalaman dan memanggil handle untuk setiap halaman.
 func (f *FinanceService) pullPages(ctx context.Context, serviceCode, filter string, handle func(body []byte) (int, int, error)) model.SyncResult {
 	return f.pullPagesQ(ctx, serviceCode, filter, "", handle)
@@ -490,8 +532,12 @@ func (f *FinanceService) SyncGLLineItems(ctx context.Context, o GLSyncOptions) m
 	if o.FromDate == "" {
 		o.FromDate = f.PGRepo.SyncWindowStart(ctx, syncIDGL, 24*time.Hour, 30*24*time.Hour).Format("2006-01-02")
 	}
+	if o.DocTypes == nil {
+		o.DocTypes = f.GLPullDocTypes(ctx, "")
+	}
 	if len(o.DocTypes) == 0 {
-		o.DocTypes = append(DocTypesFor("journal"), DocTypesFor("invoice")...)
+		// Tanpa filter tipe, tarikan akan mengambil SEMUA dokumen G/L; batalkan.
+		return model.SyncResult{Target: model.ServiceGLLineItems, Error: "tidak ada tipe dokumen G/L aktif (tarik dari SAP) di master Tipe Dokumen G/L"}
 	}
 	res := f.pullPages(ctx, model.ServiceGLLineItems, BuildGLFilter(o), func(body []byte) (int, int, error) {
 		items, err := ParseGLLineItems(body)

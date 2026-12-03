@@ -170,9 +170,7 @@ func SetupRouter(db *gorm.DB) *gin.Engine {
 	appConfigController := controllers.NewAppConfigController(appConfigService, sapEndpointService)
 
 	// 4. Scheduler Automasi Domain
-	schedRepo := repository.NewSchedulerRepository(db)
-	schedService := services.NewSchedulerService(schedRepo)
-	schedController := controllers.NewSchedulerController(schedService)
+	schedController := controllers.NewSchedulerController()
 
 	// 5. Backup Config Domain
 	backupRepo := repository.NewBackupScheduleRepository(db)
@@ -308,12 +306,8 @@ func SetupRouter(db *gorm.DB) *gin.Engine {
 	r.DELETE("/api/vendor-master/:code", requireMenuGuard("vendor_master"), vendorMasterController.HandleDelete)
 	r.POST("/api/vendor-master/sync-sap", requireMenuGuard("vendor_master"), vendorMasterController.HandleSyncSAP)
 
-	// Scheduler Config & Manual Pull (menu: scheduler)
+	// Scheduler: jadwal per modul integrasi (menu: scheduler)
 	r.GET("/scheduler-config", requireMenuGuard("scheduler"), schedController.ShowSchedulerConfig)
-	r.POST("/scheduler-config", requireMenuGuard("scheduler"), schedController.UpdateSchedulerConfig)
-	r.POST("/scheduler/pull", requireMenuGuard("scheduler"), schedController.ExecutePullNow)
-	r.GET("/scheduler/pull", requireMenuGuard("scheduler"), schedController.ExecutePullNow)
-	r.POST("/scheduler/toggle", requireMenuGuard("scheduler"), schedController.QuickToggleAutoPull)
 
 	// Backup Scheduler Config (menu: backup)
 	r.GET("/backup-config", requireMenuGuard("backup"), backupController.ShowConfigPage)
@@ -335,6 +329,8 @@ func SetupRouter(db *gorm.DB) *gin.Engine {
 	financeController := controllers.NewFinanceController()
 	r.GET("/finance", requireMenuGuard("finance"), financeController.ShowPage)
 	r.Any("/api/finance/*path", requireMenuGuard("finance"), financeController.Proxy)
+	r.Any("/api/scheduler/modules/*path", requireMenuGuard("scheduler"), financeController.SchedulerModulesProxy)
+	r.GET("/api/scheduler/modules", requireMenuGuard("scheduler"), financeController.SchedulerModulesProxy)
 
 	// User Access Management (menu: users)
 	r.GET("/users", requireMenuGuard("users"), userController.ShowUsers)

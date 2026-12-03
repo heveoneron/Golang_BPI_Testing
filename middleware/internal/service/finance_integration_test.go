@@ -48,7 +48,7 @@ func setupIntegration(t *testing.T) (context.Context, *repository.PostgresReposi
 	}
 	_, err = pool.Exec(ctx, `
 		TRUNCATE documents, budget_masters, budget_transaction_locks, budget_adjustments, sap_gl_line_items,
-		         sap_payment_proposals, sap_fixed_assets, asset_acquisition_prints, asset_acquisitions, excel_upload_batches, exchange_rates, integration_logs,
+		         sap_payment_proposals, sap_fixed_assets, asset_acquisition_prints, asset_acquisitions, excel_upload_batches, exchange_rate_transactions, exchange_rate_logs, exchange_rate_log_headers, integration_logs,
 		         employee_vendor_mappings, close_periods, stg_po_outstanding_legacy CASCADE;
 		UPDATE sap_endpoints SET base_url = 'MOCK';
 		UPDATE sap_endpoints SET is_active = true WHERE service_code = 'BUDGET';`)
@@ -222,19 +222,116 @@ func TestIntegration_ExchangeRateQueue(t *testing.T) {
 		Period: model.ExchangeRatePeriod{KMKNumber: "KMK-TEST", ValidFrom: "2026-11-05", ValidTo: "2026-11-11"},
 		Rates:  []model.ExchangeRateItem{{CurrencyCode: "USD", Rate: 16500, Unit: 1}, {CurrencyCode: "JPY", Rate: 11000, Unit: 100}},
 	}
-	if _, err := repo.SaveExchangeRates(ctx, payload, []byte(`{}`)); err != nil {
-		t.Fatal(err)
+	// Whitelist bawaan berisi USD/JPY/IDR → USD menghasilkan baris balik IDR->USD.
+	rcpt, err := repo.InsertExchangeRateReceipt(ctx, payload, []byte(`{}`), repository.ExchangeRateReceiptMeta{ReceivedVia: "WEBHOOK"})
+	if err != nil || rcpt.Duplicate || len(rcpt.LogIDs) != 2 {
+		t.Fatalf("unexpected receipt %+v %v", rcpt, err)
 	}
-	res, err := fin.QueueExchangeRates(ctx, "")
+	res, err := fin.QueueExchangeRateReceipt(ctx, rcpt.HeaderID)
 	if err != nil || len(res.Queued) != 1 || res.KMKNumber != "KMK-TEST" || res.TotalItems != 3 {
-		t.Fatalf("unexpected bulk queue result %+v %v", res, err)
+		t.Fatalf("unexpected receipt queue result %+v %v", res, err)
 	}
+	logs, _, _ := repo.ListExchangeRateLogs(ctx, repository.ExchangeRateLogFilter{HeaderID: rcpt.HeaderID})
+	for _, l := range logs {
+		if l.Status != model.ExRateLogQueued || l.DocumentNo != res.Queued[0] {
+			t.Fatalf("log must be QUEUED on %s: %+v", res.Queued[0], l)
+		}
+	}
+
+	// Kiriman identik → DUPLICATE, tidak diantre.
+	dup, err := repo.InsertExchangeRateReceipt(ctx, payload, []byte(`{}`), repository.ExchangeRateReceiptMeta{})
+	if err != nil || !dup.Duplicate || dup.DuplicateOf != rcpt.ReceiptNo {
+		t.Fatalf("identical receipt must be DUPLICATE: %+v %v", dup, err)
+	}
+
 	if n := sync.PushDocumentsToSAP(ctx); n != 1 {
 		t.Fatalf("expected 1 bulk KMK document pushed, got %d", n)
 	}
+	trans, total, err := repo.ListExchangeRateTransactions(ctx, repository.ExchangeRateLogFilter{KMK: "KMK-TEST"})
+	if err != nil || total != 3 {
+		t.Fatalf("expected 3 transactions (USD, IDR->USD, JPY), got %d %v", total, err)
+	}
+	logIDs := map[int64]bool{rcpt.LogIDs[0]: true, rcpt.LogIDs[1]: true}
+	reverse := 0
+	for _, tr := range trans {
+		if !logIDs[tr.LogID] || tr.ReceiptNo != rcpt.ReceiptNo {
+			t.Errorf("transaction must point to its source log row: %+v", tr)
+		}
+		if tr.IsReverse {
+			reverse++
+			if tr.SourceCurrency != "IDR" || tr.TargetCurrency != "USD" || tr.CurrencyCode != "USD" {
+				t.Errorf("unexpected reverse row %+v", tr)
+			}
+		}
+	}
+	if reverse != 1 {
+		t.Errorf("expected exactly 1 reverse row, got %d", reverse)
+	}
+	logs, _, _ = repo.ListExchangeRateLogs(ctx, repository.ExchangeRateLogFilter{HeaderID: rcpt.HeaderID})
+	for _, l := range logs {
+		if l.Status != model.ExRateLogSent || len(l.TransactionIDs) == 0 {
+			t.Errorf("log must be SENT with transaction ids: %+v", l)
+		}
+	}
+
+	// Semua kurs KMK sudah terkirim → antre manual dilewati.
 	res, _ = fin.QueueExchangeRates(ctx, "KMK-TEST")
 	if len(res.Queued) != 0 || len(res.Skipped) != 1 {
-		t.Errorf("already posted bulk KMK must be skipped: %+v", res)
+		t.Errorf("already sent KMK must be skipped: %+v", res)
+	}
+
+	// Koreksi kurs USD (kiriman baru, isi berbeda) → log baru, transaksi baru dengan log_id baru.
+	payload.Rates = []model.ExchangeRateItem{{CurrencyCode: "USD", Rate: 16600, Unit: 1}}
+	corr, err := repo.InsertExchangeRateReceipt(ctx, payload, []byte(`{}`), repository.ExchangeRateReceiptMeta{ReceivedVia: "PANEL", ReceivedBy: "finance01"})
+	if err != nil || corr.Duplicate {
+		t.Fatalf("correction must not be duplicate: %+v %v", corr, err)
+	}
+	if res, err = fin.QueueExchangeRateReceipt(ctx, corr.HeaderID); err != nil || len(res.Queued) != 1 {
+		t.Fatalf("correction queue %+v %v", res, err)
+	}
+	sync.PushDocumentsToSAP(ctx)
+	trans, _, _ = repo.ListExchangeRateTransactions(ctx, repository.ExchangeRateLogFilter{LogID: corr.LogIDs[0]})
+	if len(trans) != 2 || trans[0].KMKRate != 16600 {
+		t.Errorf("correction transactions must reference the new log row: %+v", trans)
+	}
+}
+
+func TestIntegration_ExchangeRateSupersedeAndFailure(t *testing.T) {
+	ctx, repo, fin, sync := setupIntegration(t)
+	payload := &model.MaximoExchangeRatePayload{
+		Event: "KURS", Source: "BPI",
+		Period: model.ExchangeRatePeriod{KMKNumber: "KMK-SUP", ValidFrom: "2026-12-01", ValidTo: "2026-12-07"},
+		Rates:  []model.ExchangeRateItem{{CurrencyCode: "USD", Rate: 16500, Unit: 1}},
+	}
+	first, _ := repo.InsertExchangeRateReceipt(ctx, payload, nil, repository.ExchangeRateReceiptMeta{})
+	res1, err := fin.QueueExchangeRateReceipt(ctx, first.HeaderID)
+	if err != nil || len(res1.Queued) != 1 {
+		t.Fatalf("queue first %+v %v", res1, err)
+	}
+	// Kiriman baru sebelum dokumen pertama terkirim → rate lama SUPERSEDED dan dokumennya dihapus.
+	payload.Rates[0].Rate = 16550
+	second, _ := repo.InsertExchangeRateReceipt(ctx, payload, nil, repository.ExchangeRateReceiptMeta{})
+	if second.SupersededLog != 1 {
+		t.Fatalf("old log must be superseded: %+v", second)
+	}
+	if docs, _ := repo.ListDocumentsByType(ctx, model.DocTypeExchangeRate, 10); len(docs) != 0 {
+		t.Fatalf("orphan document of superseded log must be removed, got %d", len(docs))
+	}
+	res2, _ := fin.QueueExchangeRateReceipt(ctx, second.HeaderID)
+
+	// SAP menolak dokumen → log FAILED, tidak ada transaksi.
+	sync.afterPushRejected(ctx, model.Document{DocType: model.DocTypeExchangeRate, DocumentNo: res2.Queued[0]}, "403 blocked by UCON")
+	logs, _, _ := repo.ListExchangeRateLogs(ctx, repository.ExchangeRateLogFilter{LogID: second.LogIDs[0]})
+	if len(logs) != 1 || logs[0].Status != model.ExRateLogFailed || !strings.Contains(logs[0].ErrorMessage, "UCON") {
+		t.Fatalf("log must be FAILED with reason: %+v", logs)
+	}
+	if _, total, _ := repo.ListExchangeRateTransactions(ctx, repository.ExchangeRateLogFilter{KMK: "KMK-SUP"}); total != 0 {
+		t.Fatalf("failed rate must not create transactions, got %d", total)
+	}
+	// Antre manual mengambil rate FAILED ke dokumen baru.
+	res3, err := fin.QueueExchangeRates(ctx, "KMK-SUP")
+	if err != nil || len(res3.Queued) != 1 || res3.LogIDs[0] != second.LogIDs[0] {
+		t.Fatalf("manual requeue of failed rate %+v %v", res3, err)
 	}
 }
 
@@ -251,7 +348,7 @@ func TestIntegration_SupplierInvoiceUpload(t *testing.T) {
 	if err != nil || res.Batch.Status != "REJECTED" || len(res.Batch.Errors) != 2 {
 		t.Fatalf("re-upload of posted invoices must be rejected: %+v %v", res, err)
 	}
-	list, _ := fin.ListSupplierInvoices(ctx, 10)
+	list, _ := fin.ListSupplierInvoices(ctx, 0, 10)
 	if len(list) != 2 || list[0].Status != "success" || list[0].InvoicingParty == "" {
 		t.Errorf("unexpected monitoring list %+v", list)
 	}

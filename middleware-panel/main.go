@@ -63,7 +63,6 @@ func main() {
     	&models.SAPEndpoint{},
     	&models.TableAPIMapping{},
     	&models.User{},
-    	&models.ExchangeRate{},
     	&models.UOMMapping{},
     	&models.BPGroupMapping{},
     	&models.ReconAccountMapping{},

@@ -1,10 +1,12 @@
 package controller
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"io"
 	"net/http"
+	"path"
 	"strconv"
 	"strings"
 	"time"
@@ -22,7 +24,8 @@ const maxUploadBytes = 10 << 20
 
 // FinanceController menangani endpoint RICEF 1-9 di bawah /api/v1/finance.
 type FinanceController struct {
-	Svc *service.FinanceService
+	Svc       *service.FinanceService
+	Scheduler *service.ModuleScheduler // scheduler per modul (opsional; nil = endpoint scheduler 503)
 }
 
 func NewFinanceController(svc *service.FinanceService) *FinanceController {
@@ -48,6 +51,8 @@ func respondFinanceError(ctx *gin.Context, err error) {
 	switch {
 	case errors.As(err, &vErr):
 		ctx.JSON(http.StatusUnprocessableEntity, ValidationErrorResponse{Error: "validasi gagal", Details: vErr.Messages})
+	case errors.Is(err, repository.ErrInUse):
+		ctx.JSON(http.StatusConflict, ErrorResponse{Error: err.Error()})
 	case errors.Is(err, repository.ErrAlreadyPosted):
 		ctx.JSON(http.StatusConflict, ErrorResponse{Error: err.Error()})
 	case errors.Is(err, repository.ErrNotFound):
@@ -341,6 +346,133 @@ func (c *FinanceController) listDocuments(ctx *gin.Context, docType string) {
 
 // ===================== RICEF 3/4, 5, 9 =====================
 
+// glPullTypes: tanpa kategori = nil (service memakai semua tipe aktif), dengan kategori = tipe aktif kategori itu.
+func glPullTypes(ctx context.Context, svc *service.FinanceService, category string) []string {
+	if strings.TrimSpace(category) == "" {
+		return nil
+	}
+	return svc.GLPullDocTypes(ctx, category)
+}
+
+// glRequestedTypes mempersempit tipe dokumen ke query doc_type (kode dipisah koma, mis. "KR,RE").
+// raw kosong = allowed apa adanya. Kode di luar allowed ditolak supaya user tahu tipe itu belum dipetakan/aktif.
+func glRequestedTypes(allowed []string, raw, purpose string) ([]string, error) {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return allowed, nil
+	}
+	ok := map[string]bool{}
+	for _, c := range allowed {
+		ok[c] = true
+	}
+	var out, bad []string
+	seen := map[string]bool{}
+	for _, p := range strings.Split(raw, ",") {
+		c := strings.ToUpper(strings.TrimSpace(p))
+		if c == "" || seen[c] {
+			continue
+		}
+		seen[c] = true
+		if ok[c] {
+			out = append(out, c)
+		} else {
+			bad = append(bad, c)
+		}
+	}
+	if len(bad) > 0 || len(out) == 0 {
+		avail := strings.Join(allowed, ", ")
+		if avail == "" {
+			avail = "-"
+		}
+		return nil, &service.ValidationError{Messages: []string{fmt.Sprintf(
+			"tipe dokumen %s tidak terdaftar/aktif untuk %s di Master Tipe Dokumen G/L (tersedia: %s)",
+			strings.Join(bad, ", "), purpose, avail)}}
+	}
+	return out, nil
+}
+
+type glDocumentTypeRequest struct {
+	Code           string `json:"code" example:"KR"`
+	Description    string `json:"description" example:"Vendor Invoice"`
+	Category       string `json:"category" example:"invoice"`
+	PullFromSAP    *bool  `json:"pull_from_sap"`
+	ExportToMaximo *bool  `json:"export_to_maximo"`
+	IsActive       *bool  `json:"is_active"`
+	UpdatedBy      string `json:"updated_by"`
+}
+
+// ListGLDocumentTypes godoc
+// @Summary      [RICEF 3/4] Master tipe dokumen G/L (AccountingDocumentType)
+// @Description  Tipe dokumen SAP yang ditarik dari SAP (pull_from_sap) dan diekspor ke Maximo (export_to_maximo).
+// @Tags         Finance - SAP Pull
+// @Produce      json
+// @Success      200  {object}  map[string]interface{}
+// @Router       /finance/gl-document-types [get]
+func (c *FinanceController) ListGLDocumentTypes(ctx *gin.Context) {
+	if !c.ready(ctx) {
+		return
+	}
+	items, err := c.Svc.PGRepo.ListGLDocumentTypes(ctx.Request.Context())
+	if err != nil {
+		respondFinanceError(ctx, err)
+		return
+	}
+	ctx.JSON(http.StatusOK, gin.H{"status": "success", "data": items})
+}
+
+// SaveGLDocumentType godoc
+// @Summary      [RICEF 3/4] Tambah / ubah tipe dokumen G/L
+// @Tags         Finance - SAP Pull
+// @Accept       json
+// @Produce      json
+// @Param        payload  body  glDocumentTypeRequest  true  "Tipe dokumen G/L"
+// @Success      200  {object}  map[string]interface{}
+// @Failure      422  {object}  ValidationErrorResponse
+// @Router       /finance/gl-document-types [post]
+func (c *FinanceController) SaveGLDocumentType(ctx *gin.Context) {
+	if !c.ready(ctx) {
+		return
+	}
+	var req glDocumentTypeRequest
+	if err := ctx.ShouldBindJSON(&req); err != nil {
+		ctx.JSON(http.StatusBadRequest, ErrorResponse{Error: "JSON tidak valid: " + err.Error()})
+		return
+	}
+	boolOr := func(b *bool) bool { return b == nil || *b }
+	t := repository.GLDocumentType{
+		Code: req.Code, Description: req.Description, Category: req.Category,
+		PullFromSAP: boolOr(req.PullFromSAP), ExportToMaximo: boolOr(req.ExportToMaximo), IsActive: boolOr(req.IsActive),
+		UpdatedBy: strings.TrimSpace(req.UpdatedBy),
+	}
+	if errs := repository.NormalizeGLDocumentType(&t); len(errs) > 0 {
+		respondFinanceError(ctx, &service.ValidationError{Messages: errs})
+		return
+	}
+	if err := c.Svc.PGRepo.SaveGLDocumentType(ctx.Request.Context(), t); err != nil {
+		respondFinanceError(ctx, err)
+		return
+	}
+	ctx.JSON(http.StatusOK, gin.H{"status": "success", "message": "Tipe dokumen " + t.Code + " disimpan", "data": t})
+}
+
+// DeleteGLDocumentType godoc
+// @Summary      [RICEF 3/4] Hapus tipe dokumen G/L
+// @Tags         Finance - SAP Pull
+// @Produce      json
+// @Param        code  path  string  true  "Kode tipe dokumen"
+// @Success      200  {object}  map[string]interface{}
+// @Router       /finance/gl-document-types/{code} [delete]
+func (c *FinanceController) DeleteGLDocumentType(ctx *gin.Context) {
+	if !c.ready(ctx) {
+		return
+	}
+	if err := c.Svc.PGRepo.DeleteGLDocumentType(ctx.Request.Context(), ctx.Param("code")); err != nil {
+		respondFinanceError(ctx, err)
+		return
+	}
+	ctx.JSON(http.StatusOK, gin.H{"status": "success", "message": "Tipe dokumen dihapus"})
+}
+
 // ListGLLineItems godoc
 // @Summary      [RICEF 3/4] Daftar header dokumen GL Line Item (Gambar 3 - 15 Kolom)
 // @Tags         Finance - SAP Pull
@@ -350,17 +482,26 @@ func (c *FinanceController) listDocuments(ctx *gin.Context, docType string) {
 // @Param        from          query  string  false  "Posting date dari (YYYY-MM-DD)"
 // @Param        to            query  string  false  "Posting date sampai (YYYY-MM-DD)"
 // @Param        q             query  string  false  "Cari nomor dokumen / GL / teks"
+// @Param        doc_type      query  string  false  "Tipe dokumen, pisahkan koma (mis. KR,RE)"
 // @Success      200  {object}  map[string]interface{}
 // @Router       /finance/gl-line-items [get]
 func (c *FinanceController) ListGLLineItems(ctx *gin.Context) {
 	if !c.ready(ctx) {
 		return
 	}
+	docTypes := c.Svc.GLViewDocTypes(ctx.Request.Context(), ctx.Query("category"))
+	if raw := ctx.Query("doc_type"); strings.TrimSpace(raw) != "" {
+		var err error
+		if docTypes, err = glRequestedTypes(c.Svc.GLDocTypes(ctx.Request.Context(), ctx.Query("category"), ""), raw, "ditampilkan"); err != nil {
+			respondFinanceError(ctx, err)
+			return
+		}
+	}
 	headers, err := c.Svc.PGRepo.ListGLDocumentHeaders(ctx.Request.Context(), repository.GLLineItemFilter{
 		CompanyCode: ctx.Query("company_code"),
 		FromDate:    ctx.Query("from"),
 		ToDate:      ctx.Query("to"),
-		DocTypes:    service.DocTypesFor(ctx.Query("category")),
+		DocTypes:    docTypes,
 		Search:      ctx.Query("q"),
 		Limit:       queryInt(ctx, "limit", 500),
 	})
@@ -663,6 +804,8 @@ func (c *FinanceController) GetFixedAssetDetail(ctx *gin.Context) {
 // @Param        company_code  query  string  false  "Company code (gl, asset)"
 // @Param        from          query  string  false  "gl: posting date dari (YYYY-MM-DD)"
 // @Param        to            query  string  false  "gl: posting date sampai (YYYY-MM-DD)"
+// @Param        category      query  string  false  "gl: journal / invoice"
+// @Param        doc_type      query  string  false  "gl: tipe dokumen, pisahkan koma (mis. KR,RE)"
 // @Param        filter        query  string  false  "payment: \$filter OData opsional"
 // @Success      200  {object}  map[string]interface{}
 // @Router       /finance/sync/{target} [post]
@@ -681,9 +824,16 @@ func (c *FinanceController) TriggerSync(ctx *gin.Context) {
 				return
 			}
 		}
+		docTypes := glPullTypes(reqCtx, c.Svc, ctx.Query("category"))
+		if raw := ctx.Query("doc_type"); strings.TrimSpace(raw) != "" {
+			var err error
+			if docTypes, err = glRequestedTypes(c.Svc.GLPullDocTypes(reqCtx, ctx.Query("category")), raw, "ditarik dari SAP"); err != nil {
+				respondFinanceError(ctx, err)
+				return
+			}
+		}
 		results = append(results, c.Svc.SyncGLLineItems(reqCtx, service.GLSyncOptions{
-			CompanyCode: ctx.Query("company_code"), FromDate: from, ToDate: to,
-			DocTypes: service.DocTypesFor(ctx.Query("category")),
+			CompanyCode: ctx.Query("company_code"), FromDate: from, ToDate: to, DocTypes: docTypes,
 		}))
 	case "payment":
 		filter := ctx.Query("filter")
@@ -707,7 +857,7 @@ func (c *FinanceController) TriggerSync(ctx *gin.Context) {
 		// RICEF 4: invoice diambil dari GLAccountLineItem tipe RE/KR (sumber ekspor mxinvoice).
 		results = append(results, c.Svc.SyncGLLineItems(reqCtx, service.GLSyncOptions{
 			CompanyCode: ctx.Query("company_code"), FromDate: from, ToDate: to,
-			DocTypes: service.DocTypesFor("invoice"),
+			DocTypes: c.Svc.GLPullDocTypes(reqCtx, "invoice"),
 		}))
 	case "asset":
 		results = append(results, c.Svc.SyncFixedAssets(reqCtx, ctx.Query("company_code")))
@@ -786,6 +936,71 @@ func (c *FinanceController) ListExchangeRateKMKs(ctx *gin.Context) {
 	ctx.JSON(http.StatusOK, gin.H{"status": "success", "data": list})
 }
 
+func exchangeRateFilter(ctx *gin.Context) repository.ExchangeRateLogFilter {
+	return repository.ExchangeRateLogFilter{
+		KMK:      ctx.Query("kmk_number"),
+		Status:   ctx.Query("status"),
+		Search:   ctx.Query("q"),
+		HeaderID: int64(queryInt(ctx, "header_id", 0)),
+		LogID:    int64(queryInt(ctx, "log_id", 0)),
+		Page:     queryInt(ctx, "page", 1),
+		PageSize: queryInt(ctx, "page_size", 25),
+	}
+}
+
+// ListExchangeRateLogs godoc
+// @Summary      [RICEF 6] Log kurs masuk (1 baris per rate per kiriman)
+// @Description  Menampilkan status per rate (RECEIVED/QUEUED/SENT/FAILED/SKIPPED/SUPERSEDED/DUPLICATE), status dokumen antrean, dan id transaksi hasilnya.
+// @Tags         Finance - Exchange Rate
+// @Produce      json
+// @Param        kmk_number  query  string  false  "Filter nomor KMK"
+// @Param        status      query  string  false  "Filter status log"
+// @Param        q           query  string  false  "Cari mata uang / KMK / receipt"
+// @Param        header_id   query  int     false  "Filter id kiriman"
+// @Param        log_id      query  int     false  "Filter id log rate"
+// @Param        page        query  int     false  "Halaman (default 1)"
+// @Param        page_size   query  int     false  "Baris per halaman (default 25, maks 500)"
+// @Success      200  {object}  map[string]interface{}
+// @Router       /finance/exchange-rates/logs [get]
+func (c *FinanceController) ListExchangeRateLogs(ctx *gin.Context) {
+	if !c.ready(ctx) {
+		return
+	}
+	f := exchangeRateFilter(ctx)
+	items, total, err := c.Svc.PGRepo.ListExchangeRateLogs(ctx.Request.Context(), f)
+	if err != nil {
+		respondFinanceError(ctx, err)
+		return
+	}
+	ctx.JSON(http.StatusOK, gin.H{"status": "success", "total": total, "page": f.Page, "page_size": f.PageSize, "data": items})
+}
+
+// ListExchangeRateTransactions godoc
+// @Summary      [RICEF 6] Transaksi kurs yang sudah dikonfirmasi SAP
+// @Description  Setiap baris membawa log_id (baris rate asal di exchange_rate_logs) dan receipt_no kirimannya.
+// @Tags         Finance - Exchange Rate
+// @Produce      json
+// @Param        kmk_number  query  string  false  "Filter nomor KMK"
+// @Param        q           query  string  false  "Cari mata uang / KMK / receipt / dokumen SAP"
+// @Param        header_id   query  int     false  "Filter id kiriman"
+// @Param        log_id      query  int     false  "Filter id log rate"
+// @Param        page        query  int     false  "Halaman (default 1)"
+// @Param        page_size   query  int     false  "Baris per halaman (default 25, maks 500)"
+// @Success      200  {object}  map[string]interface{}
+// @Router       /finance/exchange-rates/transactions [get]
+func (c *FinanceController) ListExchangeRateTransactions(ctx *gin.Context) {
+	if !c.ready(ctx) {
+		return
+	}
+	f := exchangeRateFilter(ctx)
+	items, total, err := c.Svc.PGRepo.ListExchangeRateTransactions(ctx.Request.Context(), f)
+	if err != nil {
+		respondFinanceError(ctx, err)
+		return
+	}
+	ctx.JSON(http.StatusOK, gin.H{"status": "success", "total": total, "page": f.Page, "page_size": f.PageSize, "data": items})
+}
+
 // RetryExchangeRateDocument mereset status dokumen kurs KMK agar dikirim ulang worker.
 func (c *FinanceController) RetryExchangeRateDocument(ctx *gin.Context) {
 	if !c.ready(ctx) {
@@ -823,12 +1038,12 @@ func (c *FinanceController) DeleteExchangeRateDocument(ctx *gin.Context) {
 // ===================== RICEF 7 =====================
 
 // UploadSupplierInvoices godoc
-// @Summary      [RICEF 7] Upload Excel/CSV reimbursement & business trip
-// @Description  Seluruh file ditolak bila ada baris tidak valid (HTTP 422 dengan daftar error per baris)
+// @Summary      [RICEF 7] Upload Excel (.xlsx) reimbursement & business trip
+// @Description  Hanya menerima file .xlsx. Seluruh file ditolak bila ada baris tidak valid (HTTP 422 dengan daftar error per baris)
 // @Tags         Finance - Supplier Invoice
 // @Accept       multipart/form-data
 // @Produce      json
-// @Param        file         formData  file    true   "File .xlsx / .csv"
+// @Param        file         formData  file    true   "File .xlsx"
 // @Param        uploaded_by  formData  string  false  "Pengunggah"
 // @Success      202  {object}  service.UploadResult
 // @Failure      422  {object}  service.UploadResult
@@ -840,7 +1055,11 @@ func (c *FinanceController) UploadSupplierInvoices(ctx *gin.Context) {
 	ctx.Request.Body = http.MaxBytesReader(ctx.Writer, ctx.Request.Body, maxUploadBytes+1<<20)
 	fh, err := ctx.FormFile("file")
 	if err != nil {
-		ctx.JSON(http.StatusBadRequest, ErrorResponse{Error: "field 'file' wajib berisi file .xlsx / .csv"})
+		ctx.JSON(http.StatusBadRequest, ErrorResponse{Error: "field 'file' wajib berisi file Excel .xlsx"})
+		return
+	}
+	if !strings.EqualFold(path.Ext(fh.Filename), ".xlsx") {
+		ctx.JSON(http.StatusBadRequest, ErrorResponse{Error: "format file harus Excel .xlsx (file .xls / .csv tidak diterima)"})
 		return
 	}
 	if fh.Size > maxUploadBytes {
@@ -873,6 +1092,22 @@ func (c *FinanceController) UploadSupplierInvoices(ctx *gin.Context) {
 		return
 	}
 	ctx.JSON(http.StatusAccepted, res)
+}
+
+// SupplierInvoiceTemplate godoc
+// @Summary      [RICEF 7] Unduh template upload reimbursement & business trip (.xlsx)
+// @Tags         Finance - Supplier Invoice
+// @Produce      application/vnd.openxmlformats-officedocument.spreadsheetml.sheet
+// @Success      200  {file}  file
+// @Router       /finance/supplier-invoices/template [get]
+func (c *FinanceController) SupplierInvoiceTemplate(ctx *gin.Context) {
+	data, err := service.SupplierInvoiceTemplateXLSX(time.Now())
+	if err != nil {
+		ctx.JSON(http.StatusInternalServerError, ErrorResponse{Error: err.Error()})
+		return
+	}
+	ctx.Header("Content-Disposition", `attachment; filename="template_reimbursement.xlsx"`)
+	ctx.Data(http.StatusOK, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", data)
 }
 
 // PreviewExchangeRateBatch godoc
@@ -1769,4 +2004,93 @@ func (c *FinanceController) assetTransition(ctx *gin.Context, mode string) {
 		return
 	}
 	ctx.JSON(http.StatusOK, a)
+}
+
+// ===================== Scheduler per modul =====================
+
+type moduleScheduleRequest struct {
+	Mode            string `json:"mode" example:"AUTO"` // AUTO / MANUAL / REALTIME
+	IntervalMinutes int    `json:"interval_minutes" example:"60"`
+	BatchLimit      int    `json:"batch_limit,omitempty" example:"5"` // khusus modul ber-batch (mis. MAXIMO_PULL); 0 = tidak diubah
+	UpdatedBy       string `json:"updated_by" example:"admin"`
+}
+
+func (c *FinanceController) schedulerReady(ctx *gin.Context) bool {
+	if c.Scheduler == nil || c.Svc == nil || c.Svc.PGRepo == nil || c.Svc.PGRepo.Pool == nil {
+		ctx.JSON(http.StatusServiceUnavailable, ErrorResponse{Error: "scheduler per modul belum siap (PostgreSQL tidak terhubung)"})
+		return false
+	}
+	return true
+}
+
+// ListModuleSchedules godoc
+// @Summary      Daftar modul integrasi + mode (otomatis/manual), interval & status terakhir
+// @Tags         Scheduler
+// @Produce      json
+// @Success      200  {object}  map[string]interface{}
+// @Router       /finance/scheduler/modules [get]
+func (c *FinanceController) ListModuleSchedules(ctx *gin.Context) {
+	if !c.schedulerReady(ctx) {
+		return
+	}
+	list, err := c.Scheduler.List(ctx.Request.Context())
+	if err != nil {
+		respondFinanceError(ctx, err)
+		return
+	}
+	ctx.JSON(http.StatusOK, gin.H{"status": "success", "data": list, "server_time": time.Now()})
+}
+
+// UpdateModuleSchedule godoc
+// @Summary      Ubah mode (AUTO/MANUAL) & interval satu modul integrasi
+// @Tags         Scheduler
+// @Accept       json
+// @Produce      json
+// @Param        code  path  string                 true  "Kode modul, mis. PUSH_PO, GL_PULL"
+// @Param        body  body  moduleScheduleRequest  true  "Pengaturan"
+// @Success      200  {object}  map[string]interface{}
+// @Router       /finance/scheduler/modules/{code} [put]
+func (c *FinanceController) UpdateModuleSchedule(ctx *gin.Context) {
+	if !c.schedulerReady(ctx) {
+		return
+	}
+	var req moduleScheduleRequest
+	if err := ctx.ShouldBindJSON(&req); err != nil {
+		ctx.JSON(http.StatusBadRequest, ErrorResponse{Error: "body JSON tidak valid"})
+		return
+	}
+	m, err := c.Scheduler.Update(ctx.Request.Context(), ctx.Param("code"), req.Mode, req.IntervalMinutes, req.BatchLimit, req.UpdatedBy)
+	if err != nil {
+		respondFinanceError(ctx, err)
+		return
+	}
+	ctx.JSON(http.StatusOK, gin.H{"status": "success", "message": "Pengaturan modul " + c.Scheduler.ModuleName(m.Code) + " disimpan", "data": m})
+}
+
+// RunModuleNow godoc
+// @Summary      Jalankan satu modul integrasi sekarang (manual), apa pun mode-nya
+// @Tags         Scheduler
+// @Produce      json
+// @Param        code  path  string  true  "Kode modul"
+// @Success      200  {object}  map[string]interface{}
+// @Router       /finance/scheduler/modules/{code}/run [post]
+func (c *FinanceController) RunModuleNow(ctx *gin.Context) {
+	if !c.schedulerReady(ctx) {
+		return
+	}
+	var body struct {
+		UpdatedBy string `json:"updated_by"`
+	}
+	_ = ctx.ShouldBindJSON(&body)
+	msg, err := c.Scheduler.RunNow(ctx.Request.Context(), ctx.Param("code"), body.UpdatedBy)
+	if err != nil {
+		var vErr *service.ValidationError
+		if errors.As(err, &vErr) || errors.Is(err, repository.ErrNotFound) {
+			respondFinanceError(ctx, err)
+			return
+		}
+		ctx.JSON(http.StatusBadGateway, ErrorResponse{Error: err.Error()})
+		return
+	}
+	ctx.JSON(http.StatusOK, gin.H{"status": "success", "message": msg})
 }

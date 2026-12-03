@@ -75,7 +75,7 @@ func (s *SAPClient) ExecuteSOAP(ep *model.SAPEndpoint, envelope string) (int, st
 		return resp.StatusCode, "", fmt.Errorf("failed reading SOAP response: %w", err)
 	}
 	if resp.StatusCode != http.StatusOK && resp.StatusCode != http.StatusAccepted {
-		return resp.StatusCode, string(body), fmt.Errorf("SAP SOAP error status %d: %s", resp.StatusCode, truncate(string(body), 2000))
+		return resp.StatusCode, string(body), fmt.Errorf("SAP SOAP menolak (HTTP %d): %s", resp.StatusCode, FriendlySAPError(resp.StatusCode, string(body)))
 	}
 	return resp.StatusCode, string(body), nil
 }

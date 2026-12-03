@@ -24,8 +24,8 @@ import (
 type WebController struct {
 	PGRepo  *repository.PostgresRepository
 	SyncSvc *service.SyncService
-	// OnExchangeRatesSaved dipanggil setelah kurs KMK tersimpan (RICEF 6 auto-push).
-	OnExchangeRatesSaved func(ctx context.Context, kmkNumber string)
+	// OnExchangeRatesSaved dipanggil setelah kiriman kurs KMK tercatat di log (RICEF 6 auto-queue ke SAP).
+	OnExchangeRatesSaved func(ctx context.Context, headerID int64) (*service.ExchangeRateQueueResult, error)
 }
 
 func NewWebController(pgRepo *repository.PostgresRepository, syncSvc *service.SyncService) *WebController {
@@ -925,109 +925,18 @@ func (c *WebController) ExecuteSAPTest(ctx *gin.Context) {
 	})
 }
 
-// SchedulerStatusResponse merepresentasikan respons status scheduler
-type SchedulerStatusResponse struct {
-	Status          string `json:"status" example:"success"`
-	AutoPullEnabled bool   `json:"auto_pull_enabled" example:"true"`
-	EnvSetting      string `json:"env_setting" example:"true"`
-	BatchLimit      int    `json:"batch_limit" example:"1"`
-	Message         string `json:"message,omitempty" example:"Auto-pull status di database berhasil diatur"`
-}
-
-// GetSchedulerStatus godoc
-// @Summary      Cek Status Pengaturan Auto-Pull
-// @Description  Memeriksa status aktif/nonaktif fitur penarikan data otomatis dari Maximo (berdasarkan .env dan DB)
-// @Tags         Scheduler
-// @Produce      json
-// @Success      200  {object}  SchedulerStatusResponse
-// @Router       /scheduler/status [get]
-func (c *WebController) GetSchedulerStatus(ctx *gin.Context) {
-	if c.PGRepo == nil {
-		ctx.JSON(http.StatusServiceUnavailable, ErrorResponse{Error: "Database repository is not available"})
-		return
-	}
-
-	isActive, batchLimit := c.PGRepo.IsAutoPullActive(ctx.Request.Context())
-	envPull := os.Getenv("AUTO_PULL_ENABLED")
-	if envPull == "" {
-		envPull = os.Getenv("ENABLE_AUTO_PULL")
-	}
-
-	ctx.JSON(http.StatusOK, SchedulerStatusResponse{
-		Status:          "success",
-		AutoPullEnabled: isActive,
-		EnvSetting:      envPull,
-		BatchLimit:      batchLimit,
-	})
-}
-
-// ToggleAutoPull godoc
-// @Summary      Ubah Status On/Off Auto-Pull di Database
-// @Description  Mengubah status aktif/nonaktif auto get data from Maximo pada database runtime
-// @Tags         Scheduler
-// @Accept       json
-// @Produce      json
-// @Param        active  query     bool  false  "Status aktif (true/false)"
-// @Success      200     {object}  SchedulerStatusResponse
-// @Router       /scheduler/toggle [post]
-func (c *WebController) ToggleAutoPull(ctx *gin.Context) {
-	if c.PGRepo == nil {
-		ctx.JSON(http.StatusServiceUnavailable, ErrorResponse{Error: "Database repository is not available"})
-		return
-	}
-
-	var targetActive bool = true
-	hasParam := false
-
-	var body struct {
-		Active *bool `json:"active"`
-	}
-	if err := ctx.ShouldBindJSON(&body); err == nil && body.Active != nil {
-		targetActive = *body.Active
-		hasParam = true
-	}
-
-	if !hasParam {
-		q := ctx.DefaultQuery("active", "")
-		if q != "" {
-			targetActive = (q == "true" || q == "1" || q == "on")
-			hasParam = true
-		}
-	}
-
-	if !hasParam {
-		currentActive, _ := c.PGRepo.IsAutoPullActive(ctx.Request.Context())
-		targetActive = !currentActive
-	}
-
-	if err := c.PGRepo.SetAutoPullActive(ctx.Request.Context(), targetActive); err != nil {
-		ctx.JSON(http.StatusInternalServerError, ErrorResponse{Error: err.Error()})
-		return
-	}
-
-	effectiveActive, limit := c.PGRepo.IsAutoPullActive(ctx.Request.Context())
-	envPull := os.Getenv("AUTO_PULL_ENABLED")
-	if envPull == "" {
-		envPull = os.Getenv("ENABLE_AUTO_PULL")
-	}
-
-	ctx.JSON(http.StatusOK, SchedulerStatusResponse{
-		Status:          "success",
-		AutoPullEnabled: effectiveActive,
-		EnvSetting:      envPull,
-		BatchLimit:      limit,
-		Message:         fmt.Sprintf("Auto-pull status di database berhasil diatur ke: %v", targetActive),
-	})
-}
-
 // ReceiveExchangeRate godoc
-// @Summary      Menerima Update Kurs Pajak / Exchange Rate dari Maximo
-// @Description  Menerima payload kurs.updated dari Maximo/Kemenkeu, menyimpan ke exchange_rates, dan mencatat audit trail di integration_logs
+// @Summary      Menerima Update Kurs Pajak / Exchange Rate (KMK)
+// @Description  Mencatat setiap kiriman ke exchange_rate_log_headers + exchange_rate_logs (1 baris per rate), lalu mengantre
+// @Description  pengiriman ke SAP secara async (push worker). Kurs yang dikonfirmasi SAP disalin ke exchange_rate_transactions
+// @Description  dengan log_id menunjuk baris rate asal. Kiriman identik dengan kiriman aktif sebelumnya dicatat sebagai DUPLICATE.
 // @Tags         Exchange Rate
 // @Accept       json
 // @Produce      json
-// @Param        payload body      model.MaximoExchangeRatePayload  true  "Payload Kurs Pajak dari Maximo / Kemenkeu"
-// @Success      200     {object}  map[string]interface{}
+// @Param        payload       body   model.MaximoExchangeRatePayload  true   "Payload Kurs Pajak dari Maximo / Kemenkeu"
+// @Param        received_via  query  string  false  "Asal kiriman: WEBHOOK (default) / PANEL"
+// @Param        received_by   query  string  false  "User pengirim (diisi Panel)"
+// @Success      202     {object}  map[string]interface{}
 // @Failure      400     {object}  ErrorResponse
 // @Failure      500     {object}  ErrorResponse
 // @Router       /exchange-rate [post]
@@ -1048,63 +957,119 @@ func (c *WebController) ReceiveExchangeRate(ctx *gin.Context) {
 		ctx.JSON(http.StatusBadRequest, ErrorResponse{Error: "Invalid JSON format: " + err.Error()})
 		return
 	}
-
-	if len(payload.Rates) == 0 {
-		ctx.JSON(http.StatusBadRequest, ErrorResponse{Error: "Rates array cannot be empty"})
+	if errs := validateExchangeRatePayload(&payload); len(errs) > 0 {
+		ctx.JSON(http.StatusBadRequest, gin.H{"error": "payload kurs tidak valid", "details": errs})
 		return
 	}
 
-	saved, err := c.PGRepo.SaveExchangeRates(ctx.Request.Context(), &payload, rawBytes)
+	receipt, err := c.PGRepo.InsertExchangeRateReceipt(ctx.Request.Context(), &payload, rawBytes, repository.ExchangeRateReceiptMeta{
+		ReceivedVia: ctx.Query("received_via"),
+		ReceivedBy:  ctx.Query("received_by"),
+	})
 	if err != nil {
 		ctx.JSON(http.StatusInternalServerError, ErrorResponse{Error: err.Error()})
 		return
 	}
+	meta := fmt.Sprintf(`{"kmk_number":%q,"receipt_no":%q,"rates_count":%d,"source":%q,"duplicate":%v}`,
+		payload.Period.KMKNumber, receipt.ReceiptNo, len(payload.Rates), payload.Source, receipt.Duplicate)
+	_ = c.PGRepo.InsertIntegrationLog(ctx.Request.Context(), uuid.New().String(), "MAXIMO", "POSTGRESQL", "EXCHANGE_RATE", receipt.ReceiptNo, "SUCCESS", "", meta)
 
-	// RICEF 6: antre pengiriman kurs ke SAP (bila diaktifkan).
-	if c.OnExchangeRatesSaved != nil {
-		c.OnExchangeRatesSaved(ctx.Request.Context(), payload.Period.KMKNumber)
+	resp := gin.H{
+		"status":          "accepted",
+		"message":         fmt.Sprintf("%d kurs KMK %s tercatat di log (%s)", len(receipt.LogIDs), payload.Period.KMKNumber, receipt.ReceiptNo),
+		"event":           payload.Event,
+		"kmk_number":      payload.Period.KMKNumber,
+		"valid_from":      payload.Period.ValidFrom,
+		"valid_to":        payload.Period.ValidTo,
+		"receipt_no":      receipt.ReceiptNo,
+		"header_id":       receipt.HeaderID,
+		"log_ids":         receipt.LogIDs,
+		"rates_logged":    len(receipt.LogIDs),
+		"duplicate":       receipt.Duplicate,
+		"superseded_logs": receipt.SupersededLog,
 	}
+	if receipt.Duplicate {
+		resp["message"] = fmt.Sprintf("Kiriman identik dengan %s; dicatat sebagai DUPLICATE dan tidak diantre ulang ke SAP", receipt.DuplicateOf)
+		resp["duplicate_of"] = receipt.DuplicateOf
+	} else if c.OnExchangeRatesSaved != nil {
+		// Hanya membuat dokumen antrean; pengiriman ke SAP dilakukan push worker (async).
+		if qres, qerr := c.OnExchangeRatesSaved(ctx.Request.Context(), receipt.HeaderID); qerr != nil {
+			resp["queue_error"] = qerr.Error()
+			if qres != nil {
+				resp["queue"] = qres
+			}
+		} else {
+			resp["queue"] = qres
+		}
+	} else {
+		resp["queue"] = "auto-queue nonaktif (FIN_EXRATE_AUTO_PUSH=false); antre manual dari panel"
+	}
+	ctx.JSON(http.StatusAccepted, resp)
+}
 
-	ctx.JSON(http.StatusOK, gin.H{
-		"status":      "success",
-		"message":     fmt.Sprintf("Successfully processed %d exchange rates for KMK %s", saved, payload.Period.KMKNumber),
-		"event":       payload.Event,
-		"kmk_number":  payload.Period.KMKNumber,
-		"valid_from":  payload.Period.ValidFrom,
-		"valid_to":    payload.Period.ValidTo,
-		"rates_saved": saved,
-	})
+// validateExchangeRatePayload memeriksa field wajib payload kurs sebelum dicatat.
+func validateExchangeRatePayload(p *model.MaximoExchangeRatePayload) []string {
+	var errs []string
+	if strings.TrimSpace(p.Period.KMKNumber) == "" {
+		errs = append(errs, "period.kmk_number wajib diisi")
+	}
+	for _, f := range []struct{ name, val string }{{"period.valid_from", p.Period.ValidFrom}, {"period.valid_to", p.Period.ValidTo}} {
+		if v := strings.TrimSpace(f.val); v != "" {
+			if _, err := time.Parse("2006-01-02", v); err != nil {
+				errs = append(errs, f.name+" harus berformat YYYY-MM-DD")
+			}
+		}
+	}
+	if len(p.Rates) == 0 {
+		errs = append(errs, "rates tidak boleh kosong")
+	}
+	seen := map[string]bool{}
+	for i, rt := range p.Rates {
+		ccy := model.NormalizeExchangeRateCurrencyCode(rt.CurrencyCode)
+		switch {
+		case ccy == "":
+			errs = append(errs, fmt.Sprintf("rates[%d].currency_code wajib diisi", i))
+		case seen[ccy]:
+			errs = append(errs, fmt.Sprintf("rates[%d].currency_code %s duplikat dalam satu kiriman", i, ccy))
+		}
+		seen[ccy] = true
+		if rt.Rate <= 0 {
+			errs = append(errs, fmt.Sprintf("rates[%d].rate %s harus lebih dari 0", i, ccy))
+		}
+		if rt.Unit < 0 {
+			errs = append(errs, fmt.Sprintf("rates[%d].unit %s tidak boleh negatif", i, ccy))
+		}
+	}
+	return errs
 }
 
 // GetExchangeRates godoc
-// @Summary      Mengambil Daftar History Exchange Rate
+// @Summary      Daftar kurs yang sudah dikonfirmasi SAP (exchange_rate_transactions)
+// @Description  Setiap baris membawa log_id dan receipt_no kiriman asalnya.
 // @Tags         Exchange Rate
 // @Produce      json
+// @Param        kmk_number  query  string  false  "Filter nomor KMK"
+// @Param        limit       query  int     false  "Jumlah baris (default 100)"
 // @Router       /exchange-rates [get]
 func (c *WebController) GetExchangeRates(ctx *gin.Context) {
 	if c.PGRepo == nil || c.PGRepo.Pool == nil {
 		ctx.JSON(http.StatusServiceUnavailable, ErrorResponse{Error: "Database repository is not available"})
 		return
 	}
-
 	limit := 100
 	if l := ctx.Query("limit"); l != "" {
 		if val, err := strconv.Atoi(l); err == nil && val > 0 {
 			limit = val
 		}
 	}
-
-	rates, err := c.PGRepo.GetExchangeRates(ctx.Request.Context(), limit)
+	rates, total, err := c.PGRepo.ListExchangeRateTransactions(ctx.Request.Context(), repository.ExchangeRateLogFilter{
+		KMK: ctx.Query("kmk_number"), PageSize: limit,
+	})
 	if err != nil {
 		ctx.JSON(http.StatusInternalServerError, ErrorResponse{Error: err.Error()})
 		return
 	}
-
-	ctx.JSON(http.StatusOK, gin.H{
-		"status": "success",
-		"total":  len(rates),
-		"data":   rates,
-	})
+	ctx.JSON(http.StatusOK, gin.H{"status": "success", "total": total, "data": rates})
 }
 
 // GetUOMMappings godoc

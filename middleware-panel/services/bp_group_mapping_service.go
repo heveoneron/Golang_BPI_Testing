@@ -38,5 +38,9 @@ func (s *bpGroupMappingService) ToggleActive(id uint) error {
 }
 
 func (s *bpGroupMappingService) DeleteMapping(id uint) error {
+	// Master yang sudah dipakai dokumen/transaksi tidak boleh dihapus.
+	if err := CheckBPGroupUsage(id); err != nil {
+		return err
+	}
 	return s.repo.Delete(id)
 }

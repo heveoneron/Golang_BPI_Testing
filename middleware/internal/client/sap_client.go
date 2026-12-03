@@ -263,7 +263,7 @@ func (s *SAPClient) ExecuteOData(ep *model.SAPEndpoint, method string, payloadJS
 	}
 
 	if respMain.StatusCode != http.StatusCreated && respMain.StatusCode != http.StatusOK && respMain.StatusCode != http.StatusNoContent && respMain.StatusCode != http.StatusAccepted {
-		return respMain.StatusCode, sapDocNo, respStr, fmt.Errorf("SAP Error status %d: %s", respMain.StatusCode, respStr)
+		return respMain.StatusCode, sapDocNo, respStr, fmt.Errorf("SAP menolak (HTTP %d): %s", respMain.StatusCode, FriendlySAPError(respMain.StatusCode, respStr))
 	}
 
 	return respMain.StatusCode, sapDocNo, respStr, nil

@@ -68,6 +68,12 @@ func (r *PostgresRepository) MigrateFinance(ctx context.Context) error {
 	if _, err := r.Pool.Exec(ctx, enhancementMigrationSQL); err != nil {
 		errs = append(errs, fmt.Sprintf("enhancement migration: %v", err))
 	}
+	if err := r.EnsureGLDocumentTypes(ctx); err != nil {
+		errs = append(errs, fmt.Sprintf("ensure gl document types: %v", err))
+	}
+	if err := r.EnsureExchangeRateLogTables(ctx); err != nil {
+		errs = append(errs, fmt.Sprintf("ensure exchange rate log tables: %v", err))
+	}
 	if err := r.EnsureAllowedExchangeRateCurrencies(ctx); err != nil {
 		errs = append(errs, fmt.Sprintf("ensure allowed exchange rate currencies: %v", err))
 	}
@@ -1168,6 +1174,9 @@ func (r *PostgresRepository) DeleteMasterOffsettingAccount(ctx context.Context, 
 	if accountNo == "" {
 		return fmt.Errorf("nomor akun tidak boleh kosong")
 	}
+	if err := r.offsettingAccountUsage(ctx, accountNo); err != nil {
+		return err
+	}
 	tag, err := r.Pool.Exec(ctx, `DELETE FROM master_offsetting_accounts WHERE account_no = $1`, accountNo)
 	if err == nil && tag.RowsAffected() == 0 {
 		return ErrNotFound
@@ -1326,110 +1335,30 @@ func (r *PostgresRepository) ListUploadBatches(ctx context.Context, limit int) (
 
 // ===================== RICEF 6: Exchange Rate =====================
 
-// GetExchangeRatesForKMK mengambil baris kurs satu nomor KMK (kosong = KMK terbaru yang diterima).
-func (r *PostgresRepository) GetExchangeRatesForKMK(ctx context.Context, kmk string) ([]model.ExchangeRateRecord, error) {
-	if r.Pool == nil {
-		return nil, fmt.Errorf("postgres pool not available")
-	}
-	if strings.TrimSpace(kmk) == "" {
-		err := r.Pool.QueryRow(ctx, `SELECT COALESCE(kmk_number, '') FROM exchange_rates ORDER BY id DESC LIMIT 1`).Scan(&kmk)
-		if errors.Is(err, pgx.ErrNoRows) {
-			return nil, ErrNotFound
-		}
-		if err != nil {
-			return nil, err
-		}
-	}
-	rows, err := r.Pool.Query(ctx, `
-		SELECT DISTINCT ON (currency_code)
-		       id, COALESCE(event, ''), COALESCE(source, ''), COALESCE(kmk_number, ''),
-		       COALESCE(TO_CHAR(valid_from, 'YYYY-MM-DD'), ''), COALESCE(TO_CHAR(valid_to, 'YYYY-MM-DD'), ''),
-		       COALESCE(document_url, ''), currency_code, COALESCE(currency_name, ''),
-		       rate::float8, COALESCE(unit, 1), COALESCE(rate_per_unit, 0)::float8, change::float8, created_at
-		FROM exchange_rates WHERE COALESCE(kmk_number, '') = $1
-		ORDER BY currency_code, id DESC
-	`, kmk)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var out []model.ExchangeRateRecord
-	for rows.Next() {
-		var rec model.ExchangeRateRecord
-		if err := rows.Scan(&rec.ID, &rec.Event, &rec.Source, &rec.KMKNumber, &rec.ValidFrom, &rec.ValidTo, &rec.DocumentURL,
-			&rec.CurrencyCode, &rec.CurrencyName, &rec.Rate, &rec.Unit, &rec.RatePerUnit, &rec.Change, &rec.CreatedAt); err != nil {
-			return nil, err
-		}
-		out = append(out, rec)
-	}
-	if len(out) == 0 {
-		return nil, ErrNotFound
-	}
-	return out, rows.Err()
-}
-
-// KMKSummary merangkum daftar nomor KMK yang tersedia di exchange_rates (terbaru dulu).
-type KMKSummary struct {
-	KMKNumber     string    `json:"kmk_number"`
-	ValidFrom     string    `json:"valid_from"`
-	ValidTo       string    `json:"valid_to"`
-	CurrencyCount int       `json:"currency_count"`
-	LastCreatedAt time.Time `json:"last_created_at"`
-}
-
-// ListKMKSummaries mengambil daftar nomor KMK unik di tabel exchange_rates.
-func (r *PostgresRepository) ListKMKSummaries(ctx context.Context, limit int) ([]KMKSummary, error) {
-	if r.Pool == nil {
-		return nil, fmt.Errorf("postgres pool not available")
-	}
-	if limit <= 0 || limit > 200 {
-		limit = 50
-	}
-	rows, err := r.Pool.Query(ctx, `
-		SELECT COALESCE(kmk_number, ''),
-		       COALESCE(TO_CHAR(MAX(valid_from), 'YYYY-MM-DD'), ''),
-		       COALESCE(TO_CHAR(MAX(valid_to), 'YYYY-MM-DD'), ''),
-		       COUNT(DISTINCT currency_code) AS currency_count,
-		       MAX(created_at) AS last_created_at
-		FROM exchange_rates
-		WHERE COALESCE(kmk_number, '') <> ''
-		GROUP BY COALESCE(kmk_number, '')
-		ORDER BY MAX(id) DESC
-		LIMIT $1
-	`, limit)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var out []KMKSummary
-	for rows.Next() {
-		var s KMKSummary
-		if err := rows.Scan(&s.KMKNumber, &s.ValidFrom, &s.ValidTo, &s.CurrencyCount, &s.LastCreatedAt); err != nil {
-			return nil, err
-		}
-		out = append(out, s)
-	}
-	return out, rows.Err()
-}
-
 // RetryExchangeRateDocument mereset status dokumen EXCHANGE_RATE gagal agar dikirim ulang worker.
 func (r *PostgresRepository) RetryExchangeRateDocument(ctx context.Context, id uuid.UUID) error {
 	if r.Pool == nil {
 		return fmt.Errorf("postgres pool not available")
 	}
-	tag, err := r.Pool.Exec(ctx, `
+	var docNo string
+	err := r.Pool.QueryRow(ctx, `
 		UPDATE documents
 		SET status = 'pending', is_sent = FALSE, is_processing = FALSE,
 		    retry_count = 0, error_message = NULL, updated_at = NOW()
-		WHERE id = $1 AND doc_type = 'EXCHANGE_RATE' AND status <> 'success'
-	`, id)
+		WHERE id = $1 AND doc_type = 'EXCHANGE_RATE' AND status NOT IN ('success','processing')
+		RETURNING document_no
+	`, id).Scan(&docNo)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return ErrNotFound
+	}
 	if err != nil {
 		return err
 	}
-	if tag.RowsAffected() == 0 {
-		return ErrNotFound
-	}
-	return nil
+	// Rate log yang gagal di dokumen ini kembali berstatus QUEUED.
+	_, err = r.Pool.Exec(ctx, `
+		UPDATE exchange_rate_logs SET status = 'QUEUED', error_message = NULL, updated_at = NOW()
+		WHERE document_no = $1 AND status = 'FAILED'`, docNo)
+	return err
 }
 
 // EnsureAllowedExchangeRateCurrencies membuat tabel whitelist kurs KMK & melakukan one-time seed 7 mata uang awal.
@@ -1553,6 +1482,9 @@ func (r *PostgresRepository) DeleteAllowedCurrency(ctx context.Context, code str
 		return fmt.Errorf("postgres pool not available")
 	}
 	norm := model.NormalizeExchangeRateCurrencyCode(code)
+	if err := r.allowedCurrencyUsage(ctx, norm); err != nil {
+		return err
+	}
 	tag, err := r.Pool.Exec(ctx, `DELETE FROM exchange_rate_allowed_currencies WHERE UPPER(currency_code) = $1 OR UPPER(currency_code) = UPPER($2)`, norm, strings.TrimSpace(code))
 	if err != nil {
 		return err
@@ -1568,14 +1500,19 @@ func (r *PostgresRepository) DeleteExchangeRateDocument(ctx context.Context, id 
 	if r.Pool == nil {
 		return fmt.Errorf("postgres pool not available")
 	}
-	tag, err := r.Pool.Exec(ctx, `DELETE FROM documents WHERE id = $1 AND doc_type = 'EXCHANGE_RATE'`, id)
+	var docNo string
+	err := r.Pool.QueryRow(ctx, `DELETE FROM documents WHERE id = $1 AND doc_type = 'EXCHANGE_RATE' RETURNING document_no`, id).Scan(&docNo)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return ErrNotFound
+	}
 	if err != nil {
 		return err
 	}
-	if tag.RowsAffected() == 0 {
-		return ErrNotFound
-	}
-	return nil
+	// Rate log yang belum terkirim dilepas dari dokumen ini agar bisa diantre ulang.
+	_, err = r.Pool.Exec(ctx, `
+		UPDATE exchange_rate_logs SET status = 'RECEIVED', document_no = NULL, updated_at = NOW()
+		WHERE document_no = $1 AND status IN ('QUEUED','FAILED')`, docNo)
+	return err
 }
 
 // LogFinanceWarning mencatat peringatan ke integration_logs (dan log aplikasi).

@@ -447,8 +447,12 @@ type MaximoExchangeRatePayload struct {
 	Rates  []ExchangeRateItem `json:"rates"`
 }
 
+// ExchangeRateRecord adalah satu rate kurs yang dibaca dari exchange_rate_logs (ID = id baris log).
 type ExchangeRateRecord struct {
 	ID           int64     `json:"id"`
+	HeaderID     int64     `json:"header_id"`
+	Status       string    `json:"status"`
+	DocumentNo   string    `json:"document_no"`
 	Event        string    `json:"event"`
 	Source       string    `json:"source"`
 	KMKNumber    string    `json:"kmk_number"`

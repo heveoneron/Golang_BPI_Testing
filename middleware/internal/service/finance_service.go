@@ -786,7 +786,22 @@ func BuildExchangeRatePayload(rec model.ExchangeRateRecord) (string, model.SAPEx
 
 // BuildExchangeRateBatchPayloadWithRules membentuk OData v4 Batch JSON memakai rule per mata uang.
 func BuildExchangeRateBatchPayloadWithRules(recs []model.ExchangeRateRecord, ruleMap map[string]model.AllowedExchangeRateCurrency, includeUSDReverse bool) (*model.SAPExchangeRateBatchRequest, error) {
+	batch, _, _, err := BuildExchangeRateBatchWithItems(recs, ruleMap, includeUSDReverse)
+	return batch, err
+}
+
+// ExchangeRateInvalid adalah rate log yang tidak bisa dibentuk payload-nya.
+type ExchangeRateInvalid struct {
+	LogID  int64
+	Reason string
+}
+
+// BuildExchangeRateBatchWithItems membentuk OData v4 Batch JSON sekaligus peta sub-request → rate log asal
+// (dipakai hook setelah push untuk mengisi exchange_rate_transactions). Rate yang tidak valid dikembalikan terpisah.
+func BuildExchangeRateBatchWithItems(recs []model.ExchangeRateRecord, ruleMap map[string]model.AllowedExchangeRateCurrency, includeUSDReverse bool) (*model.SAPExchangeRateBatchRequest, []model.ExchangeRateBatchItem, []ExchangeRateInvalid, error) {
 	var subReqs []model.SAPExchangeRateSubRequest
+	var items []model.ExchangeRateBatchItem
+	var invalid []ExchangeRateInvalid
 	idx := 1
 	for _, rec := range recs {
 		var rulePtr *model.AllowedExchangeRateCurrency
@@ -796,11 +811,12 @@ func BuildExchangeRateBatchPayloadWithRules(recs []model.ExchangeRateRecord, rul
 				rulePtr = &rCopy
 			}
 		}
-		items, err := BuildExchangeRatePayloadsWithRule(rec, rulePtr, includeUSDReverse)
+		built, err := BuildExchangeRatePayloadsWithRule(rec, rulePtr, includeUSDReverse)
 		if err != nil {
+			invalid = append(invalid, ExchangeRateInvalid{LogID: rec.ID, Reason: err.Error()})
 			continue
 		}
-		for _, it := range items {
+		for k, it := range built {
 			reqID := fmt.Sprintf("%d", idx)
 			var dependsOn []string
 			if idx > 1 {
@@ -817,13 +833,25 @@ func BuildExchangeRateBatchPayloadWithRules(recs []model.ExchangeRateRecord, rul
 				},
 				Body: it.Payload,
 			})
+			items = append(items, model.ExchangeRateBatchItem{
+				RequestID:        reqID,
+				LogID:            rec.ID,
+				IsReverse:        k > 0,
+				CurrencyCode:     model.NormalizeExchangeRateCurrencyCode(rec.CurrencyCode),
+				SourceCurrency:   it.Payload.SourceCurrencyForEdit,
+				TargetCurrency:   it.Payload.TargetCurrencyForEdit,
+				ExchangeRateType: it.Payload.ExchangeRateTypeForEdit,
+				Quotation:        it.Payload.ExchangeRateQuotation,
+				EffectiveDate:    it.Payload.ExchangeRateEffectiveDate,
+				SAPRate:          it.Payload.AbsoluteExchangeRate,
+			})
 			idx++
 		}
 	}
 	if len(subReqs) == 0 {
-		return nil, fmt.Errorf("tidak ada record kurs valid untuk dibentuk batch")
+		return nil, nil, invalid, fmt.Errorf("tidak ada record kurs valid untuk dibentuk batch")
 	}
-	return &model.SAPExchangeRateBatchRequest{Requests: subReqs}, nil
+	return &model.SAPExchangeRateBatchRequest{Requests: subReqs}, items, invalid, nil
 }
 
 // BuildExchangeRateBatchPayload membentuk format OData v4 Batch JSON dengan dependsOn sekuensial.
@@ -837,26 +865,29 @@ type ExchangeRateQueueResult struct {
 	BatchDocNo         string   `json:"batch_doc_no,omitempty"`
 	TotalItems         int      `json:"total_items,omitempty"`
 	FilteredCurrencies []string `json:"filtered_currencies,omitempty"`
+	SkippedCurrencies  []string `json:"skipped_currencies,omitempty"`
+	LogIDs             []int64  `json:"log_ids,omitempty"`
 	Queued             []string `json:"queued"`
 	Skipped            []string `json:"skipped"`
 	Errors             []string `json:"errors,omitempty"`
 }
 
-func (f *FinanceService) buildFilteredExchangeRateBatch(ctx context.Context, kmk string) (*model.SAPExchangeRateBatchRequest, []model.ExchangeRateRecord, string, error) {
-	recs, err := f.PGRepo.GetExchangeRatesForKMK(ctx, kmk)
-	if err != nil {
-		if errors.Is(err, repository.ErrNotFound) {
-			return nil, nil, "", newValidation("data kurs untuk KMK tersebut tidak ditemukan")
-		}
-		return nil, nil, "", err
-	}
+// exchangeRateBatchPlan adalah hasil penyaringan whitelist + pembentukan batch untuk sekumpulan rate log.
+type exchangeRateBatchPlan struct {
+	batch      *model.SAPExchangeRateBatchRequest
+	items      []model.ExchangeRateBatchItem
+	included   []model.ExchangeRateRecord
+	notAllowed []model.ExchangeRateRecord
+	invalid    []ExchangeRateInvalid
+}
 
-	kmkNo := strings.TrimSpace(recs[0].KMKNumber)
+// planExchangeRateBatch menyaring rate log dengan whitelist mata uang aktif lalu membentuk batch $batch.
+func (f *FinanceService) planExchangeRateBatch(ctx context.Context, recs []model.ExchangeRateRecord) (*exchangeRateBatchPlan, error) {
 	allowed, _ := f.PGRepo.ListAllowedCurrencies(ctx)
-
+	plan := &exchangeRateBatchPlan{}
 	var ruleMap map[string]model.AllowedExchangeRateCurrency
 	includeReverse := true
-	filtered := recs
+	candidates := recs
 	if len(allowed) > 0 {
 		ruleMap = make(map[string]model.AllowedExchangeRateCurrency)
 		for _, a := range allowed {
@@ -867,35 +898,75 @@ func (f *FinanceService) buildFilteredExchangeRateBatch(ctx context.Context, kmk
 		if _, ok := ruleMap["IDR"]; !ok {
 			includeReverse = false
 		}
-		filtered = make([]model.ExchangeRateRecord, 0, len(recs))
+		candidates = make([]model.ExchangeRateRecord, 0, len(recs))
 		for _, r := range recs {
 			if _, ok := ruleMap[model.NormalizeExchangeRateCurrencyCode(r.CurrencyCode)]; ok {
-				filtered = append(filtered, r)
+				candidates = append(candidates, r)
+			} else {
+				plan.notAllowed = append(plan.notAllowed, r)
 			}
 		}
-		if len(filtered) == 0 {
-			return nil, nil, "", newValidation("tidak ada kurs pada KMK ini yang masuk daftar mata uang aktif ke SAP")
+		if len(candidates) == 0 {
+			return plan, newValidation("tidak ada kurs pada KMK ini yang masuk daftar mata uang aktif ke SAP")
 		}
 	}
-
-	batchPayload, err := BuildExchangeRateBatchPayloadWithRules(filtered, ruleMap, includeReverse)
+	batch, items, invalid, err := BuildExchangeRateBatchWithItems(candidates, ruleMap, includeReverse)
+	plan.invalid = invalid
 	if err != nil {
-		return nil, nil, "", newValidation(err.Error())
+		return plan, newValidation(err.Error())
 	}
-	return batchPayload, filtered, kmkNo, nil
+	bad := map[int64]bool{}
+	for _, iv := range invalid {
+		bad[iv.LogID] = true
+	}
+	for _, r := range candidates {
+		if !bad[r.ID] {
+			plan.included = append(plan.included, r)
+		}
+	}
+	plan.batch, plan.items = batch, items
+	return plan, nil
+}
+
+// markPlanSkipped menandai rate yang tidak ikut dikirim (tidak aktif di whitelist / tidak valid) sebagai SKIPPED.
+func (f *FinanceService) markPlanSkipped(ctx context.Context, plan *exchangeRateBatchPlan, res *ExchangeRateQueueResult) {
+	var ids []int64
+	for _, r := range plan.notAllowed {
+		ids = append(ids, r.ID)
+		res.SkippedCurrencies = append(res.SkippedCurrencies, model.NormalizeExchangeRateCurrencyCode(r.CurrencyCode))
+	}
+	if err := f.PGRepo.MarkExchangeRateLogsSkipped(ctx, ids, "mata uang tidak aktif di whitelist kurs ke SAP"); err != nil {
+		res.Errors = append(res.Errors, err.Error())
+	}
+	for _, iv := range plan.invalid {
+		if err := f.PGRepo.MarkExchangeRateLogsSkipped(ctx, []int64{iv.LogID}, iv.Reason); err != nil {
+			res.Errors = append(res.Errors, err.Error())
+		}
+	}
 }
 
 // PreviewExchangeRateBatch menghasilkan preview $batch sesuai whitelist mata uang dan skala rate yang aktif.
+// Yang dipreview adalah rate yang belum terkirim; bila semua sudah terkirim, rate efektif terakhir KMK itu.
 func (f *FinanceService) PreviewExchangeRateBatch(ctx context.Context, kmk string) (string, *model.SAPExchangeRateBatchRequest, []string, error) {
-	batch, recs, kmkNo, err := f.buildFilteredExchangeRateBatch(ctx, kmk)
+	recs, err := f.PGRepo.GetExchangeRatesForKMK(ctx, kmk, true)
+	if errors.Is(err, repository.ErrNotFound) {
+		recs, err = f.PGRepo.GetExchangeRatesForKMK(ctx, kmk, false)
+	}
+	if errors.Is(err, repository.ErrNotFound) {
+		return "", nil, nil, newValidation("data kurs untuk KMK tersebut tidak ditemukan")
+	}
 	if err != nil {
 		return "", nil, nil, err
 	}
-	codes := make([]string, 0, len(recs))
-	for _, r := range recs {
+	plan, err := f.planExchangeRateBatch(ctx, recs)
+	if err != nil {
+		return "", nil, nil, err
+	}
+	codes := make([]string, 0, len(plan.included))
+	for _, r := range plan.included {
 		codes = append(codes, model.NormalizeExchangeRateCurrencyCode(r.CurrencyCode))
 	}
-	return kmkNo, batch, codes, nil
+	return strings.TrimSpace(recs[0].KMKNumber), plan.batch, codes, nil
 }
 
 // buildKMKBulkDocNo membentuk document_no deterministik <= 50 karakter untuk batch 1 KMK.
@@ -915,72 +986,67 @@ func buildKMKBulkDocNo(kmkNumber, validFrom string) string {
 	return docNo[:41] + "-" + hex.EncodeToString(sum[:])[:8]
 }
 
-// QueueExchangeRates mengantrekan seluruh kurs terfilter (whitelist) satu KMK sebagai SATU dokumen batch OData v4 ($batch) ke SAP.
-func (f *FinanceService) QueueExchangeRates(ctx context.Context, kmk string) (*ExchangeRateQueueResult, error) {
-	batchPayload, recs, kmkNo, err := f.buildFilteredExchangeRateBatch(ctx, kmk)
+// queueExchangeRateRecords mengantrekan rate log terpilih sebagai SATU dokumen batch OData v4 ($batch) ke SAP
+// dan menautkan setiap rate log ke dokumen itu (status QUEUED).
+func (f *FinanceService) queueExchangeRateRecords(ctx context.Context, recs []model.ExchangeRateRecord, docNo string) (*ExchangeRateQueueResult, error) {
+	kmkNo := strings.TrimSpace(recs[0].KMKNumber)
+	res := &ExchangeRateQueueResult{KMKNumber: kmkNo, BatchDocNo: docNo, Queued: []string{}, Skipped: []string{}}
+
+	plan, err := f.planExchangeRateBatch(ctx, recs)
+	f.markPlanSkipped(ctx, plan, res)
 	if err != nil {
-		return nil, err
+		return res, err
 	}
 
-	validFrom := strings.TrimSpace(recs[0].ValidFrom)
-	validTo := strings.TrimSpace(recs[0].ValidTo)
-	docNo := buildKMKBulkDocNo(kmkNo, validFrom)
-
 	type bulkRateSummary struct {
+		LogID        int64   `json:"log_id"`
 		CurrencyCode string  `json:"currency_code"`
 		CurrencyName string  `json:"currency_name,omitempty"`
 		Rate         float64 `json:"rate"`
 		Unit         int     `json:"unit"`
 		RatePerUnit  float64 `json:"rate_per_unit"`
 	}
-	summaries := make([]bulkRateSummary, 0, len(recs))
-	codes := make([]string, 0, len(recs))
-	for _, r := range recs {
+	summaries := make([]bulkRateSummary, 0, len(plan.included))
+	codes := make([]string, 0, len(plan.included))
+	logIDs := make([]int64, 0, len(plan.included))
+	for _, r := range plan.included {
 		rpu := r.RatePerUnit
 		if rpu <= 0 && r.Unit > 0 {
 			rpu = r.Rate / float64(r.Unit)
 		}
 		norm := model.NormalizeExchangeRateCurrencyCode(r.CurrencyCode)
 		codes = append(codes, norm)
-		summaries = append(summaries, bulkRateSummary{
-			CurrencyCode: norm,
-			CurrencyName: r.CurrencyName,
-			Rate:         r.Rate,
-			Unit:         r.Unit,
-			RatePerUnit:  rpu,
-		})
+		logIDs = append(logIDs, r.ID)
+		summaries = append(summaries, bulkRateSummary{LogID: r.ID, CurrencyCode: norm, CurrencyName: r.CurrencyName, Rate: r.Rate, Unit: r.Unit, RatePerUnit: rpu})
 	}
-
-	res := &ExchangeRateQueueResult{
-		KMKNumber:          kmkNo,
-		BatchDocNo:         docNo,
-		TotalItems:         len(batchPayload.Requests),
-		FilteredCurrencies: codes,
-	}
+	res.TotalItems = len(plan.batch.Requests)
+	res.FilteredCurrencies = codes
+	res.LogIDs = logIDs
 
 	rawSummary := map[string]interface{}{
 		"mode":             "ODATA_V4_BATCH",
 		"kmk_number":       kmkNo,
-		"valid_from":       validFrom,
-		"valid_to":         validTo,
-		"total_currencies": len(recs),
-		"total_requests":   len(batchPayload.Requests),
+		"valid_from":       strings.TrimSpace(plan.included[0].ValidFrom),
+		"valid_to":         strings.TrimSpace(plan.included[0].ValidTo),
+		"total_currencies": len(plan.included),
+		"total_requests":   len(plan.batch.Requests),
 		"currencies":       codes,
 		"rates":            summaries,
+		"items":            plan.items,
 	}
 	rawBytes, _ := json.Marshal(rawSummary)
-	sapBytes, err := json.Marshal(batchPayload)
+	sapBytes, err := json.Marshal(plan.batch)
 	if err != nil {
-		return nil, err
+		return res, err
 	}
 
-	err = f.PGRepo.QueueDocument(ctx, model.Document{
+	err = f.PGRepo.QueueExchangeRateLogsDocument(ctx, model.Document{
 		DocType:    model.DocTypeExchangeRate,
 		DocumentNo: docNo,
 		GroupID:    fmt.Sprintf("GRP-KMK-%s", docNo),
 		RawPayload: rawBytes,
 		SAPPayload: sapBytes,
-	})
+	}, logIDs)
 	switch {
 	case errors.Is(err, repository.ErrAlreadyPosted):
 		res.Skipped = append(res.Skipped, docNo)
@@ -990,6 +1056,47 @@ func (f *FinanceService) QueueExchangeRates(ctx context.Context, kmk string) (*E
 		res.Queued = append(res.Queued, docNo)
 	}
 	return res, nil
+}
+
+// QueueExchangeRateReceipt mengantrekan rate satu kiriman (webhook / upload panel) yang masih RECEIVED.
+func (f *FinanceService) QueueExchangeRateReceipt(ctx context.Context, headerID int64) (*ExchangeRateQueueResult, error) {
+	recs, err := f.PGRepo.GetReceiptExchangeRateLogs(ctx, headerID)
+	if errors.Is(err, repository.ErrNotFound) {
+		return &ExchangeRateQueueResult{Queued: []string{}, Skipped: []string{}}, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	docNo := buildKMKBulkDocNo(fmt.Sprintf("%s-R%d", strings.TrimSpace(recs[0].KMKNumber), headerID), recs[0].ValidFrom)
+	return f.queueExchangeRateRecords(ctx, recs, docNo)
+}
+
+// QueueExchangeRates mengantrekan ulang rate efektif satu KMK yang belum terkirim (RECEIVED / FAILED / SKIPPED)
+// sebagai SATU dokumen batch. Rate yang sudah SENT atau sedang QUEUED tidak ikut.
+func (f *FinanceService) QueueExchangeRates(ctx context.Context, kmk string) (*ExchangeRateQueueResult, error) {
+	recs, err := f.PGRepo.GetExchangeRatesForKMK(ctx, kmk, true)
+	if errors.Is(err, repository.ErrNotFound) {
+		if _, aerr := f.PGRepo.GetExchangeRatesForKMK(ctx, kmk, false); aerr == nil {
+			label := strings.TrimSpace(kmk)
+			if label == "" {
+				label = "KMK terbaru"
+			}
+			return &ExchangeRateQueueResult{KMKNumber: strings.TrimSpace(kmk), Queued: []string{},
+				Skipped: []string{label + ": semua kurs sudah terkirim / sedang antre"}}, nil
+		}
+		return nil, newValidation("data kurs untuk KMK tersebut tidak ditemukan")
+	}
+	if err != nil {
+		return nil, err
+	}
+	var maxID int64
+	for _, r := range recs {
+		if r.ID > maxID {
+			maxID = r.ID
+		}
+	}
+	docNo := buildKMKBulkDocNo(fmt.Sprintf("%s-L%d", strings.TrimSpace(recs[0].KMKNumber), maxID), recs[0].ValidFrom)
+	return f.queueExchangeRateRecords(ctx, recs, docNo)
 }
 
 // ===================== RICEF 8: Asset Acquisition =====================

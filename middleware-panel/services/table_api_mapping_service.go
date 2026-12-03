@@ -46,6 +46,10 @@ func (s *tableAPIMappingService) ToggleActive(id uint) error {
 }
 
 func (s *tableAPIMappingService) DeleteMapping(id uint) error {
+	// Master yang sudah dipakai dokumen/transaksi tidak boleh dihapus.
+	if err := CheckTableAPIMappingUsage(id); err != nil {
+		return err
+	}
 	return s.mappingRepo.Delete(id)
 }
 
