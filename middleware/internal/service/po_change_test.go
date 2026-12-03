@@ -860,6 +860,9 @@ func TestExecuteChangePOHeader_DownPaymentNumericJSON(t *testing.T) {
 			if pct, ok := m["DownPaymentPercentageOfTotAmt"].(float64); !ok || pct != 20 {
 				t.Errorf("expected DownPaymentPercentageOfTotAmt numeric 20, got %T (%v)", m["DownPaymentPercentageOfTotAmt"], m["DownPaymentPercentageOfTotAmt"])
 			}
+			if dpAmt, exists := m["DownPaymentAmount"]; !exists || dpAmt != float64(0) {
+				t.Errorf("expected DownPaymentAmount numeric 0, got exists=%v val=%T (%v)", exists, dpAmt, dpAmt)
+			}
 			w.WriteHeader(http.StatusOK)
 			_ = json.NewEncoder(w).Encode(map[string]interface{}{"PurchaseOrder": "470056012"})
 			return
@@ -891,5 +894,78 @@ func TestExecuteChangePOHeader_DownPaymentNumericJSON(t *testing.T) {
 	}
 	if strings.Contains(rawHeaderBody, `"20.00"`) || strings.Contains(rawHeaderBody, `"20"`) {
 		t.Fatalf("DownPaymentPercentageOfTotAmt must not be JSON string: %s", rawHeaderBody)
+	}
+}
+
+func TestExecuteChangePOHeader_ZeroOrNullDownPayment(t *testing.T) {
+	zero := 0.0
+	cases := []struct {
+		name    string
+		payload model.SAPGrowPOPayload
+	}{
+		{
+			name: "dppercent_null",
+			payload: model.SAPGrowPOPayload{
+				DocumentCurrency: "IDR",
+			},
+		},
+		{
+			name: "dppercent_zero_with_stale_dp_fields",
+			payload: model.SAPGrowPOPayload{
+				DocumentCurrency:              "IDR",
+				DownPaymentType:               "V",
+				DownPaymentPercentageOfTotAmt: &zero,
+				DownPaymentDueDate:            "2026-12-30",
+			},
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			var captured map[string]interface{}
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if r.Header.Get("x-csrf-token") == "fetch" {
+					w.Header().Set("x-csrf-token", "dummy-csrf-token")
+					w.WriteHeader(http.StatusOK)
+					return
+				}
+				if r.Method == http.MethodPatch && strings.HasSuffix(r.URL.Path, "/PurchaseOrder('470056012')") {
+					_ = json.NewDecoder(r.Body).Decode(&captured)
+					w.WriteHeader(http.StatusOK)
+					_ = json.NewEncoder(w).Encode(map[string]interface{}{"PurchaseOrder": "470056012"})
+					return
+				}
+				w.WriteHeader(http.StatusOK)
+			}))
+			defer server.Close()
+
+			sync := &SyncService{SAPClient: client.NewSAPClient(server.URL, "user", "pass")}
+			ep := &model.SAPEndpoint{
+				ServiceCode:  "PO",
+				BaseURL:      server.URL,
+				EndpointPath: "/sap/opu/odata4/sap/api_purchaseorder_2/srvd_a2x/sap/purchaseorder/0001/PurchaseOrder",
+				ODataVersion: "v4",
+			}
+			report := &POChangeExecutionReport{}
+			code, err := sync.executeChangePOHeader(ep, server.URL, "/sap/opu/odata4/sap/api_purchaseorder_2/srvd_a2x/sap/purchaseorder/0001", ep.EndpointPath, "470056012", tc.payload, report)
+			if err != nil {
+				t.Fatalf("executeChangePOHeader failed: %v", err)
+			}
+			if code != http.StatusOK {
+				t.Fatalf("expected 200, got %d", code)
+			}
+			if captured["DocumentCurrency"] != "IDR" {
+				t.Fatalf("expected DocumentCurrency IDR, got %+v", captured)
+			}
+			dpType, hasDPType := captured["DownPaymentType"]
+			if !hasDPType || dpType != "" {
+				t.Fatalf("expected DownPaymentType \"\", got exists=%v val=%v", hasDPType, dpType)
+			}
+			for _, forbidden := range []string{"DownPaymentPercentageOfTotAmt", "DownPaymentDueDate", "DownPaymentAmount"} {
+				if _, exists := captured[forbidden]; exists {
+					t.Fatalf("did not expect %s when dppercent is 0/NULL, got %+v", forbidden, captured)
+				}
+			}
+		})
 	}
 }

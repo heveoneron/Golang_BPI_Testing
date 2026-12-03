@@ -756,6 +756,12 @@ Dokumen ini adalah ringkasan status, arsitektur, progres implementasi terakhir, 
    - Mengubah `headerMap["DownPaymentPercentageOfTotAmt"]` di `executeChangePOHeader` (`Seq 1 Change PO Header`) dari `fmt.Sprintf("%.2f", ...)` (string JSON) menjadi numeric `float64` (`math.Round(...*100)/100`) agar sama seperti payload Post PO (`*float64`).
    - **Verifikasi**: `TestExecuteChangePOHeader_DownPaymentNumericJSON` + `TestExecutePOChangePipeline*` + `TestSyncService_TransformPO*` (`16/16 PASS`), dan `go build ./...` (`EXIT 0`).
 
+30. **Update Logic DP pada Change PO Header (`DownPaymentAmount` & `dppercent = 0 / NULL`) ([po_change.go](middleware/internal/service/po_change.go), [po_change_test.go](middleware/internal/service/po_change_test.go))**:
+   - Di `executeChangePOHeader` (`Seq 1 Change PO Header`):
+     - Jika `dppercent > 0` (`DownPaymentPercentageOfTotAmt != nil && *DownPaymentPercentageOfTotAmt > 0`): kirim `DocumentCurrency`, `DownPaymentType: "V"`, `DownPaymentPercentageOfTotAmt` (decimal numeric), `DownPaymentDueDate` (bila ada), dan `"DownPaymentAmount": 0`.
+     - Jika `dppercent = 0` atau `NULL` (tidak ada / hapus DP): kirim hanya `DocumentCurrency` dan `"DownPaymentType": ""` tanpa menyertakan `DownPaymentPercentageOfTotAmt`, `DownPaymentDueDate`, maupun `DownPaymentAmount`.
+   - **Verifikasi**: `TestExecuteChangePOHeader*` + `TestExecutePOChangePipeline*` + `TestSyncService_TransformPO*` (`17/17 PASS`, termasuk `TestExecuteChangePOHeader_ZeroOrNullDownPayment`), dan `go build ./...` (`EXIT 0`).
+
 ---
 
 ## 4. Status Verifikasi & Testing
