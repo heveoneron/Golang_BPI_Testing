@@ -95,6 +95,7 @@ type MaximoPOHeader struct {
 	DownPaymentDueDate            string         `json:"DOWNPAYMENTDUEDATE,omitempty"`
 	DPPercent                     float64        `json:"DPPERCENT,omitempty"`
 	DPReqDate                     string         `json:"DPREQDATE,omitempty"`
+	ActualDatePO                  string         `json:"ACTUALDATEPO,omitempty"`
 	Lines                         []MaximoPOLine `json:"LINES"`
 }
 

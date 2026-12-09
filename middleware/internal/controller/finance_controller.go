@@ -2,6 +2,7 @@ package controller
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -733,6 +734,27 @@ func (c *FinanceController) DownloadBankFile(ctx *gin.Context) {
 	ctx.Header("Access-Control-Expose-Headers", "Content-Disposition")
 	ctx.Header("Content-Disposition", `attachment; filename="`+name+`"`)
 	ctx.Data(http.StatusOK, "text/csv; charset=utf-8", data)
+}
+
+// GetPaymentJournalPrintData menyiapkan data cetak Payment Journal Form (RICEF 5 - v.15).
+func (c *FinanceController) GetPaymentJournalPrintData(ctx *gin.Context) {
+	if !c.ready(ctx) {
+		return
+	}
+	var keys []string
+	if rawKeys := strings.TrimSpace(ctx.Query("keys")); rawKeys != "" {
+		for _, k := range strings.Split(rawKeys, ",") {
+			if k = strings.TrimSpace(k); k != "" {
+				keys = append(keys, k)
+			}
+		}
+	}
+	forms, err := c.Svc.GetPaymentJournalPrintData(ctx.Request.Context(), keys, ctx.Query("q"))
+	if err != nil {
+		respondFinanceError(ctx, err)
+		return
+	}
+	ctx.JSON(http.StatusOK, gin.H{"status": "success", "data": forms})
 }
 
 // SyncInventoryJournals godoc
@@ -1847,6 +1869,106 @@ func (c *FinanceController) ExportAssetAcquisitions(ctx *gin.Context) {
 	ctx.Data(http.StatusOK, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", data)
 }
 
+// FixedAssetMasterTemplate menghasilkan file .xlsx template Asset Master Data (RICEF 9).
+func (c *FinanceController) FixedAssetMasterTemplate(ctx *gin.Context) {
+	data, err := service.FixedAssetMasterTemplateXLSX()
+	if err != nil {
+		respondFinanceError(ctx, err)
+		return
+	}
+	ctx.Header("Content-Disposition", `attachment; filename="Template_Asset_Master_Data_RICEF9.xlsx"`)
+	ctx.Data(http.StatusOK, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", data)
+}
+
+// UploadFixedAssetMasters membaca Excel Asset Master Data (RICEF 9) lalu POST CreateMasterFixedAsset ke SAP.
+func (c *FinanceController) UploadFixedAssetMasters(ctx *gin.Context) {
+	if !c.ready(ctx) {
+		return
+	}
+	ctx.Request.Body = http.MaxBytesReader(ctx.Writer, ctx.Request.Body, maxUploadBytes+1<<20)
+	fh, err := ctx.FormFile("file")
+	if err != nil || fh.Size > maxUploadBytes {
+		ctx.JSON(http.StatusBadRequest, ErrorResponse{Error: "field 'file' must contain an .xlsx or .csv file (max 10 MB)"})
+		return
+	}
+	f, err := fh.Open()
+	if err != nil {
+		ctx.JSON(http.StatusBadRequest, ErrorResponse{Error: err.Error()})
+		return
+	}
+	defer f.Close()
+	data, err := io.ReadAll(io.LimitReader(f, maxUploadBytes))
+	if err != nil {
+		ctx.JSON(http.StatusBadRequest, ErrorResponse{Error: err.Error()})
+		return
+	}
+	res, err := c.Svc.UploadAndPostFixedAssetMasters(ctx.Request.Context(), fh.Filename, data)
+	if err != nil {
+		respondFinanceError(ctx, err)
+		return
+	}
+	if len(res.Errors) > 0 {
+		ctx.JSON(http.StatusUnprocessableEntity, gin.H{"status": "rejected", "errors": res.Errors, "data": res})
+		return
+	}
+	status := http.StatusOK
+	if res.Failed > 0 && res.Created == 0 {
+		status = http.StatusBadGateway
+	} else if res.Failed > 0 {
+		status = http.StatusMultiStatus
+	}
+	ctx.JSON(status, gin.H{"status": "success", "data": res})
+}
+
+// AssetAcquisitionTemplate menghasilkan file .xlsx template parking RICEF 8.
+func (c *FinanceController) AssetAcquisitionTemplate(ctx *gin.Context) {
+	data, err := service.AssetAcquisitionTemplateXLSX()
+	if err != nil {
+		respondFinanceError(ctx, err)
+		return
+	}
+	ctx.Header("Content-Disposition", `attachment; filename="Template_Parking_Asset_RICEF8.xlsx"`)
+	ctx.Data(http.StatusOK, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", data)
+}
+
+// UploadAssetAcquisitions membaca Excel parking RICEF 8 dan menyimpan seluruh baris berstatus PARKED.
+func (c *FinanceController) UploadAssetAcquisitions(ctx *gin.Context) {
+	if !c.ready(ctx) {
+		return
+	}
+	ctx.Request.Body = http.MaxBytesReader(ctx.Writer, ctx.Request.Body, maxUploadBytes+1<<20)
+	fh, err := ctx.FormFile("file")
+	if err != nil || fh.Size > maxUploadBytes {
+		ctx.JSON(http.StatusBadRequest, ErrorResponse{Error: "field 'file' must contain an .xlsx or .csv file (max 10 MB)"})
+		return
+	}
+	f, err := fh.Open()
+	if err != nil {
+		ctx.JSON(http.StatusBadRequest, ErrorResponse{Error: err.Error()})
+		return
+	}
+	defer f.Close()
+	data, err := io.ReadAll(io.LimitReader(f, maxUploadBytes))
+	if err != nil {
+		ctx.JSON(http.StatusBadRequest, ErrorResponse{Error: err.Error()})
+		return
+	}
+	by := strings.TrimSpace(ctx.Query("uploaded_by"))
+	if by == "" {
+		by = strings.TrimSpace(ctx.PostForm("uploaded_by"))
+	}
+	res, err := c.Svc.UploadAssetAcquisitions(ctx.Request.Context(), fh.Filename, by, data)
+	if err != nil {
+		respondFinanceError(ctx, err)
+		return
+	}
+	if len(res.Errors) > 0 {
+		ctx.JSON(http.StatusUnprocessableEntity, gin.H{"status": "rejected", "errors": res.Errors, "data": res})
+		return
+	}
+	ctx.JSON(http.StatusCreated, gin.H{"status": "success", "data": res})
+}
+
 // GetAssetAcquisition godoc
 // @Summary      [RICEF 8] Detail parking jurnal aset
 // @Tags         Finance - Asset
@@ -2067,6 +2189,43 @@ func (c *FinanceController) UpdateModuleSchedule(ctx *gin.Context) {
 	ctx.JSON(http.StatusOK, gin.H{"status": "success", "message": c.Scheduler.ModuleName(m.Code) + " saved", "data": m})
 }
 
+func parseRunModuleTransIDs(raw json.RawMessage, list []int64) ([]int64, error) {
+	if len(list) > 0 {
+		out := make([]int64, 0, len(list))
+		seen := make(map[int64]bool, len(list))
+		for _, id := range list {
+			if id <= 0 {
+				return nil, &service.ValidationError{Messages: []string{fmt.Sprintf("transid tidak valid: %d (harus > 0)", id)}}
+			}
+			if !seen[id] {
+				seen[id] = true
+				out = append(out, id)
+			}
+		}
+		return out, nil
+	}
+	trimmed := strings.TrimSpace(string(raw))
+	if trimmed == "" || trimmed == "null" {
+		return nil, nil
+	}
+	var asStr string
+	if err := json.Unmarshal(raw, &asStr); err == nil {
+		return service.ParseTransIDsInput(asStr)
+	}
+	var asNum int64
+	if err := json.Unmarshal(raw, &asNum); err == nil {
+		if asNum <= 0 {
+			return nil, &service.ValidationError{Messages: []string{fmt.Sprintf("transid tidak valid: %d (harus > 0)", asNum)}}
+		}
+		return []int64{asNum}, nil
+	}
+	var asArr []int64
+	if err := json.Unmarshal(raw, &asArr); err == nil {
+		return parseRunModuleTransIDs(nil, asArr)
+	}
+	return nil, &service.ValidationError{Messages: []string{"transid harus berupa angka atau teks pisah koma (contoh: 1021477 atau 1021477,1021478)"}}
+}
+
 // RunModuleNow godoc
 // @Summary      Jalankan satu modul integrasi sekarang (manual), apa pun mode-nya
 // @Tags         Scheduler
@@ -2079,10 +2238,27 @@ func (c *FinanceController) RunModuleNow(ctx *gin.Context) {
 		return
 	}
 	var body struct {
-		UpdatedBy string `json:"updated_by"`
+		UpdatedBy string          `json:"updated_by"`
+		TransID   json.RawMessage `json:"transid"`
+		TransIDs  []int64         `json:"transids"`
 	}
 	_ = ctx.ShouldBindJSON(&body)
-	msg, err := c.Scheduler.RunNow(ctx.Request.Context(), ctx.Param("code"), body.UpdatedBy)
+	transIDs, err := parseRunModuleTransIDs(body.TransID, body.TransIDs)
+	if err != nil {
+		respondFinanceError(ctx, err)
+		return
+	}
+	if len(transIDs) == 0 {
+		if q := ctx.Query("transid"); q != "" {
+			if transIDs, err = service.ParseTransIDsInput(q); err != nil {
+				respondFinanceError(ctx, err)
+				return
+			}
+		}
+	}
+	msg, err := c.Scheduler.RunNowWithOptions(ctx.Request.Context(), ctx.Param("code"), body.UpdatedBy, service.RunModuleOptions{
+		TransIDs: transIDs,
+	})
 	if err != nil {
 		var vErr *service.ValidationError
 		if errors.As(err, &vErr) || errors.Is(err, repository.ErrNotFound) {

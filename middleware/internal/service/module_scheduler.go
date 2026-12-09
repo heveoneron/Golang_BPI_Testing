@@ -85,12 +85,9 @@ func ModuleDefs() []ModuleDef {
 	defs := []ModuleDef{
 		// Maximo -> Middleware (ambil data sumber)
 		{Code: "MAXIMO_PULL", Name: "Maximo queue", Direction: "Maximo → Middleware", Group: "source",
-			Description: "Read mxout_inter_trans (PO, item, vendor, receipt) from Maximo SQL Server and queue it for sending",
+			Description: "Read mxout_inter_trans (PO, item, vendor, receipt, GI, stock adj) from Maximo SQL Server and queue it for sending",
 			Batch:       true, DefaultMode: modeOf(envBool("AUTO_PULL_ENABLED", true)), DefaultInterval: envInt("PULL_INTERVAL_MINUTES", 3),
 			DefaultBatch: envInt("PULL_BATCH_LIMIT", 1)},
-		{Code: "INVENTORY_JOURNAL", Name: "Maximo GI & stock adjustment", RICEF: "RICEF 2", Direction: "Maximo → Middleware", Group: "source",
-			Description: "Read [axinvissue]/[axinvtrans] staging and queue journals (sent by the Inventory journal module)",
-			DefaultMode: modeOf(envBool("FIN_INV_PULL_ENABLED", false)), DefaultInterval: envInt("FIN_INV_PULL_INTERVAL_MINUTES", 15)},
 
 		// Middleware -> SAP (kirim antrean dokumen)
 		{Code: "PUSH_PO", Name: "Purchase Order", Direction: "Maximo → SAP", Group: "push",
@@ -193,7 +190,13 @@ func (s *ModuleScheduler) Migrate(ctx context.Context) error {
 		}
 		defaults = append(defaults, m)
 	}
-	return s.Repo.EnsureModuleSchedules(ctx, defaults)
+	if err := s.Repo.EnsureModuleSchedules(ctx, defaults); err != nil {
+		return err
+	}
+	if s.Repo != nil && s.Repo.Pool != nil {
+		_, _ = s.Repo.Pool.Exec(ctx, `DELETE FROM integration_module_schedules WHERE code = 'INVENTORY_JOURNAL'`)
+	}
+	return nil
 }
 
 // pushModuleTypes mengembalikan seluruh tipe dokumen yang dimiliki modul push (huruf besar).
@@ -302,8 +305,6 @@ func (s *ModuleScheduler) Update(ctx context.Context, code, mode string, interva
 		errs = append(errs, "mode must be AUTO, MANUAL or REALTIME")
 	case mode == ModeRealtime && !def.Realtime:
 		errs = append(errs, fmt.Sprintf("%s does not support real-time mode (its source does not signal new data); use Auto or Manual", def.Name))
-	case mode == ModeRealtime && def.Code == "INVENTORY_JOURNAL" && (s.Fin == nil || s.Fin.InventoryReader == nil):
-		errs = append(errs, "real-time mode needs the Maximo SQL Server connection (SQL_CONN_STRING), which is not available")
 	case mode == ModeRealtime && def.Code == "MAXIMO_PULL" && !s.maximoReady():
 		errs = append(errs, "real-time mode needs the Maximo SQL Server connection (SQL_CONN_STRING), which is not available")
 	}
@@ -325,12 +326,57 @@ func (s *ModuleScheduler) Update(ctx context.Context, code, mode string, interva
 	return m, err
 }
 
+// RunModuleOptions menyimpan parameter opsional eksekusi manual modul dari Panel / API.
+type RunModuleOptions struct {
+	TransIDs []int64
+}
+
+// ParseTransIDsInput mem-parsing daftar transid dari input string (pisah koma, titik koma, atau spasi).
+func ParseTransIDsInput(raw string) ([]int64, error) {
+	trimmed := strings.TrimSpace(raw)
+	if trimmed == "" {
+		return nil, nil
+	}
+	parts := strings.FieldsFunc(trimmed, func(r rune) bool {
+		return r == ',' || r == ';' || r == ' ' || r == '\t' || r == '\n' || r == '\r'
+	})
+	seen := make(map[int64]bool, len(parts))
+	out := make([]int64, 0, len(parts))
+	for _, p := range parts {
+		id, err := strconv.ParseInt(p, 10, 64)
+		if err != nil || id <= 0 {
+			return nil, &ValidationError{Messages: []string{fmt.Sprintf("transid tidak valid: %q (masukkan angka positif, pisah koma bila lebih dari satu)", p)}}
+		}
+		if !seen[id] {
+			seen[id] = true
+			out = append(out, id)
+		}
+	}
+	return out, nil
+}
+
+func formatTransIDList(ids []int64) string {
+	parts := make([]string, len(ids))
+	for i, id := range ids {
+		parts[i] = strconv.FormatInt(id, 10)
+	}
+	return strings.Join(parts, ",")
+}
+
 // RunNow menjalankan satu modul sekarang (dipicu dari Panel), terlepas dari mode-nya.
 func (s *ModuleScheduler) RunNow(ctx context.Context, code, by string) (string, error) {
+	return s.RunNowWithOptions(ctx, code, by, RunModuleOptions{})
+}
+
+// RunNowWithOptions menjalankan satu modul sekarang dengan parameter tambahan (mis. filter transid untuk MAXIMO_PULL).
+func (s *ModuleScheduler) RunNowWithOptions(ctx context.Context, code, by string, opts RunModuleOptions) (string, error) {
 	code = strings.ToUpper(strings.TrimSpace(code))
 	def, ok := s.byCode[code]
 	if !ok {
 		return "", repository.ErrNotFound
+	}
+	if len(opts.TransIDs) > 0 && code != "MAXIMO_PULL" {
+		return "", &ValidationError{Messages: []string{"filter transid hanya didukung untuk modul Maximo queue (MAXIMO_PULL)"}}
 	}
 	if !s.tryLock(code) {
 		return "", &ValidationError{Messages: []string{fmt.Sprintf("%s is already running; wait until it finishes", def.Name)}}
@@ -338,17 +384,25 @@ func (s *ModuleScheduler) RunNow(ctx context.Context, code, by string) (string, 
 	defer s.unlock(code)
 	trigger := "MANUAL"
 	if by != "" {
-		log.Printf("[SCHEDULER] Modul %s dijalankan manual oleh %s", code, by)
+		if len(opts.TransIDs) > 0 {
+			log.Printf("[SCHEDULER] Modul %s dijalankan manual oleh %s (transid filter: %s)", code, by, formatTransIDList(opts.TransIDs))
+		} else {
+			log.Printf("[SCHEDULER] Modul %s dijalankan manual oleh %s", code, by)
+		}
 	}
-	return s.execute(ctx, def, trigger, false)
+	return s.executeWithOptions(ctx, def, trigger, false, opts)
 }
 
 // execute menjalankan modul dan mencatat hasilnya. Pemanggil wajib sudah memegang lock modul.
 // quietIfIdle: eksekusi yang tidak memproses apa pun ("0 ...") tidak dicatat sebagai "terakhir jalan"
 // (dipakai pengecekan cadangan mode REALTIME agar hasil kirim real time terakhir tetap terlihat).
 func (s *ModuleScheduler) execute(ctx context.Context, def ModuleDef, trigger string, quietIfIdle bool) (string, error) {
+	return s.executeWithOptions(ctx, def, trigger, quietIfIdle, RunModuleOptions{})
+}
+
+func (s *ModuleScheduler) executeWithOptions(ctx context.Context, def ModuleDef, trigger string, quietIfIdle bool, opts RunModuleOptions) (string, error) {
 	start := time.Now()
-	msg, err := s.run(ctx, def)
+	msg, err := s.runWithOptions(ctx, def, opts)
 	status := "OK"
 	if err != nil {
 		status = "ERROR"
@@ -402,6 +456,10 @@ func (s *ModuleScheduler) batchLimit(ctx context.Context, def ModuleDef) int {
 }
 
 func (s *ModuleScheduler) run(ctx context.Context, def ModuleDef) (string, error) {
+	return s.runWithOptions(ctx, def, RunModuleOptions{})
+}
+
+func (s *ModuleScheduler) runWithOptions(ctx context.Context, def ModuleDef, opts RunModuleOptions) (string, error) {
 	if def.Group == "push" {
 		if s.Sync == nil {
 			return "", fmt.Errorf("push service is not ready")
@@ -420,7 +478,13 @@ func (s *ModuleScheduler) run(ctx context.Context, def ModuleDef) (string, error
 		if !s.maximoReady() {
 			return "", fmt.Errorf("Maximo SQL Server is not available (SQL_CONN_STRING empty or mock)")
 		}
-		pulled, queued := s.Sync.PullDataFromSQLServer(ctx, s.batchLimit(ctx, def))
+		pulled, queued, err := s.Sync.PullDataFromSQLServerWithTransIDsResult(ctx, s.batchLimit(ctx, def), opts.TransIDs)
+		if err != nil {
+			return "", err
+		}
+		if len(opts.TransIDs) > 0 {
+			return fmt.Sprintf("%d record(s) read from Maximo (transid filter: %s), %d document(s) queued", pulled, formatTransIDList(opts.TransIDs), queued), nil
+		}
 		return fmt.Sprintf("%d record(s) read from Maximo, %d document(s) queued", pulled, queued), nil
 	}
 	if s.Fin == nil {
@@ -439,17 +503,6 @@ func (s *ModuleScheduler) run(ctx context.Context, def ModuleDef) (string, error
 			return "", err
 		}
 		msg := fmt.Sprintf("%d written to Maximo, %d failed", res.Exported, res.Failed)
-		if res.Failed > 0 && len(res.Errors) > 0 {
-			return "", fmt.Errorf("%s: %s", msg, strings.Join(res.Errors, "; "))
-		}
-		return msg, nil
-	case "INVENTORY_JOURNAL":
-		if s.Fin.InventoryReader == nil {
-			return "", fmt.Errorf("Maximo SQL Server is not available (SQL_CONN_STRING empty or mock)")
-		}
-		lookback := envInt("FIN_INV_LOOKBACK_DAYS", 7)
-		res := s.Fin.SyncInventoryJournals(ctx, s.Fin.InventoryReader, time.Now().AddDate(0, 0, -lookback), 500)
-		msg := fmt.Sprintf("%d read, %d queued, %d skipped, %d failed", res.Fetched, res.Queued, res.Skipped, res.Failed)
 		if res.Failed > 0 && len(res.Errors) > 0 {
 			return "", fmt.Errorf("%s: %s", msg, strings.Join(res.Errors, "; "))
 		}

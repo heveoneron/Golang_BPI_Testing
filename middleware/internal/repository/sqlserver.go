@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"log"
+	"math"
 	"os"
 	"strings"
 	"time"
@@ -22,6 +23,7 @@ type ExtractedRecord struct {
 	DocumentNo         string
 	PayloadJSON        json.RawMessage
 	AssociatedTransIDs []int64
+	SkipPull           bool
 	LastUpdatedAt      time.Time
 }
 
@@ -85,7 +87,41 @@ func appendInClause(conds []string, args []interface{}, paramIdx int, tables []s
 	return conds, args, paramIdx
 }
 
+func appendInt64InClause(conds []string, args []interface{}, paramIdx int, col string, vals []int64) ([]string, []interface{}, int) {
+	if len(vals) == 0 {
+		return conds, args, paramIdx
+	}
+	placeholders := make([]string, 0, len(vals))
+	for _, v := range vals {
+		placeholders = append(placeholders, fmt.Sprintf("@p%d", paramIdx))
+		args = append(args, v)
+		paramIdx++
+	}
+	conds = append(conds, fmt.Sprintf("%s IN (%s)", col, strings.Join(placeholders, ", ")))
+	return conds, args, paramIdx
+}
+
+func sanitizeTransIDs(transIDs []int64) []int64 {
+	if len(transIDs) == 0 {
+		return nil
+	}
+	seen := make(map[int64]bool, len(transIDs))
+	out := make([]int64, 0, len(transIDs))
+	for _, id := range transIDs {
+		if id <= 0 || seen[id] {
+			continue
+		}
+		seen[id] = true
+		out = append(out, id)
+	}
+	return out
+}
+
 func buildMxoutQueueQuery(batchSize int, lastTransID int64, only []string, ignored []string) (string, []interface{}) {
+	return buildMxoutQueueQueryWithTransIDs(batchSize, lastTransID, nil, only, ignored)
+}
+
+func buildMxoutQueueQueryWithTransIDs(batchSize int, lastTransID int64, transIDs []int64, only []string, ignored []string) (string, []interface{}) {
 	var conds []string
 	var args []interface{}
 	conds = append(conds, "(ax = 0 OR ax IS NULL)")
@@ -97,6 +133,8 @@ func buildMxoutQueueQuery(batchSize int, lastTransID int64, only []string, ignor
 		paramIdx++
 	}
 
+	cleanTransIDs := sanitizeTransIDs(transIDs)
+	conds, args, paramIdx = appendInt64InClause(conds, args, paramIdx, "transid", cleanTransIDs)
 	conds, args, paramIdx = appendInClause(conds, args, paramIdx, only, false)
 	conds, args, _ = appendInClause(conds, args, paramIdx, ignored, true)
 
@@ -113,12 +151,22 @@ func buildMxoutQueueQuery(batchSize int, lastTransID int64, only []string, ignor
 // ExtractData menarik data antrean dari mxout_inter_trans dengan batas limit data valid.
 // Hanya data yang terbukti memiliki baris detail di tabel ifacetbname yang akan ditarik.
 func (r *SQLServerRepository) ExtractData(ctx context.Context, limit int) ([]ExtractedRecord, error) {
+	return r.ExtractDataWithTransIDs(ctx, limit, nil)
+}
+
+// ExtractDataWithTransIDs menarik data antrean dari mxout_inter_trans yang berstatus ax = 0 / NULL,
+// dengan filter opsional daftar transid tertentu.
+func (r *SQLServerRepository) ExtractDataWithTransIDs(ctx context.Context, limit int, transIDs []int64) ([]ExtractedRecord, error) {
 	if r.DB == nil {
 		return nil, nil
 	}
 
 	if limit <= 0 {
 		limit = 1
+	}
+	cleanTransIDs := sanitizeTransIDs(transIDs)
+	if len(cleanTransIDs) > 0 && limit < len(cleanTransIDs) {
+		limit = len(cleanTransIDs)
 	}
 
 	onlyList := ParseOnlyIfaceTables()
@@ -141,7 +189,10 @@ func (r *SQLServerRepository) ExtractData(ctx context.Context, limit int) ([]Ext
 	// atau sampai tidak ada lagi antrean yang belum diproses.
 	for len(records) < limit {
 		batchSize := 50
-		query, args := buildMxoutQueueQuery(batchSize, lastTransID, onlyList, ignoredList)
+		if len(cleanTransIDs) > batchSize {
+			batchSize = len(cleanTransIDs)
+		}
+		query, args := buildMxoutQueueQueryWithTransIDs(batchSize, lastTransID, cleanTransIDs, onlyList, ignoredList)
 		rows, err := r.DB.QueryContext(ctx, query, args...)
 
 		if err != nil {
@@ -193,6 +244,7 @@ func (r *SQLServerRepository) ExtractData(ctx context.Context, limit int) ([]Ext
 			}
 
 			var rec *ExtractedRecord
+			var extraRecs []ExtractedRecord
 			var extractErr error
 
 			switch tbUpper {
@@ -206,6 +258,8 @@ func (r *SQLServerRepository) ExtractData(ctx context.Context, limit int) ([]Ext
 				rec, extractErr = r.extractVendor(ctx, it.transID, it.action)
 			case "AXITEM", "ITEM":
 				rec, extractErr = r.extractItem(ctx, it.transID, it.action)
+			case "AXINVISSUE", "AXINVTRANS":
+				extraRecs, extractErr = r.extractInventoryQueue(ctx, it.transID, it.ifacetbname, it.action)
 			default:
 				rec, extractErr = r.extractGeneric(ctx, it.transID, it.ifacetbname, it.action)
 			}
@@ -216,10 +270,33 @@ func (r *SQLServerRepository) ExtractData(ctx context.Context, limit int) ([]Ext
 				continue
 			}
 
+			if len(extraRecs) > 0 {
+				records = append(records, extraRecs...)
+				if len(records) >= limit {
+					break
+				}
+				continue
+			}
+
 			// VALIDASI: Hanya proses jika data detail benar-benar ada di kedua tabel
 			if rec == nil {
 				log.Printf("[SKIP] mxout_inter_trans transid=%d (%s) di-skip: TIDAK ADA data detail terkait di tabel dbo.[%s]. Status ax tetap 0 (belum diposting ke staging).", it.transID, it.ifacename, it.ifacetbname)
 				// PENTING: Status ax TETAP 0! Jangan tandai ax = 1 jika data detail belum ada di SQL Server.
+				continue
+			}
+
+			// VALIDASI GR & Cancel GR (TransDate menit, PO, POLineNum, Qty +/- sama -> mark ax = 1 tanpa ditarik ke Golang)
+			if rec.SkipPull {
+				log.Printf("[SKIP-GR-CANCEL] mxout_inter_trans transid=%d (partner=%v, table=%s) dibatalkan di menit yang sama -> set ax=1 tanpa ditarik ke Golang.", it.transID, rec.AssociatedTransIDs, it.ifacetbname)
+				if err := r.MarkProcessed(ctx, rec.TransID, it.ifacetbname); err != nil {
+					log.Printf("[WARN] Gagal set ax=1 untuk transid %s (%s): %v", rec.TransID, it.ifacetbname, err)
+				}
+				for _, aid := range rec.AssociatedTransIDs {
+					seenTransIDs[aid] = true
+					if err := r.MarkProcessed(ctx, fmt.Sprintf("%d", aid), it.ifacetbname); err != nil {
+						log.Printf("[WARN] Gagal set ax=1 untuk partner transid %d (%s): %v", aid, it.ifacetbname, err)
+					}
+				}
 				continue
 			}
 
@@ -687,6 +764,7 @@ func (r *SQLServerRepository) extractReceipt(ctx context.Context, transID int64,
 	var grnNo, issueType, packSlip, poNum, status, receiptRef, receiptRefNum, condCode, headerSiteID string
 	var actDate, trDate sql.NullTime
 	var lines []map[string]interface{}
+	var selfCancelRows []receiptCancelMatchRow
 	var associatedTransIDs []int64
 	isFirst := true
 
@@ -703,6 +781,18 @@ func (r *SQLServerRepository) extractReceipt(ctx context.Context, transID int64,
 		); err != nil {
 			continue
 		}
+
+		minuteKey := ""
+		if tDate.Valid {
+			minuteKey = tDate.Time.Format("2006-01-02 15:04")
+		}
+		selfCancelRows = append(selfCancelRows, receiptCancelMatchRow{
+			TransID:   transID,
+			PONum:     strings.TrimSpace(pNo),
+			POLineNum: pLine,
+			MinuteKey: minuteKey,
+			Qty:       qty,
+		})
 
 		if isFirst {
 			grnNo = strings.TrimSpace(gNo)
@@ -742,6 +832,18 @@ func (r *SQLServerRepository) extractReceipt(ctx context.Context, transID int64,
 
 	if isFirst || len(lines) == 0 {
 		return nil, nil
+	}
+
+	// Cek apakah seluruh line GR/Cancel GR pada transid ini berpasangan +/- di TransDate (sampai menit), PO, & POLineNum yang sama.
+	if partnerIDs, cancelled := r.findSameMinuteCancelledPartners(ctx, targetTable, qtyCol, transID, selfCancelRows); cancelled {
+		return &ExtractedRecord{
+			TransID:            fmt.Sprintf("%d", transID),
+			IfaceTbName:        targetTable,
+			DocType:            "GRN",
+			AssociatedTransIDs: partnerIDs,
+			SkipPull:           true,
+			LastUpdatedAt:      time.Now(),
+		}, nil
 	}
 
 	// 2. Jika grnNo ada, kumpulkan seluruh line item dengan nomor GRN dan issuetype yang sama
@@ -866,6 +968,141 @@ func (r *SQLServerRepository) extractReceipt(ctx context.Context, transID int64,
 		AssociatedTransIDs: associatedTransIDs,
 		LastUpdatedAt:      time.Now(),
 	}, nil
+}
+
+type receiptCancelMatchRow struct {
+	TransID   int64
+	PONum     string
+	POLineNum int
+	MinuteKey string
+	Qty       float64
+}
+
+// matchOpposingSameMinuteReceipts mengecek apakah seluruh baris selfRows berpasangan 1-ke-1
+// dengan candidateRows yang memiliki PO, POLineNum, TransDate (YYYY-MM-DD HH:MM) sama dan Qty +/- berlawanan,
+// dan memastikan setiap partner TransID yang terpakai seluruh barisnya ikut ter-net-zero-kan.
+func matchOpposingSameMinuteReceipts(selfRows []receiptCancelMatchRow, partnerRowsByID map[int64][]receiptCancelMatchRow) ([]int64, bool) {
+	if len(selfRows) == 0 || len(partnerRowsByID) == 0 {
+		return nil, false
+	}
+	for _, s := range selfRows {
+		if strings.TrimSpace(s.PONum) == "" || s.POLineNum <= 0 || s.MinuteKey == "" || math.Abs(s.Qty) < 1e-6 {
+			return nil, false
+		}
+	}
+
+	type candRef struct {
+		transID int64
+		idx     int
+		row     receiptCancelMatchRow
+	}
+	var pool []candRef
+	for tid, rows := range partnerRowsByID {
+		for idx, row := range rows {
+			pool = append(pool, candRef{transID: tid, idx: idx, row: row})
+		}
+	}
+	usedPool := make([]bool, len(pool))
+	usedPerPartner := make(map[int64]int)
+
+	for _, s := range selfRows {
+		matchedIdx := -1
+		for i, c := range pool {
+			if usedPool[i] {
+				continue
+			}
+			if strings.EqualFold(strings.TrimSpace(c.row.PONum), strings.TrimSpace(s.PONum)) &&
+				c.row.POLineNum == s.POLineNum &&
+				c.row.MinuteKey == s.MinuteKey &&
+				math.Abs(s.Qty+c.row.Qty) < 1e-6 {
+				matchedIdx = i
+				break
+			}
+		}
+		if matchedIdx < 0 {
+			return nil, false
+		}
+		usedPool[matchedIdx] = true
+		usedPerPartner[pool[matchedIdx].transID]++
+	}
+
+	var matchedPartners []int64
+	for tid, usedCount := range usedPerPartner {
+		if usedCount != len(partnerRowsByID[tid]) {
+			return nil, false
+		}
+		matchedPartners = append(matchedPartners, tid)
+	}
+	return matchedPartners, len(matchedPartners) > 0
+}
+
+func (r *SQLServerRepository) findSameMinuteCancelledPartners(ctx context.Context, targetTable, qtyCol string, transID int64, selfRows []receiptCancelMatchRow) ([]int64, bool) {
+	if r == nil || r.DB == nil || len(selfRows) == 0 {
+		return nil, false
+	}
+	for _, s := range selfRows {
+		if strings.TrimSpace(s.PONum) == "" || s.POLineNum <= 0 || s.MinuteKey == "" || math.Abs(s.Qty) < 1e-6 {
+			return nil, false
+		}
+	}
+
+	candidateTIDs := make(map[int64]bool)
+	qCand := fmt.Sprintf(`
+		SELECT DISTINCT transid
+		FROM %s
+		WHERE transid <> @p1
+		  AND transdate IS NOT NULL
+		  AND LTRIM(RTRIM(ISNULL(ponum, ''))) = @p2
+		  AND ISNULL(polinenum, 0) = @p3
+		  AND CONVERT(VARCHAR(16), transdate, 120) = @p4
+		  AND ABS(ISNULL(%s, 0) + @p5) < 0.0001
+	`, targetTable, qtyCol)
+
+	for _, s := range selfRows {
+		rows, err := r.DB.QueryContext(ctx, qCand, transID, s.PONum, s.POLineNum, s.MinuteKey, s.Qty)
+		if err != nil {
+			return nil, false
+		}
+		for rows.Next() {
+			var tid int64
+			if err := rows.Scan(&tid); err == nil && tid != 0 {
+				candidateTIDs[tid] = true
+			}
+		}
+		_ = rows.Close()
+	}
+	if len(candidateTIDs) == 0 {
+		return nil, false
+	}
+
+	partnerRowsByID := make(map[int64][]receiptCancelMatchRow, len(candidateTIDs))
+	qPartner := fmt.Sprintf(`
+		SELECT LTRIM(RTRIM(ISNULL(ponum, ''))), ISNULL(polinenum, 0),
+		       ISNULL(CONVERT(VARCHAR(16), transdate, 120), ''), ISNULL(%s, 0)
+		FROM %s
+		WHERE transid = @p1
+	`, qtyCol, targetTable)
+
+	for tid := range candidateTIDs {
+		rows, err := r.DB.QueryContext(ctx, qPartner, tid)
+		if err != nil {
+			return nil, false
+		}
+		var list []receiptCancelMatchRow
+		for rows.Next() {
+			var pr receiptCancelMatchRow
+			pr.TransID = tid
+			if err := rows.Scan(&pr.PONum, &pr.POLineNum, &pr.MinuteKey, &pr.Qty); err == nil {
+				list = append(list, pr)
+			}
+		}
+		_ = rows.Close()
+		if len(list) > 0 {
+			partnerRowsByID[tid] = list
+		}
+	}
+
+	return matchOpposingSameMinuteReceipts(selfRows, partnerRowsByID)
 }
 
 // Ekstraksi data Vendor / Business Partner Maximo dari tabel axvendor

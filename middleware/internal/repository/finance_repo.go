@@ -101,6 +101,7 @@ func (r *PostgresRepository) MigrateFinance(ctx context.Context) error {
 		{model.DocTypeExchangeRate, "Currency Exchange Rate KMK (OData v4)", "Z_ZFI_COM_0001", "v4", "/sap/opu/odata4/sap/z_fi_sb_currencyexchangerate/srvd_a2x/sap/z_fi_sd_currencyexchangerate/0001/CurrencyExchangeRate", "/sap/opu/odata4/sap/z_fi_sb_currencyexchangerate/srvd_a2x/sap/z_fi_sd_currencyexchangerate/0001/", "Z_BPI_CU_ZFI_COM_0001", true},
 		{model.DocTypeSupplierInvoice, "Supplier Invoice Reimbursement & Business Trip (OData v2)", "SAP_COM_0057", "v2", "/sap/opu/odata/sap/API_SUPPLIERINVOICE_PROCESS_SRV/A_SupplierInvoice", "/sap/opu/odata/sap/API_SUPPLIERINVOICE_PROCESS_SRV/", "Y_BPI_CU_SAP_COM_0057", true},
 		{model.ServiceFixedAsset, "Fixed Asset Master Data (OData v4)", "SAP_COM_0A93", "v4", "/sap/opu/odata4/sap/api_fixedasset/srvd_a2x/sap/fixedasset/0001/FixedAsset", "", "Y_BPI_CU_SAP_COM_0A93", true},
+		{model.ServiceFixedAssetCreate, "Fixed Asset Master Create (OData v4)", "SAP_COM_0A93", "v4", "/sap/opu/odata4/sap/api_fixedasset/srvd_a2x/sap/fixedasset/0001/FixedAsset/SAP__self.CreateMasterFixedAsset", "/sap/opu/odata4/sap/api_fixedasset/srvd_a2x/sap/fixedasset/0001/FixedAsset", "Y_BPI_CU_SAP_COM_0A93", true},
 		{model.DocTypeAssetAcq, "Fixed Asset Acquisition Post (OData v4)", "SAP_COM_0A95", "v4", "/sap/opu/odata4/sap/api_fixedassetacquisition/srvd_a2x/sap/fixedassetacquisition/0001/FixedAssetAcquisition/SAP__self.Post", "/sap/opu/odata4/sap/api_fixedassetacquisition/srvd_a2x/sap/fixedassetacquisition/0001/FixedAssetAcquisition", "Y_BPI_CU_SAP_COM_0A95", true},
 	}
 	for _, s := range seeds {
@@ -942,12 +943,18 @@ func (r *PostgresRepository) UpsertFixedAssets(ctx context.Context, items []mode
 			capDate = nullIfEmpty(*a.CapitalizationDate)
 		}
 		batch.Queue(`
-			INSERT INTO sap_fixed_assets (company_code, master_fixed_asset, fixed_asset, description, additional_description, asset_class, capitalization_date, raw, synced_at)
-			VALUES ($1,$2,$3,$4,$8,$5,$6,$7,NOW())
+			INSERT INTO sap_fixed_assets (company_code, master_fixed_asset, fixed_asset, description, additional_description, asset_class, cost_center, profit_center, plant, capitalization_date, raw, synced_at)
+			VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,NOW())
 			ON CONFLICT (company_code, master_fixed_asset, fixed_asset) DO UPDATE SET
-				description = EXCLUDED.description, additional_description = EXCLUDED.additional_description, asset_class = EXCLUDED.asset_class,
-				capitalization_date = EXCLUDED.capitalization_date, raw = EXCLUDED.raw, synced_at = NOW()
-		`, a.CompanyCode, a.MasterFixedAsset, a.FixedAsset, a.Description, a.AssetClass, capDate, a.Raw, a.AdditionalDesc)
+				description = CASE WHEN EXCLUDED.description <> '' THEN EXCLUDED.description ELSE sap_fixed_assets.description END,
+				additional_description = CASE WHEN EXCLUDED.additional_description <> '' THEN EXCLUDED.additional_description ELSE sap_fixed_assets.additional_description END,
+				asset_class = CASE WHEN EXCLUDED.asset_class <> '' THEN EXCLUDED.asset_class ELSE sap_fixed_assets.asset_class END,
+				cost_center = CASE WHEN EXCLUDED.cost_center <> '' THEN EXCLUDED.cost_center ELSE sap_fixed_assets.cost_center END,
+				profit_center = CASE WHEN EXCLUDED.profit_center <> '' THEN EXCLUDED.profit_center ELSE sap_fixed_assets.profit_center END,
+				plant = CASE WHEN EXCLUDED.plant <> '' THEN EXCLUDED.plant ELSE sap_fixed_assets.plant END,
+				capitalization_date = COALESCE(EXCLUDED.capitalization_date, sap_fixed_assets.capitalization_date),
+				raw = EXCLUDED.raw, synced_at = NOW()
+		`, a.CompanyCode, a.MasterFixedAsset, a.FixedAsset, a.Description, a.AdditionalDesc, a.AssetClass, a.CostCenter, a.ProfitCenter, a.Plant, capDate, a.Raw)
 	}
 	return execBatch(ctx, r, batch, len(items))
 }
@@ -961,10 +968,11 @@ func (r *PostgresRepository) ListFixedAssets(ctx context.Context, companyCode, s
 	}
 	rows, err := r.Pool.Query(ctx, `
 		SELECT company_code, master_fixed_asset, fixed_asset, COALESCE(description, ''), COALESCE(additional_description, ''), COALESCE(asset_class, ''),
+		       COALESCE(cost_center, ''), COALESCE(profit_center, ''), COALESCE(plant, ''),
 		       TO_CHAR(capitalization_date, 'YYYY-MM-DD'), synced_at
 		FROM sap_fixed_assets
 		WHERE ($1 = '' OR company_code = $1)
-		  AND ($2 = '' OR master_fixed_asset ILIKE '%' || $2 || '%' OR description ILIKE '%' || $2 || '%' OR additional_description ILIKE '%' || $2 || '%')
+		  AND ($2 = '' OR master_fixed_asset ILIKE '%' || $2 || '%' OR description ILIKE '%' || $2 || '%' OR additional_description ILIKE '%' || $2 || '%' OR cost_center ILIKE '%' || $2 || '%' OR profit_center ILIKE '%' || $2 || '%')
 		ORDER BY company_code, master_fixed_asset, fixed_asset
 		LIMIT $3
 	`, companyCode, search, limit)
@@ -975,7 +983,8 @@ func (r *PostgresRepository) ListFixedAssets(ctx context.Context, companyCode, s
 	var out []model.FixedAsset
 	for rows.Next() {
 		var a model.FixedAsset
-		if err := rows.Scan(&a.CompanyCode, &a.MasterFixedAsset, &a.FixedAsset, &a.Description, &a.AdditionalDesc, &a.AssetClass, &a.CapitalizationDate, &a.SyncedAt); err != nil {
+		if err := rows.Scan(&a.CompanyCode, &a.MasterFixedAsset, &a.FixedAsset, &a.Description, &a.AdditionalDesc, &a.AssetClass,
+			&a.CostCenter, &a.ProfitCenter, &a.Plant, &a.CapitalizationDate, &a.SyncedAt); err != nil {
 			return nil, err
 		}
 		out = append(out, a)
@@ -983,21 +992,59 @@ func (r *PostgresRepository) ListFixedAssets(ctx context.Context, companyCode, s
 	return out, rows.Err()
 }
 
-func (r *PostgresRepository) FixedAssetExists(ctx context.Context, companyCode, masterFixedAsset, fixedAsset string) (bool, error) {
+func (r *PostgresRepository) GetFixedAsset(ctx context.Context, companyCode, masterFixedAsset, fixedAsset string) (*model.FixedAsset, bool, error) {
 	if r.Pool == nil {
-		return false, fmt.Errorf("postgres pool not available")
+		return nil, false, fmt.Errorf("postgres pool not available")
 	}
-	var n int
+	var a model.FixedAsset
 	err := r.Pool.QueryRow(ctx, `
-		SELECT COUNT(*) FROM sap_fixed_assets WHERE company_code = $1 AND master_fixed_asset = $2 AND fixed_asset = $3
-	`, companyCode, masterFixedAsset, fixedAsset).Scan(&n)
-	return n > 0, err
+		SELECT company_code, master_fixed_asset, fixed_asset, COALESCE(description, ''), COALESCE(additional_description, ''), COALESCE(asset_class, ''),
+		       COALESCE(cost_center, ''), COALESCE(profit_center, ''), COALESCE(plant, ''),
+		       TO_CHAR(capitalization_date, 'YYYY-MM-DD'), synced_at
+		FROM sap_fixed_assets
+		WHERE company_code = $1 AND master_fixed_asset = $2 AND fixed_asset = $3
+	`, companyCode, masterFixedAsset, fixedAsset).Scan(
+		&a.CompanyCode, &a.MasterFixedAsset, &a.FixedAsset, &a.Description, &a.AdditionalDesc, &a.AssetClass,
+		&a.CostCenter, &a.ProfitCenter, &a.Plant, &a.CapitalizationDate, &a.SyncedAt,
+	)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, false, nil
+	}
+	if err != nil {
+		return nil, false, err
+	}
+	return &a, true, nil
+}
+
+func (r *PostgresRepository) FixedAssetExists(ctx context.Context, companyCode, masterFixedAsset, fixedAsset string) (bool, error) {
+	_, found, err := r.GetFixedAsset(ctx, companyCode, masterFixedAsset, fixedAsset)
+	return found, err
+}
+
+// BackfillAssetAcquisitionsMasterFields mengisi asset_description, profit_center, dan cost_center di asset_acquisitions dari sap_fixed_assets.
+func (r *PostgresRepository) BackfillAssetAcquisitionsMasterFields(ctx context.Context) error {
+	if r == nil || r.Pool == nil {
+		return nil
+	}
+	_, err := r.Pool.Exec(ctx, `
+		UPDATE asset_acquisitions a
+		SET asset_description = COALESCE(NULLIF(a.asset_description, ''), s.description),
+		    profit_center     = COALESCE(NULLIF(a.profit_center, ''), s.profit_center),
+		    cost_center       = COALESCE(NULLIF(a.cost_center, ''), s.cost_center)
+		FROM sap_fixed_assets s
+		WHERE a.company_code = s.company_code
+		  AND a.master_fixed_asset = s.master_fixed_asset
+		  AND a.fixed_asset = s.fixed_asset
+		  AND (COALESCE(a.asset_description, '') = '' OR COALESCE(a.profit_center, '') = '' OR COALESCE(a.cost_center, '') = '')
+	`)
+	return err
 }
 
 // ===================== RICEF 8: Asset Acquisition =====================
 
 const assetAcqColumns = `
 	id, COALESCE(document_number, reference_no, ''), reference_no, company_code, master_fixed_asset, fixed_asset,
+	COALESCE(asset_description, ''), COALESCE(profit_center, ''), COALESCE(cost_center, ''),
 	TO_CHAR(document_date, 'YYYY-MM-DD'), TO_CHAR(posting_date, 'YYYY-MM-DD'), TO_CHAR(asset_value_date, 'YYYY-MM-DD'),
 	amount::float8, currency, offsetting_account, COALESCE(item_text, ''), COALESCE(document_header_text, ''), status, parked_by,
 	COALESCE(approved_by, ''), approved_at, COALESCE(rejected_by, ''), COALESCE(reject_reason, ''),
@@ -1007,6 +1054,7 @@ const assetAcqColumns = `
 func scanAssetAcq(row pgx.Row) (*model.AssetAcquisition, error) {
 	var a model.AssetAcquisition
 	err := row.Scan(&a.ID, &a.DocumentNumber, &a.Reference, &a.CompanyCode, &a.MasterFixedAsset, &a.FixedAsset,
+		&a.AssetDescription, &a.ProfitCenter, &a.CostCenter,
 		&a.DocumentDate, &a.PostingDate, &a.AssetValueDate, &a.Amount, &a.Currency, &a.OffsettingAccount, &a.ItemText,
 		&a.DocumentHeaderText, &a.Status, &a.ParkedBy, &a.ApprovedBy, &a.ApprovedAt, &a.RejectedBy, &a.RejectReason, &a.SAPDocumentNo,
 		&a.ErrorMessage, &a.CreatedAt, &a.UpdatedAt, &a.PrintedAt)
@@ -1068,13 +1116,71 @@ func (r *PostgresRepository) CreateAssetAcquisition(ctx context.Context, req mod
 		}
 	}
 	row := r.Pool.QueryRow(ctx, `
-		INSERT INTO asset_acquisitions (document_number, reference_no, company_code, master_fixed_asset, fixed_asset, document_date, posting_date,
+		INSERT INTO asset_acquisitions (document_number, reference_no, company_code, master_fixed_asset, fixed_asset, asset_description, profit_center, cost_center, document_date, posting_date,
 			asset_value_date, amount, currency, offsetting_account, item_text, document_header_text, status, parked_by, created_at, updated_at)
-		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,'PARKED',$14,NOW(),NOW())
+		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,'PARKED',$17,NOW(),NOW())
 		RETURNING `+assetAcqColumns,
-		docNo, req.Reference, req.CompanyCode, req.MasterFixedAsset, req.FixedAsset, req.DocumentDate, req.PostingDate,
-		req.AssetValueDate, req.Amount, req.Currency, req.OffsettingAccount, req.ItemText, req.DocumentHeaderText, req.ParkedBy)
+		docNo, req.Reference, req.CompanyCode, req.MasterFixedAsset, req.FixedAsset, req.AssetDescription, req.ProfitCenter, req.CostCenter,
+		req.DocumentDate, req.PostingDate, req.AssetValueDate, req.Amount, req.Currency, req.OffsettingAccount, req.ItemText, req.DocumentHeaderText, req.ParkedBy)
 	return scanAssetAcq(row)
+}
+
+func (r *PostgresRepository) ExistingAssetReferences(ctx context.Context, refs []string) (map[string]bool, error) {
+	out := map[string]bool{}
+	if r == nil || r.Pool == nil || len(refs) == 0 {
+		return out, nil
+	}
+	rows, err := r.Pool.Query(ctx, `SELECT reference_no FROM asset_acquisitions WHERE reference_no = ANY($1)`, refs)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var ref string
+		if err := rows.Scan(&ref); err != nil {
+			return nil, err
+		}
+		out[ref] = true
+	}
+	return out, rows.Err()
+}
+
+func (r *PostgresRepository) CreateAssetAcquisitionsBatch(ctx context.Context, reqs []model.AssetAcquisitionRequest) ([]*model.AssetAcquisition, error) {
+	if r.Pool == nil {
+		return nil, fmt.Errorf("postgres pool not available")
+	}
+	tx, err := r.Pool.Begin(ctx)
+	if err != nil {
+		return nil, err
+	}
+	defer tx.Rollback(ctx)
+	var out []*model.AssetAcquisition
+	for _, req := range reqs {
+		var seq int64
+		docNo := strings.TrimSpace(req.DocumentNumber)
+		if docNo == "" {
+			if err := tx.QueryRow(ctx, `SELECT nextval('asset_acq_doc_seq')`).Scan(&seq); err != nil {
+				docNo = fmt.Sprintf("PA-%s-%s", time.Now().Format("200601"), uuid.New().String()[:6])
+			} else {
+				docNo = fmt.Sprintf("PA-%s-%06d", time.Now().Format("200601"), seq)
+			}
+		}
+		a, err := scanAssetAcq(tx.QueryRow(ctx, `
+			INSERT INTO asset_acquisitions (document_number, reference_no, company_code, master_fixed_asset, fixed_asset, asset_description, profit_center, cost_center, document_date, posting_date,
+				asset_value_date, amount, currency, offsetting_account, item_text, document_header_text, status, parked_by, created_at, updated_at)
+			VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,'PARKED',$17,NOW(),NOW())
+			RETURNING `+assetAcqColumns,
+			docNo, req.Reference, req.CompanyCode, req.MasterFixedAsset, req.FixedAsset, req.AssetDescription, req.ProfitCenter, req.CostCenter,
+			req.DocumentDate, req.PostingDate, req.AssetValueDate, req.Amount, req.Currency, req.OffsettingAccount, req.ItemText, req.DocumentHeaderText, req.ParkedBy))
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, a)
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return nil, err
+	}
+	return out, nil
 }
 
 // ListMasterOffsettingAccounts mengambil daftar akun offsetting untuk dropdown / lookup UI.

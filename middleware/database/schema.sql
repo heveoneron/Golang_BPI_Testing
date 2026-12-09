@@ -952,6 +952,8 @@ CREATE TABLE IF NOT EXISTS stg_po_outstanding_legacy (
     currencycode        VARCHAR(10),
     orderdate           DATE NOT NULL,
     dp_percentage       NUMERIC(9, 4),
+    dp_due_date         DATE,
+    actual_date_po      DATE,
     ponum               VARCHAR(50) NOT NULL,
     siteid              VARCHAR(20),
     vendor              VARCHAR(50),
@@ -973,8 +975,7 @@ CREATE TABLE IF NOT EXISTS stg_po_outstanding_legacy (
     uploaded_by         VARCHAR(100),
     created_at          TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
     updated_at          TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
-    CONSTRAINT uq_po_outstanding_line UNIQUE (source_system, ponum, polinenum),
-    CONSTRAINT ck_po_outstanding_before_2025 CHECK (orderdate < DATE '2025-01-01')
+    CONSTRAINT uq_po_outstanding_line UNIQUE (source_system, ponum, polinenum)
 );
 CREATE INDEX IF NOT EXISTS idx_po_outstanding_status ON stg_po_outstanding_legacy (sync_status);
 CREATE INDEX IF NOT EXISTS idx_po_outstanding_ponum ON stg_po_outstanding_legacy (ponum);

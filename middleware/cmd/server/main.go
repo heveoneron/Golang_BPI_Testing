@@ -88,6 +88,12 @@ func main() {
 		if err != nil {
 			log.Printf("[ERROR] SQL Server DSN tidak valid / gagal dibuka: %v", err)
 		} else {
+			// Batasi umur & idle connection pool SQL Server agar socket stale akibat firewall/VPN cepat direfresh (cegah wsarecv timeout).
+			sqlDB.SetMaxOpenConns(10)
+			sqlDB.SetMaxIdleConns(5)
+			sqlDB.SetConnMaxIdleTime(2 * time.Minute)
+			sqlDB.SetConnMaxLifetime(15 * time.Minute)
+
 			pingCtx, pingCancel := context.WithTimeout(ctx, 3*time.Second)
 			if pingErr := sqlDB.PingContext(pingCtx); pingErr != nil {
 				log.Printf("[ERROR] SQL Server Maximo belum dapat dihubungi saat startup (%v). Pull Worker tetap jalan & akan retry otomatis tiap siklus.", pingErr)
@@ -115,6 +121,7 @@ func main() {
 	syncSvc := service.NewSyncService(sqlRepo, pgRepo, sapClient)
 	finSvc := service.NewFinanceService(pgRepo, sapClient)
 	finSvc.SyncSvc = syncSvc
+	syncSvc.FinSvc = finSvc
 	if sqlDB != nil {
 		finSvc.MaximoWriter = sqlRepo // tulis invoice/jurnal SAP ke dbo.mxinvoice
 		finSvc.InventoryReader = sqlRepo

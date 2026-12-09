@@ -69,20 +69,33 @@ func (c *POOutstandingController) ShowPage(ctx *gin.Context) {
 		return
 	}
 	ctx.HTML(http.StatusOK, "po_outstanding.html", gin.H{
-		"Title":      "PO Outstanding < 2025",
+		"Title":      "PO Outstanding",
 		"Username":   username,
 		"ActiveMenu": "po_outstanding",
 	})
 }
 
-// Proxy: /api/po-outstanding/<path> -> Engine /po-outstanding/<path> (list, template, upload, sync).
+// Proxy: /api/po-outstanding/<path> -> Engine /po-outstanding/<path> (list, template, upload, sync, delete).
 func (c *POOutstandingController) Proxy(ctx *gin.Context) {
 	p := strings.Trim(ctx.Param("path"), "/")
 	switch p {
 	case "list":
 		engineProxy(ctx, "/po-outstanding")
-	case "template", "upload", "sync":
+	case "template", "upload", "sync", "delete":
 		engineProxy(ctx, "/po-outstanding/"+p)
+	default:
+		ctx.JSON(http.StatusNotFound, gin.H{"status": "error", "message": "unknown endpoint"})
+	}
+}
+
+// ProxyDPCondition: /api/po-dp-condition/<path> -> Engine /po-dp-condition/<path> (list, template, upload, sync, delete).
+func (c *POOutstandingController) ProxyDPCondition(ctx *gin.Context) {
+	p := strings.Trim(ctx.Param("path"), "/")
+	switch p {
+	case "list":
+		engineProxy(ctx, "/po-dp-condition")
+	case "template", "upload", "sync", "delete":
+		engineProxy(ctx, "/po-dp-condition/"+p)
 	default:
 		ctx.JSON(http.StatusNotFound, gin.H{"status": "error", "message": "unknown endpoint"})
 	}

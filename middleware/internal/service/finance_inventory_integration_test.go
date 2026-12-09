@@ -186,14 +186,23 @@ func TestIntegration_ClosePeriodGRNPostingDate(t *testing.T) {
 	if _, p := sync.grnDates(ctx, "2026-06-15"); p != "/Date(1781481600000)/" {
 		t.Fatalf("open month must keep actualdate: %s", p)
 	}
+	// DocumentDate dari ActualDate, PostingDate dari TransDate (aturan Close Period diterapkan ke TransDate).
+	rawDiff := []byte(`{"BPIGRNUMBER":"GR-CP-2","ISSUETYPE":"RECEIPT","ACTUALDATE":"2026-06-10","TRANSDATE":"2026-04-20 10:15:00","PONUM":"4500000001","LINES":[{"ITEMNUM":"SP001","QTY":1,"POLINENUM":1}]}`)
+	outDiff, err := sync.PreviewTransform(ctx, "GRN", rawDiff)
+	if err != nil {
+		t.Fatalf("GRN PreviewTransform err: %v", err)
+	}
+	if !strings.Contains(string(outDiff), `"DocumentDate":"/Date(1781049600000)/"`) || !strings.Contains(string(outDiff), `"PostingDate":"/Date(1780272000000)/"`) {
+		t.Fatalf("GRN must use ActualDate for DocumentDate (2026-06-10) and TransDate+ClosePeriod for PostingDate (2026-06-01): %s", outDiff)
+	}
 }
 
 // PRD Fitur 3: upload template -> staging -> Sync (SAP MOCK); PO yang sudah SYNCED tidak terkirim dua kali.
 func TestIntegration_POOutstandingUploadAndSync(t *testing.T) {
 	ctx, repo, _, sync := setupIntegration(t)
-	csv := "currencycode;orderdate;DP Percentage;ponum;siteid;vendor;bpibudgetcode;pol_desc_ld;itemnum;orderqty;orderunit;polinenum;taxcode1;unitcost\r\n" +
-		"IDR;2024-01-08;0;4500010135;BTNG;VND-2721;16011;Subscription;92-00016;3;MONTH;1;11PPN;3410000\r\n" +
-		"IDR;2024-01-08;0;4500010135;BTNG;VND-2721;16011;Subscription;92-00016;3;MONTH;3;;100\r\n"
+	csv := "currencycode;orderdate;DP Percentage;DP Due Date;Actual Date PO;ponum;siteid;vendor;bpibudgetcode;pol_desc_ld;itemnum;orderqty;orderunit;polinenum;taxcode1;unitcost\r\n" +
+		"IDR;2026-01-08;0;;2025-12-15;4500010135;BTNG;VND-2721;16011;Subscription;92-00016;3;MONTH;1;11PPN;3410000\r\n" +
+		"IDR;2026-01-08;0;;2025-12-15;4500010135;BTNG;VND-2721;16011;Subscription;92-00016;3;MONTH;3;;100\r\n"
 	res, err := sync.UploadPOOutstanding(ctx, "po.csv", []byte(csv), "MAXIMO", "tester")
 	if err != nil || len(res.Errors) != 0 || res.Saved != 2 || res.POCount != 1 {
 		t.Fatalf("upload: %+v %v", res, err)

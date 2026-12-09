@@ -257,9 +257,10 @@ func SetupRouter(db *gorm.DB) *gin.Engine {
 	r.GET("/close-period", requireMenuGuard("close_period"), closePeriodController.ShowClosePeriod)
 	r.POST("/api/close-period", requireMenuGuard("close_period"), closePeriodController.HandleSave)
 
-	// PO Outstanding < 2025 (menu: po_outstanding) — upload & sync diteruskan ke Engine
+	// PO Outstanding < 2025 & Upload DP/DRG1 (menu: po_outstanding) — upload & sync diteruskan ke Engine
 	r.GET("/po-outstanding", requireMenuGuard("po_outstanding"), poOutstandingController.ShowPage)
 	r.Any("/api/po-outstanding/*path", requireMenuGuard("po_outstanding"), poOutstandingController.Proxy)
+	r.Any("/api/po-dp-condition/*path", requireMenuGuard("po_outstanding"), poOutstandingController.ProxyDPCondition)
 
 	// SAP Integration Endpoints & Sandbox (menu: sap_endpoints)
 	r.GET("/sap-endpoints", requireMenuGuard("sap_endpoints"), sapEndpointController.ShowEndpoints)

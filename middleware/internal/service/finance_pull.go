@@ -360,7 +360,44 @@ func ParsePaymentProposals(body []byte) ([]model.PaymentProposal, error) {
 	return filterAndMapPaymentProposals(recs), nil
 }
 
-// ParseFixedAssets memetakan response V4 api_fixedasset.
+func nestedAssetMaps(m map[string]interface{}, keys ...string) []map[string]interface{} {
+	out := []map[string]interface{}{m}
+	for _, k := range keys {
+		v, ok := m[k]
+		if !ok || v == nil {
+			continue
+		}
+		switch t := v.(type) {
+		case map[string]interface{}:
+			out = append(out, t)
+			if res, ok := t["results"].([]interface{}); ok {
+				for _, item := range res {
+					if im, ok := item.(map[string]interface{}); ok {
+						out = append(out, im)
+					}
+				}
+			}
+		case []interface{}:
+			for _, item := range t {
+				if im, ok := item.(map[string]interface{}); ok {
+					out = append(out, im)
+				}
+			}
+		}
+	}
+	return out
+}
+
+func firstNestedStr(maps []map[string]interface{}, keys ...string) string {
+	for _, mm := range maps {
+		if v := str(mm, keys...); v != "" {
+			return v
+		}
+	}
+	return ""
+}
+
+// ParseFixedAssets memetakan response V4 api_fixedasset (termasuk _AccountAssignment / _General bila di-expand).
 func ParseFixedAssets(body []byte) ([]model.FixedAsset, error) {
 	recs, err := odataRecords(body)
 	if err != nil {
@@ -369,13 +406,17 @@ func ParseFixedAssets(body []byte) ([]model.FixedAsset, error) {
 	out := make([]model.FixedAsset, 0, len(recs))
 	descKeys, addKeys, capKeys := sapFieldKeys("ASSET", "DESCRIPTION"), sapFieldKeys("ASSET", "ADDITIONAL_DESC"), sapFieldKeys("ASSET", "CAPITALIZATION_DATE")
 	for _, m := range recs {
+		searchMaps := nestedAssetMaps(m, "_General", "_AccountAssignment", "_TimeDependentValuation", "_Valuation")
 		a := model.FixedAsset{
 			CompanyCode:        str(m, "CompanyCode"),
 			MasterFixedAsset:   str(m, "MasterFixedAsset"),
 			FixedAsset:         str(m, "FixedAsset"),
-			Description:        str(m, descKeys...),
-			AdditionalDesc:     str(m, addKeys...),
+			Description:        firstNestedStr(searchMaps, descKeys...),
+			AdditionalDesc:     firstNestedStr(searchMaps, addKeys...),
 			AssetClass:         str(m, "AssetClass"),
+			CostCenter:         hardcodedAssetCostCenter,
+			ProfitCenter:       hardcodedAssetProfitCenter,
+			Plant:              firstNestedStr(searchMaps, "Plant"),
 			CapitalizationDate: parseODataDate(firstPresent(m, capKeys...)),
 			Raw:                rawRecord(m),
 		}
@@ -588,16 +629,23 @@ func (f *FinanceService) SyncFixedAssets(ctx context.Context, companyCode string
 		companyCode = DefaultCompanyCode()
 	}
 	filter := fmt.Sprintf("CompanyCode eq '%s'", odataLiteral(companyCode))
-	res := f.pullPages(ctx, model.ServiceFixedAsset, filter, func(body []byte) (int, int, error) {
+	expandQ := strings.TrimSpace(envOr("FIN_ASSET_EXPAND", "&$expand=_AccountAssignment,_General"))
+	handle := func(body []byte) (int, int, error) {
 		items, err := ParseFixedAssets(body)
 		if err != nil {
 			return 0, 0, err
 		}
 		n, err := f.PGRepo.UpsertFixedAssets(ctx, items)
 		return len(items), n, err
-	})
+	}
+	res := f.pullPagesQ(ctx, model.ServiceFixedAsset, filter, expandQ, handle)
+	if res.Error != "" && expandQ != "" {
+		// Fallback jika release/mock SAP tertentu tidak mendukung navigation property $expand tersebut.
+		res = f.pullPages(ctx, model.ServiceFixedAsset, filter, handle)
+	}
 	res.Target = "asset"
 	if res.Error == "" {
+		_ = f.PGRepo.BackfillAssetAcquisitionsMasterFields(ctx)
 		_ = f.PGRepo.UpdateLastSync(ctx, syncIDAsset, time.Now())
 	}
 	return res

@@ -98,20 +98,25 @@ func (r *PostgresRepository) MarkStagingProcessed(ctx context.Context, id uuid.U
 
 // 3. Core Documents (Tier 2, Ala ShoeTown)
 func (r *PostgresRepository) UpsertCoreDocument(ctx context.Context, doc model.Document) error {
+	status := strings.TrimSpace(doc.Status)
+	if status == "" {
+		status = "pending"
+	}
 	query := `
 		INSERT INTO documents (
 			id, doc_type, document_no, flow_type, group_id, parent_doc_type, parent_document_no,
-			raw_payload, sap_payload, status, retry_count, sync_back_status, created_at, updated_at
+			raw_payload, sap_payload, status, retry_count, sync_back_status, error_message, sap_response, created_at, updated_at
 		) VALUES (
-			$1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, NOW(), NOW()
+			$1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, NOW(), NOW()
 		)
 		ON CONFLICT (doc_type, document_no, flow_type)
 		DO UPDATE SET 
 			raw_payload = EXCLUDED.raw_payload,
 			sap_payload = EXCLUDED.sap_payload,
-			status = 'pending',
+			status = EXCLUDED.status,
 			retry_count = 0,
-			error_message = NULL,
+			error_message = EXCLUDED.error_message,
+			sap_response = EXCLUDED.sap_response,
 			-- Revisi data (payload berubah) = transaksi baru yang memang harus dikirim.
 			is_sent = FALSE,
 			is_processing = FALSE,
@@ -123,11 +128,27 @@ func (r *PostgresRepository) UpsertCoreDocument(ctx context.Context, doc model.D
 	if doc.ID == uuid.Nil {
 		doc.ID = uuid.New()
 	}
+	var sapPayloadArg interface{}
+	if len(doc.SAPPayload) > 0 && string(doc.SAPPayload) != "null" {
+		sapPayloadArg = doc.SAPPayload
+	}
+	var sapRespArg interface{}
+	if len(doc.SAPResponse) > 0 && string(doc.SAPResponse) != "null" {
+		sapRespArg = doc.SAPResponse
+	}
 	_, err := r.Pool.Exec(ctx, query,
 		doc.ID, doc.DocType, doc.DocumentNo, doc.FlowType, doc.GroupID,
-		doc.ParentDocType, doc.ParentDocumentNo, doc.RawPayload, doc.SAPPayload,
-		doc.Status, doc.RetryCount, doc.SyncBackStatus,
+		doc.ParentDocType, doc.ParentDocumentNo, doc.RawPayload, sapPayloadArg,
+		status, doc.RetryCount, doc.SyncBackStatus, doc.ErrorMessage, sapRespArg,
 	)
+	return err
+}
+
+func (r *PostgresRepository) UpdateDocumentSAPPayload(ctx context.Context, id uuid.UUID, sapPayload json.RawMessage) error {
+	if r.Pool == nil {
+		return nil
+	}
+	_, err := r.Pool.Exec(ctx, `UPDATE documents SET sap_payload = $1, updated_at = NOW() WHERE id = $2`, sapPayload, id)
 	return err
 }
 
@@ -718,7 +739,9 @@ func (r *PostgresRepository) EnsureTableAPIMappingsTable(ctx context.Context) er
 			('COMPANIES', 'Vendor, Supplier & Business Partner', 'BP', 'OUTBOUND', 'REALTIME', true, 'Sinkronisasi mitra bisnis & supplier ke SAP Grow API_BUSINESS_PARTNER'),
 			('MATRECTRANS', 'Goods Receipt (GRN) & Material Movements', 'GRN', 'OUTBOUND', 'MANUAL', true, 'Penerimaan barang fisik dari gudang Maximo terhadap PO SAP Grow'),
 			('PR', 'Purchase Requisition (Permintaan Pembelian)', 'PO', 'OUTBOUND', 'MANUAL', true, 'Pengajuan PR sebelum dikonversi menjadi PO di SAP'),
-			('AXUOM', 'Unit of Measure (UOM) Standar', 'PRODUCT', 'OUTBOUND', 'MANUAL', true, 'Katalog satuan ukuran Maximo ke SAP Product Master UOM')
+			('AXUOM', 'Unit of Measure (UOM) Standar', 'PRODUCT', 'OUTBOUND', 'MANUAL', true, 'Katalog satuan ukuran Maximo ke SAP Product Master UOM'),
+			('AXINVISSUE', 'Goods Issue & Return (RICEF 2)', 'JOURNAL_GI', 'OUTBOUND', 'BATCH_SCHEDULE', true, 'Pengeluaran & pengembalian barang dari Maximo ke SAP Journal Entry SOAP (WL)'),
+			('AXINVTRANS', 'Stock Adjustment (RICEF 2)', 'JOURNAL_GI', 'OUTBOUND', 'BATCH_SCHEDULE', true, 'Penyesuaian stok gudang Maximo ke SAP Journal Entry SOAP (WA)')
 		ON CONFLICT (source_table) DO UPDATE SET target_service_code = EXCLUDED.target_service_code WHERE table_api_mappings.source_table = 'MATRECTRANS';
 	`
 	_, err := r.Pool.Exec(ctx, createTableSQL)
@@ -754,6 +777,8 @@ func (r *PostgresRepository) GetTableAPIMapping(ctx context.Context, sourceTable
 		   OR (UPPER(source_table) = 'MATRECTRANS' AND $1 IN ('MATRECTRANS', 'RECEIPT', 'AXRECEIPT', 'AXSERVICERECEIPT', 'SERVICERECEIPT', 'GRN'))
 		   OR (UPPER(source_table) = 'PR' AND $1 IN ('PR', 'AXPR'))
 		   OR (UPPER(source_table) = 'AXUOM' AND $1 IN ('AXUOM', 'UOM'))
+		   OR (UPPER(source_table) = 'AXINVISSUE' AND $1 IN ('AXINVISSUE', 'INVISSUE', 'JOURNAL_GI'))
+		   OR (UPPER(source_table) = 'AXINVTRANS' AND $1 IN ('AXINVTRANS', 'INVTRANS', 'JOURNAL_ADJ'))
 		LIMIT 1
 	`, cleanCode, strippedCode).Scan(
 		&m.ID, &m.SourceTable, &m.SourceDesc, &m.TargetServiceCode,

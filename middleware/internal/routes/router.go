@@ -79,6 +79,14 @@ func SetupRouter(ctrl *controller.WebController) *gin.Engine {
 		api.GET("/po-outstanding/template", ctrl.POOutstandingTemplate)
 		api.POST("/po-outstanding/upload", ctrl.UploadPOOutstanding)
 		api.POST("/po-outstanding/sync", ctrl.SyncPOOutstanding)
+		api.POST("/po-outstanding/delete", ctrl.DeletePOOutstanding)
+		api.DELETE("/po-outstanding/:id", ctrl.DeletePOOutstanding)
+		api.GET("/po-dp-condition", ctrl.ListPODPCondition)
+		api.GET("/po-dp-condition/template", ctrl.PODPConditionTemplate)
+		api.POST("/po-dp-condition/upload", ctrl.UploadPODPCondition)
+		api.POST("/po-dp-condition/sync", ctrl.SyncPODPCondition)
+		api.POST("/po-dp-condition/delete", ctrl.DeletePODPCondition)
+		api.DELETE("/po-dp-condition/:id", ctrl.DeletePODPCondition)
 	}
 
 	// Kompatibilitas dengan endpoint ShoeTown /admin/integration-logs
@@ -115,8 +123,11 @@ func RegisterFinanceRoutes(r *gin.Engine, fc *controller.FinanceController) {
 		fin.GET("/gl-line-items/detail", fc.GetGLLineItemDetail)
 		fin.GET("/payment-proposals", fc.ListPaymentProposals)
 		fin.GET("/payment-proposals/bank-file", fc.DownloadBankFile)
+		fin.GET("/payment-proposals/print-data", fc.GetPaymentJournalPrintData)
 		fin.GET("/fixed-assets", fc.ListFixedAssets)
 		fin.GET("/fixed-assets/detail", fc.GetFixedAssetDetail)
+		fin.GET("/fixed-assets/template", fc.FixedAssetMasterTemplate)
+		fin.POST("/fixed-assets/upload", fc.UploadFixedAssetMasters)
 		fin.POST("/sync/:target", fc.TriggerSync)
 		// RICEF 6
 		fin.POST("/exchange-rates/queue", fc.QueueExchangeRates)
@@ -160,6 +171,8 @@ func RegisterFinanceRoutes(r *gin.Engine, fc *controller.FinanceController) {
 		// RICEF 8
 		fin.GET("/assets/acquisitions", fc.ListAssetAcquisitions)
 		fin.GET("/assets/acquisitions/export", fc.ExportAssetAcquisitions)
+		fin.GET("/assets/acquisitions/template", fc.AssetAcquisitionTemplate)
+		fin.POST("/assets/acquisitions/upload", fc.UploadAssetAcquisitions)
 		fin.POST("/assets/acquisitions", fc.ParkAssetAcquisition)
 		fin.GET("/assets/offsetting-accounts", fc.ListMasterOffsettingAccounts)
 		fin.POST("/assets/offsetting-accounts", fc.CreateMasterOffsettingAccount)

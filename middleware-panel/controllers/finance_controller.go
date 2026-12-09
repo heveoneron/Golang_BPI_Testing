@@ -51,6 +51,8 @@ func (c *FinanceController) ShowPage(ctx *gin.Context) {
 // identityFields mengembalikan field identitas yang wajib diisi dari sesi login untuk path tertentu.
 func identityFields(path string) []string {
 	switch {
+	case path == "/assets/acquisitions/upload" || path == "/assets/acquisitions/template" || path == "/fixed-assets/upload" || path == "/fixed-assets/template":
+		return nil
 	case strings.HasSuffix(path, "/approve") || strings.HasSuffix(path, "/reject") || strings.HasSuffix(path, "/print"):
 		return []string{"by"}
 	case path == "/assets/acquisitions":
@@ -86,7 +88,7 @@ func (c *FinanceController) proxyPath(ctx *gin.Context, path string) {
 	user := sessionUsername(ctx)
 
 	query := ctx.Request.URL.Query()
-	if path == "/supplier-invoices/upload" {
+	if path == "/supplier-invoices/upload" || path == "/assets/acquisitions/upload" || path == "/fixed-assets/upload" {
 		query.Set("uploaded_by", user)
 	}
 	target := fmt.Sprintf("%s/finance%s", middlewareBaseURL(), path)

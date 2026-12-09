@@ -1,6 +1,7 @@
 package client
 
 import (
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -81,5 +82,16 @@ func TestProductValuationUsesEndpointPath(t *testing.T) {
 	}
 	if !strings.HasPrefix(gotPath, "/sap/opu/odata/sap/ZAPI_PRODUCT_SRV/") {
 		t.Fatalf("path must follow endpoint_path: %s", gotPath)
+	}
+
+	srvEmpty := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte(`{"d":{"results":[]}}`))
+	}))
+	defer srvEmpty.Close()
+	epEmpty := &model.SAPEndpoint{ServiceCode: "PRODUCT", BaseURL: srvEmpty.URL, EndpointPath: "/sap/opu/odata/sap/API_PRODUCT_SRV/A_Product"}
+	_, err := NewSAPClient(srvEmpty.URL, "u", "p").GetProductValuation(epEmpty, "92-00307")
+	var valErr *SAPValuationLookupError
+	if !errors.As(err, &valErr) || valErr.StatusCode != 200 || !strings.Contains(string(valErr.Body), `"results":[]`) {
+		t.Fatalf("expected SAPValuationLookupError with raw response body, got %v", err)
 	}
 }

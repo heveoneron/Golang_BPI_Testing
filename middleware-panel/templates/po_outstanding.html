@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>PO Outstanding &lt; 2025 - Middleware Panel</title>
+    <title>PO Outstanding - Middleware Panel</title>
 
     <link href="/static/css/fonts.css" rel="stylesheet">
     <link href="/static/css/bootstrap.min.css" rel="stylesheet">
@@ -28,14 +28,22 @@
     <div class="flex-grow-1 p-4 minw-0">
         <div class="top-nav">
             <div class="top-nav-title">
-                <h3><i class="bi bi-archive text-primary"></i> PO Outstanding &lt; 2025</h3>
-                <span class="text-muted t-base">Migrate historical open POs (order date before 2025) from Maximo &amp; AX to SAP</span>
+                <h3><i class="bi bi-archive text-primary"></i> PO Outstanding</h3>
+                <span class="text-muted t-base">Upload &amp; sync open POs (order date &gt;= 2026-01-01) &amp; DP / DRG1 condition updates to SAP</span>
             </div>
             <div class="d-flex gap-2">
-                <a class="btn btn-outline-secondary btn-sm rounded-3" href="/api/po-outstanding/template"><i class="bi bi-download me-1"></i> Download Template</a>
-                <button class="btn btn-outline-secondary btn-sm rounded-3" onclick="loadList()"><i class="bi bi-arrow-clockwise me-1"></i> Refresh</button>
+                <a class="btn btn-outline-secondary btn-sm rounded-3" id="btnDownloadTpl" href="/api/po-outstanding/template"><i class="bi bi-download me-1"></i> Download Template</a>
+                <button class="btn btn-outline-secondary btn-sm rounded-3" onclick="refreshActiveTab()"><i class="bi bi-arrow-clockwise me-1"></i> Refresh</button>
             </div>
         </div>
+
+        <ul class="nav nav-tabs mb-3" role="tablist">
+            <li class="nav-item"><button class="nav-link active" id="tabBtnLegacy" data-bs-toggle="tab" data-bs-target="#tab-legacy" type="button">PO Outstanding</button></li>
+            <li class="nav-item"><button class="nav-link" id="tabBtnDP" data-bs-toggle="tab" data-bs-target="#tab-dp" type="button">Upload PO DP &amp; DRG1</button></li>
+        </ul>
+
+        <div class="tab-content">
+        <div class="tab-pane fade show active" id="tab-legacy">
 
         <div class="main-card p-3 mb-3">
             <form id="uploadForm" class="row g-2 align-items-end" onsubmit="upload(event)">
@@ -55,8 +63,8 @@
                 </div>
             </form>
             <div class="text-muted mt-2 t-sm">
-                Every row is validated first (format, order date &lt; 2025-01-01, duplicate PO/line, same header within a PO). If any row fails, nothing is saved.
-                SYNCED POs cannot be changed or extended.
+                Every row is validated first (format, order date &gt;= 2026-01-01, duplicate PO/line, same header within a PO). If any row fails, nothing is saved.
+                SYNCED POs cannot be changed, extended, or deleted.
             </div>
             <div id="uploadResult" class="mt-2"></div>
         </div>
@@ -74,6 +82,7 @@
                 <input type="search" id="searchBox" class="form-control form-control-sm maxw-280" placeholder="Search PO, vendor or item">
                 <span class="text-muted small ms-1" id="selInfo">0 rows selected</span>
                 <div class="ms-auto d-flex gap-2">
+                    <button class="btn btn-outline-danger btn-sm" id="btnDelSel" onclick="deleteSelected()" disabled><i class="bi bi-trash me-1"></i> Delete Selected</button>
                     <button class="btn btn-outline-primary btn-sm" id="btnSyncSel" onclick="syncSelected()" disabled><i class="bi bi-cloud-upload me-1"></i> Sync Selected to SAP</button>
                     <button class="btn btn-primary btn-sm" id="btnSyncAll" onclick="syncAllPending()"><i class="bi bi-cloud-upload-fill me-1"></i> Sync All Pending</button>
                 </div>
@@ -83,16 +92,86 @@
                     <thead>
                         <tr>
                             <th><input type="checkbox" class="form-check-input" id="chkAll" aria-label="Select all"></th>
-                            <th>Status</th><th>Source</th><th>PONUM</th><th>Line</th><th>Order Date</th><th>Vendor</th><th>Site</th>
+                            <th>Status</th><th>Source</th><th>PONUM</th><th>Line</th><th>Order Date</th><th>Actual Date PO</th><th>Vendor</th><th>Site</th>
                             <th>Item</th><th>Description</th><th>Qty</th><th>Unit</th><th>Unit Cost</th><th>Curr</th><th>Tax</th>
-                            <th>Budget</th><th>DP %</th><th>SAP PO</th><th>Error</th><th>Batch</th>
+                            <th>Budget</th><th>DP %</th><th>DP Due Date</th><th>SAP PO</th><th>Error</th><th>Batch</th><th>Action</th>
                         </tr>
                     </thead>
-                    <tbody id="gridBody"><tr><td colspan="20" class="text-center text-muted py-4">Loading…</td></tr></tbody>
+                    <tbody id="gridBody"><tr><td colspan="23" class="text-center text-muted py-4">Loading…</td></tr></tbody>
                 </table>
             </div>
             <div class="p-2 px-3 text-muted small border-top">
                 Sync works per PO: selecting one row sends every line of that PO. A PO is locked while sending; SYNCED rows cannot be sent again.
+            </div>
+        </div>
+        </div><!-- /tab-legacy -->
+
+        <div class="tab-pane fade" id="tab-dp">
+            <div class="main-card p-3 mb-3">
+                <form id="uploadDPForm" class="row g-2 align-items-end" onsubmit="uploadDP(event)">
+                    <div class="col-md-9">
+                        <label class="form-label small fw-bold text-muted mb-1" for="dpFileInput">Template PO DP and TAX (.xlsx / .csv)</label>
+                        <input id="dpFileInput" name="file" type="file" accept=".xlsx,.csv" class="form-control form-control-sm" required>
+                    </div>
+                    <div class="col-md-3">
+                        <button type="submit" id="btnUploadDP" class="btn btn-primary btn-sm w-100"><i class="bi bi-upload me-1"></i> Upload Excel/CSV</button>
+                    </div>
+                </form>
+                <div class="text-muted mt-2 t-sm">
+                    Kolom template: <code>ponum, polinenum, taxcode1, dppercent, dpdate</code>. Nomor PO Maximo otomatis dikonversi ke format SAP. Jika <code>dppercent &gt; 0</code>, DP header di-PATCH (numeric + <code>DownPaymentAmount: 0</code>); bila <code>taxcode1</code> kosong/0 tetap POST <code>DRG1 = 0%</code>.
+                </div>
+                <div id="uploadDPResult" class="mt-2"></div>
+            </div>
+
+            <div class="row g-3 mb-3" id="dpStatCards">
+                <div class="col-6 col-md"><div class="stat-card dp-stat active" data-dp-status=""><div class="text-muted small fw-bold">All</div><div class="stat-val" id="dp-stat-ALL">0</div></div></div>
+                <div class="col-6 col-md"><div class="stat-card dp-stat" data-dp-status="PENDING"><div class="text-muted small fw-bold">Pending</div><div class="stat-val text-warning" id="dp-stat-PENDING">0</div></div></div>
+                <div class="col-6 col-md"><div class="stat-card dp-stat" data-dp-status="PROCESSING"><div class="text-muted small fw-bold">Processing</div><div class="stat-val text-violet" id="dp-stat-PROCESSING">0</div></div></div>
+                <div class="col-6 col-md"><div class="stat-card dp-stat" data-dp-status="SYNCED"><div class="text-muted small fw-bold">Synced</div><div class="stat-val text-success" id="dp-stat-SYNCED">0</div></div></div>
+                <div class="col-6 col-md"><div class="stat-card dp-stat" data-dp-status="FAILED"><div class="text-muted small fw-bold">Failed</div><div class="stat-val text-danger" id="dp-stat-FAILED">0</div></div></div>
+            </div>
+
+            <div class="main-card">
+                <div class="d-flex flex-wrap gap-2 align-items-center p-3 border-bottom">
+                    <input type="search" id="dpSearchBox" class="form-control form-control-sm maxw-280" placeholder="Search PONUM / SAP PO / batch">
+                    <span class="text-muted small ms-1" id="dpSelInfo">0 rows selected</span>
+                    <div class="ms-auto d-flex gap-2">
+                        <button class="btn btn-outline-danger btn-sm" id="btnDelDPSel" onclick="deleteDPSelected()" disabled><i class="bi bi-trash me-1"></i> Delete Selected</button>
+                        <button class="btn btn-outline-primary btn-sm" id="btnSyncDPSel" onclick="syncDPSelected()" disabled><i class="bi bi-cloud-upload me-1"></i> Sync Selected to SAP</button>
+                        <button class="btn btn-primary btn-sm" id="btnSyncDPAll" onclick="syncDPAllPending()"><i class="bi bi-cloud-upload-fill me-1"></i> Sync All Pending</button>
+                    </div>
+                </div>
+                <div class="grid-wrap">
+                    <table class="table table-hover grid mb-0 align-middle">
+                        <thead>
+                            <tr>
+                                <th><input type="checkbox" class="form-check-input" id="chkAllDP" aria-label="Select all DP"></th>
+                                <th>Status</th><th>PONUM</th><th>Line</th><th>taxcode1 (DRG1)</th><th>dppercent</th><th>dpdate</th>
+                                <th>SAP PO</th><th>Error</th><th>Batch</th><th>Action</th>
+                            </tr>
+                        </thead>
+                        <tbody id="dpGridBody"><tr><td colspan="11" class="text-center text-muted py-4">Loading…</td></tr></tbody>
+                    </table>
+                </div>
+            </div>
+        </div><!-- /tab-dp -->
+        </div><!-- /tab-content -->
+    </div>
+
+    <div class="modal fade" id="sapJsonModal" tabindex="-1">
+        <div class="modal-dialog modal-lg modal-dialog-scrollable">
+            <div class="modal-content border-0 shadow-lg">
+                <div class="modal-header bg-light">
+                    <h6 class="modal-title fw-bold mb-0" id="sapJsonModalTitle">SAP Payload JSON</h6>
+                    <div class="d-flex gap-2 align-items-center">
+                        <button type="button" class="btn btn-outline-secondary btn-sm" onclick="copySAPJson()"><i class="bi bi-clipboard me-1"></i>Copy JSON</button>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                    </div>
+                </div>
+                <div class="modal-body">
+                    <div id="sapJsonModalErr" class="alert alert-danger small py-2 mb-2 d-none"></div>
+                    <pre id="sapJsonModalBody" class="bg-dark text-light p-3 rounded small mb-0" style="max-height:65vh;overflow:auto;white-space:pre-wrap;word-break:break-word;"></pre>
+                </div>
             </div>
         </div>
     </div>
@@ -121,7 +200,7 @@
             const q = encodeURIComponent(document.getElementById('searchBox').value.trim());
             const r = await api(`/api/po-outstanding/list?status=${currentStatus}&q=${q}`);
             if (!r.ok) {
-                document.getElementById('gridBody').innerHTML = `<tr><td colspan="20" class="text-center text-danger py-4">${esc(r.data.message)}</td></tr>`;
+                document.getElementById('gridBody').innerHTML = `<tr><td colspan="23" class="text-center text-danger py-4">${esc(r.data.message)}</td></tr>`;
                 return;
             }
             rows = r.data.data || [];
@@ -134,18 +213,21 @@
 
         function renderGrid() {
             const body = document.getElementById('gridBody');
-            if (!rows.length) { body.innerHTML = `<tr><td colspan="20" class="text-center text-muted py-4">No data yet. Upload the template to start.</td></tr>`; updateSel(); return; }
+            if (!rows.length) { body.innerHTML = `<tr><td colspan="23" class="text-center text-muted py-4">No data yet. Upload the template to start.</td></tr>`; updateSel(); return; }
             body.innerHTML = rows.map(r => {
                 const locked = r.is_sent || r.is_processing;
                 return `<tr>
                     <td><input type="checkbox" class="form-check-input row-chk" value="${r.id}" ${locked ? 'disabled title="Already sent or in progress"' : ''} aria-label="Select ${esc(r.ponum)} line ${r.polinenum}"></td>
                     <td><span class="st st-${esc(r.sync_status)}">${esc(r.sync_status)}</span></td>
                     <td>${esc(r.source_system)}</td><td class="fw-semibold">${esc(r.ponum)}</td><td class="num">${r.polinenum}</td>
-                    <td>${esc(r.orderdate)}</td><td>${esc(r.vendor)}</td><td>${esc(r.siteid)}</td><td>${esc(r.itemnum)}</td>
+                    <td>${esc(r.orderdate)}</td><td>${esc(r.actual_date_po || '-')}</td><td>${esc(r.vendor)}</td><td>${esc(r.siteid)}</td><td>${esc(r.itemnum)}</td>
                     <td class="desc" title="${esc(r.pol_desc_ld)}">${esc(r.pol_desc_ld)}</td>
                     <td class="num">${fmtNum(r.orderqty, 2)}</td><td>${esc(r.orderunit)}</td><td class="num">${fmtNum(r.unitcost, 2)}</td>
                     <td>${esc(r.currencycode)}</td><td>${esc(r.taxcode1)}</td><td>${esc(r.bpibudgetcode)}</td><td class="num">${fmtNum(r.dp_percentage, 0)}</td>
-                    <td class="fw-semibold text-success">${esc(r.sap_po_number)}</td><td class="err">${esc(r.error_message)}</td><td class="text-muted">${esc(r.batch_id)}</td>
+                    <td>${esc(r.dp_due_date || '-')}</td><td class="fw-semibold text-success">${esc(r.sap_po_number)}</td>
+                    <td class="err">${esc(r.error_message)}${r.error_message && r.sap_payload ? `<div class="mt-1"><button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2" onclick="showSAPPayload('legacy', ${r.id})"><i class="bi bi-braces"></i> JSON SAP</button></div>` : ''}</td>
+                    <td class="text-muted">${esc(r.batch_id)}</td>
+                    <td class="text-nowrap">${r.sap_payload ? `<button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2 me-1" onclick="showSAPPayload('legacy', ${r.id})" title="Lihat JSON yang dikirim ke SAP"><i class="bi bi-braces"></i> JSON</button>` : ''}${locked ? '' : `<button type="button" class="btn btn-outline-danger btn-sm py-0 px-1" onclick="deleteRows([${r.id}], '${esc(r.ponum)} line ${r.polinenum}')" title="Delete row"><i class="bi bi-trash"></i></button>`}</td>
                 </tr>`;
             }).join('');
             document.querySelectorAll('.row-chk').forEach(c => c.addEventListener('change', updateSel));
@@ -158,6 +240,7 @@
             const n = selectedIds().length;
             document.getElementById('selInfo').textContent = n + ' rows selected';
             document.getElementById('btnSyncSel').disabled = n === 0;
+            document.getElementById('btnDelSel').disabled = n === 0;
         }
         document.getElementById('chkAll').addEventListener('change', e => {
             document.querySelectorAll('.row-chk:not(:disabled)').forEach(c => c.checked = e.target.checked);
@@ -215,6 +298,188 @@
             const pending = document.getElementById('stat-PENDING').textContent;
             if (!confirm(`Send all PENDING rows (${pending}) to SAP? Up to 200 POs per run.`)) return;
             runSync({ all_pending: true }, 'Sync All Pending');
+        }
+        async function deleteRows(ids, label) {
+            if (!ids || !ids.length) return;
+            if (!confirm(`Delete ${label || (ids.length + ' row(s)')}? Only PENDING/FAILED rows can be deleted.`)) return;
+            try {
+                const r = await api('/api/po-outstanding/delete', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ids }) });
+                if (!r.ok) { showToast(r.data.message || 'Delete failed', false); return; }
+                showToast(`Deleted ${r.data.deleted} row(s)` + (r.data.skipped ? ` (${r.data.skipped} skipped)` : ''), true);
+                loadList();
+            } catch (err) { showToast(err.message, false); }
+        }
+        function deleteSelected() {
+            const ids = selectedIds();
+            if (!ids.length) return;
+            deleteRows(ids, `${ids.length} selected row(s)`);
+        }
+
+        // ===================== Tab 2: Upload PO DP & DRG1 =====================
+        let dpStatus = '';
+        let dpRows = [];
+
+        function activeTabName() {
+            return document.getElementById('tabBtnDP').classList.contains('active') ? 'dp' : 'legacy';
+        }
+        function refreshActiveTab() {
+            if (activeTabName() === 'dp') loadDPList();
+            else loadList();
+        }
+        document.getElementById('tabBtnLegacy').addEventListener('shown.bs.tab', () => {
+            document.getElementById('btnDownloadTpl').href = '/api/po-outstanding/template';
+            loadList();
+        });
+        document.getElementById('tabBtnDP').addEventListener('shown.bs.tab', () => {
+            document.getElementById('btnDownloadTpl').href = '/api/po-dp-condition/template';
+            loadDPList();
+        });
+
+        async function loadDPList() {
+            const q = encodeURIComponent(document.getElementById('dpSearchBox').value.trim());
+            const r = await api(`/api/po-dp-condition/list?status=${dpStatus}&q=${q}`);
+            if (!r.ok) {
+                document.getElementById('dpGridBody').innerHTML = `<tr><td colspan="11" class="text-center text-danger py-4">${esc(r.data.message)}</td></tr>`;
+                return;
+            }
+            dpRows = r.data.data || [];
+            const stats = r.data.stats || {};
+            let all = 0;
+            ['PENDING', 'PROCESSING', 'SYNCED', 'FAILED'].forEach(s => { document.getElementById('dp-stat-' + s).textContent = stats[s] || 0; all += stats[s] || 0; });
+            document.getElementById('dp-stat-ALL').textContent = all;
+            renderDPGrid();
+        }
+
+        function renderDPGrid() {
+            const body = document.getElementById('dpGridBody');
+            if (!dpRows.length) {
+                body.innerHTML = `<tr><td colspan="11" class="text-center text-muted py-4">No data yet. Download Template &amp; upload to start.</td></tr>`;
+                updateDPSel();
+                return;
+            }
+            body.innerHTML = dpRows.map(r => {
+                const locked = r.is_sent || r.is_processing;
+                return `<tr>
+                    <td><input type="checkbox" class="form-check-input dp-row-chk" value="${r.id}" ${locked ? 'disabled title="Already sent or in progress"' : ''}></td>
+                    <td><span class="st st-${esc(r.sync_status)}">${esc(r.sync_status)}</span></td>
+                    <td class="fw-semibold">${esc(r.ponum)}</td>
+                    <td class="num">${r.polinenum}</td>
+                    <td>${esc(r.taxcode1 || '0')}</td>
+                    <td class="num">${fmtNum(r.dppercent, 2)}</td>
+                    <td>${esc(r.dpdate || '-')}</td>
+                    <td class="fw-semibold text-success">${esc(r.sap_po_number)}</td>
+                    <td class="err">${esc(r.error_message)}${r.error_message && r.sap_payload ? `<div class="mt-1"><button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2" onclick="showSAPPayload('dp', ${r.id})"><i class="bi bi-braces"></i> JSON SAP</button></div>` : ''}</td>
+                    <td class="text-muted">${esc(r.batch_id)}</td>
+                    <td class="text-nowrap">${r.sap_payload ? `<button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2 me-1" onclick="showSAPPayload('dp', ${r.id})" title="Lihat JSON yang dikirim ke SAP"><i class="bi bi-braces"></i> JSON</button>` : ''}${locked ? '' : `<button type="button" class="btn btn-outline-danger btn-sm py-0 px-1" onclick="deleteDPRows([${r.id}], '${esc(r.ponum)} line ${r.polinenum}')" title="Delete row"><i class="bi bi-trash"></i></button>`}</td>
+                </tr>`;
+            }).join('');
+            document.querySelectorAll('.dp-row-chk').forEach(c => c.addEventListener('change', updateDPSel));
+            document.getElementById('chkAllDP').checked = false;
+            updateDPSel();
+        }
+
+        function selectedDPIds() { return [...document.querySelectorAll('.dp-row-chk:checked')].map(c => parseInt(c.value, 10)); }
+        function updateDPSel() {
+            const n = selectedDPIds().length;
+            document.getElementById('dpSelInfo').textContent = n + ' rows selected';
+            document.getElementById('btnSyncDPSel').disabled = n === 0;
+            document.getElementById('btnDelDPSel').disabled = n === 0;
+        }
+        document.getElementById('chkAllDP').addEventListener('change', e => {
+            document.querySelectorAll('.dp-row-chk:not(:disabled)').forEach(c => c.checked = e.target.checked);
+            updateDPSel();
+        });
+        document.querySelectorAll('.dp-stat').forEach(card => card.addEventListener('click', () => {
+            document.querySelectorAll('.dp-stat').forEach(c => c.classList.remove('active'));
+            card.classList.add('active');
+            dpStatus = card.dataset.dpStatus;
+            loadDPList();
+        }));
+        let dpSearchTimer;
+        document.getElementById('dpSearchBox').addEventListener('input', () => { clearTimeout(dpSearchTimer); dpSearchTimer = setTimeout(loadDPList, 350); });
+
+        async function uploadDP(e) {
+            e.preventDefault();
+            const btn = document.getElementById('btnUploadDP');
+            const out = document.getElementById('uploadDPResult');
+            btn.disabled = true; out.innerHTML = '';
+            try {
+                const r = await api('/api/po-dp-condition/upload', { method: 'POST', body: new FormData(document.getElementById('uploadDPForm')) });
+                const d = r.data.data || {};
+                if (r.ok) {
+                    out.innerHTML = `<div class="alert alert-success py-2 mb-0 small">Batch <b>${esc(d.batch_id)}</b>: ${d.saved} rows (${d.po_count} POs) saved as PENDING.</div>`;
+                    document.getElementById('dpFileInput').value = '';
+                    loadDPList();
+                } else {
+                    const errs = (d.errors || []).map(x => `<li>Row ${x.row} &middot; <b>${esc(x.field)}</b>: ${esc(x.message)}</li>`).join('');
+                    out.innerHTML = `<div class="alert alert-danger py-2 mb-0 small"><div class="fw-bold mb-1">${esc(r.data.message)}</div>${errs ? `<ul class="upload-errors mb-0 ps-3">${errs}</ul>` : ''}</div>`;
+                }
+            } catch (err) { showToast(err.message, false); }
+            finally { btn.disabled = false; }
+        }
+
+        async function runDPSync(body, label) {
+            const btns = [document.getElementById('btnSyncDPSel'), document.getElementById('btnSyncDPAll')];
+            btns.forEach(b => b.disabled = true);
+            showToast(label + ' in progress…', true);
+            try {
+                const r = await api('/api/po-dp-condition/sync', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+                if (!r.ok) { showToast(r.data.message || 'Sync failed', false); return; }
+                const d = r.data.data;
+                showToast(`Done: ${d.synced} POs updated, ${d.failed} failed, ${d.skipped} skipped.`, d.failed === 0);
+            } catch (err) { showToast(err.message, false); }
+            finally { btns[1].disabled = false; loadDPList(); }
+        }
+        function syncDPSelected() {
+            const ids = selectedDPIds();
+            const pos = new Set(dpRows.filter(r => ids.includes(r.id)).map(r => r.ponum));
+            if (!confirm(`Update DP & DRG1 for ${pos.size} PO(s) in SAP?`)) return;
+            runDPSync({ ids: ids }, 'Sync DP & DRG1 Selected');
+        }
+        function syncDPAllPending() {
+            const pending = document.getElementById('dp-stat-PENDING').textContent;
+            if (!confirm(`Update DP & DRG1 for all PENDING rows (${pending}) in SAP?`)) return;
+            runDPSync({ all_pending: true }, 'Sync DP & DRG1 All Pending');
+        }
+        async function deleteDPRows(ids, label) {
+            if (!ids || !ids.length) return;
+            if (!confirm(`Delete ${label || (ids.length + ' row(s)')}? Only PENDING/FAILED rows can be deleted.`)) return;
+            try {
+                const r = await api('/api/po-dp-condition/delete', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ids }) });
+                if (!r.ok) { showToast(r.data.message || 'Delete failed', false); return; }
+                showToast(`Deleted ${r.data.deleted} row(s)` + (r.data.skipped ? ` (${r.data.skipped} skipped)` : ''), true);
+                loadDPList();
+            } catch (err) { showToast(err.message, false); }
+        }
+        function deleteDPSelected() {
+            const ids = selectedDPIds();
+            if (!ids.length) return;
+            deleteDPRows(ids, `${ids.length} selected row(s)`);
+        }
+
+        function showSAPPayload(tab, id) {
+            const list = tab === 'dp' ? dpRows : rows;
+            const rec = list.find(x => x.id === id);
+            if (!rec) return;
+            document.getElementById('sapJsonModalTitle').textContent = `SAP Payload JSON — PO ${rec.ponum} (Line ${rec.polinenum})`;
+            const errEl = document.getElementById('sapJsonModalErr');
+            if (rec.error_message) {
+                errEl.textContent = rec.error_message;
+                errEl.classList.remove('d-none');
+            } else {
+                errEl.textContent = '';
+                errEl.classList.add('d-none');
+            }
+            let pretty = rec.sap_payload || '';
+            try {
+                pretty = JSON.stringify(JSON.parse(pretty), null, 2);
+            } catch (e) {}
+            document.getElementById('sapJsonModalBody').textContent = pretty || '(No SAP payload recorded yet)';
+            new bootstrap.Modal(document.getElementById('sapJsonModal')).show();
+        }
+        function copySAPJson() {
+            const txt = document.getElementById('sapJsonModalBody').textContent || '';
+            navigator.clipboard?.writeText(txt).then(() => showToast('JSON copied', true)).catch(() => {});
         }
 
         loadList();

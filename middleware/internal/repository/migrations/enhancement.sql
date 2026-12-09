@@ -25,8 +25,8 @@ UPDATE documents SET is_sent = TRUE, sent_at = COALESCE(sent_at, updated_at)
 WHERE status = 'success' AND is_sent = FALSE;
 CREATE UNIQUE INDEX IF NOT EXISTS uq_documents_idempotency_key ON documents (idempotency_key);
 
--- ===================== Fitur 3: PO Outstanding < 2025 (migrasi historis) =====================
--- Satu baris per line item sesuai "Template PO Outstanding and AX.xlsx".
+-- ===================== Fitur 3: PO Outstanding (minimal 2026-01-01 ke atas + DP Due Date & Actual Date PO) =====================
+-- Satu baris per line item sesuai Template PO Outstanding.
 CREATE TABLE IF NOT EXISTS stg_po_outstanding_legacy (
     id                  BIGSERIAL PRIMARY KEY,
     batch_id            VARCHAR(50) NOT NULL,
@@ -35,6 +35,8 @@ CREATE TABLE IF NOT EXISTS stg_po_outstanding_legacy (
     currencycode        VARCHAR(10),
     orderdate           DATE NOT NULL,
     dp_percentage       NUMERIC(9, 4),
+    dp_due_date         DATE,
+    actual_date_po      DATE,
     ponum               VARCHAR(50) NOT NULL,
     siteid              VARCHAR(20),
     vendor              VARCHAR(50),
@@ -56,9 +58,12 @@ CREATE TABLE IF NOT EXISTS stg_po_outstanding_legacy (
     uploaded_by         VARCHAR(100),
     created_at          TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
     updated_at          TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
-    CONSTRAINT uq_po_outstanding_line UNIQUE (source_system, ponum, polinenum),
-    CONSTRAINT ck_po_outstanding_before_2025 CHECK (orderdate < DATE '2025-01-01')
+    CONSTRAINT uq_po_outstanding_line UNIQUE (source_system, ponum, polinenum)
 );
+ALTER TABLE stg_po_outstanding_legacy DROP CONSTRAINT IF EXISTS ck_po_outstanding_before_2025;
+ALTER TABLE stg_po_outstanding_legacy ADD COLUMN IF NOT EXISTS dp_due_date DATE;
+ALTER TABLE stg_po_outstanding_legacy ADD COLUMN IF NOT EXISTS actual_date_po DATE;
+ALTER TABLE stg_po_outstanding_legacy ADD COLUMN IF NOT EXISTS sap_payload TEXT;
 CREATE INDEX IF NOT EXISTS idx_po_outstanding_status ON stg_po_outstanding_legacy (sync_status);
 CREATE INDEX IF NOT EXISTS idx_po_outstanding_ponum ON stg_po_outstanding_legacy (ponum);
 
@@ -88,5 +93,43 @@ CREATE TABLE IF NOT EXISTS master_offsetting_accounts (
     is_active BOOLEAN NOT NULL DEFAULT TRUE,
     created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
 );
+
+-- ===================== Upload PO Outstanding DP & Condition (DRG1) =====================
+-- Template: Template PO DP and TAX.xlsx (ponum, polinenum, taxcode1, dppercent, dpdate).
+CREATE TABLE IF NOT EXISTS stg_po_dp_condition_uploads (
+    id            BIGSERIAL PRIMARY KEY,
+    batch_id      VARCHAR(50) NOT NULL,
+    row_number    INT,
+    ponum         VARCHAR(50) NOT NULL,
+    polinenum     INT NOT NULL,
+    taxcode1      VARCHAR(20),
+    dp_percentage NUMERIC(9, 4) NOT NULL DEFAULT 0,
+    dp_date       DATE,
+    sync_status   VARCHAR(20) NOT NULL DEFAULT 'PENDING', -- PENDING / PROCESSING / SYNCED / FAILED
+    sap_po_number VARCHAR(20),
+    error_message TEXT,
+    is_sent       BOOLEAN NOT NULL DEFAULT FALSE,
+    is_processing BOOLEAN NOT NULL DEFAULT FALSE,
+    sent_at       TIMESTAMP WITH TIME ZONE,
+    retry_count   INT NOT NULL DEFAULT 0,
+    uploaded_by   VARCHAR(100),
+    created_at    TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
+    updated_at    TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
+    CONSTRAINT uq_po_dp_cond_line UNIQUE (ponum, polinenum)
+);
+CREATE INDEX IF NOT EXISTS idx_po_dp_cond_status ON stg_po_dp_condition_uploads (sync_status);
+CREATE INDEX IF NOT EXISTS idx_po_dp_cond_ponum ON stg_po_dp_condition_uploads (ponum);
+ALTER TABLE stg_po_dp_condition_uploads ADD COLUMN IF NOT EXISTS sap_payload TEXT;
+
+-- ===================== RICEF 8 & 9: Asset Master & Parking Enrichment =====================
+ALTER TABLE sap_fixed_assets ADD COLUMN IF NOT EXISTS cost_center VARCHAR(30);
+ALTER TABLE sap_fixed_assets ADD COLUMN IF NOT EXISTS profit_center VARCHAR(30);
+ALTER TABLE sap_fixed_assets ADD COLUMN IF NOT EXISTS plant VARCHAR(20);
+
+ALTER TABLE asset_acquisitions ADD COLUMN IF NOT EXISTS asset_description TEXT;
+ALTER TABLE asset_acquisitions ADD COLUMN IF NOT EXISTS profit_center VARCHAR(30);
+ALTER TABLE asset_acquisitions ADD COLUMN IF NOT EXISTS cost_center VARCHAR(30);
+
+
 
 

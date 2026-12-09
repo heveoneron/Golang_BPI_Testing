@@ -462,6 +462,29 @@ type ProductValuation struct {
 	Currency  string
 }
 
+// SAPValuationLookupError menyimpan detail URL, HTTP status, dan body respons SAP saat lookup to_Valuation gagal
+// agar Tracking Data tetap dapat menampilkan respons SAP secara transparan.
+type SAPValuationLookupError struct {
+	URL        string
+	StatusCode int
+	Body       []byte
+	Err        error
+}
+
+func (e *SAPValuationLookupError) Error() string {
+	if e == nil || e.Err == nil {
+		return ""
+	}
+	return e.Err.Error()
+}
+
+func (e *SAPValuationLookupError) Unwrap() error {
+	if e == nil {
+		return nil
+	}
+	return e.Err
+}
+
 // GetProductValuation mengembalikan ValuationClass dan harga per unit dasar
 // (StandardPrice bila prosedur "S", selain itu MovingAveragePrice, dibagi PriceUnitQty).
 func (s *SAPClient) GetProductValuation(ep *model.SAPEndpoint, itemNum string) (ProductValuation, error) {
@@ -494,15 +517,32 @@ func (s *SAPClient) GetProductValuation(ep *model.SAPEndpoint, itemNum string) (
 
 	resp, err := s.httpFor(username).Do(req)
 	if err != nil {
-		return ProductValuation{}, fmt.Errorf("request to SAP failed: %w", err)
+		return ProductValuation{}, &SAPValuationLookupError{
+			URL: targetURL,
+			Err: fmt.Errorf("request to SAP failed: %w", err),
+		}
 	}
 	defer resp.Body.Close()
 
 	bodyBytes, _ := io.ReadAll(resp.Body)
 	if resp.StatusCode >= 400 {
-		return ProductValuation{}, fmt.Errorf("SAP error %d: %s", resp.StatusCode, string(bodyBytes))
+		return ProductValuation{}, &SAPValuationLookupError{
+			URL:        targetURL,
+			StatusCode: resp.StatusCode,
+			Body:       bodyBytes,
+			Err:        fmt.Errorf("SAP error %d: %s", resp.StatusCode, string(bodyBytes)),
+		}
 	}
-	return ParseProductValuation(bodyBytes, cleanItem)
+	val, parseErr := ParseProductValuation(bodyBytes, cleanItem)
+	if parseErr != nil {
+		return ProductValuation{}, &SAPValuationLookupError{
+			URL:        targetURL,
+			StatusCode: resp.StatusCode,
+			Body:       bodyBytes,
+			Err:        parseErr,
+		}
+	}
+	return val, nil
 }
 
 // ParseProductValuation membaca respons OData v2 A_ProductValuation.

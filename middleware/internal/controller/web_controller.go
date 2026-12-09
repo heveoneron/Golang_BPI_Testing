@@ -343,8 +343,10 @@ func (c *WebController) TriggerPush(ctx *gin.Context) {
 // @Description  Memicu eksekusi manual worker pull untuk menarik data antrean mxout_inter_trans dari SQL Server Maximo ke PostgreSQL staging_documents
 // @Tags         Ingestion
 // @Produce      json
-// @Param        limit    query     int   false  "Jumlah data yang mau ditarik (Default: 1 untuk testing)"
+// @Param        limit    query     int     false  "Jumlah data yang mau ditarik (Default: 1 untuk testing)"
+// @Param        transid  query     string  false  "Filter transid mxout_inter_trans (pisah koma bila lebih dari satu)"
 // @Success      200      {object}  TriggerPullResponse
+// @Failure      400      {object}  ErrorResponse
 // @Failure      503      {object}  ErrorResponse
 // @Router       /trigger/pull [post]
 func (c *WebController) TriggerPull(ctx *gin.Context) {
@@ -360,7 +362,17 @@ func (c *WebController) TriggerPull(ctx *gin.Context) {
 		}
 	}
 
-	pulled, transformed := c.SyncSvc.PullDataFromSQLServer(ctx.Request.Context(), limit)
+	transIDs, err := service.ParseTransIDsInput(ctx.Query("transid"))
+	if err != nil {
+		ctx.JSON(http.StatusBadRequest, ErrorResponse{Error: err.Error()})
+		return
+	}
+
+	pulled, transformed, pullErr := c.SyncSvc.PullDataFromSQLServerWithTransIDsResult(ctx.Request.Context(), limit, transIDs)
+	if pullErr != nil {
+		ctx.JSON(http.StatusBadGateway, ErrorResponse{Error: pullErr.Error()})
+		return
+	}
 	ctx.JSON(http.StatusOK, TriggerPullResponse{
 		Message:     "Pull trigger executed successfully",
 		PulledCount: pulled,

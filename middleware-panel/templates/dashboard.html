@@ -1533,17 +1533,49 @@
             if (btnEdit) btnEdit.innerHTML = '<i class="bi bi-pencil-square me-1"></i> Edit Payload';
         }
 
+        function renderXmlOrText(text) {
+            const escaped = escapeHtml(text);
+            const highlighted = escaped.replace(/(&lt;\/?[a-zA-Z0-9:_-]+(?:\s+[^&]*?)?&gt;)/g, '<span style="color:#38BDF8;">$1</span>');
+            return `<span style="color:#E2E8F0; white-space: pre-wrap; word-break: break-word;">${highlighted}</span>`;
+        }
+
+        function formatPayloadForDisplay(rawText, editorEl) {
+            if (!rawText || rawText === 'null' || rawText === '{}' || rawText.trim() === '') return null;
+            try {
+                const parsed = JSON.parse(rawText);
+                if (typeof parsed === 'string') {
+                    if (editorEl) editorEl.value = parsed;
+                    return renderXmlOrText(parsed);
+                }
+                const ordered = organizeJsonHeaderFirst(parsed);
+                const formatted = JSON.stringify(ordered, null, 4);
+                if (editorEl) editorEl.value = formatted;
+                return syntaxHighlight(formatted);
+            } catch (e) {
+                if (editorEl) editorEl.value = rawText;
+                if (rawText.trim().startsWith('<')) {
+                    return renderXmlOrText(rawText);
+                }
+                return syntaxHighlight(rawText);
+            }
+        }
+
         function saveSapJson(repost) {
-            const newJsonStr = document.getElementById('sap-json-editor').value.trim();
-            if (!newJsonStr) {
-                alert('JSON payload is empty');
+            const rawInput = document.getElementById('sap-json-editor').value.trim();
+            if (!rawInput) {
+                alert('Payload is empty');
                 return;
             }
-            try {
-                JSON.parse(newJsonStr);
-            } catch (e) {
-                alert('Invalid JSON: ' + e.message);
-                return;
+            let newJsonStr = rawInput;
+            if (rawInput.startsWith('<')) {
+                newJsonStr = JSON.stringify(rawInput);
+            } else {
+                try {
+                    JSON.parse(newJsonStr);
+                } catch (e) {
+                    alert('Invalid JSON: ' + e.message);
+                    return;
+                }
             }
 
             const confirmMsg = repost
@@ -1585,13 +1617,7 @@
                         }
                         const sapContainer = document.getElementById('sap-json-container');
                         if (sapContainer) {
-                            try {
-                                const sapObj = JSON.parse(newJsonStr);
-                                const orderedSap = organizeJsonHeaderFirst(sapObj);
-                                sapContainer.innerHTML = syntaxHighlight(JSON.stringify(orderedSap, null, 4));
-                            } catch (e) {
-                                sapContainer.innerHTML = syntaxHighlight(newJsonStr);
-                            }
+                            sapContainer.innerHTML = formatPayloadForDisplay(newJsonStr) || '';
                         }
                         cancelEditSapJson();
                         alert(repost ? 'Payload saved; the document is being sent to SAP' : 'Payload saved');
@@ -1733,6 +1759,9 @@
             } else if (docType === 'PRODUCT' || docType === 'ITEM' || docType === 'AXITEM') {
                 epService = 'PRODUCT';
                 epUrl += '/sap/opu/odata/sap/API_PRODUCT_SRV/A_Product';
+            } else if (docType === 'JOURNAL_GI' || docType === 'JOURNAL_ADJ' || docType === 'AXINVISSUE' || docType === 'AXINVTRANS') {
+                epService = 'JOURNAL_GI (SOAP)';
+                epUrl += '/sap/bc/srt/scs_ext/sap/journalentrycreaterequestconfi';
             } else {
                 epUrl += '/sap/opu/odata/...';
             }
@@ -1762,21 +1791,8 @@
             }
 
             if (sapJson && sapJson !== 'null' && sapJson !== '{}' && sapJson.trim() !== '') {
-                try {
-                    const orderedSap = organizeJsonHeaderFirst(sapObj || JSON.parse(sapJson));
-                    const formattedJson = JSON.stringify(orderedSap, null, 4);
-                    sapContainer.innerHTML = syntaxHighlight(formattedJson);
-                    if (document.getElementById('sap-json-editor')) {
-                        document.getElementById('sap-json-editor').value = formattedJson;
-                    }
-                    if (btnEdit) btnEdit.style.display = 'inline-block';
-                } catch (e) {
-                    sapContainer.innerHTML = syntaxHighlight(sapJson);
-                    if (document.getElementById('sap-json-editor')) {
-                        document.getElementById('sap-json-editor').value = sapJson;
-                    }
-                    if (btnEdit) btnEdit.style.display = 'inline-block';
-                }
+                sapContainer.innerHTML = formatPayloadForDisplay(sapJson, document.getElementById('sap-json-editor'));
+                if (btnEdit) btnEdit.style.display = 'inline-block';
             } else {
                 sapContainer.innerHTML = `<div class="p-4 text-center text-muted" style="background:#F8FAFC; border-radius:10px;"><i class="bi bi-clock-history fs-2 text-secondary mb-2 d-block"></i><div class="fw-bold">No SAP payload yet</div><div class="small mt-1">This document has not been mapped or sent to SAP yet.</div></div>`;
                 if (btnEdit) btnEdit.style.display = 'none';
@@ -1805,11 +1821,15 @@
                             </span>
                         </div>`;
                         respContainer.innerHTML = summaryHtml + syntaxHighlight(JSON.stringify(respObj, null, 4));
+                    } else if (typeof respObj === 'string') {
+                        respContainer.innerHTML = renderXmlOrText(respObj);
                     } else {
                         respContainer.innerHTML = syntaxHighlight(JSON.stringify(respObj, null, 4));
                     }
                 } catch (e) {
-                    respContainer.innerHTML = syntaxHighlight(respJson);
+                    respContainer.innerHTML = respJson.trim().startsWith('<')
+                        ? renderXmlOrText(respJson)
+                        : syntaxHighlight(respJson);
                 }
             } else {
                 respContainer.innerHTML = `<div class="p-4 text-center text-muted" style="background:#F8FAFC; border-radius:10px;"><i class="bi bi-cloud-slash fs-2 text-secondary mb-2 d-block"></i><div class="fw-bold">No SAP response yet</div><div class="small mt-1">No HTTP response from SAP S/4HANA Cloud is recorded for this document.</div></div>`;
@@ -2282,12 +2302,17 @@
                 const data = await res.json().catch(() => ({ message: 'HTTP ' + res.status }));
                 if (seq !== stgPreviewSeq) return;
                 if (!res.ok || data.status !== 'success') throw new Error(data.message || ('HTTP ' + res.status));
-                const formatted = JSON.stringify(organizeJsonHeaderFirst(data.sap_payload), null, 4);
+                const isStringPayload = typeof data.sap_payload === 'string';
+                const formatted = isStringPayload
+                    ? JSON.stringify(data.sap_payload)
+                    : JSON.stringify(organizeJsonHeaderFirst(data.sap_payload), null, 4);
                 stgEdit.sapPayload = formatted;
                 stgEdit.previewOk = true;
-                document.getElementById('sap-json-container').innerHTML = syntaxHighlight(formatted);
+                document.getElementById('sap-json-container').innerHTML = isStringPayload
+                    ? renderXmlOrText(data.sap_payload)
+                    : syntaxHighlight(formatted);
                 const editor = document.getElementById('sap-json-editor');
-                if (editor) editor.value = formatted;
+                if (editor) editor.value = isStringPayload ? data.sap_payload : formatted;
                 const btnEdit = document.getElementById('btnEditSapJson');
                 if (btnEdit) btnEdit.style.display = 'inline-block';
                 setPreviewStatus('ok');

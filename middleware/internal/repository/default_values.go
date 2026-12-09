@@ -41,6 +41,7 @@ var DefaultValueSpecs = []DefaultValueSpec{
 	{Key: "PO_DEFAULT_TAX_RATE", Value: "11", Category: "PO", Description: "Tarif pajak (%) bila kode pajak Maximo tidak berisi angka"},
 	{Key: "PO_ITEM_NOTE_TEXT_TYPE", Value: "F01", Category: "PO", Description: "TextObjectType catatan item"},
 	{Key: "PO_LANGUAGE", Value: "EN", Category: "PO", Description: "Bahasa teks catatan item"},
+	{Key: "PO_ACTUAL_DATE_SAP_FIELD", Value: "", Category: "PO", Description: "Nama field JSON SAP untuk Actual Date PO dari upload PO Outstanding (mis. YY1_... / ValidityStartDate / PurchaseOrderDate; kosong = tidak dikirim ekstra)"},
 	// Business Partner (API_BUSINESS_PARTNER)
 	{Key: "BP_COMPANY_CODE", Value: "5110", Category: "BP", Description: "CompanyCode supplier & lookup recon account"},
 	{Key: "BP_PURCHASING_ORG", Value: "5110", Category: "BP", Description: "PurchasingOrganization supplier"},

@@ -20,9 +20,10 @@ const (
 
 // Service code SAP untuk RICEF finance yang ditarik SAP -> Middleware.
 const (
-	ServiceGLLineItems     = "GL_ACCOUNT_LINE_ITEMS" // RICEF 3 & 4
-	ServicePaymentProposal = "PAYMENT_PROPOSAL"      // RICEF 5
-	ServiceFixedAsset      = "FIXED_ASSET"           // RICEF 9
+	ServiceGLLineItems      = "GL_ACCOUNT_LINE_ITEMS" // RICEF 3 & 4
+	ServicePaymentProposal  = "PAYMENT_PROPOSAL"      // RICEF 5
+	ServiceFixedAsset       = "FIXED_ASSET"           // RICEF 9 (Outbound GET)
+	ServiceFixedAssetCreate = "FIXED_ASSET_CREATE"    // RICEF 9 (Inbound CreateMasterFixedAsset POST)
 )
 
 // ===================== RICEF 1: Budget =====================
@@ -245,6 +246,9 @@ type FixedAsset struct {
 	Description        string          `json:"description"`
 	AdditionalDesc     string          `json:"additional_description"`
 	AssetClass         string          `json:"asset_class"`
+	CostCenter         string          `json:"cost_center"`
+	ProfitCenter       string          `json:"profit_center"`
+	Plant              string          `json:"plant"`
 	CapitalizationDate *string         `json:"capitalization_date"`
 	Raw                json.RawMessage `json:"raw,omitempty" swaggertype:"object"`
 	SyncedAt           time.Time       `json:"synced_at"`
@@ -572,6 +576,9 @@ type AssetAcquisitionRequest struct {
 	CompanyCode        string  `json:"company_code" example:"5110"`
 	MasterFixedAsset   string  `json:"master_fixed_asset" example:"50000000"`
 	FixedAsset         string  `json:"fixed_asset" example:"0"`
+	AssetDescription   string  `json:"asset_description,omitempty"`
+	ProfitCenter       string  `json:"profit_center,omitempty"`
+	CostCenter         string  `json:"cost_center,omitempty"`
 	DocumentDate       string  `json:"document_date" example:"2026-11-05"`
 	PostingDate        string  `json:"posting_date" example:"2026-11-05"`
 	AssetValueDate     string  `json:"asset_value_date" example:"2026-11-05"`
@@ -590,6 +597,9 @@ type AssetAcquisition struct {
 	CompanyCode        string     `json:"company_code"`
 	MasterFixedAsset   string     `json:"master_fixed_asset"`
 	FixedAsset         string     `json:"fixed_asset"`
+	AssetDescription   string     `json:"asset_description"`
+	ProfitCenter       string     `json:"profit_center"`
+	CostCenter         string     `json:"cost_center"`
 	DocumentDate       string     `json:"document_date"`
 	PostingDate        string     `json:"posting_date"`
 	AssetValueDate     string     `json:"asset_value_date"`

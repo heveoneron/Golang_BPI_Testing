@@ -164,7 +164,8 @@
                         ${m.realtime ? `<option value="REALTIME" ${m.mode === 'REALTIME' ? 'selected' : ''}>Real time</option>` : ''}
                         <option value="MANUAL" ${m.mode === 'MANUAL' ? 'selected' : ''}>Manual</option></select></td>
                     <td><input type="number" class="form-control form-control-sm" data-f="interval" min="1" max="10080" value="${esc(m.interval_minutes)}" ${m.mode === 'REALTIME' ? 'disabled title="Not used in real-time mode"' : ''}>
-                        ${m.batch ? `<div class="input-group input-group-sm mt-1" title="Records per run"><input type="number" class="form-control" data-f="batch" min="1" max="1000" value="${esc(m.batch_limit || 1)}"><span class="input-group-text">records</span></div>` : ''}</td>
+                        ${m.batch ? `<div class="input-group input-group-sm mt-1" title="Records per run"><input type="number" class="form-control" data-f="batch" min="1" max="1000" value="${esc(m.batch_limit || 1)}"><span class="input-group-text">records</span></div>` : ''}
+                        ${m.code === 'MAXIMO_PULL' ? `<div class="input-group input-group-sm mt-1" style="min-width:175px" title="Filter transid mxout_inter_trans saat klik Run (opsional, pisah koma; hanya ax=0 yang ditarik)"><span class="input-group-text">transid</span><input type="text" class="form-control" data-f="transid" placeholder="All (ax=0)"></div>` : ''}</td>
                     <td>${last}</td>
                     <td class="small text-nowrap">${next}</td>
                     <td class="text-end text-nowrap">
@@ -202,13 +203,38 @@
                     catch (e) { showToast(esc(e.message), 'danger'); }
                     finally { btn.disabled = false; }
                 } else {
+                    const transidEl = tr.querySelector('[data-f="transid"]');
+                    const transid = transidEl ? transidEl.value.trim() : '';
                     const target = m.group === 'push' ? 'send queued documents to SAP' : (m.group === 'export' ? 'write data to Maximo' : 'pull or read data');
-                    if (!confirm(`Run "${m.name}" now? This will ${target}.`)) return;
+                    const filterNote = transid ? ` for transid [${transid}] (only ax = 0 will be pulled)` : '';
+                    if (!confirm(`Run "${m.name}" now${filterNote}? This will ${target}.`)) return;
                     btn.disabled = true;
                     btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Running';
-                    try { const r = await call('POST', '/' + encodeURIComponent(code) + '/run', {}); showToast(esc(m.name + ': ' + r.message), 'success'); }
+                    let ok = false;
+                    try {
+                        const r = await call('POST', '/' + encodeURIComponent(code) + '/run', transid ? { transid } : {});
+                        showToast(esc(m.name + ': ' + r.message), 'success');
+                        ok = true;
+                    }
                     catch (e) { showToast(esc(m.name + ': ' + e.message), 'danger'); }
-                    finally { load(); }
+                    finally {
+                        await load();
+                        if (!ok && transid) {
+                            const nextRow = body.querySelector(`tr[data-code="${CSS.escape(code)}"]`);
+                            const nextInput = nextRow && nextRow.querySelector('[data-f="transid"]');
+                            if (nextInput) {
+                                nextInput.value = transid;
+                                nextRow.dataset.dirty = '1';
+                            }
+                        }
+                    }
+                }
+            });
+            body.addEventListener('keydown', ev => {
+                if (ev.key === 'Enter' && ev.target && ev.target.matches('[data-f="transid"]')) {
+                    ev.preventDefault();
+                    const runBtn = ev.target.closest('tr')?.querySelector('[data-act="run"]');
+                    if (runBtn && !runBtn.disabled) runBtn.click();
                 }
             });
             // Interval tidak dipakai di mode Real time.

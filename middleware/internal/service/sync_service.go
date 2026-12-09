@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log"
 	"math"
@@ -23,6 +24,7 @@ type SyncService struct {
 	SQLRepo   *repository.SQLServerRepository
 	PGRepo    *repository.PostgresRepository
 	SAPClient *client.SAPClient
+	FinSvc    *FinanceService
 }
 
 // dv membaca nilai dari menu Default Value (tabel sap_default_values, lihat repository.DefaultValueSpecs).
@@ -50,14 +52,42 @@ func NewSyncService(sqlRepo *repository.SQLServerRepository, pgRepo *repository.
 
 // 1. EXTRACT & LOAD DARI SQL SERVER KE STAGING_DOCUMENTS (Tier 1)
 func (s *SyncService) PullDataFromSQLServer(ctx context.Context, limit int) (int, int) {
+	return s.PullDataFromSQLServerWithTransIDs(ctx, limit, nil)
+}
+
+// PullDataFromSQLServerWithTransIDs menarik data Maximo (status ax = 0/NULL) dengan filter opsional transid tertentu.
+func (s *SyncService) PullDataFromSQLServerWithTransIDs(ctx context.Context, limit int, transIDs []int64) (int, int) {
+	pulled, transformed, _ := s.PullDataFromSQLServerWithTransIDsResult(ctx, limit, transIDs)
+	return pulled, transformed
+}
+
+func isTransientSQLNetErr(err error) bool {
+	if err == nil {
+		return false
+	}
+	msg := strings.ToLower(err.Error())
+	return strings.Contains(msg, "wsarecv") ||
+		strings.Contains(msg, "wsasend") ||
+		strings.Contains(msg, "connection reset") ||
+		strings.Contains(msg, "broken pipe") ||
+		strings.Contains(msg, "unexpected eof")
+}
+
+// PullDataFromSQLServerWithTransIDsResult sama dengan PullDataFromSQLServerWithTransIDs tetapi mengembalikan error
+// agar UI scheduler dan endpoint trigger dapat menampilkan kegagalan koneksi/query SQL Server secara akurat.
+func (s *SyncService) PullDataFromSQLServerWithTransIDsResult(ctx context.Context, limit int, transIDs []int64) (int, int, error) {
 	if limit <= 0 {
 		limit = 1
 	}
 
-	records, err := s.SQLRepo.ExtractData(ctx, limit)
+	records, err := s.SQLRepo.ExtractDataWithTransIDs(ctx, limit, transIDs)
+	if err != nil && isTransientSQLNetErr(err) && ctx.Err() == nil {
+		log.Printf("[WARN] Pull SQL Server transient network error (%v), retrying once...", err)
+		records, err = s.SQLRepo.ExtractDataWithTransIDs(ctx, limit, transIDs)
+	}
 	if err != nil {
 		log.Printf("[ERROR] Pull SQL Server error: %v", err)
-		return 0, 0
+		return 0, 0, err
 	}
 
 	insertedCount := 0
@@ -90,7 +120,7 @@ func (s *SyncService) PullDataFromSQLServer(ctx context.Context, limit int) (int
 		transformedCount = s.TransformStagingToCore(ctx)
 	}
 
-	return insertedCount, transformedCount
+	return insertedCount, transformedCount, nil
 }
 
 // 2. TRANSFORM DARI STAGING_DOCUMENTS KE DOCUMENTS (Tier 2 - ShoeTown Pattern)
@@ -121,8 +151,34 @@ func (s *SyncService) TransformStagingToCore(ctx context.Context) int {
 		sapPayloadBytes, transformErr = s.transformByDocType(ctx, stage.DocType, stage.RawPayload)
 
 		if transformErr != nil {
+			if errors.Is(transformErr, errInventoryStagingSkipped) {
+				log.Printf("[SKIP] %s %s dilewati: %v", stage.DocType, stage.DocumentNo, transformErr)
+				_ = s.PGRepo.MarkStagingProcessed(ctx, stage.ID, "SKIPPED", transformErr.Error())
+				_ = s.PGRepo.InsertIntegrationLog(ctx, fmt.Sprintf("GRP-%s-%s", stage.DocType, stage.DocumentNo), "MIDDLEWARE", "MIDDLEWARE", stage.DocType, docNo, "SKIPPED", transformErr.Error(), transformErr.Error())
+				continue
+			}
 			log.Printf("[ERROR] Transform gagal untuk %s %s: %v", stage.DocType, stage.DocumentNo, transformErr)
 			_ = s.PGRepo.MarkStagingProcessed(ctx, stage.ID, "FAILED", transformErr.Error())
+			if isInventoryJournalDocType(stage.DocType) {
+				errStr := transformErr.Error()
+				draftPayload := buildDraftJournalSOAPForError(stage.DocType, docNo, stage.RawPayload)
+				errResp := buildInventoryTransformErrorResponse(transformErr)
+				errDoc := model.Document{
+					ID:             uuid.New(),
+					DocType:        stage.DocType,
+					DocumentNo:     docNo,
+					FlowType:       stage.FlowType,
+					GroupID:        fmt.Sprintf("GRP-%s-%s", stage.DocType, docNo),
+					RawPayload:     stage.RawPayload,
+					SAPPayload:     draftPayload,
+					SAPResponse:    errResp,
+					Status:         "error_data",
+					ErrorMessage:   &errStr,
+					SyncBackStatus: "pending",
+				}
+				_ = s.PGRepo.UpsertCoreDocument(ctx, errDoc)
+				_ = s.PGRepo.InsertIntegrationLog(ctx, errDoc.GroupID, "MIDDLEWARE", "MIDDLEWARE", errDoc.DocType, errDoc.DocumentNo, "FAILED", errStr, errStr)
+			}
 			continue
 		}
 
@@ -161,10 +217,209 @@ func (s *SyncService) transformByDocType(ctx context.Context, docType string, ra
 		return s.transformGRN(ctx, raw)
 	case "ITEM", "AXITEM", "PRODUCT":
 		return s.transformItem(ctx, raw)
+	case "JOURNAL_GI", "JOURNAL_ADJ", "AXINVISSUE", "AXINVTRANS":
+		return s.transformInventoryJournal(ctx, docType, raw)
 	default:
 		// Generic pass-through
 		return raw, nil
 	}
+}
+
+var errInventoryStagingSkipped = errors.New("inventory staging skipped")
+
+func isInventoryJournalDocType(docType string) bool {
+	switch strings.ToUpper(strings.TrimSpace(docType)) {
+	case model.DocTypeJournalGI, model.DocTypeJournalStockAdj, "AXINVISSUE", "AXINVTRANS":
+		return true
+	default:
+		return false
+	}
+}
+
+func hasValidSOAPEnvelopePayload(payload json.RawMessage) bool {
+	if len(payload) == 0 {
+		return false
+	}
+	var env string
+	return json.Unmarshal(payload, &env) == nil && strings.TrimSpace(env) != ""
+}
+
+func hasResolvedJournalSOAPEnvelope(payload json.RawMessage) bool {
+	if !hasValidSOAPEnvelopePayload(payload) {
+		return false
+	}
+	var env string
+	_ = json.Unmarshal(payload, &env)
+	return !strings.Contains(env, "&lt;UNRESOLVED&gt;") &&
+		!strings.Contains(env, "<GLAccount><UNRESOLVED></GLAccount>") &&
+		!strings.Contains(env, "<GLAccount></GLAccount>")
+}
+
+func parseInventoryJournalInput(docType string, raw json.RawMessage) (model.GIOrAdjustmentInput, error) {
+	if len(bytes.TrimSpace(raw)) == 0 {
+		return model.GIOrAdjustmentInput{}, fmt.Errorf("empty inventory journal payload")
+	}
+
+	var row repository.InventoryStagingRow
+	_ = json.Unmarshal(raw, &row)
+
+	var giInput model.GIOrAdjustmentInput
+	_ = json.Unmarshal(raw, &giInput)
+	isDirectGIInput := strings.TrimSpace(row.Source) == "" && row.SourceID == 0 &&
+		(strings.TrimSpace(giInput.TransactionType) != "" || strings.TrimSpace(giInput.Reference) != "")
+
+	if !isDirectGIInput && (strings.TrimSpace(row.Source) != "" || row.SourceID > 0 || strings.TrimSpace(row.ItemNum) != "") {
+		if strings.TrimSpace(row.Source) == "" {
+			if strings.EqualFold(docType, model.DocTypeJournalStockAdj) || strings.EqualFold(docType, "AXINVTRANS") {
+				row.Source = "axinvtrans"
+			} else {
+				row.Source = "axinvissue"
+			}
+		}
+		mapped, skipReason := mapInventoryStagingInput(row)
+		if skipReason != "" {
+			return model.GIOrAdjustmentInput{}, fmt.Errorf("%w: %s", errInventoryStagingSkipped, skipReason)
+		}
+		return mapped, nil
+	}
+	if strings.TrimSpace(giInput.ItemNum) == "" {
+		return model.GIOrAdjustmentInput{}, fmt.Errorf("%w: item_num is empty", errInventoryStagingSkipped)
+	}
+	return giInput, nil
+}
+
+func buildDraftJournalSOAPForError(docType, docNo string, raw json.RawMessage) json.RawMessage {
+	giInput, err := parseInventoryJournalInput(docType, raw)
+	if err != nil {
+		return nil
+	}
+	ref := firstNonEmpty(strings.TrimSpace(giInput.Reference), strings.TrimSpace(docNo))
+	if ref == "" {
+		return nil
+	}
+	transDate := firstNonEmpty(strings.TrimSpace(giInput.TransDate), time.Now().Format("2006-01-02"))
+	docDate := firstNonEmpty(strings.TrimSpace(giInput.DocumentDate), transDate)
+	postingDate := firstNonEmpty(strings.TrimSpace(giInput.PostingDate), transDate)
+	ccy := firstNonEmpty(strings.ToUpper(strings.TrimSpace(giInput.Currency)), envOr("FIN_GI_CURRENCY", "USD"))
+	companyCode := firstNonEmpty(strings.TrimSpace(giInput.CompanyCode), DefaultCompanyCode())
+	amount := round2(math.Abs(giInput.TotalAmount))
+	if amount == 0 && giInput.UnitCost > 0 {
+		amount = round2(math.Abs(giInput.Quantity) * giInput.UnitCost)
+	}
+
+	txType := strings.ToUpper(strings.TrimSpace(giInput.TransactionType))
+	isReturn := txType == "GOODS_RETURN" || txType == "RETURN"
+	isGI := isReturn || txType == "GOODS_ISSUE" || txType == "GI" || txType == "WL" || strings.EqualFold(docType, model.DocTypeJournalGI)
+	accDocType, headerText, dc1, dc2 := "WA", "Stock Adjustment", "S", "H"
+	if isGI {
+		accDocType, headerText, dc1, dc2 = "WL", "Goods Issue", "H", "S"
+		if isReturn {
+			headerText, dc1, dc2 = "Goods Return", "S", "H"
+		}
+	} else if giInput.Quantity < 0 {
+		dc1, dc2 = "H", "S"
+	}
+
+	req := model.JournalEntryRequest{
+		Reference:    ref,
+		CompanyCode:  companyCode,
+		DocumentType: accDocType,
+		DocumentDate: docDate,
+		PostingDate:  postingDate,
+		Currency:     ccy,
+		HeaderText:   headerText,
+		Reference1:   giInput.Reference1,
+		Reference2:   giInput.Reference2,
+		Items: []model.JournalEntryItem{
+			{GLAccount: "<UNRESOLVED>", Amount: amount, DebitCredit: dc1, ItemText: giInput.ItemText},
+			{GLAccount: "<UNRESOLVED>", Amount: amount, DebitCredit: dc2, CostCenter: "<UNRESOLVED>", ItemText: giInput.ItemText},
+		},
+	}
+	env, err := BuildJournalEntrySOAP(req, time.Now())
+	if err != nil {
+		return nil
+	}
+	b, _ := json.Marshal(env)
+	return json.RawMessage(b)
+}
+
+func buildInventoryTransformErrorResponse(err error) json.RawMessage {
+	if err == nil {
+		return nil
+	}
+	payload := map[string]interface{}{
+		"stage": "TRANSFORM",
+		"error": err.Error(),
+	}
+	var valErr *client.SAPValuationLookupError
+	if errors.As(err, &valErr) {
+		payload["stage"] = "VALUATION_LOOKUP"
+		if valErr.URL != "" {
+			payload["target_url"] = valErr.URL
+		}
+		if valErr.StatusCode > 0 {
+			payload["http_status"] = valErr.StatusCode
+		}
+		if len(bytes.TrimSpace(valErr.Body)) > 0 {
+			if json.Valid(valErr.Body) {
+				payload["sap_response"] = json.RawMessage(valErr.Body)
+			} else {
+				payload["sap_response"] = string(valErr.Body)
+			}
+		}
+	}
+	b, _ := json.Marshal(payload)
+	return json.RawMessage(b)
+}
+
+func (s *SyncService) transformInventoryJournal(ctx context.Context, docType string, raw json.RawMessage) ([]byte, error) {
+	giInput, err := parseInventoryJournalInput(docType, raw)
+	if err != nil {
+		return nil, err
+	}
+
+	fin := s.FinSvc
+	if fin == nil {
+		fin = NewFinanceService(s.PGRepo, s.SAPClient)
+	}
+	req, err := fin.DetermineJournalEntryFromGIOrAdj(ctx, giInput)
+	if err != nil {
+		if errors.Is(err, ErrValuationClassOutOfScope) {
+			return nil, fmt.Errorf("%w: %v", errInventoryStagingSkipped, err)
+		}
+		return nil, err
+	}
+	if err := ValidateJournalEntry(&req); err != nil {
+		return nil, err
+	}
+
+	refType := budgetRefType(docType)
+	if !skipBudgetLock(ctx) && s.PGRepo != nil && s.PGRepo.Pool != nil {
+		year := time.Now().Year()
+		if t, parseErr := time.Parse("2006-01-02", req.PostingDate); parseErr == nil {
+			year = t.Year()
+		}
+		_ = s.PGRepo.ReleaseBudgetLocks(ctx, refType, req.Reference)
+		for combo, amount := range journalBudgetLines(req) {
+			ok, lockErr := s.PGRepo.CheckAndLockBudget(ctx, combo, year, refType, req.Reference+"|"+combo, round2(amount))
+			if !ok || lockErr != nil {
+				_ = s.PGRepo.ReleaseBudgetLocks(ctx, refType, req.Reference)
+				if lockErr == nil {
+					lockErr = fmt.Errorf("budget lock rejected")
+				}
+				return nil, fmt.Errorf("pagu %s: %v", combo, lockErr)
+			}
+		}
+	}
+
+	envelope, err := BuildJournalEntrySOAP(req, time.Now())
+	if err != nil {
+		if !skipBudgetLock(ctx) && s.PGRepo != nil && s.PGRepo.Pool != nil {
+			_ = s.PGRepo.ReleaseBudgetLocks(ctx, refType, req.Reference)
+		}
+		return nil, err
+	}
+	return json.Marshal(envelope)
 }
 
 type skipBudgetLockKey struct{}
@@ -477,7 +732,22 @@ func (s *SyncService) transformPO(ctx context.Context, raw json.RawMessage) ([]b
 		PurchaseOrderItem:             sapItems,
 	}
 
-	return json.Marshal(sapPO)
+	outBytes, err := json.Marshal(sapPO)
+	if err != nil {
+		return nil, err
+	}
+	actualPOField := strings.TrimSpace(s.dv(ctx, "PO_ACTUAL_DATE_SAP_FIELD"))
+	actualPODate := normalizePODateOnly(maxPO.ActualDatePO)
+	if actualPOField != "" && actualPODate != "" {
+		var rawOut map[string]interface{}
+		if uErr := json.Unmarshal(outBytes, &rawOut); uErr == nil {
+			rawOut[actualPOField] = actualPODate
+			if patched, mErr := json.Marshal(rawOut); mErr == nil {
+				return patched, nil
+			}
+		}
+	}
+	return outBytes, nil
 }
 
 var reTaxRate = regexp.MustCompile(`[0-9]+(\.[0-9]+)?`)
@@ -1318,8 +1588,8 @@ func (s *SyncService) transformGRN(ctx context.Context, raw json.RawMessage) ([]
 	}
 
 	headerSiteID := strings.TrimSpace(maxReceipt.SiteID)
-	// PostingDate mengikuti menu Close Period (FSD Close Period Service), berlaku untuk RECEIPT & RETURN.
-	docDateStr, postingDateStr := s.grnDates(ctx, maxReceipt.ActualDate)
+	// DocumentDate = ActualDate, PostingDate = TransDate (dengan aturan Close Period).
+	docDateStr, postingDateStr := s.grnDates(ctx, maxReceipt.ActualDate, maxReceipt.TransDate)
 	grnPlant, grnPlantMap := s.dv(ctx, "GRN_DEFAULT_PLANT"), s.dv(ctx, "GRN_PLANT_MAP")
 	grnMoveCode, grnPrintVer := s.dv(ctx, "GRN_GOODS_MOVEMENT_CODE"), s.dv(ctx, "GRN_PRINT_VERSION")
 
@@ -1455,6 +1725,9 @@ func (s *SyncService) PushDocumentsToSAPFiltered(ctx context.Context, onlyTypes,
 		if (err != nil || ep == nil) && (strings.HasPrefix(strings.ToUpper(targetService), "PO_CHANGE") || strings.EqualFold(targetService, "PO_CHANGE")) {
 			ep, err = s.PGRepo.GetSAPEndpointByCode(ctx, "PO")
 		}
+		if (err != nil || ep == nil) && strings.EqualFold(targetService, model.DocTypeJournalStockAdj) {
+			ep, err = s.PGRepo.GetSAPEndpointByCode(ctx, model.DocTypeJournalGI)
+		}
 		if err != nil || ep == nil {
 			log.Printf("[WARN] Tidak ditemukan endpoint SAP untuk target service '%s' (dokumen %s, tipe %s). Pastikan layanan terdaftar di SAP Integration Endpoints.", targetService, doc.DocumentNo, doc.DocType)
 			_ = s.PGRepo.UpdateSAPError(ctx, doc.ID, "error_data", fmt.Sprintf("SAP endpoint for service '%s' not found", targetService), nil)
@@ -1471,6 +1744,25 @@ func (s *SyncService) PushDocumentsToSAPFiltered(ctx context.Context, onlyTypes,
 		// 2. Eksekusi request ke SAP Grow OData dengan auth & token handshake terisolasi
 		epToSend := ep
 		payloadToSend := doc.SAPPayload
+
+		if isInventoryJournalDocType(doc.DocType) && !hasResolvedJournalSOAPEnvelope(payloadToSend) {
+			rebuilt, tErr := s.transformInventoryJournal(ctx, doc.DocType, doc.RawPayload)
+			if tErr != nil {
+				if errors.Is(tErr, errInventoryStagingSkipped) {
+					_ = s.PGRepo.MarkDocumentSkipped(ctx, doc.ID, tErr.Error())
+					_ = s.PGRepo.InsertIntegrationLog(ctx, doc.GroupID, "MIDDLEWARE", "MIDDLEWARE", doc.DocType, doc.DocumentNo, "SKIPPED", tErr.Error(), tErr.Error())
+				} else {
+					if draft := buildDraftJournalSOAPForError(doc.DocType, doc.DocumentNo, doc.RawPayload); len(draft) > 0 {
+						_ = s.PGRepo.UpdateDocumentSAPPayload(ctx, doc.ID, draft)
+					}
+					_ = s.PGRepo.UpdateSAPError(ctx, doc.ID, "error_data", tErr.Error(), buildInventoryTransformErrorResponse(tErr))
+					_ = s.PGRepo.InsertIntegrationLog(ctx, doc.GroupID, "MIDDLEWARE", "MIDDLEWARE", doc.DocType, doc.DocumentNo, "FAILED", tErr.Error(), tErr.Error())
+				}
+				continue
+			}
+			payloadToSend = json.RawMessage(rebuilt)
+			_ = s.PGRepo.UpdateDocumentSAPPayload(ctx, doc.ID, payloadToSend)
+		}
 
 		// Perlakuan khusus jika GRN adalah VOIDRETURN / VOIDRECEIPT / CANCEL GR / CANCEL / CAN (Cancel function import)
 		if strings.EqualFold(doc.DocType, "GRN") {

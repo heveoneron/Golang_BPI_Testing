@@ -56,11 +56,12 @@ func TestModuleSchedulerRealtimeSupport(t *testing.T) {
 			t.Fatalf("%s mode REALTIME harus ditolak, got %v", code, err)
 		}
 	}
+	if _, ok := s.byCode["INVENTORY_JOURNAL"]; ok {
+		t.Fatal("INVENTORY_JOURNAL harus dihapus karena GI & Stock Adj sekarang ditarik lewat MAXIMO_PULL")
+	}
 	// Tanpa SQL Server Maximo, baca staging tidak boleh real time.
-	for _, code := range []string{"INVENTORY_JOURNAL", "MAXIMO_PULL"} {
-		if _, err := s.Update(context.Background(), code, "REALTIME", 15, 0, "x"); !errors.As(err, &vErr) {
-			t.Fatalf("%s REALTIME tanpa SQL Server harus ditolak, got %v", code, err)
-		}
+	if _, err := s.Update(context.Background(), "MAXIMO_PULL", "REALTIME", 15, 0, "x"); !errors.As(err, &vErr) {
+		t.Fatalf("MAXIMO_PULL REALTIME tanpa SQL Server harus ditolak, got %v", err)
 	}
 	// Batas record di luar 1-1000 ditolak untuk modul ber-batch.
 	if _, err := s.Update(context.Background(), "MAXIMO_PULL", "MANUAL", 3, 5000, "x"); !errors.As(err, &vErr) {
@@ -83,5 +84,32 @@ func TestModuleSchedulerNotifyKicksOwnerModule(t *testing.T) {
 	}
 	if _, ok := s.kicks["GL_PULL"]; ok {
 		t.Fatal("modul tarik tidak punya worker real time")
+	}
+}
+
+func TestParseTransIDsInputAndRunValidation(t *testing.T) {
+	ids, err := ParseTransIDsInput("  ")
+	if err != nil || len(ids) != 0 {
+		t.Fatalf("expected nil ids for empty input, got ids=%v err=%v", ids, err)
+	}
+
+	ids, err = ParseTransIDsInput("1021477, 1021478; 1021477 1185691")
+	if err != nil {
+		t.Fatalf("unexpected parse error: %v", err)
+	}
+	if len(ids) != 3 || ids[0] != 1021477 || ids[1] != 1021478 || ids[2] != 1185691 {
+		t.Fatalf("unexpected parsed ids: %v", ids)
+	}
+
+	var vErr *ValidationError
+	for _, bad := range []string{"abc", "0", "-10", "1021477,xyz"} {
+		if _, err := ParseTransIDsInput(bad); !errors.As(err, &vErr) {
+			t.Fatalf("expected ValidationError for %q, got %v", bad, err)
+		}
+	}
+
+	s := NewModuleScheduler(nil, nil, nil)
+	if _, err := s.RunNowWithOptions(context.Background(), "PUSH_PO", "admin", RunModuleOptions{TransIDs: []int64{1021477}}); !errors.As(err, &vErr) {
+		t.Fatalf("expected ValidationError when using transid filter on non-MAXIMO_PULL module, got %v", err)
 	}
 }

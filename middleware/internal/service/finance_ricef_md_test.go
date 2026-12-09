@@ -121,6 +121,19 @@ func TestDetermineJournalEntry_ReturnAndScope(t *testing.T) {
 	if in, ok := GIInputFromStaging(repository.InventoryStagingRow{Source: "axinvissue", SourceID: 11, ItemNum: "SP", Quantity: 2, TransType: "RETURN"}); !ok || in.TransactionType != "GOODS_RETURN" {
 		t.Fatalf("RETURN staging row must be posted: %+v %v", in, ok)
 	}
+	// RETURN dengan condition code non-NEW wajib dilewati; actualdate -> DocumentDate, transdate -> PostingDate, linecost -> TotalAmount.
+	if _, ok := GIInputFromStaging(repository.InventoryStagingRow{Source: "axinvissue", SourceID: 12, ItemNum: "SP", Quantity: 2, TransType: "RETURN", ConditionCode: "USED"}); ok {
+		t.Fatal("RETURN with non-NEW conditioncode must be skipped")
+	}
+	ad := time.Date(2026, 10, 27, 8, 0, 0, 0, time.UTC)
+	td2 := time.Date(2026, 10, 28, 9, 0, 0, 0, time.UTC)
+	inNew, ok := GIInputFromStaging(repository.InventoryStagingRow{
+		Source: "axinvissue", SourceID: 13, ItemNum: "SP", Quantity: 2, LineCost: -1250,
+		CurrencyCode: "USD", ActualDate: ad, TransDate: td2, TransType: "RETURN", ConditionCode: "NEW",
+	})
+	if !ok || inNew.DocumentDate != "2026-10-27" || inNew.PostingDate != "2026-10-28" || inNew.TotalAmount != 1250 || inNew.Currency != "USD" {
+		t.Fatalf("expected ActualDate->DocDate, TransDate->PostDate, LineCost->TotalAmount: %+v ok=%v", inNew, ok)
+	}
 }
 
 func TestResolveReimbursementGL_CostCenterFromBudgetCode(t *testing.T) {
@@ -195,5 +208,80 @@ func TestFilterAndMapPaymentProposals(t *testing.T) {
 	}
 	if got[0].PaymentDocument != "1900000019" || got[0].PaymentRunID != "0004" {
 		t.Fatalf("unexpected proposal retained: %+v", got[0])
+	}
+}
+
+func TestSyncService_TransformInventoryJournal_SOAPAndSkip(t *testing.T) {
+	t.Setenv("FIN_JE_CREATED_BY_USER", "")
+	fin := &FinanceService{}
+	syncSvc := &SyncService{FinSvc: fin}
+
+	rawGI, _ := json.Marshal(model.GIOrAdjustmentInput{
+		Reference:       "GI-1006529",
+		TransactionType: "GOODS_ISSUE",
+		ItemNum:         "92-00307",
+		ValuationClass:  "S001",
+		Quantity:        1,
+		TotalAmount:     100000,
+		Currency:        "IDR",
+		TransDate:       "2023-01-14",
+		DocumentDate:    "2023-01-14",
+		PostingDate:     "2023-01-14",
+		Reference1:      "1029",
+		Reference2:      "BTNG",
+		ItemText:        "Issuing For 2022/WR-1445",
+	})
+	out, err := syncSvc.PreviewTransform(t.Context(), "JOURNAL_GI", rawGI)
+	if err != nil {
+		t.Fatalf("PreviewTransform JOURNAL_GI error: %v", err)
+	}
+	var env string
+	if err := json.Unmarshal(out, &env); err != nil || !strings.Contains(env, "JournalEntryBulkCreateRequest") ||
+		!strings.Contains(env, "<DocumentReferenceID>GI-1006529</DocumentReferenceID>") ||
+		!strings.Contains(env, "<CreatedByUser>CC0000000002</CreatedByUser>") {
+		t.Fatalf("unexpected SOAP payload: err=%v out=%s", err, string(out))
+	}
+
+	rawStagingIssue, _ := json.Marshal(repository.InventoryStagingRow{
+		Source:    "axinvissue",
+		SourceID:  1006529,
+		TransID:   1006529,
+		ItemNum:   "92-00307",
+		Quantity:  1,
+		LineCost:  100000,
+		TransDate: time.Date(2023, 1, 14, 8, 35, 40, 0, time.UTC),
+		TransType: "ISSUE",
+		SiteID:    "BTNG",
+		InvUseNum: "1029",
+	})
+	_, err = syncSvc.PreviewTransform(t.Context(), "JOURNAL_GI", rawStagingIssue)
+	if err == nil || errors.Is(err, errInventoryStagingSkipped) {
+		t.Fatalf("expected non-skip transform error when valuation/SAP unavailable for ISSUE, got %v", err)
+	}
+
+	draft := buildDraftJournalSOAPForError("JOURNAL_GI", "GI-6702", rawStagingIssue)
+	if !hasValidSOAPEnvelopePayload(draft) || hasResolvedJournalSOAPEnvelope(draft) {
+		t.Fatalf("draft SOAP must be valid XML for Tab 2 display yet marked unresolved for retry: %s", string(draft))
+	}
+	errResp := buildInventoryTransformErrorResponse(&client.SAPValuationLookupError{
+		URL:        "https://sap.example/A_Product('92-00307')/to_Valuation",
+		StatusCode: 200,
+		Body:       []byte(`{"d":{"results":[]}}`),
+		Err:        errors.New("ValuationClass not found for item '92-00307'"),
+	})
+	if !strings.Contains(string(errResp), `"stage":"VALUATION_LOOKUP"`) || !strings.Contains(string(errResp), `"results":[]`) {
+		t.Fatalf("unexpected error response JSON for Tab 3: %s", string(errResp))
+	}
+
+	rawSkip, _ := json.Marshal(repository.InventoryStagingRow{
+		Source:    "axinvissue",
+		SourceID:  1006530,
+		ItemNum:   "92-00307",
+		Quantity:  2,
+		TransType: "TRANSFER",
+	})
+	_, err = syncSvc.PreviewTransform(t.Context(), "JOURNAL_GI", rawSkip)
+	if !errors.Is(err, errInventoryStagingSkipped) {
+		t.Fatalf("expected errInventoryStagingSkipped for TRANSFER, got %v", err)
 	}
 }

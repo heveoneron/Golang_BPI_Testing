@@ -96,6 +96,7 @@
                             <button type="button" class="btn btn-outline-primary btn-sm" data-sync="payment"><i class="bi bi-cloud-download"></i> Pull from SAP</button>
                             <button type="button" class="btn btn-success btn-sm" id="btnFileBTMU" onclick="finBankFile('BTMU')"><i class="bi bi-filetype-csv"></i> BTMU file <span id="countSelectedBTMU" class="btn-count">0</span></button>
                             <button type="button" class="btn btn-primary btn-sm" id="btnFileBRI" onclick="finBankFile('BRI')"><i class="bi bi-filetype-csv"></i> BRI file <span id="countSelectedBRI" class="btn-count">0</span></button>
+                            <button type="button" class="btn btn-dark btn-sm" id="btnPrintPaymentJournal" onclick="openPaymentPrintModal()"><i class="bi bi-printer"></i> Print Payment Journal <span id="countSelectedPrint" class="btn-count">0</span></button>
                         </div>
                     </form>
                     <div class="small text-muted mb-3" id="paymentSelectionNote">None selected: the bank file will include every proposal in the list.</div>
@@ -272,6 +273,18 @@
                             <label class="form-label fw-semibold">Sub Number</label>
                             <input class="form-control form-control-sm" name="fixed_asset" value="0">
                         </div>
+                        <div class="col-12 col-md-6 col-lg-6">
+                            <label class="form-label fw-semibold">Asset Description <span class="text-muted small">(from RICEF 9)</span></label>
+                            <input class="form-control form-control-sm bg-light" name="asset_description" readonly placeholder="Auto-filled from asset master">
+                        </div>
+                        <div class="col-12 col-md-3 col-lg-3">
+                            <label class="form-label fw-semibold">Profit Center</label>
+                            <input class="form-control form-control-sm bg-light font-monospace" name="profit_center" readonly placeholder="Auto-filled">
+                        </div>
+                        <div class="col-12 col-md-3 col-lg-3">
+                            <label class="form-label fw-semibold">Cost Center</label>
+                            <input class="form-control form-control-sm bg-light font-monospace" name="cost_center" readonly placeholder="Auto-filled">
+                        </div>
 
                         <div class="col-12 col-md-4 col-lg-3">
                             <label class="form-label fw-semibold">Document Date <span class="text-danger">*</span></label>
@@ -313,6 +326,18 @@
                             <button class="btn btn-primary btn-sm px-4" id="btnAssetSave"><i class="bi bi-save me-1"></i> Save parking</button>
                         </div>
                     </form>
+                    <hr class="my-3">
+                    <form id="formAssetAcqUpload" class="row g-2 align-items-end">
+                        <div class="col-12 col-md-6">
+                            <label class="form-label small fw-semibold mb-1">Upload Excel Parking Asset (RICEF 8)</label>
+                            <input type="file" class="form-control form-control-sm" id="fileAssetAcqUpload" accept=".xlsx,.csv" required>
+                        </div>
+                        <div class="col-12 col-md-6 d-flex gap-2 flex-wrap">
+                            <a href="/api/finance/assets/acquisitions/template" class="btn btn-outline-secondary btn-sm"><i class="bi bi-download me-1"></i> Download Template</a>
+                            <button type="submit" class="btn btn-outline-primary btn-sm" id="btnAssetAcqUpload"><i class="bi bi-file-earmark-arrow-up me-1"></i> Upload Parking Excel</button>
+                        </div>
+                    </form>
+                    <div id="assetAcqUploadResult" class="mt-2"></div>
                     <datalist id="assetList"></datalist>
                     <datalist id="listOffsetting"></datalist>
                 </div>
@@ -350,10 +375,23 @@
                 </div>
 
                 <div class="main-card">
-                    <div class="d-flex justify-content-between align-items-center mb-2">
+                    <div class="d-flex justify-content-between align-items-center mb-2 flex-wrap gap-2">
                         <div class="section-title mb-0">Fixed assets from SAP (RICEF 9)</div>
-                        <button type="button" class="btn btn-outline-primary btn-sm" data-sync="asset"><i class="bi bi-cloud-download"></i> Pull from SAP</button>
+                        <div class="d-flex gap-2 flex-wrap align-items-center">
+                            <a href="/api/finance/fixed-assets/template" class="btn btn-outline-secondary btn-sm"><i class="bi bi-download me-1"></i> Download Template</a>
+                            <button type="button" class="btn btn-outline-primary btn-sm" data-sync="asset"><i class="bi bi-cloud-download"></i> Pull from SAP</button>
+                        </div>
                     </div>
+                    <form id="formFixedAssetUpload" class="row g-2 align-items-end mb-3">
+                        <div class="col-12 col-md-7">
+                            <label class="form-label small fw-semibold mb-1">Upload Excel Master Data Asset &amp; Post ke SAP (CreateMasterFixedAsset)</label>
+                            <input type="file" class="form-control form-control-sm" id="fileFixedAssetUpload" accept=".xlsx,.csv" required>
+                        </div>
+                        <div class="col-12 col-md-5 d-flex gap-2">
+                            <button type="submit" class="btn btn-primary btn-sm" id="btnFixedAssetUpload"><i class="bi bi-cloud-upload me-1"></i> Upload &amp; Post to SAP</button>
+                        </div>
+                    </form>
+                    <div id="fixedAssetUploadResult" class="mb-2"></div>
                     <div class="table-wrap"><table class="table table-custom mb-0" id="tblAssets"></table></div>
                 </div>
             </div>
@@ -385,6 +423,26 @@
         <div class="modal-header"><h6 class="modal-title" id="jsonModalTitle">Detail</h6><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
         <div class="modal-body"><pre class="json" id="jsonModalBody"></pre></div>
     </div></div></div>
+
+    <!-- Modal Input Description & Approved By sebelum Print Payment Journal (RICEF 5) -->
+    <div class="modal fade" id="modalPaymentPrint" tabindex="-1">
+        <div class="modal-dialog modal-xl modal-dialog-scrollable">
+            <div class="modal-content border-0 shadow-lg r-lg">
+                <div class="modal-header border-bottom bg-light">
+                    <div>
+                        <h6 class="modal-title fw-bold mb-0"><i class="bi bi-printer me-2 text-primary"></i>Print Payment Journal (RICEF 5)</h6>
+                        <div class="small text-muted">Isi Description Header, Approved by, dan Description detail baris sebelum mencetak form.</div>
+                    </div>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body" id="paymentPrintModalBody"></div>
+                <div class="modal-footer border-top">
+                    <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+                    <button type="button" class="btn btn-dark btn-sm px-3" id="btnConfirmPrintPayment"><i class="bi bi-printer me-1"></i> Print Form</button>
+                </div>
+            </div>
+        </div>
+    </div>
 
     <!-- Modal Detail SAP GL Line Items (Gambar 4 - 30 Kolom) -->
     <div class="modal fade" id="modalGLDetail" tabindex="-1">
@@ -889,9 +947,11 @@
             const cnt = checked.length;
             const bBTMU = document.getElementById('countSelectedBTMU');
             const bBRI = document.getElementById('countSelectedBRI');
+            const bPrint = document.getElementById('countSelectedPrint');
             const note = document.getElementById('paymentSelectionNote');
             if (bBTMU) bBTMU.textContent = cnt;
             if (bBRI) bBRI.textContent = cnt;
+            if (bPrint) bPrint.textContent = cnt;
             if (note) {
                 if (cnt > 0) {
                     note.textContent = cnt + ' selected: the bank file will include only these.';
@@ -1007,6 +1067,262 @@
                 alert('Could not download the ' + bank + ' file: ' + (err.message || err));
             }
         };
+
+        let pendingPrintForms = [];
+        const currentLoginUser = '{{ .Username }}';
+        window.openPaymentPrintModal = async function() {
+            const checked = Array.from(document.querySelectorAll('.pay-check:checked')).map(cb => cb.getAttribute('data-key')).filter(Boolean);
+            const q = new FormData(document.getElementById('formPayment')).get('q') || '';
+            let path = '/payment-proposals/print-data';
+            path += checked.length > 0 ? '?keys=' + encodeURIComponent(checked.join(',')) : '?q=' + encodeURIComponent(q);
+            try {
+                const res = await api('GET', path);
+                pendingPrintForms = res.data || [];
+                if (!pendingPrintForms.length) {
+                    toast('Tidak ada payment proposal untuk dicetak', false);
+                    return;
+                }
+                const body = document.getElementById('paymentPrintModalBody');
+                body.innerHTML = pendingPrintForms.map((f, fi) => `
+                    <div class="border rounded p-3 mb-3 bg-white">
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <div class="fw-bold">Document Number: <span class="font-monospace text-primary">${esc(f.document_number)}</span> <span class="badge bg-light text-dark border ms-2">${esc(f.house_bank || '-')} / ${esc(f.house_bank_account || '-')}</span></div>
+                            <div class="small text-muted">Total: <b>${fmt.format(Number(f.total_credit || 0))}</b> ${esc(f.lines?.[0]?.currency || 'IDR')}</div>
+                        </div>
+                        <div class="row g-2 mb-3">
+                            <div class="col-md-8">
+                                <label class="form-label small fw-semibold mb-1">Description (Header &amp; default Bank row)</label>
+                                <input type="text" class="form-control form-control-sm pj-hdr-desc" data-form="${fi}" value="${esc(f.description || '')}" placeholder="Contoh: Pembayaran vendor periode ...">
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label small fw-semibold mb-1">Approved by</label>
+                                <input type="text" class="form-control form-control-sm pj-hdr-approved" data-form="${fi}" value="${esc(f.approved_by || currentLoginUser)}" placeholder="User approve">
+                            </div>
+                        </div>
+                        <div class="table-responsive">
+                            <table class="table table-sm table-bordered mb-0 align-middle small">
+                                <thead class="table-light">
+                                    <tr><th>Company</th><th>Date</th><th>Ledger Account</th><th>Type</th><th>Account Name</th><th>Curr</th><th class="text-end">Debit</th><th class="text-end">Credit</th><th style="min-width:240px;">Description (Detail)</th></tr>
+                                </thead>
+                                <tbody>
+                                    ${(f.lines || []).map((ln, li) => `
+                                        <tr class="${ln.kind === 'BANK' ? 'table-warning' : ''}">
+                                            <td>${esc(ln.company_account)}</td>
+                                            <td>${esc(ln.date)}</td>
+                                            <td class="font-monospace">${esc(ln.ledger_account)}</td>
+                                            <td>${esc(ln.account_type)}</td>
+                                            <td>${esc(ln.account_name)}</td>
+                                            <td>${esc(ln.currency)}</td>
+                                            <td class="text-end font-monospace">${Number(ln.debit || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+                                            <td class="text-end font-monospace">${Number(ln.credit || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+                                            <td><input type="text" class="form-control form-control-sm pj-line-desc" data-form="${fi}" data-line="${li}" data-kind="${esc(ln.kind)}" value="${esc(ln.description || '')}" placeholder="${ln.kind === 'BANK' ? 'Mengikuti Description Header bila kosong' : ''}"></td>
+                                        </tr>
+                                    `).join('')}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                `).join('');
+
+                body.querySelectorAll('.pj-hdr-desc').forEach(inp => {
+                    inp.addEventListener('input', () => {
+                        const fi = inp.dataset.form;
+                        const bankInput = body.querySelector(`.pj-line-desc[data-form="${fi}"][data-kind="BANK"]`);
+                        if (bankInput && (!bankInput.dataset.touched || bankInput.value === '')) {
+                            bankInput.value = inp.value;
+                        }
+                    });
+                });
+                body.querySelectorAll('.pj-line-desc[data-kind="BANK"]').forEach(inp => {
+                    inp.addEventListener('input', () => { inp.dataset.touched = '1'; });
+                });
+                new bootstrap.Modal(document.getElementById('modalPaymentPrint')).show();
+            } catch (e) { toast(e.message, false); }
+        };
+
+        document.getElementById('btnConfirmPrintPayment')?.addEventListener('click', () => {
+            const body = document.getElementById('paymentPrintModalBody');
+            const formsToPrint = pendingPrintForms.map((f, fi) => {
+                const hdrDesc = (body.querySelector(`.pj-hdr-desc[data-form="${fi}"]`)?.value || '').trim();
+                const approvedBy = (body.querySelector(`.pj-hdr-approved[data-form="${fi}"]`)?.value || '').trim();
+                const lines = (f.lines || []).map((ln, li) => {
+                    const lineDesc = (body.querySelector(`.pj-line-desc[data-form="${fi}"][data-line="${li}"]`)?.value || '').trim();
+                    return { ...ln, description: lineDesc || (ln.kind === 'BANK' ? hdrDesc : ln.description) };
+                });
+                return { ...f, description: hdrDesc, approved_by: approvedBy, lines };
+            });
+
+            const w = window.open('', '_blank');
+            if (!w) { toast('The browser blocked the pop-up', false); return; }
+            const fmtAmt = n => Number(n || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+            const pagesHtml = formsToPrint.map(f => {
+                const vendorLines = (f.lines || []).filter(l => l.kind !== 'BANK');
+                const bankLine = (f.lines || []).find(l => l.kind === 'BANK');
+                // Susun slot 4 baris per halaman: seluruh vendor rows dulu, lalu spacer jika halaman terakhir <4 slot, lalu 1 bank row di akhir
+                const chunks = [];
+                if (vendorLines.length === 0) {
+                    const slots = [null, null, null, bankLine].filter((_, idx) => idx < 4);
+                    chunks.push(slots);
+                } else {
+                    for (let i = 0; i < vendorLines.length; i += 4) {
+                        chunks.push(vendorLines.slice(i, i + 4));
+                    }
+                    const last = chunks[chunks.length - 1];
+                    if (last.length < 4) {
+                        while (last.length < 3) last.push(null); // sisakan slot ke-4 untuk Bank row
+                        if (bankLine) last.push(bankLine);
+                    } else {
+                        const pageSlots = [null, null, null];
+                        if (bankLine) pageSlots.push(bankLine);
+                        chunks.push(pageSlots);
+                    }
+                }
+                const totalPages = chunks.length;
+                return chunks.map((slots, pi) => {
+                    const isLast = pi === totalPages - 1;
+                    const rowsHtml = [0, 1, 2, 3].map(si => {
+                        const ln = slots[si];
+                        if (!ln) {
+                            return `<tr class="item-row empty-row"><td>&nbsp;</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>`;
+                        }
+                        return `<tr class="item-row">
+                            <td>${esc(ln.company_account)}</td>
+                            <td>${esc(ln.date)}</td>
+                            <td>${esc(ln.ledger_account)}</td>
+                            <td>${esc(ln.account_type)}</td>
+                            <td>${esc(ln.account_name)}</td>
+                            <td>${esc(ln.currency)}</td>
+                            <td class="num">${fmtAmt(ln.debit)}</td>
+                            <td class="num">${fmtAmt(ln.credit)}</td>
+                            <td>${esc(ln.description)}</td>
+                        </tr>`;
+                    }).join('');
+
+                    const footerHtml = isLast ? `
+                        <tr class="total-row">
+                            <td colspan="6" class="fw-bold">Total</td>
+                            <td class="num fw-bold">${fmtAmt(f.total_debit)}</td>
+                            <td class="num fw-bold">${fmtAmt(f.total_credit)}</td>
+                            <td></td>
+                        </tr>
+                    ` : '';
+
+                    const sigHtml = isLast ? `
+                        <table class="sig-table">
+                            <tr>
+                                <th>Prepared by</th><th>Checked by</th><th>Reviewed by</th><th>Approved by</th>
+                            </tr>
+                            <tr>
+                                <td class="sig-box"><div class="sig-date">Date :</div></td>
+                                <td class="sig-box"><div class="sig-date">Date :</div></td>
+                                <td class="sig-box"><div class="sig-date">Date :</div></td>
+                                <td class="sig-box"><div class="sig-date">Date :</div></td>
+                            </tr>
+                        </table>
+                        <table class="ack-table">
+                            <tr>
+                                <th style="width:50%">Date Entry</th>
+                                <th style="width:50%">Acknowledged Receipt</th>
+                            </tr>
+                            <tr>
+                                <td>
+                                    <div class="line-field">By ........... : ________________________</div>
+                                    <div class="line-field">Date ........ : ________________________</div>
+                                </td>
+                                <td>
+                                    <div class="line-field">Signature ........ : ____________________</div>
+                                    <div class="line-field">Name ..............: ____________________</div>
+                                    <div class="line-field">Date ................: ____________________</div>
+                                </td>
+                            </tr>
+                        </table>
+                    ` : '';
+
+                    return `<div class="page">
+                        <div class="hdr-top">
+                            <div>
+                                <div class="title">${esc(f.form_name || 'Payment Journal')}</div>
+                                <div class="sub">${esc(f.company_text || 'BPI-IFRIC')}</div>
+                            </div>
+                            <div class="page-no">Page ${pi + 1} of ${totalPages}</div>
+                        </div>
+                        <table class="meta-table">
+                            <tr>
+                                <td class="lbl">Document Number</td><td class="val">${esc(f.document_number)}</td>
+                                <td class="lbl">Reported as ready by</td><td class="val">${esc(f.reported_as_ready_by || '')}</td>
+                                <td class="lbl">Posted</td><td class="val">${esc(f.posted || 'No')}</td>
+                            </tr>
+                            <tr>
+                                <td class="lbl">Name</td><td class="val">${esc(f.name || 'Payment Posting')}</td>
+                                <td class="lbl">Rejected by</td><td class="val">${esc(f.rejected_by || '')}</td>
+                                <td class="lbl">Posted on</td><td class="val">${esc(f.posted_on || '')}</td>
+                            </tr>
+                            <tr>
+                                <td class="lbl">Description</td><td class="val">${esc(f.description || '')}</td>
+                                <td class="lbl">Approved by</td><td class="val">${esc(f.approved_by || '')}</td>
+                                <td class="lbl"></td><td class="val"></td>
+                            </tr>
+                        </table>
+                        <table class="grid-table">
+                            <thead>
+                                <tr>
+                                    <th rowspan="2" style="width:7%">Company<br>account</th>
+                                    <th rowspan="2" style="width:9%">Date</th>
+                                    <th rowspan="2" style="width:14%">Ledger account</th>
+                                    <th rowspan="2" style="width:7%">Account<br>type</th>
+                                    <th rowspan="2" style="width:16%">Account name</th>
+                                    <th rowspan="2" style="width:5%">Curr</th>
+                                    <th colspan="2" style="width:20%">Amount in transaction currency</th>
+                                    <th rowspan="2" style="width:22%">Description</th>
+                                </tr>
+                                <tr>
+                                    <th style="width:10%">Debit</th>
+                                    <th style="width:10%">Credit</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                ${rowsHtml}
+                                ${footerHtml}
+                            </tbody>
+                        </table>
+                        ${sigHtml}
+                    </div>`;
+                }).join('');
+            }).join('');
+
+            w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>Payment Journal</title>
+                <style>
+                    @page { size: A4 landscape; margin: 10mm; }
+                    body { font-family: Arial, Helvetica, sans-serif; color: #000; margin: 0; font-size: 10px; }
+                    .page { page-break-after: always; padding: 4px; }
+                    .page:last-child { page-break-after: auto; }
+                    .hdr-top { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 6px; }
+                    .title { font-size: 16px; font-weight: bold; }
+                    .sub { font-size: 10px; margin-top: 2px; }
+                    .page-no { font-size: 10px; }
+                    .meta-table { width: 100%; border-collapse: collapse; border-top: 1.5px solid #000; border-bottom: 1.5px solid #000; margin-bottom: 8px; }
+                    .meta-table td { padding: 3px 6px; vertical-align: top; }
+                    .meta-table .lbl { font-weight: bold; width: 13%; }
+                    .meta-table .val { width: 20%; }
+                    .grid-table { width: 100%; border-collapse: collapse; border: 1.5px solid #000; }
+                    .grid-table th, .grid-table td { border: 1px solid #000; padding: 4px 5px; vertical-align: top; }
+                    .grid-table thead th { text-align: center; font-weight: bold; background: #fff; }
+                    .grid-table .item-row td { height: 28px; }
+                    .grid-table .num { text-align: right; font-variant-numeric: tabular-nums; }
+                    .grid-table .total-row td { border-top: 1.5px solid #000; border-bottom: 1.5px solid #000; }
+                    .sig-table { width: 100%; border-collapse: collapse; border: 1.5px solid #000; border-top: none; }
+                    .sig-table th, .sig-table td { border: 1px solid #000; width: 25%; text-align: center; padding: 3px 6px; }
+                    .sig-box { height: 52px; vertical-align: bottom !important; text-align: left !important; }
+                    .sig-date { font-size: 9px; }
+                    .ack-table { width: 100%; border-collapse: collapse; border: 1.5px solid #000; margin-top: 8px; }
+                    .ack-table th, .ack-table td { border: 1px solid #000; padding: 4px 8px; vertical-align: top; }
+                    .ack-table th { text-align: center; }
+                    .line-field { margin: 4px 0; font-family: Arial, Helvetica, sans-serif; }
+                </style></head><body>${pagesHtml}<script>window.onload=function(){window.print()}<\/script></body></html>`);
+            w.document.close();
+            bootstrap.Modal.getInstance(document.getElementById('modalPaymentPrint'))?.hide();
+        });
 
         // ---------- RICEF 6 ----------
         let kursPage = 1;
@@ -1665,7 +1981,8 @@
                 table('tblAcq', [
                     ['Document Number', r => `<span class="badge bg-light text-dark border font-monospace fw-bold">${esc(r.document_number || '-')}</span>`],
                     ['Reference', r => esc(r.reference) + (r.document_header_text ? `<br><span class="small text-muted">${esc(r.document_header_text)}</span>` : '')],
-                    ['Asset', r => esc(r.company_code + '/' + r.master_fixed_asset + '-' + r.fixed_asset)],
+                    ['Asset', r => esc(r.company_code + '/' + r.master_fixed_asset + '-' + r.fixed_asset) + (r.asset_description ? `<br><span class="small text-muted">${esc(r.asset_description)}</span>` : '')],
+                    ['Profit / Cost Center', r => `<span class="font-monospace small">${esc(r.profit_center || '-')} / ${esc(r.cost_center || '-')}</span>`],
                     ['Posting', r => esc(r.posting_date)], ['Amount', r => num(r.amount)], ['Status', r => badge(r.status)],
                     ['Parked / Approved', r => esc(r.parked_by + (r.approved_by ? ' / ' + r.approved_by : ''))],
                     ['SAP document / message', r => esc(r.sap_document_no || '') + (r.error_message || r.reject_reason ? `<div class="small text-danger">${esc(r.error_message || r.reject_reason)}</div>` : '')],
@@ -1681,12 +1998,17 @@
                             : '')]
                 ], d.data);
                 const a = await api('GET', '/fixed-assets');
+                store.assets = a.data || [];
                 table('tblAssets', [
                     ['Company', r => esc(r.company_code)], ['Master', r => esc(r.master_fixed_asset)], ['Sub', r => esc(r.fixed_asset)],
-                    ['Description', r => esc(r.description)], ['Description 2', r => esc(r.additional_description || '')], ['Class', r => esc(r.asset_class)], ['Capitalized', r => esc(r.capitalization_date || '')],
+                    ['Description', r => esc(r.description)], ['Description 2', r => esc(r.additional_description || '')], ['Class', r => esc(r.asset_class)],
+                    ['Cost Center', r => `<span class="font-monospace">${esc(r.cost_center || '-')}</span>`],
+                    ['Profit Center', r => `<span class="font-monospace">${esc(r.profit_center || '-')}</span>`],
+                    ['Plant', r => esc(r.plant || '-')],
+                    ['Capitalized', r => esc(r.capitalization_date || '')],
                     ['Synced', r => dt(r.synced_at)]
-                ], a.data, 'No data yet. Use Pull from SAP.');
-                document.getElementById('assetList').innerHTML = (a.data || []).map(r => `<option value="${esc(r.master_fixed_asset)}">${esc(r.description)}</option>`).join('');
+                ], store.assets, 'No data yet. Use Pull from SAP.');
+                document.getElementById('assetList').innerHTML = store.assets.map(r => `<option value="${esc(r.master_fixed_asset)}">${esc(r.description)}${r.cost_center ? ' | CC:' + esc(r.cost_center) : ''}${r.profit_center ? ' | PC:' + esc(r.profit_center) : ''}</option>`).join('');
             } catch (e) { toast(e.message, false); }
         }
         // Satu form untuk parking baru, Edit, dan Lihat (Read-Only)
@@ -1701,9 +2023,11 @@
                 el.disabled = false;
                 el.style.backgroundColor = '';
             });
-            if (f.document_number) {
-                f.document_number.readOnly = true;
-                f.document_number.style.backgroundColor = '#f8fafc';
+            for (const k of ['document_number', 'asset_description', 'profit_center', 'cost_center']) {
+                if (f[k]) {
+                    f[k].readOnly = true;
+                    f[k].style.backgroundColor = '#f8fafc';
+                }
             }
             f.reference.readOnly = false;
             document.getElementById('btnAssetSave').classList.remove('d-none');
@@ -1740,7 +2064,7 @@
                 if (vw) {
                     const r = (store.acq || []).find(x => x.id === vw); if (!r) return;
                     const f = document.getElementById('formAsset');
-                    for (const k of ['document_number', 'reference', 'company_code', 'master_fixed_asset', 'fixed_asset', 'document_header_text', 'document_date', 'posting_date', 'asset_value_date', 'amount', 'currency', 'offsetting_account', 'item_text']) {
+                    for (const k of ['document_number', 'reference', 'company_code', 'master_fixed_asset', 'fixed_asset', 'asset_description', 'profit_center', 'cost_center', 'document_header_text', 'document_date', 'posting_date', 'asset_value_date', 'amount', 'currency', 'offsetting_account', 'item_text']) {
                         if (f[k]) f[k].value = r[k] ?? '';
                     }
                     assetViewMode = true;
@@ -1764,12 +2088,14 @@
                     resetAssetForm();
                     const r = (store.acq || []).find(x => x.id === ed); if (!r) return;
                     const f = document.getElementById('formAsset');
-                    for (const k of ['document_number', 'reference', 'company_code', 'master_fixed_asset', 'fixed_asset', 'document_header_text', 'document_date', 'posting_date', 'asset_value_date', 'amount', 'currency', 'offsetting_account', 'item_text']) {
+                    for (const k of ['document_number', 'reference', 'company_code', 'master_fixed_asset', 'fixed_asset', 'asset_description', 'profit_center', 'cost_center', 'document_header_text', 'document_date', 'posting_date', 'asset_value_date', 'amount', 'currency', 'offsetting_account', 'item_text']) {
                         if (f[k]) f[k].value = r[k] ?? '';
                     }
-                    if (f.document_number) {
-                        f.document_number.readOnly = true;
-                        f.document_number.style.backgroundColor = '#e9ecef';
+                    for (const k of ['document_number', 'asset_description', 'profit_center', 'cost_center']) {
+                        if (f[k]) {
+                            f[k].readOnly = true;
+                            f[k].style.backgroundColor = '#e9ecef';
+                        }
                     }
                     f.reference.readOnly = false;
                     assetEditId = ed;
@@ -1789,7 +2115,7 @@
                         th,td{border:1px solid #999;padding:6px 8px;text-align:left;font-size:13px}th{width:35%;background:#f3f3f3}
                         .sig{display:flex;gap:24px;margin-top:48px}.sig div{flex:1;border-top:1px solid #333;padding-top:6px;text-align:center;font-size:13px}</style></head><body>
                         <h2>Parking General Journal Form Asset</h2><div>PT Bhimasena Power Indonesia</div>
-                        <table>${row('Document Number', r.document_number || '-')}${row('Reference', r.reference)}${row('Header Text', r.document_header_text || '-')}${row('Company Code', r.company_code)}${row('Asset', r.master_fixed_asset + '-' + r.fixed_asset)}
+                        <table>${row('Document Number', r.document_number || '-')}${row('Reference', r.reference)}${row('Header Text', r.document_header_text || '-')}${row('Company Code', r.company_code)}${row('Asset', r.master_fixed_asset + '-' + r.fixed_asset)}${row('Asset Description', r.asset_description || '-')}${row('Profit Center', r.profit_center || '-')}${row('Cost Center', r.cost_center || '-')}
                         ${row('Document Date', r.document_date)}${row('Posting Date', r.posting_date)}${row('Asset Value Date', r.asset_value_date)}
                         ${row('Amount', fmt.format(Number(r.amount || 0)) + ' ' + r.currency)}${row('Offsetting Account', r.offsetting_account)}${row('Item Text', r.item_text)}
                         ${row('Status', r.status)}${row('Parked By', r.parked_by)}</table>
@@ -1803,6 +2129,82 @@
                     await api('POST', `/assets/acquisitions/${encodeURIComponent(ap)}/approve`, {}); toast('Approved and queued for posting to SAP', true); loadAsset();
                 }
             } catch (e) { toast(e.message, false); }
+        });
+
+        function autofillAssetMasterFields() {
+            const f = document.getElementById('formAsset');
+            if (!f || assetViewMode) return;
+            const mfa = (f.master_fixed_asset?.value || '').trim();
+            const sub = (f.fixed_asset?.value || '0').trim() || '0';
+            const cc = (f.company_code?.value || '').trim();
+            const hit = (store.assets || []).find(x =>
+                x.master_fixed_asset === mfa &&
+                (x.fixed_asset || '0') === sub &&
+                (!cc || x.company_code === cc)
+            ) || (store.assets || []).find(x => x.master_fixed_asset === mfa);
+            if (f.asset_description) f.asset_description.value = hit?.description || '';
+            if (f.profit_center) f.profit_center.value = hit?.profit_center || '';
+            if (f.cost_center) f.cost_center.value = hit?.cost_center || '';
+            if (hit && f.company_code && !cc) f.company_code.value = hit.company_code || '';
+        }
+        ['master_fixed_asset', 'fixed_asset', 'company_code'].forEach(name => {
+            document.querySelector(`#formAsset [name="${name}"]`)?.addEventListener('change', autofillAssetMasterFields);
+            document.querySelector(`#formAsset [name="${name}"]`)?.addEventListener('input', autofillAssetMasterFields);
+        });
+
+        document.getElementById('formAssetAcqUpload')?.addEventListener('submit', async ev => {
+            ev.preventDefault();
+            const inp = document.getElementById('fileAssetAcqUpload');
+            const out = document.getElementById('assetAcqUploadResult');
+            const btn = document.getElementById('btnAssetAcqUpload');
+            if (!inp?.files?.length) return;
+            const fd = new FormData();
+            fd.append('file', inp.files[0]);
+            btn.disabled = true; out.innerHTML = '';
+            try {
+                const res = await fetch('/api/finance/assets/acquisitions/upload', { method: 'POST', credentials: 'same-origin', body: fd });
+                const d = await res.json().catch(() => ({}));
+                if (res.ok) {
+                    const saved = d?.data?.saved || 0;
+                    out.innerHTML = `<div class="alert alert-success py-2 mb-0 small">${saved} parking asset row(s) uploaded with status <b>PARKED</b>.</div>`;
+                    inp.value = '';
+                    loadAsset();
+                } else {
+                    const errs = (d.errors || d?.data?.errors || []).map(x => `<li>Row ${x.row} &middot; <b>${esc(x.field)}</b>: ${esc(x.message)}</li>`).join('');
+                    out.innerHTML = `<div class="alert alert-danger py-2 mb-0 small"><div class="fw-bold mb-1">${esc(d.error || d.message || 'Upload failed')}</div>${errs ? `<ul class="mb-0 ps-3">${errs}</ul>` : ''}</div>`;
+                }
+            } catch (e) { toast(e.message, false); }
+            finally { btn.disabled = false; }
+        });
+
+        document.getElementById('formFixedAssetUpload')?.addEventListener('submit', async ev => {
+            ev.preventDefault();
+            const inp = document.getElementById('fileFixedAssetUpload');
+            const out = document.getElementById('fixedAssetUploadResult');
+            const btn = document.getElementById('btnFixedAssetUpload');
+            if (!inp?.files?.length) return;
+            const fd = new FormData();
+            fd.append('file', inp.files[0]);
+            btn.disabled = true; out.innerHTML = '';
+            try {
+                const res = await fetch('/api/finance/fixed-assets/upload', { method: 'POST', credentials: 'same-origin', body: fd });
+                const d = await res.json().catch(() => ({}));
+                const payload = d.data || {};
+                if (d.errors?.length || payload.errors?.length) {
+                    const errs = (d.errors || payload.errors || []).map(x => `<li>Row ${x.row} &middot; <b>${esc(x.field)}</b>: ${esc(x.message)}</li>`).join('');
+                    out.innerHTML = `<div class="alert alert-danger py-2 mb-0 small"><div class="fw-bold mb-1">Validation failed</div><ul class="mb-0 ps-3">${errs}</ul></div>`;
+                } else if (res.ok || res.status === 207) {
+                    const rowsHtml = (payload.results || []).map(r =>
+                        `<li>Row ${r.row_number} (${esc(r.company_code)} / ${esc(r.asset_class)} - ${esc(r.description)}): <b>${esc(r.status)}</b>${r.master_fixed_asset ? ` &rarr; Asset <code>${esc(r.master_fixed_asset)}</code>` : ''}${r.error ? ` <span class="text-danger">${esc(r.error)}</span>` : ''}</li>`
+                    ).join('');
+                    out.innerHTML = `<div class="alert ${payload.failed ? 'alert-warning' : 'alert-success'} py-2 mb-0 small">Created: <b>${payload.created || 0}</b>, Failed: <b>${payload.failed || 0}</b>${rowsHtml ? `<ul class="mb-0 mt-1 ps-3">${rowsHtml}</ul>` : ''}</div>`;
+                    inp.value = '';
+                    loadAsset();
+                } else {
+                    out.innerHTML = `<div class="alert alert-danger py-2 mb-0 small">${esc(d.error || d.message || 'Upload failed')}</div>`;
+                }
+            } catch (e) { toast(e.message, false); }
+            finally { btn.disabled = false; }
         });
 
         // ---------- Sinkron manual ----------

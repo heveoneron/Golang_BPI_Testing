@@ -7,7 +7,7 @@ import (
 	"time"
 )
 
-// POOutstandingLine = satu baris "Template PO Outstanding and AX.xlsx" di tabel stg_po_outstanding_legacy.
+// POOutstandingLine = satu baris template PO Outstanding di tabel stg_po_outstanding_legacy.
 type POOutstandingLine struct {
 	ID            int64      `json:"id"`
 	BatchID       string     `json:"batch_id"`
@@ -16,6 +16,8 @@ type POOutstandingLine struct {
 	CurrencyCode  string     `json:"currencycode"`
 	OrderDate     string     `json:"orderdate"` // YYYY-MM-DD
 	DPPercentage  float64    `json:"dp_percentage"`
+	DPDueDate     string     `json:"dp_due_date"`    // YYYY-MM-DD opsional
+	ActualDatePO  string     `json:"actual_date_po"` // YYYY-MM-DD opsional
 	PONum         string     `json:"ponum"`
 	SiteID        string     `json:"siteid"`
 	Vendor        string     `json:"vendor"`
@@ -29,6 +31,7 @@ type POOutstandingLine struct {
 	UnitCost      float64    `json:"unitcost"`
 	SyncStatus    string     `json:"sync_status"`
 	SAPPONumber   string     `json:"sap_po_number"`
+	SAPPayload    string     `json:"sap_payload,omitempty"`
 	ErrorMessage  string     `json:"error_message"`
 	IsSent        bool       `json:"is_sent"`
 	IsProcessing  bool       `json:"is_processing"`
@@ -46,10 +49,11 @@ type POOutstandingKey struct {
 }
 
 const poOutstandingCols = `id, batch_id, source_system, COALESCE(row_number, 0), COALESCE(currencycode, ''),
-	to_char(orderdate, 'YYYY-MM-DD'), COALESCE(dp_percentage, 0)::float8, ponum, COALESCE(siteid, ''), COALESCE(vendor, ''),
+	to_char(orderdate, 'YYYY-MM-DD'), COALESCE(dp_percentage, 0)::float8, COALESCE(to_char(dp_due_date, 'YYYY-MM-DD'), ''), COALESCE(to_char(actual_date_po, 'YYYY-MM-DD'), ''),
+	ponum, COALESCE(siteid, ''), COALESCE(vendor, ''),
 	COALESCE(bpibudgetcode, ''), COALESCE(pol_desc_ld, ''), COALESCE(itemnum, ''), COALESCE(orderqty, 0)::float8,
 	COALESCE(orderunit, ''), polinenum, COALESCE(taxcode1, ''), COALESCE(unitcost, 0)::float8, sync_status,
-	COALESCE(sap_po_number, ''), COALESCE(error_message, ''), is_sent, is_processing, sent_at, retry_count,
+	COALESCE(sap_po_number, ''), COALESCE(sap_payload, ''), COALESCE(error_message, ''), is_sent, is_processing, sent_at, retry_count,
 	COALESCE(uploaded_by, ''), created_at, updated_at`
 
 type rowScanner interface {
@@ -59,8 +63,9 @@ type rowScanner interface {
 func scanPOOutstanding(s rowScanner) (POOutstandingLine, error) {
 	var l POOutstandingLine
 	err := s.Scan(&l.ID, &l.BatchID, &l.SourceSystem, &l.RowNumber, &l.CurrencyCode, &l.OrderDate, &l.DPPercentage,
+		&l.DPDueDate, &l.ActualDatePO,
 		&l.PONum, &l.SiteID, &l.Vendor, &l.BPIBudgetCode, &l.POLDescLD, &l.ItemNum, &l.OrderQty, &l.OrderUnit,
-		&l.POLineNum, &l.TaxCode1, &l.UnitCost, &l.SyncStatus, &l.SAPPONumber, &l.ErrorMessage, &l.IsSent,
+		&l.POLineNum, &l.TaxCode1, &l.UnitCost, &l.SyncStatus, &l.SAPPONumber, &l.SAPPayload, &l.ErrorMessage, &l.IsSent,
 		&l.IsProcessing, &l.SentAt, &l.RetryCount, &l.UploadedBy, &l.CreatedAt, &l.UpdatedAt)
 	return l, err
 }
@@ -111,18 +116,22 @@ func (r *PostgresRepository) UpsertPOOutstanding(ctx context.Context, batchID, u
 	for _, l := range lines {
 		tag, err := tx.Exec(ctx, `
 			INSERT INTO stg_po_outstanding_legacy (batch_id, source_system, row_number, currencycode, orderdate, dp_percentage,
+				dp_due_date, actual_date_po,
 				ponum, siteid, vendor, bpibudgetcode, pol_desc_ld, itemnum, orderqty, orderunit, polinenum, taxcode1,
 				unitcost, sync_status, uploaded_by, updated_at)
-			VALUES ($1, $2, $3, $4, $5::date, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, 'PENDING', $18, NOW())
+			VALUES ($1, $2, $3, $4, $5::date, $6, $7::date, $8::date, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, 'PENDING', $20, NOW())
 			ON CONFLICT (source_system, ponum, polinenum) DO UPDATE SET
 				batch_id = EXCLUDED.batch_id, row_number = EXCLUDED.row_number, currencycode = EXCLUDED.currencycode,
-				orderdate = EXCLUDED.orderdate, dp_percentage = EXCLUDED.dp_percentage, siteid = EXCLUDED.siteid,
+				orderdate = EXCLUDED.orderdate, dp_percentage = EXCLUDED.dp_percentage, dp_due_date = EXCLUDED.dp_due_date,
+				actual_date_po = EXCLUDED.actual_date_po, siteid = EXCLUDED.siteid,
 				vendor = EXCLUDED.vendor, bpibudgetcode = EXCLUDED.bpibudgetcode, pol_desc_ld = EXCLUDED.pol_desc_ld,
 				itemnum = EXCLUDED.itemnum, orderqty = EXCLUDED.orderqty, orderunit = EXCLUDED.orderunit,
 				taxcode1 = EXCLUDED.taxcode1, unitcost = EXCLUDED.unitcost, sync_status = 'PENDING',
 				error_message = NULL, uploaded_by = EXCLUDED.uploaded_by, updated_at = NOW()
 			WHERE NOT stg_po_outstanding_legacy.is_sent AND NOT stg_po_outstanding_legacy.is_processing`,
-			batchID, l.SourceSystem, l.RowNumber, l.CurrencyCode, l.OrderDate, l.DPPercentage, l.PONum, l.SiteID,
+			batchID, l.SourceSystem, l.RowNumber, l.CurrencyCode, l.OrderDate, l.DPPercentage,
+			nullIfEmpty(l.DPDueDate), nullIfEmpty(l.ActualDatePO),
+			l.PONum, l.SiteID,
 			l.Vendor, l.BPIBudgetCode, l.POLDescLD, l.ItemNum, l.OrderQty, l.OrderUnit, l.POLineNum, l.TaxCode1,
 			l.UnitCost, uploadedBy)
 		if err != nil {
@@ -228,18 +237,44 @@ func (r *PostgresRepository) ClaimPOOutstanding(ctx context.Context, key POOutst
 	return out, rows.Err()
 }
 
-// FinishPOOutstanding mencatat hasil pengiriman satu PO (Post-Send Update).
-func (r *PostgresRepository) FinishPOOutstanding(ctx context.Context, ids []int64, sapPONumber, errMsg string) error {
+// FinishPOOutstanding mencatat hasil pengiriman satu PO (Post-Send Update), termasuk JSON payload SAP bila ada.
+func (r *PostgresRepository) FinishPOOutstanding(ctx context.Context, ids []int64, sapPONumber, errMsg string, sapPayload ...string) error {
+	payload := ""
+	if len(sapPayload) > 0 {
+		payload = sapPayload[0]
+	}
 	if errMsg == "" {
 		_, err := r.Pool.Exec(ctx, `
 			UPDATE stg_po_outstanding_legacy SET is_sent = TRUE, is_processing = FALSE, sync_status = 'SYNCED',
-				sap_po_number = $2, sent_at = NOW(), error_message = NULL, updated_at = NOW()
-			WHERE id = ANY($1)`, ids, sapPONumber)
+				sap_po_number = $2, sap_payload = COALESCE(NULLIF($3, ''), sap_payload), sent_at = NOW(), error_message = NULL, updated_at = NOW()
+			WHERE id = ANY($1)`, ids, sapPONumber, payload)
 		return err
 	}
 	_, err := r.Pool.Exec(ctx, `
 		UPDATE stg_po_outstanding_legacy SET is_processing = FALSE, sync_status = 'FAILED', error_message = $2,
-			retry_count = retry_count + 1, updated_at = NOW()
-		WHERE id = ANY($1)`, ids, errMsg)
+			sap_payload = COALESCE(NULLIF($3, ''), sap_payload), retry_count = retry_count + 1, updated_at = NOW()
+		WHERE id = ANY($1)`, ids, errMsg, payload)
 	return err
+}
+
+// DeletePOOutstanding menghapus baris yang belum terkirim & tidak sedang diproses (PENDING / FAILED).
+func (r *PostgresRepository) DeletePOOutstanding(ctx context.Context, ids []int64) (int64, int64, error) {
+	if r == nil || r.Pool == nil {
+		return 0, 0, fmt.Errorf("postgres pool not available")
+	}
+	if len(ids) == 0 {
+		return 0, 0, nil
+	}
+	tag, err := r.Pool.Exec(ctx, `
+		DELETE FROM stg_po_outstanding_legacy
+		WHERE id = ANY($1) AND NOT is_sent AND NOT is_processing`, ids)
+	if err != nil {
+		return 0, 0, err
+	}
+	deleted := tag.RowsAffected()
+	skipped := int64(len(ids)) - deleted
+	if skipped < 0 {
+		skipped = 0
+	}
+	return deleted, skipped, nil
 }

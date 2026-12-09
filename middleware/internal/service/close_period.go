@@ -44,17 +44,29 @@ func odataV2Date(t time.Time) string {
 	return fmt.Sprintf("/Date(%d)/", t.UnixMilli())
 }
 
-// grnDates mengembalikan DocumentDate (= actualdate) dan PostingDate (aturan Close Period) format OData v2.
-// Bila tabel close_periods tidak bisa dibaca, PostingDate = actualdate (SAP tetap menolak periode tertutup).
-func (s *SyncService) grnDates(ctx context.Context, actualDate string) (string, string) {
-	actual := parseActualDate(actualDate)
+// grnDates mengembalikan DocumentDate (= actualdate) dan PostingDate (= transdate melewati aturan Close Period) format OData v2.
+// Bila transdate kosong/tidak valid, PostingDate jatuh ke actualdate. Bila actualdate kosong, DocumentDate jatuh ke transdate/hari ini.
+// Bila tabel close_periods tidak bisa dibaca, PostingDate tetap memakai tanggal sumber apa adanya.
+func (s *SyncService) grnDates(ctx context.Context, actualDate string, transDates ...string) (string, string) {
+	transDate := ""
+	if len(transDates) > 0 {
+		transDate = transDates[0]
+	}
+	docTime := parseActualDate(actualDate)
+	if strings.TrimSpace(actualDate) == "" && strings.TrimSpace(transDate) != "" {
+		docTime = parseActualDate(transDate)
+	}
+	postBase := docTime
+	if strings.TrimSpace(transDate) != "" {
+		postBase = parseActualDate(transDate)
+	}
 	var closed map[[2]int]bool
 	if s.PGRepo != nil && s.PGRepo.Pool != nil {
 		var err error
 		if closed, err = s.PGRepo.ClosedPeriods(ctx); err != nil {
-			log.Printf("[WARN] Close Period tidak bisa dibaca, PostingDate = actualdate: %v", err)
+			log.Printf("[WARN] Close Period tidak bisa dibaca, PostingDate = transdate: %v", err)
 		}
 	}
-	posting := ResolvePostingDate(actual, func(y, m int) bool { return closed[[2]int{y, m}] })
-	return odataV2Date(actual), odataV2Date(posting)
+	posting := ResolvePostingDate(postBase, func(y, m int) bool { return closed[[2]int{y, m}] })
+	return odataV2Date(docTime), odataV2Date(posting)
 }

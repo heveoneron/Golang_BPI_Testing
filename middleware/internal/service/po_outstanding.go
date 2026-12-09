@@ -11,14 +11,14 @@ import (
 	"golang-bpi-testing/internal/repository"
 )
 
-// Migrasi PO Outstanding < 2025 (PRD Fitur 3): template "Template PO Outstanding and AX.xlsx", satu baris per
-// line item, dikirim ke SAP sebagai PO (API_PURCHASEORDER_2) lewat mapping engine PO yang sama tanpa lock pagu.
+// Migrasi PO Outstanding: hanya PO dengan orderdate >= 2026-01-01 (disertai DP Due Date & Actual Date PO opsional),
+// dikirim ke SAP sebagai PO (API_PURCHASEORDER_2) lewat mapping engine PO yang sama tanpa lock pagu.
 
-// POOutstandingCutoff: hanya PO dengan orderdate sebelum tanggal ini yang boleh dimigrasikan.
-var POOutstandingCutoff = time.Date(2025, 1, 1, 0, 0, 0, 0, time.UTC)
+// POOutstandingMinDate: PO wajib memiliki orderdate minimal 1 Januari 2026 ke atas.
+var POOutstandingMinDate = time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
 
 // POOutstandingTemplateHeaders = urutan kolom template (header boleh berisi catatan dalam kurung).
-var POOutstandingTemplateHeaders = []string{"currencycode", "orderdate", "DP Percentage", "ponum", "siteid", "vendor",
+var POOutstandingTemplateHeaders = []string{"currencycode", "orderdate", "DP Percentage", "DP Due Date", "Actual Date PO", "ponum", "siteid", "vendor",
 	"bpibudgetcode", "pol_desc_ld", "itemnum", "orderqty", "orderunit", "polinenum", "taxcode1", "unitcost"}
 
 // poHeaderKey: "pol_desc_ld (ditaruh di short text ...)" -> "poldescld", "unitcost (harga satuan)" -> "unitcost".
@@ -106,10 +106,24 @@ func ParsePOOutstandingFile(fileName string, data []byte, sourceSystem string) (
 		}
 		if d, ok := parseFlexibleDate(get(r, "orderdate")); !ok {
 			addErr("orderdate", "invalid date")
-		} else if t, _ := time.Parse("2006-01-02", d); !t.Before(POOutstandingCutoff) {
-			addErr("orderdate", fmt.Sprintf("%s is not before 2025; POs from 2025 on go through the normal Maximo/AX flow", d))
+		} else if t, _ := time.Parse("2006-01-02", d); t.Before(POOutstandingMinDate) {
+			addErr("orderdate", fmt.Sprintf("%s must be 2026-01-01 or later", d))
 		} else {
 			l.OrderDate = d
+		}
+		if rawDPDue := firstNonEmpty(get(r, "dpduedate"), get(r, "dpdate"), get(r, "dpreqdate"), get(r, "downpaymentduedate")); rawDPDue != "" {
+			if d, ok := parseFlexibleDate(rawDPDue); !ok {
+				addErr("DP Due Date", "invalid date (use YYYY-MM-DD)")
+			} else {
+				l.DPDueDate = d
+			}
+		}
+		if rawAct := firstNonEmpty(get(r, "actualdatepo"), get(r, "actualpodate"), get(r, "actualdate")); rawAct != "" {
+			if d, ok := parseFlexibleDate(rawAct); !ok {
+				addErr("Actual Date PO", "invalid date (use YYYY-MM-DD)")
+			} else {
+				l.ActualDatePO = d
+			}
 		}
 		if n, ok := parseAmount(get(r, "polinenum")); !ok || n <= 0 || n != float64(int(n)) {
 			addErr("polinenum", "must be a whole number > 0")
@@ -145,6 +159,7 @@ func ParsePOOutstandingFile(fileName string, data []byte, sourceSystem string) (
 			for _, c := range []struct{ name, a, b string }{
 				{"vendor", h.Vendor, l.Vendor}, {"currencycode", h.CurrencyCode, l.CurrencyCode},
 				{"orderdate", h.OrderDate, l.OrderDate}, {"siteid", h.SiteID, l.SiteID},
+				{"DP Due Date", h.DPDueDate, l.DPDueDate}, {"Actual Date PO", h.ActualDatePO, l.ActualDatePO},
 			} {
 				if c.a != c.b && c.b != "" {
 					addErr(c.name, fmt.Sprintf("differs from other lines of PO %s (%q vs %q)", l.PONum, c.a, c.b))
@@ -222,8 +237,9 @@ func poOutstandingRaw(lines []repository.POOutstandingLine) (json.RawMessage, er
 	}
 	h := lines[0]
 	po := model.MaximoPOHeader{PONum: h.PONum, Vendor: h.Vendor, OrderDate: h.OrderDate, CurrencyCode: h.CurrencyCode,
-		SiteID: h.SiteID, Status: "APPR", DownPaymentPercentageOfTotAmt: h.DPPercentage}
-	if h.DPPercentage > 0 {
+		SiteID: h.SiteID, Status: "APPR", DownPaymentPercentageOfTotAmt: h.DPPercentage,
+		DownPaymentDueDate: h.DPDueDate, DPReqDate: h.DPDueDate, ActualDatePO: h.ActualDatePO}
+	if h.DPPercentage > 0 || h.DPDueDate != "" {
 		po.DownPaymentType = "V"
 	}
 	for _, l := range lines {
@@ -286,45 +302,45 @@ func (s *SyncService) SyncPOOutstanding(ctx context.Context, ids []int64, allPen
 		for i, l := range lines {
 			lineIDs[i] = l.ID
 		}
-		sapPO, sendErr := s.sendPOOutstanding(ctx, ep, epErr, lines)
+		sapPO, sapPayload, sendErr := s.sendPOOutstanding(ctx, ep, epErr, lines)
 		groupID := "GRP-PO_LEGACY-" + key.PONum
 		if sendErr != nil {
 			item.Status, item.Message = "FAILED", sendErr.Error()
 			res.Failed++
-			_ = s.PGRepo.FinishPOOutstanding(ctx, lineIDs, "", sendErr.Error())
-			_ = s.PGRepo.InsertIntegrationLog(ctx, groupID, "MIDDLEWARE", "SAP GROW", "PO_LEGACY", key.PONum, "FAILED", sendErr.Error(), "PO Outstanding < 2025 send failed: "+sendErr.Error())
+			_ = s.PGRepo.FinishPOOutstanding(ctx, lineIDs, "", sendErr.Error(), string(sapPayload))
+			_ = s.PGRepo.InsertIntegrationLog(ctx, groupID, "MIDDLEWARE", "SAP GROW", "PO_LEGACY", key.PONum, "FAILED", sendErr.Error(), "PO Outstanding send failed: "+sendErr.Error())
 		} else {
 			item.Status, item.SAPPONumber = "SYNCED", sapPO
 			res.Synced++
-			_ = s.PGRepo.FinishPOOutstanding(ctx, lineIDs, sapPO, "")
-			_ = s.PGRepo.InsertIntegrationLog(ctx, groupID, "MIDDLEWARE", "SAP GROW", "PO_LEGACY", key.PONum, "SUCCESS", "", "PO Outstanding < 2025 terkirim (PO SAP "+sapPO+")")
+			_ = s.PGRepo.FinishPOOutstanding(ctx, lineIDs, sapPO, "", string(sapPayload))
+			_ = s.PGRepo.InsertIntegrationLog(ctx, groupID, "MIDDLEWARE", "SAP GROW", "PO_LEGACY", key.PONum, "SUCCESS", "", "PO Outstanding terkirim (PO SAP "+sapPO+")")
 		}
 		res.Details = append(res.Details, item)
 	}
 	return res, nil
 }
 
-func (s *SyncService) sendPOOutstanding(ctx context.Context, ep *model.SAPEndpoint, epErr error, lines []repository.POOutstandingLine) (string, error) {
+func (s *SyncService) sendPOOutstanding(ctx context.Context, ep *model.SAPEndpoint, epErr error, lines []repository.POOutstandingLine) (string, []byte, error) {
 	if epErr != nil || ep == nil {
-		return "", fmt.Errorf("SAP PO endpoint not found in SAP Integration: %v", epErr)
+		return "", nil, fmt.Errorf("SAP PO endpoint not found in SAP Integration: %v", epErr)
 	}
 	if !ep.IsActive {
-		return "", fmt.Errorf("SAP endpoint %s is inactive", ep.ServiceCode)
+		return "", nil, fmt.Errorf("SAP endpoint %s is inactive", ep.ServiceCode)
 	}
 	raw, err := poOutstandingRaw(lines)
 	if err != nil {
-		return "", err
+		return "", nil, err
 	}
 	payload, err := s.transformPO(withoutBudgetLock(ctx), raw)
 	if err != nil {
-		return "", fmt.Errorf("PO mapping failed: %w", err)
+		return "", raw, fmt.Errorf("PO mapping failed: %w", err)
 	}
 	_, sapDocNo, _, err := s.SAPClient.ExecuteOData(ep, "POST", payload)
 	if err != nil {
-		return "", err
+		return "", payload, err
 	}
 	if sapDocNo == "" {
 		sapDocNo = ConvertMaximoPOToSAP(lines[0].PONum)
 	}
-	return sapDocNo, nil
+	return sapDocNo, payload, nil
 }

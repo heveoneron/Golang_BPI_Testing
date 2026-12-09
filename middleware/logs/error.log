@@ -905,3 +905,99 @@
 2026/12/03 11:23:33.610703 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
 2026/12/03 11:24:33.610893 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
 2026/12/03 11:25:33.610499 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/03 13:40:16.082567 [ERROR] SQL Server Maximo belum dapat dihubungi saat startup (invalid encrypt 'disable lokal-pc'). Pull Worker tetap jalan & akan retry otomatis tiap siklus.
+2026/12/03 13:40:16.950057 [WARN] ENGINE_API_KEY kosong: API Engine TANPA autentikasi. Isi ENGINE_API_KEY di luar lingkungan lokal.
+2026/12/03 13:41:17.080529 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/03 13:42:16.955902 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/03 13:43:16.955925 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/03 13:44:16.954524 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/03 13:45:16.952948 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/03 13:46:16.955128 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/03 13:47:16.954242 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/03 13:48:16.953797 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/03 13:49:16.953527 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/03 13:50:16.954327 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/03 13:51:16.954319 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/03 13:52:16.953610 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/03 13:53:16.953354 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/03 13:54:16.954847 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/03 13:55:16.955334 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/03 13:56:16.953258 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/03 13:57:16.953970 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/03 13:58:16.953048 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/03 13:59:16.958331 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/03 14:00:16.954411 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/03 14:01:16.953772 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/03 14:02:16.954186 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/03 14:03:16.952837 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/03 14:04:16.954216 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/03 14:05:16.953501 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/03 14:06:16.954547 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/03 14:07:16.955412 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/03 14:08:16.953981 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/03 14:09:16.953399 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/03 14:10:16.953511 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/03 14:11:16.954049 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/03 14:12:16.954381 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/03 14:13:16.954027 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/03 14:14:16.955730 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/03 14:15:16.957011 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/03 14:16:16.953818 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/03 14:17:16.956763 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/03 14:18:16.988866 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/03 14:19:16.958428 [ERROR] Pull SQL Server error: error query mxout_inter_trans: invalid encrypt 'disable lokal-pc'
+2026/12/03 14:34:45.478396 [WARN] ENGINE_API_KEY kosong: API Engine TANPA autentikasi. Isi ENGINE_API_KEY di luar lingkungan lokal.
+2026/12/03 14:36:13.782403 [SKIP] PO 4500009126 (transid=1185505) dilewati: status 'CLOSE' di luar filter (hanya APPR dan CAN)
+2026/12/03 14:36:13.782403 [SKIP] mxout_inter_trans transid=1185505 (BPIAXPO) di-skip: TIDAK ADA data detail terkait di tabel dbo.[AXMXPO]. Status ax tetap 0 (belum diposting ke staging).
+2026/12/03 14:36:14.680003 [SKIP] mxout_inter_trans transid=1185500 (BPIAXPO) di-skip: TIDAK ADA data detail terkait di tabel dbo.[AXMXPO]. Status ax tetap 0 (belum diposting ke staging).
+2026/12/03 14:36:21.089503 [SKIP] PO 4600000566 (transid=1185436) dilewati: status 'CLOSE' di luar filter (hanya APPR dan CAN)
+2026/12/03 14:36:21.089503 [SKIP] mxout_inter_trans transid=1185436 (BPIAXPO) di-skip: TIDAK ADA data detail terkait di tabel dbo.[AXMXPO]. Status ax tetap 0 (belum diposting ke staging).
+2026/12/03 14:36:24.953686 [SKIP] mxout_inter_trans transid=1185401 (BPIAXPO) di-skip: TIDAK ADA data detail terkait di tabel dbo.[AXMXPO]. Status ax tetap 0 (belum diposting ke staging).
+2026/12/03 14:36:26.241282 [SKIP] PO 4500015500 (transid=1185390) dilewati: status 'WAPPR' di luar filter (hanya APPR dan CAN)
+2026/12/03 14:36:26.586478 [SKIP] PO 4500015500 (transid=1185389) dilewati: status 'RAISED' di luar filter (hanya APPR dan CAN)
+2026/12/03 14:36:27.002701 [SKIP] PO 4500015500 (transid=1185388) dilewati: status 'RAISED' di luar filter (hanya APPR dan CAN)
+2026/12/03 14:36:27.502767 [SKIP] PO 4500015500 (transid=1185387) dilewati: status 'RAISED' di luar filter (hanya APPR dan CAN)
+2026/12/03 14:36:27.930119 [SKIP] PO 4500015500 (transid=1185386) dilewati: status 'RAISED' di luar filter (hanya APPR dan CAN)
+2026/12/03 14:37:46.317176 [WARN] Push to SAP Failed for GRN-4500009844-1185117 (GRN) [Target API: https://my446666-api.s4hana.cloud.sap/sap/opu/odata/sap/API_MATERIAL_DOCUMENT_SRV/A_MaterialDocumentHeader]: SAP menolak (HTTP 400): Check table EKPO: entry 045000984400001 00001  does not exist
+2026/12/03 14:37:46.672789 [WARN] Push to SAP Failed for 4500009844 (PO_CHANGE) [Target API: https://my446666-api.s4hana.cloud.sap/sap/opu/odata4/sap/api_purchaseorder_2/srvd_a2x/sap/purchaseorder/0001/PurchaseOrder]: Seq 1 Change PO Header failed [PATCH https://my446666-api.s4hana.cloud.sap/sap/opu/odata4/sap/api_purchaseorder_2/srvd_a2x/sap/purchaseorder/0001/PurchaseOrder('450009844')]: SAP menolak (HTTP 404): Unspecified provider error occurred. See Error Context and Call Stack.
+2026/12/03 14:37:46.804847 [WARN] Push to SAP Failed for GRN-4500009583-1185108 (GRN) [Target API: https://my446666-api.s4hana.cloud.sap/sap/opu/odata/sap/API_MATERIAL_DOCUMENT_SRV/A_MaterialDocumentHeader]: SAP menolak (HTTP 400): Check table EKPO: entry 045000958300005 00005  does not exist
+2026/12/03 14:37:47.739490 [WARN] Push to SAP Failed for 4500009583 (PO_CHANGE) [Target API: https://my446666-api.s4hana.cloud.sap/sap/opu/odata4/sap/api_purchaseorder_2/srvd_a2x/sap/purchaseorder/0001/PurchaseOrder]: Seq 1 Change PO Header failed [PATCH https://my446666-api.s4hana.cloud.sap/sap/opu/odata4/sap/api_purchaseorder_2/srvd_a2x/sap/purchaseorder/0001/PurchaseOrder('450009583')]: SAP menolak (HTTP 404): Unspecified provider error occurred. See Error Context and Call Stack.
+2026/12/03 14:37:48.608100 [WARN] Push to SAP Failed for 4500010102 (PO) [Target API: https://my446666-api.s4hana.cloud.sap/sap/opu/odata4/sap/api_purchaseorder_2/srvd_a2x/sap/purchaseorder/0001/PurchaseOrder]: SAP menolak (HTTP 400): Enter G/L Account (The material 52-00019 does not exist or is not activated; The material 12-00010 does not exist or is not activated; The material 23-00454 does not exist or is not activated)
+2026/12/03 15:12:46.342156 [WARN] ENGINE_API_KEY kosong: API Engine TANPA autentikasi. Isi ENGINE_API_KEY di luar lingkungan lokal.
+2026/12/03 15:26:46.989919 [WARN] Push to SAP Failed for 4600000595 (PO) [Target API: https://my446666-api.s4hana.cloud.sap/sap/opu/odata4/sap/api_purchaseorder_2/srvd_a2x/sap/purchaseorder/0001/PurchaseOrder]: SAP menolak (HTTP 400): Document number 4600000595 not within defined interval
+2026/12/03 15:30:47.385258 [WARN] Push to SAP Failed for 4500000595 (PO) [Target API: https://my446666-api.s4hana.cloud.sap/sap/opu/odata4/sap/api_purchaseorder_2/srvd_a2x/sap/purchaseorder/0001/PurchaseOrder]: SAP menolak (HTTP 400): Cost center A000/30071 does not exist (Enter rate USD / IDR rate type M for 10/01/2026 in the system settings; PO header data still faulty; Can delivery date be met?)
+2026/12/03 15:33:47.536332 [WARN] Push to SAP Failed for 4500000595 (PO) [Target API: https://my446666-api.s4hana.cloud.sap/sap/opu/odata4/sap/api_purchaseorder_2/srvd_a2x/sap/purchaseorder/0001/PurchaseOrder]: SAP menolak (HTTP 400): Enter rate IDR / USD rate type M for 10/01/2026 in the system settings (Enter rate USD / IDR rate type M for 10/01/2026 in the system settings; PO header data still faulty; Can delivery date be met?)
+2026/12/03 15:37:47.419765 [WARN] Push to SAP Failed for 4500000595 (PO) [Target API: https://my446666-api.s4hana.cloud.sap/sap/opu/odata4/sap/api_purchaseorder_2/srvd_a2x/sap/purchaseorder/0001/PurchaseOrder]: SAP menolak (HTTP 400): Key is already maintained (for Account Assignment).
+2026/12/04 09:56:23.439308 [ERROR] Pull SQL Server error: error query mxout_inter_trans: read tcp 172.16.4.149:14690->192.168.214.89:1433: wsarecv: A connection attempt failed because the connected party did not properly respond after a period of time, or established connection failed because connected host has failed to respond.
+2026/12/04 09:56:50.479754 [ERROR] Pull SQL Server error: error query mxout_inter_trans: read tcp 172.16.4.149:14702->192.168.214.89:1433: wsarecv: A connection attempt failed because the connected party did not properly respond after a period of time, or established connection failed because connected host has failed to respond.
+2026/12/04 09:58:32.227908 [ERROR] Pull SQL Server error: error query mxout_inter_trans: read tcp 172.16.4.149:5062->192.168.214.89:1433: wsarecv: A connection attempt failed because the connected party did not properly respond after a period of time, or established connection failed because connected host has failed to respond.
+2026/12/04 10:12:56.143187 [ERROR] Pull SQL Server error: error query mxout_inter_trans: read tcp 172.16.4.149:10769->192.168.214.89:1433: wsarecv: A connection attempt failed because the connected party did not properly respond after a period of time, or established connection failed because connected host has failed to respond.
+2026/12/04 10:16:38.888803 [WARN] ENGINE_API_KEY kosong: API Engine TANPA autentikasi. Isi ENGINE_API_KEY di luar lingkungan lokal.
+2026/12/04 10:17:18.186145 [ERROR] Pull SQL Server error: error query mxout_inter_trans: read tcp 172.16.4.149:12346->192.168.214.89:1433: wsarecv: A connection attempt failed because the connected party did not properly respond after a period of time, or established connection failed because connected host has failed to respond.
+2026/12/04 10:22:39.502797 [WARN] Push to SAP Failed for GRN-4600000595-1185693 (GRN) [Target API: https://my446666-api.s4hana.cloud.sap/sap/opu/odata/sap/API_MATERIAL_DOCUMENT_SRV/A_MaterialDocumentHeader]: SAP menolak (HTTP 400): Check table EKPO: entry 460000059500001 00001  does not exist
+2026/12/04 10:27:39.353826 [WARN] Push to SAP Failed for GRN-4500000595-1185693 (GRN) [Target API: https://my446666-api.s4hana.cloud.sap/sap/opu/odata/sap/API_MATERIAL_DOCUMENT_SRV/A_MaterialDocumentHeader]: SAP menolak (HTTP 400): Enter rate USD / IDR rate type M for 10/01/2026 in the system settings
+2026/12/04 14:44:09.862227 [SCHEDULER] Modul PAYMENT_PULL (AUTO) gagal: network error GET PAYMENT_PROPOSAL: Get "https://my446666-api.s4hana.cloud.sap/sap/opu/odata/sap/YY1_PAYMENTPROPOSAL_CDS/YY1_PaymentProposal?$top=500&$skip=0": context deadline exceeded (Client.Timeout exceeded while awaiting headers)
+2026/12/04 14:44:09.967530 [SCHEDULER] Modul GL_PULL (AUTO) gagal: network error GET GL_ACCOUNT_LINE_ITEMS: Get "https://my446666-api.s4hana.cloud.sap/sap/opu/odata/sap/API_GLACCOUNTLINEITEM/GLAccountLineItem?$top=500&$skip=0&$filter=CompanyCode%20eq%20%271000%27%20and%20Ledger%20eq%20%270L%27%20and%20PostingDate%20ge%20datetime%272026-12-03T00%3A00%3A00%27%20and%20PostingDate%20le%20datetime%272026-12-04T23%3A59%3A59%27%20and%20%28AccountingDocumentType%20eq%20%27KR%27%20or%20AccountingDocumentType%20eq%20%27RE%27%20or%20AccountingDocumentType%20eq%20%27SA%27%29": context deadline exceeded (Client.Timeout exceeded while awaiting headers)
+2026/12/04 14:44:10.857851 [SCHEDULER] Modul ASSET_PULL (AUTO) gagal: network error GET FIXED_ASSET: Get "https://my446666-api.s4hana.cloud.sap/sap/opu/odata4/sap/api_fixedasset/srvd_a2x/sap/fixedasset/0001/FixedAsset?$top=500&$skip=0&$filter=CompanyCode%20eq%20%271000%27": context deadline exceeded (Client.Timeout exceeded while awaiting headers)
+2026/12/04 18:27:26.727978 [SCHEDULER] Modul ASSET_PULL (AUTO) gagal: network error GET FIXED_ASSET: Get "https://my446666-api.s4hana.cloud.sap/sap/opu/odata4/sap/api_fixedasset/srvd_a2x/sap/fixedasset/0001/FixedAsset?$top=500&$skip=0&$filter=CompanyCode%20eq%20%271000%27": dial tcp 52.187.172.207:443: i/o timeout
+2026/12/04 18:27:26.737501 [SCHEDULER] Modul PAYMENT_PULL (AUTO) gagal: network error GET PAYMENT_PROPOSAL: Get "https://my446666-api.s4hana.cloud.sap/sap/opu/odata/sap/YY1_PAYMENTPROPOSAL_CDS/YY1_PaymentProposal?$top=500&$skip=0": dial tcp 52.187.172.207:443: i/o timeout
+2026/12/04 18:27:28.333540 [SCHEDULER] Modul GL_PULL (AUTO) gagal: network error GET GL_ACCOUNT_LINE_ITEMS: Get "https://my446666-api.s4hana.cloud.sap/sap/opu/odata/sap/API_GLACCOUNTLINEITEM/GLAccountLineItem?$top=500&$skip=0&$filter=CompanyCode%20eq%20%271000%27%20and%20Ledger%20eq%20%270L%27%20and%20PostingDate%20ge%20datetime%272026-12-03T00%3A00%3A00%27%20and%20PostingDate%20le%20datetime%272026-12-04T23%3A59%3A59%27%20and%20%28AccountingDocumentType%20eq%20%27KR%27%20or%20AccountingDocumentType%20eq%20%27RE%27%20or%20AccountingDocumentType%20eq%20%27SA%27%29": dial tcp 52.187.172.207:443: i/o timeout
+2026/12/07 09:21:29.914242 [SCHEDULER] Modul PAYMENT_PULL (AUTO) gagal: network error GET PAYMENT_PROPOSAL: Get "https://my446666-api.s4hana.cloud.sap/sap/opu/odata/sap/YY1_PAYMENTPROPOSAL_CDS/YY1_PaymentProposal?$top=500&$skip=0": dial tcp: lookup my446666-api.s4hana.cloud.sap: no such host
+2026/12/07 09:21:30.812770 [SCHEDULER] Modul GL_PULL (AUTO) gagal: network error GET GL_ACCOUNT_LINE_ITEMS: Get "https://my446666-api.s4hana.cloud.sap/sap/opu/odata/sap/API_GLACCOUNTLINEITEM/GLAccountLineItem?$top=500&$skip=0&$filter=CompanyCode%20eq%20%271000%27%20and%20Ledger%20eq%20%270L%27%20and%20PostingDate%20ge%20datetime%272026-12-05T00%3A00%3A00%27%20and%20PostingDate%20le%20datetime%272026-12-07T23%3A59%3A59%27%20and%20%28AccountingDocumentType%20eq%20%27KR%27%20or%20AccountingDocumentType%20eq%20%27RE%27%20or%20AccountingDocumentType%20eq%20%27SA%27%29": dial tcp: lookup my446666-api.s4hana.cloud.sap: no such host
+2026/12/07 09:21:32.070224 [SCHEDULER] Modul ASSET_PULL (AUTO) gagal: network error GET FIXED_ASSET: Get "https://my446666-api.s4hana.cloud.sap/sap/opu/odata4/sap/api_fixedasset/srvd_a2x/sap/fixedasset/0001/FixedAsset?$top=500&$skip=0&$filter=CompanyCode%20eq%20%271000%27": dial tcp: lookup my446666-api.s4hana.cloud.sap: no such host
+2026/12/07 10:02:42.380156 [WARN] ENGINE_API_KEY kosong: API Engine TANPA autentikasi. Isi ENGINE_API_KEY di luar lingkungan lokal.
+2026/12/09 11:10:46.333808 [ERROR] SQL Server Maximo belum dapat dihubungi saat startup (invalid encrypt 'disable lokal-pc'). Pull Worker tetap jalan & akan retry otomatis tiap siklus.
+2026/12/09 11:10:47.106875 [WARN] ENGINE_API_KEY kosong: API Engine TANPA autentikasi. Isi ENGINE_API_KEY di luar lingkungan lokal.
+[GIN] 2026/12/09 - 11:19:38 | 200 |      2.4497ms |             ::1 | GET      "/api/v1/po-outstanding?status=FAILED&q="
+[GIN] 2026/12/09 - 11:19:53 | 200 |      5.7525ms |             ::1 | GET      "/api/v1/po-outstanding?status=FAILED&q="
+2026/12/09 12:45:03.758066 [ERROR] SQL Server Maximo belum dapat dihubungi saat startup (invalid encrypt 'disable lokal-pc'). Pull Worker tetap jalan & akan retry otomatis tiap siklus.
+2026/12/09 12:45:05.109250 [WARN] ENGINE_API_KEY kosong: API Engine TANPA autentikasi. Isi ENGINE_API_KEY di luar lingkungan lokal.
+2026/12/09 12:46:05.147500 [SKIP] Dokumen 2024/PR-10271 (PR) dilewati: Table mapping 'PR' to SAP is INACTIVE in Table-to-API Mapping
+2026/12/09 14:17:17.097425 [WARN] ENGINE_API_KEY kosong: API Engine TANPA autentikasi. Isi ENGINE_API_KEY di luar lingkungan lokal.
+2026/12/09 14:24:59.751367 [WARN] ENGINE_API_KEY kosong: API Engine TANPA autentikasi. Isi ENGINE_API_KEY di luar lingkungan lokal.
+2026/12/09 14:55:11.756091 [WARN] ENGINE_API_KEY kosong: API Engine TANPA autentikasi. Isi ENGINE_API_KEY di luar lingkungan lokal.
+2026/12/09 14:56:16.736495 [ERROR] Transform gagal untuk JOURNAL_GI GI-6702: valuation lookup for item 68-00056 failed: ValuationClass not found for item '68-00056'
+2026/12/09 15:03:25.555157 [WARN] ENGINE_API_KEY kosong: API Engine TANPA autentikasi. Isi ENGINE_API_KEY di luar lingkungan lokal.
+2026/12/09 15:12:16.225527 [WARN] ENGINE_API_KEY kosong: API Engine TANPA autentikasi. Isi ENGINE_API_KEY di luar lingkungan lokal.
+2026/12/09 15:21:16.628383 [WARN] Push to SAP Failed for GI-7105 (JOURNAL_GI) [Target API: https://my446666-api.s4hana.cloud.sap/sap/bc/srt/scs_ext/sap/journalentrycreaterequestconfi]: SAP SOAP menolak (HTTP 500): Web service processing error; more details in the web service error log on provider side (UTC timestamp 20261209082114; Transaction ID 6DFFBDC8ADC50250E006B190F7A46346)
+2026/12/09 15:57:21.667740 [WARN] Push to SAP Failed for GI-7105 (JOURNAL_GI) [Target API: https://my446666-api.s4hana.cloud.sap/sap/bc/srt/scs_ext/sap/journalentrycreaterequestconfi]: SAP returned no AccountingDocument number: Error in document: BKPFF $ 0M8U50U; Enter rate USD / IDR rate type M for 03/03/2023 in the system settings; Cost center A000/71099 does not exist on 03/03/2023.

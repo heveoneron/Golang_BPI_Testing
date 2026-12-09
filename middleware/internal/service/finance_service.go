@@ -417,7 +417,7 @@ func BuildJournalEntrySOAP(req model.JournalEntryRequest, now time.Time) (string
 				AccountingDocumentType:                 req.DocumentType,
 				DocumentReferenceID:                    truncateRunes(req.Reference, 16),
 				DocumentHeaderText:                     truncateRunes(req.HeaderText, 25),
-				CreatedByUser:                          os.Getenv("FIN_JE_CREATED_BY_USER"),
+				CreatedByUser:                          envOr("FIN_JE_CREATED_BY_USER", "CC0000000002"),
 				CompanyCode:                            req.CompanyCode,
 				DocumentDate:                           req.DocumentDate,
 				PostingDate:                            req.PostingDate,
@@ -1212,7 +1212,7 @@ func (f *FinanceService) ParkAssetAcquisition(ctx context.Context, req model.Ass
 	if err := ValidateAssetAcquisition(&req); err != nil {
 		return nil, err
 	}
-	exists, err := f.PGRepo.FixedAssetExists(ctx, req.CompanyCode, req.MasterFixedAsset, req.FixedAsset)
+	asset, exists, err := f.PGRepo.GetFixedAsset(ctx, req.CompanyCode, req.MasterFixedAsset, req.FixedAsset)
 	if err != nil {
 		return nil, err
 	}
@@ -1220,6 +1220,7 @@ func (f *FinanceService) ParkAssetAcquisition(ctx context.Context, req model.Ass
 		return nil, newValidation(fmt.Sprintf("asset %s/%s/%s is not synced yet; run the Fixed assets pull (RICEF 9) first",
 			req.CompanyCode, req.MasterFixedAsset, req.FixedAsset))
 	}
+	enrichAssetReqFromMaster(&req, asset)
 	a, err := f.PGRepo.CreateAssetAcquisition(ctx, req)
 	if err != nil {
 		if isUniqueViolation(err) {
@@ -1228,6 +1229,21 @@ func (f *FinanceService) ParkAssetAcquisition(ctx context.Context, req model.Ass
 		return nil, err
 	}
 	return a, nil
+}
+
+func enrichAssetReqFromMaster(req *model.AssetAcquisitionRequest, asset *model.FixedAsset) {
+	if asset == nil {
+		return
+	}
+	if strings.TrimSpace(req.AssetDescription) == "" {
+		req.AssetDescription = asset.Description
+	}
+	if strings.TrimSpace(req.ProfitCenter) == "" {
+		req.ProfitCenter = asset.ProfitCenter
+	}
+	if strings.TrimSpace(req.CostCenter) == "" {
+		req.CostCenter = asset.CostCenter
+	}
 }
 
 // ApproveAssetAcquisition menyetujui parking (maker-checker) dan mengantrekan posting ke SAP.
@@ -1288,7 +1304,7 @@ func (f *FinanceService) EditAssetAcquisition(ctx context.Context, id uuid.UUID,
 			if err := ValidateAssetAcquisition(&req); err != nil {
 				return err
 			}
-			exists, err := f.PGRepo.FixedAssetExists(ctx, req.CompanyCode, req.MasterFixedAsset, req.FixedAsset)
+			asset, exists, err := f.PGRepo.GetFixedAsset(ctx, req.CompanyCode, req.MasterFixedAsset, req.FixedAsset)
 			if err != nil {
 				return err
 			}
@@ -1296,14 +1312,17 @@ func (f *FinanceService) EditAssetAcquisition(ctx context.Context, id uuid.UUID,
 				return newValidation(fmt.Sprintf("asset %s/%s/%s is not synced yet; run the Fixed assets pull (RICEF 9) first",
 					req.CompanyCode, req.MasterFixedAsset, req.FixedAsset))
 			}
+			enrichAssetReqFromMaster(&req, asset)
 			return nil
 		},
 		func(ctx context.Context, tx pgx.Tx, a *model.AssetAcquisition) error {
 			if _, err := tx.Exec(ctx, `
-				UPDATE asset_acquisitions SET reference_no = $2, company_code = $3, master_fixed_asset = $4, fixed_asset = $5, document_date = $6,
-					posting_date = $7, asset_value_date = $8, amount = $9, currency = $10, offsetting_account = $11, item_text = $12, document_header_text = $13,
-					status = 'PARKED', parked_by = $14, error_message = NULL, rejected_by = NULL, reject_reason = NULL, updated_at = NOW()
-				WHERE id = $1`, a.ID, req.Reference, req.CompanyCode, req.MasterFixedAsset, req.FixedAsset, req.DocumentDate, req.PostingDate,
+				UPDATE asset_acquisitions SET reference_no = $2, company_code = $3, master_fixed_asset = $4, fixed_asset = $5,
+					asset_description = $6, profit_center = $7, cost_center = $8, document_date = $9,
+					posting_date = $10, asset_value_date = $11, amount = $12, currency = $13, offsetting_account = $14, item_text = $15, document_header_text = $16,
+					status = 'PARKED', parked_by = $17, error_message = NULL, rejected_by = NULL, reject_reason = NULL, updated_at = NOW()
+				WHERE id = $1`, a.ID, req.Reference, req.CompanyCode, req.MasterFixedAsset, req.FixedAsset,
+				req.AssetDescription, req.ProfitCenter, req.CostCenter, req.DocumentDate, req.PostingDate,
 				req.AssetValueDate, req.Amount, req.Currency, req.OffsettingAccount, req.ItemText, req.DocumentHeaderText, by); err != nil {
 				return err
 			}
@@ -1324,7 +1343,8 @@ func (f *FinanceService) ExportAssetAcquisitionsExcel(ctx context.Context) ([]by
 	}
 	headers := []string{
 		"Document Number", "Reference", "Header Text", "Company Code",
-		"Master Fixed Asset", "Sub Number", "Document Date", "Posting Date",
+		"Master Fixed Asset", "Sub Number", "Asset Description", "Profit Center", "Cost Center",
+		"Document Date", "Posting Date",
 		"Asset Value Date", "Currency", "Amount", "Offsetting Account",
 		"Item Text", "Status", "SAP Document No", "Parked By", "Approved By",
 		"Error / Reject Reason", "Created At",
@@ -1337,7 +1357,8 @@ func (f *FinanceService) ExportAssetAcquisitionsExcel(ctx context.Context) ([]by
 		}
 		rows = append(rows, []interface{}{
 			a.DocumentNumber, a.Reference, a.DocumentHeaderText, a.CompanyCode,
-			a.MasterFixedAsset, a.FixedAsset, a.DocumentDate, a.PostingDate,
+			a.MasterFixedAsset, a.FixedAsset, a.AssetDescription, a.ProfitCenter, a.CostCenter,
+			a.DocumentDate, a.PostingDate,
 			a.AssetValueDate, a.Currency, a.Amount, a.OffsettingAccount,
 			a.ItemText, a.Status, a.SAPDocumentNo, a.ParkedBy, a.ApprovedBy,
 			reason, a.CreatedAt.Format("2006-01-02 15:04:05"),
