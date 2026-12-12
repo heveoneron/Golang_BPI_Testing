@@ -47,7 +47,8 @@ func (r *PostgresRepository) ListGLDocumentsForExport(ctx context.Context, sourc
 			  AND (COALESCE(cardinality($4::text[]), 0) = 0 OR g.accounting_document = ANY($4) OR (g.company_code || '/' || g.fiscal_year || '/' || g.accounting_document) = ANY($4))
 			GROUP BY g.company_code, g.fiscal_year, g.accounting_document
 			HAVING CASE WHEN $3 = 'INVOICE' THEN bool_or(COALESCE(g.supplier, '') <> '')
-			            ELSE bool_or(COALESCE(g.cost_center, '') <> '' OR COALESCE(g.profit_center, '') <> '' OR COALESCE(g.gl_account, '') <> '') END
+			            ELSE NOT bool_or(COALESCE(g.supplier, '') <> '')
+			                 AND bool_or(COALESCE(g.cost_center, '') <> '' OR COALESCE(g.profit_center, '') <> '' OR COALESCE(g.gl_account, '') <> '') END
 		)
 		SELECT d.k, g.gl_line_item_key, COALESCE(g.company_code, ''), COALESCE(g.fiscal_year, ''), COALESCE(g.accounting_document, ''),
 		       COALESCE(g.ledger_gl_line_item, ''), COALESCE(g.accounting_document_type, ''),

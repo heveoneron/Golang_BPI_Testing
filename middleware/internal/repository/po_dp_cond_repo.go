@@ -17,6 +17,7 @@ type PODPConditionLine struct {
 	TaxCode1     string     `json:"taxcode1"`
 	DPPercentage float64    `json:"dppercent"`
 	DPDate       string     `json:"dpdate"` // YYYY-MM-DD atau kosong
+	Currency     string     `json:"currency"`
 	SyncStatus   string     `json:"sync_status"`
 	SAPPONumber  string     `json:"sap_po_number"`
 	SAPPayload   string     `json:"sap_payload,omitempty"`
@@ -31,13 +32,13 @@ type PODPConditionLine struct {
 }
 
 const poDPCondCols = `id, batch_id, COALESCE(row_number, 0), ponum, polinenum, COALESCE(taxcode1, ''),
-	COALESCE(dp_percentage, 0)::float8, COALESCE(to_char(dp_date, 'YYYY-MM-DD'), ''), sync_status,
+	COALESCE(dp_percentage, 0)::float8, COALESCE(to_char(dp_date, 'YYYY-MM-DD'), ''), COALESCE(currency, ''), sync_status,
 	COALESCE(sap_po_number, ''), COALESCE(sap_payload, ''), COALESCE(error_message, ''), is_sent, is_processing, sent_at, retry_count,
 	COALESCE(uploaded_by, ''), created_at, updated_at`
 
 func scanPODPCondition(s rowScanner) (PODPConditionLine, error) {
 	var l PODPConditionLine
-	err := s.Scan(&l.ID, &l.BatchID, &l.RowNumber, &l.PONum, &l.POLineNum, &l.TaxCode1, &l.DPPercentage, &l.DPDate,
+	err := s.Scan(&l.ID, &l.BatchID, &l.RowNumber, &l.PONum, &l.POLineNum, &l.TaxCode1, &l.DPPercentage, &l.DPDate, &l.Currency,
 		&l.SyncStatus, &l.SAPPONumber, &l.SAPPayload, &l.ErrorMessage, &l.IsSent, &l.IsProcessing, &l.SentAt, &l.RetryCount,
 		&l.UploadedBy, &l.CreatedAt, &l.UpdatedAt)
 	return l, err
@@ -80,14 +81,14 @@ func (r *PostgresRepository) UpsertPODPCondition(ctx context.Context, batchID, u
 	saved := 0
 	for _, l := range lines {
 		tag, err := tx.Exec(ctx, `
-			INSERT INTO stg_po_dp_condition_uploads (batch_id, row_number, ponum, polinenum, taxcode1, dp_percentage, dp_date, sync_status, uploaded_by, updated_at)
-			VALUES ($1, $2, $3, $4, $5, $6, $7::date, 'PENDING', $8, NOW())
+			INSERT INTO stg_po_dp_condition_uploads (batch_id, row_number, ponum, polinenum, taxcode1, dp_percentage, dp_date, currency, sync_status, uploaded_by, updated_at)
+			VALUES ($1, $2, $3, $4, $5, $6, $7::date, $8, 'PENDING', $9, NOW())
 			ON CONFLICT (ponum, polinenum) DO UPDATE SET
 				batch_id = EXCLUDED.batch_id, row_number = EXCLUDED.row_number, taxcode1 = EXCLUDED.taxcode1,
-				dp_percentage = EXCLUDED.dp_percentage, dp_date = EXCLUDED.dp_date, sync_status = 'PENDING',
+				dp_percentage = EXCLUDED.dp_percentage, dp_date = EXCLUDED.dp_date, currency = EXCLUDED.currency, sync_status = 'PENDING',
 				error_message = NULL, uploaded_by = EXCLUDED.uploaded_by, updated_at = NOW()
 			WHERE NOT stg_po_dp_condition_uploads.is_sent AND NOT stg_po_dp_condition_uploads.is_processing`,
-			batchID, l.RowNumber, l.PONum, l.POLineNum, l.TaxCode1, l.DPPercentage, nullIfEmpty(l.DPDate), uploadedBy)
+			batchID, l.RowNumber, l.PONum, l.POLineNum, l.TaxCode1, l.DPPercentage, nullIfEmpty(l.DPDate), l.Currency, uploadedBy)
 		if err != nil {
 			return 0, fmt.Errorf("PO %s line %d: %w", l.PONum, l.POLineNum, err)
 		}

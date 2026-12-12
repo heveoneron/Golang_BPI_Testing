@@ -53,11 +53,20 @@ func jsonValueRe(keyPattern, value string) string {
 	return `"` + keyPattern + `"\s*:\s*"` + regexp.QuoteMeta(strings.TrimSpace(value)) + `"`
 }
 
-func (r *PostgresRepository) glDocumentTypeUsage(ctx context.Context, code string) error {
+func (r *PostgresRepository) glDocumentTypeUsage(ctx context.Context, code, category string) error {
 	code = strings.ToUpper(strings.TrimSpace(code))
+	category = strings.ToLower(strings.TrimSpace(category))
 	return r.checkUsage(ctx, "G/L document type", code, "line item G/L hasil tarikan SAP", `
-		SELECT COUNT(*), COALESCE(MIN(accounting_document), '') FROM sap_gl_line_items
-		WHERE UPPER(accounting_document_type) = $1`, code)
+		WITH doc_groups AS (
+			SELECT g.accounting_document, bool_or(COALESCE(g.supplier, '') <> '') AS has_supplier
+			FROM sap_gl_line_items g
+			WHERE UPPER(g.accounting_document_type) = $1
+			GROUP BY g.company_code, g.fiscal_year, g.accounting_document
+			HAVING ($2 = ''
+				OR ($2 = 'invoice' AND bool_or(COALESCE(g.supplier, '') <> ''))
+				OR ($2 = 'journal' AND NOT bool_or(COALESCE(g.supplier, '') <> '')))
+		)
+		SELECT COUNT(*), COALESCE(MIN(accounting_document), '') FROM doc_groups`, code, category)
 }
 
 func (r *PostgresRepository) allowedCurrencyUsage(ctx context.Context, code string) error {

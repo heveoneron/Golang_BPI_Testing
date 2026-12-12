@@ -12,6 +12,7 @@ import (
 	"fmt"
 	"math"
 	"os"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -330,6 +331,7 @@ type soapJEItem struct {
 	AmountInTransactionCurrency soapAmount             `xml:"AmountInTransactionCurrency"`
 	DebitCreditCode             string                 `xml:"DebitCreditCode"`
 	DocumentItemText            string                 `xml:"DocumentItemText,omitempty"`
+	Material                    string                 `xml:"Material,omitempty"`
 	AccountAssignment           *soapAccountAssignment `xml:"AccountAssignment,omitempty"`
 }
 
@@ -394,11 +396,18 @@ func BuildJournalEntrySOAP(req model.JournalEntryRequest, now time.Time) (string
 			AmountInTransactionCurrency: soapAmount{Currency: req.Currency, Value: fmt.Sprintf("%.2f", amount)},
 			DebitCreditCode:             it.DebitCredit,
 			DocumentItemText:            truncateRunes(it.ItemText, 50),
+			Material:                    strings.TrimSpace(it.Material),
 		}
 		if cc := strings.TrimSpace(it.CostCenter); cc != "" {
 			item.AccountAssignment = &soapAccountAssignment{CostCenter: cc}
 		}
 		items = append(items, item)
+	}
+
+	docRefID := truncateRunes(req.Reference, 16)
+	if strings.EqualFold(req.DocumentType, "WL") || strings.EqualFold(req.DocumentType, "WA") {
+		// Sesuai FSD GI & Stock Adjustment: DocumentReferenceID dikosongkan (tidak diisi matusetransid/invtransid).
+		docRefID = ""
 	}
 
 	var env soapEnvelope
@@ -415,7 +424,7 @@ func BuildJournalEntrySOAP(req model.JournalEntryRequest, now time.Time) (string
 				OriginalReferenceDocumentLogicalSystem: os.Getenv("FIN_LOGICAL_SYSTEM"),
 				BusinessTransactionType:                "RFBU",
 				AccountingDocumentType:                 req.DocumentType,
-				DocumentReferenceID:                    truncateRunes(req.Reference, 16),
+				DocumentReferenceID:                    docRefID,
 				DocumentHeaderText:                     truncateRunes(req.HeaderText, 25),
 				CreatedByUser:                          envOr("FIN_JE_CREATED_BY_USER", "CC0000000002"),
 				CompanyCode:                            req.CompanyCode,
@@ -451,12 +460,15 @@ func (f *FinanceService) CreateJournalEntry(ctx context.Context, req model.Journ
 	if err := ValidateJournalEntry(&req); err != nil {
 		return "", err
 	}
-	if status, found, err := f.PGRepo.GetDocumentStatus(ctx, model.DocTypeJournalGI, req.Reference); err != nil {
-		return "", err
-	} else if found && status == "success" {
-		return "", repository.ErrAlreadyPosted
-	} else if found && (status == "processing") {
-		return "", newValidation("a journal with the same reference is being sent to SAP")
+	isInventoryDoc := strings.EqualFold(req.DocumentType, "WL") || strings.EqualFold(req.DocumentType, "WA")
+	if !isInventoryDoc {
+		if status, found, err := f.PGRepo.GetDocumentStatus(ctx, model.DocTypeJournalGI, req.Reference); err != nil {
+			return "", err
+		} else if found && status == "success" {
+			return "", repository.ErrAlreadyPosted
+		} else if found && (status == "processing") {
+			return "", newValidation("a journal with the same reference is being sent to SAP")
+		}
 	}
 
 	year := time.Now().Year()
@@ -481,15 +493,27 @@ func (f *FinanceService) CreateJournalEntry(ctx context.Context, req model.Journ
 	}
 	rawBytes, _ := json.Marshal(req)
 	sapBytes, _ := json.Marshal(envelope)
-	if err := f.PGRepo.QueueDocument(ctx, model.Document{
-		DocType: model.DocTypeJournalGI, DocumentNo: req.Reference, RawPayload: rawBytes, SAPPayload: sapBytes,
-	}); err != nil {
+	doc := model.Document{
+		DocType: model.DocTypeJournalGI, DocumentNo: req.Reference, FlowType: "forward",
+		GroupID: "GRP-JOURNAL_GI-" + req.Reference, RawPayload: rawBytes, SAPPayload: sapBytes, Status: "pending", SyncBackStatus: "pending",
+	}
+	var queueErr error
+	if isInventoryDoc {
+		queueErr = f.PGRepo.UpsertCoreDocument(ctx, doc)
+	} else {
+		queueErr = f.PGRepo.QueueDocument(ctx, doc)
+	}
+	if queueErr != nil {
 		_ = f.PGRepo.ReleaseBudgetLocks(ctx, model.DocTypeJournalGI, req.Reference)
-		return "", err
+		return "", queueErr
 	}
 	_ = f.PGRepo.InsertIntegrationLog(ctx, "GRP-JOURNAL_GI-"+req.Reference, "SOURCE", "MIDDLEWARE", model.DocTypeJournalGI, req.Reference, "RECEIVED", "",
 		fmt.Sprintf("GI journal entry with %d line(s) queued for SOAP", len(req.Items)))
 	return req.Reference, nil
+}
+
+func formatJournalQuantity(qty float64) string {
+	return strconv.FormatFloat(qty, 'f', -1, 64)
 }
 
 // DetermineJournalEntryFromGIOrAdj membangun JournalEntryRequest untuk Goods Issue atau Stock Adjustment
@@ -590,6 +614,7 @@ func (f *FinanceService) DetermineJournalEntryFromGIOrAdj(ctx context.Context, i
 	var docType string
 	var headerText string
 	var items []model.JournalEntryItem
+	qtyText := formatJournalQuantity(input.Quantity)
 
 	if isGI {
 		// Goods Issue: AccountingDocumentType = "WL". Pengembalian (RETURN) membalik debit/kredit.
@@ -601,43 +626,46 @@ func (f *FinanceService) DetermineJournalEntryFromGIOrAdj(ctx context.Context, i
 			invDC, giDC = "S", "H"
 		}
 
-		// Baris 1: Inventory Posting, TANPA Cost Center
+		// Baris 1: Inventory Posting, TANPA Cost Center; DocumentItemText=qty & Material=itemnum hanya di akun inventory
 		items = append(items, model.JournalEntryItem{
 			GLAccount:   mapping.InventoryPostingGL,
 			Amount:      amount,
 			DebitCredit: invDC,
 			CostCenter:  "", // Larangan: Inventory Posting tidak ditempel Cost Center
-			ItemText:    input.ItemText,
+			ItemText:    qtyText,
+			Material:    itemNum,
 		})
 
-		// Baris 2: Goods Issue Expense, DENGAN Cost Center
+		// Baris 2: Goods Issue Expense, DENGAN Cost Center (DocumentItemText dikosongkan agar tidak tercetak di SAP)
 		items = append(items, model.JournalEntryItem{
 			GLAccount:   mapping.GoodsIssueGL,
 			Amount:      amount,
 			DebitCredit: giDC,
 			CostCenter:  mapping.CostCenter,
-			ItemText:    input.ItemText,
+			ItemText:    "",
 		})
 	} else {
 		// Stock Adjustment: AccountingDocumentType = "WA"
 		docType = "WA"
 		headerText = "Stock Adjustment"
 
-		if input.Quantity >= 0 {
+		isNegativeAdj := input.Quantity < 0 || (input.Quantity == 0 && input.TotalAmount < 0)
+		if !isNegativeAdj {
 			// Positif (Surplus): Inventory Posting Debit (S) tanpa CC, Stock Adj Kredit (H) dengan CC
 			items = append(items, model.JournalEntryItem{
 				GLAccount:   mapping.InventoryPostingGL,
 				Amount:      amount,
 				DebitCredit: "S",
 				CostCenter:  "", // Tanpa Cost Center
-				ItemText:    input.ItemText,
+				ItemText:    qtyText,
+				Material:    itemNum,
 			})
 			items = append(items, model.JournalEntryItem{
 				GLAccount:   mapping.StockAdjGL,
 				Amount:      amount,
 				DebitCredit: "H",
 				CostCenter:  mapping.CostCenter,
-				ItemText:    input.ItemText,
+				ItemText:    "",
 			})
 		} else {
 			// Negatif (Defisit): Inventory Posting Kredit (H) tanpa CC, Stock Adj Debit (S) dengan CC
@@ -646,14 +674,15 @@ func (f *FinanceService) DetermineJournalEntryFromGIOrAdj(ctx context.Context, i
 				Amount:      amount,
 				DebitCredit: "H",
 				CostCenter:  "", // Tanpa Cost Center
-				ItemText:    input.ItemText,
+				ItemText:    qtyText,
+				Material:    itemNum,
 			})
 			items = append(items, model.JournalEntryItem{
 				GLAccount:   mapping.StockAdjGL,
 				Amount:      amount,
 				DebitCredit: "S",
 				CostCenter:  mapping.CostCenter,
-				ItemText:    input.ItemText,
+				ItemText:    "",
 			})
 		}
 	}

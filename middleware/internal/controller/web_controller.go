@@ -1215,6 +1215,7 @@ type SystemConnectionsResponse struct {
 	PullBatchLimit      string           `json:"pull_batch_limit"`
 	PullOnlyTables      []string         `json:"pull_only_tables"`
 	PullIgnoreTables    []string         `json:"pull_ignore_tables"`
+	PullMinDate         string           `json:"pull_min_date,omitempty"`
 }
 
 // parseConnStringInfo extracts host/port/database/username and masks credentials cleanly,
@@ -1406,6 +1407,11 @@ func (c *WebController) GetSystemConnections(ctx *gin.Context) {
 		autoPull = "true (default)"
 	}
 
+	minDateStr := ""
+	if minDate, ok := repository.ParsePullMinDate(); ok {
+		minDateStr = minDate.Format("2006-01-02")
+	}
+
 	ctx.JSON(http.StatusOK, SystemConnectionsResponse{
 		EnginePort:          enginePort,
 		Postgres:            pgInfo,
@@ -1418,6 +1424,7 @@ func (c *WebController) GetSystemConnections(ctx *gin.Context) {
 		PullBatchLimit:      strings.TrimSpace(os.Getenv("PULL_BATCH_LIMIT")),
 		PullOnlyTables:      repository.ParseOnlyIfaceTables(),
 		PullIgnoreTables:    repository.ParseIgnoredIfaceTables(),
+		PullMinDate:         minDateStr,
 	})
 }
 

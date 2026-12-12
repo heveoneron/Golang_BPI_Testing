@@ -1,6 +1,7 @@
 package service
 
 import (
+	"context"
 	"encoding/json"
 	"strings"
 	"testing"
@@ -56,5 +57,33 @@ func TestParsePOOutstandingFile_Validation(t *testing.T) {
 	}
 	if _, _, err := ParsePOOutstandingFile("po.csv", []byte(csv), "SAP"); err == nil {
 		t.Error("source_system selain MAXIMO/AX harus ditolak")
+	}
+}
+
+func TestPOOutstanding_ActualDateToCorrespncExternalReference(t *testing.T) {
+	csv := "currencycode;orderdate;DP Percentage;DP Due Date;ActualDate (CorrespncExternalReference);ponum;siteid;vendor;bpibudgetcode;pol_desc_ld;itemnum;orderqty;orderunit;polinenum;taxcode1;unitcost\r\n" +
+		"IDR;1/8/2026;20;2/8/2026;12/15/2025;4500010135;BTNG;VND-2721;16011;Test Item;92-00016;3;MONTH;1;11PPN;3410000\r\n"
+	lines, errs, err := ParsePOOutstandingFile("po.csv", []byte(csv), "MAXIMO")
+	if err != nil || len(errs) != 0 {
+		t.Fatalf("ParsePOOutstandingFile failed: err=%v errs=%+v", err, errs)
+	}
+	if lines[0].ActualDatePO != "2025-12-15" {
+		t.Fatalf("expected ActualDatePO 2025-12-15, got %q", lines[0].ActualDatePO)
+	}
+	raw, err := poOutstandingRaw(lines)
+	if err != nil {
+		t.Fatal(err)
+	}
+	svc := &SyncService{}
+	payloadBytes, err := svc.TransformPO(withoutBudgetLock(context.Background()), raw)
+	if err != nil {
+		t.Fatalf("TransformPO failed: %v", err)
+	}
+	var po model.SAPGrowPOPayload
+	if err := json.Unmarshal(payloadBytes, &po); err != nil {
+		t.Fatal(err)
+	}
+	if po.CorrespncExternalReference != "2025-12-15" {
+		t.Fatalf("expected header CorrespncExternalReference '2025-12-15', got %q (payload=%s)", po.CorrespncExternalReference, string(payloadBytes))
 	}
 }

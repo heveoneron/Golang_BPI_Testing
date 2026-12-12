@@ -113,3 +113,48 @@ func TestParseTransIDsInputAndRunValidation(t *testing.T) {
 		t.Fatalf("expected ValidationError when using transid filter on non-MAXIMO_PULL module, got %v", err)
 	}
 }
+
+func TestModuleSchedulerNotifyDownstreamOrder(t *testing.T) {
+	syncSvc := NewSyncService(nil, nil, nil)
+	s := NewModuleScheduler(nil, syncSvc, nil)
+	if syncSvc.OnDocFinished == nil {
+		t.Fatal("expected NewModuleScheduler to wire SyncService.OnDocFinished")
+	}
+
+	drain := func(code string) int {
+		n := len(s.kicks[code])
+		for len(s.kicks[code]) > 0 {
+			<-s.kicks[code]
+		}
+		return n
+	}
+
+	syncSvc.notifyDocFinished("AXVENDOR")
+	if got := drain("PUSH_PO"); got != 1 {
+		t.Fatalf("AXVENDOR selesai harus kick PUSH_PO, got %d", got)
+	}
+	if got := drain("PUSH_GRN"); got != 0 {
+		t.Fatalf("AXVENDOR selesai tidak boleh langsung kick PUSH_GRN, got %d", got)
+	}
+
+	syncSvc.notifyDocFinished("ITEM")
+	if got := drain("PUSH_PO"); got != 1 {
+		t.Fatalf("ITEM selesai harus kick PUSH_PO, got %d", got)
+	}
+	if got := drain("PUSH_JOURNAL"); got != 1 {
+		t.Fatalf("ITEM selesai harus kick PUSH_JOURNAL, got %d", got)
+	}
+
+	syncSvc.notifyDocFinished("PO")
+	if got := drain("PUSH_GRN"); got != 1 {
+		t.Fatalf("PO selesai harus kick PUSH_GRN, got %d", got)
+	}
+
+	syncSvc.notifyDocFinished("GRN")
+	if got := drain("PUSH_GRN"); got != 1 {
+		t.Fatalf("GRN selesai harus kick PUSH_GRN (untuk cancel/return menunggu receipt), got %d", got)
+	}
+	if got := drain("PUSH_JOURNAL"); got != 1 {
+		t.Fatalf("GRN selesai harus kick PUSH_JOURNAL, got %d", got)
+	}
+}

@@ -63,6 +63,8 @@ CREATE TABLE IF NOT EXISTS sap_payment_proposals (
     synced_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
     is_generated_btmu BOOLEAN NOT NULL DEFAULT FALSE,
     generated_btmu_at TIMESTAMP WITH TIME ZONE,
+    is_generated_btmu_v2 BOOLEAN NOT NULL DEFAULT FALSE,
+    generated_btmu_v2_at TIMESTAMP WITH TIME ZONE,
     is_generated_bri BOOLEAN NOT NULL DEFAULT FALSE,
     generated_bri_at TIMESTAMP WITH TIME ZONE
 );

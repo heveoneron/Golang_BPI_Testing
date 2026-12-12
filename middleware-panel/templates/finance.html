@@ -95,6 +95,7 @@
                             <span class="fb-sep" aria-hidden="true"></span>
                             <button type="button" class="btn btn-outline-primary btn-sm" data-sync="payment"><i class="bi bi-cloud-download"></i> Pull from SAP</button>
                             <button type="button" class="btn btn-success btn-sm" id="btnFileBTMU" onclick="finBankFile('BTMU')"><i class="bi bi-filetype-csv"></i> BTMU file <span id="countSelectedBTMU" class="btn-count">0</span></button>
+                            <button type="button" class="btn btn-outline-success btn-sm" id="btnFileBTMUV2" onclick="finBankFile('BTMU_V2')"><i class="bi bi-filetype-txt"></i> BTMU_V2 <span id="countSelectedBTMUV2" class="btn-count">0</span></button>
                             <button type="button" class="btn btn-primary btn-sm" id="btnFileBRI" onclick="finBankFile('BRI')"><i class="bi bi-filetype-csv"></i> BRI file <span id="countSelectedBRI" class="btn-count">0</span></button>
                             <button type="button" class="btn btn-dark btn-sm" id="btnPrintPaymentJournal" onclick="openPaymentPrintModal()"><i class="bi bi-printer"></i> Print Payment Journal <span id="countSelectedPrint" class="btn-count">0</span></button>
                         </div>
@@ -444,6 +445,26 @@
         </div>
     </div>
 
+    <!-- Modal Input Description sebelum Print Form Asset Acquisition (RICEF 8) -->
+    <div class="modal fade" id="modalAssetPrint" tabindex="-1">
+        <div class="modal-dialog modal-xl modal-dialog-scrollable">
+            <div class="modal-content border-0 shadow-lg r-lg">
+                <div class="modal-header border-bottom bg-light">
+                    <div>
+                        <h6 class="modal-title fw-bold mb-0"><i class="bi bi-printer me-2 text-primary"></i>Print Asset Acquisition Form (RICEF 8)</h6>
+                        <div class="small text-muted">Isi atau sesuaikan Description Header dan Description baris sebelum mencetak form.</div>
+                    </div>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body" id="assetPrintModalBody"></div>
+                <div class="modal-footer border-top">
+                    <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+                    <button type="button" class="btn btn-dark btn-sm px-3" id="btnConfirmPrintAsset"><i class="bi bi-printer me-1"></i> Print Form</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <!-- Modal Detail SAP GL Line Items (Gambar 4 - 30 Kolom) -->
     <div class="modal fade" id="modalGLDetail" tabindex="-1">
         <div class="modal-dialog modal-xl modal-dialog-scrollable" style="max-width: 96vw;">
@@ -776,7 +797,7 @@
                     ['Send to Maximo', r => yesNo(r.export_to_maximo)],
                     ['Active', r => yesNo(r.is_active)],
                     ['Updated', r => dt(r.updated_at) + (r.updated_by ? `<div class="small text-muted">${esc(r.updated_by)}</div>` : '')],
-                    ['', r => `<button type="button" class="btn btn-link btn-sm p-0 me-2" data-gdt-edit="${esc(r.code)}">Edit</button><button type="button" class="btn btn-link btn-sm p-0 text-danger" data-gdt-del="${esc(r.code)}">Delete</button>`]
+                    ['', r => `<button type="button" class="btn btn-link btn-sm p-0 me-2" data-gdt-edit="${esc(r.code)}" data-gdt-cat="${esc(r.category)}">Edit</button><button type="button" class="btn btn-link btn-sm p-0 text-danger" data-gdt-del="${esc(r.code)}" data-gdt-cat="${esc(r.category)}">Delete</button>`]
                 ], store.gldoctypes, 'No document types yet. Without an active type, the G/L pull is skipped.');
                 fillGLDocTypeFilter();
             } catch (e) { toast(e.message, false); }
@@ -786,7 +807,13 @@
             const sel = document.getElementById('glDocTypeFilter');
             const cat = document.getElementById('formGL').category.value;
             const cur = sel.value;
-            const list = (store.gldoctypes || []).filter(t => !cat || t.category === cat);
+            const rawList = (store.gldoctypes || []).filter(t => !cat || t.category === cat);
+            const seen = new Set();
+            const list = rawList.filter(t => {
+                if (seen.has(t.code)) return false;
+                seen.add(t.code);
+                return true;
+            });
             sel.innerHTML = '<option value="">All types</option>' + list.map(t => {
                 const note = (!t.is_active || !t.pull_from_sap) ? ' (not pulled)' : '';
                 return `<option value="${esc(t.code)}">${esc(t.code)}${t.description ? ' - ' + esc(t.description) : ''}${note}</option>`;
@@ -809,15 +836,18 @@
             });
             document.getElementById('tblGLDocTypes').addEventListener('click', async ev => {
                 const ed = ev.target.getAttribute('data-gdt-edit'), del = ev.target.getAttribute('data-gdt-del');
+                const cat = ev.target.getAttribute('data-gdt-cat') || '';
                 if (ed) {
-                    const r = (store.gldoctypes || []).find(x => x.code === ed); if (!r) return;
+                    const r = (store.gldoctypes || []).find(x => x.code === ed && (!cat || x.category === cat)); if (!r) return;
                     f.code.value = r.code; f.code.readOnly = true; f.description.value = r.description || '';
                     f.category.value = r.category; f.category.dispatchEvent(new Event('change'));
                     f.pull_from_sap.checked = r.pull_from_sap; f.export_to_maximo.checked = r.export_to_maximo; f.is_active.checked = r.is_active;
                     f.scrollIntoView({ behavior: 'smooth', block: 'center' });
                 } else if (del) {
-                    if (!confirm('Delete document type ' + del + '? G/L data already pulled stays, but this type will no longer be pulled or sent.')) return;
-                    try { await api('DELETE', '/gl-document-types/' + encodeURIComponent(del)); toast('Document type ' + del + ' deleted', true); loadGLDocTypes(); }
+                    const catLabel = cat ? ` (${cat === 'journal' ? 'Journal' : 'Non-PO invoice'})` : '';
+                    if (!confirm('Delete document type ' + del + catLabel + '? G/L data already pulled stays, but this type will no longer be pulled or sent.')) return;
+                    const qCat = cat ? ('?category=' + encodeURIComponent(cat)) : '';
+                    try { await api('DELETE', '/gl-document-types/' + encodeURIComponent(del) + qCat); toast('Document type ' + del + catLabel + ' deleted', true); loadGLDocTypes(); }
                     catch (e) { toast(e.message, false); }
                 }
             });
@@ -946,10 +976,12 @@
             const checked = document.querySelectorAll('.pay-check:checked');
             const cnt = checked.length;
             const bBTMU = document.getElementById('countSelectedBTMU');
+            const bBTMUV2 = document.getElementById('countSelectedBTMUV2');
             const bBRI = document.getElementById('countSelectedBRI');
             const bPrint = document.getElementById('countSelectedPrint');
             const note = document.getElementById('paymentSelectionNote');
             if (bBTMU) bBTMU.textContent = cnt;
+            if (bBTMUV2) bBTMUV2.textContent = cnt;
             if (bBRI) bBRI.textContent = cnt;
             if (bPrint) bPrint.textContent = cnt;
             if (note) {
@@ -1003,6 +1035,7 @@
                     ['Bank file', r => {
                         let badges = '';
                         if (r.is_generated_btmu) badges += '<span class="badge bg-success me-1 shadow-sm" title="BTMU generated: ' + esc(dt(r.generated_btmu_at)) + '"><i class="bi bi-check2"></i> BTMU</span>';
+                        if (r.is_generated_btmu_v2) badges += '<span class="badge bg-info text-dark me-1 shadow-sm" title="BTMUV2 generated: ' + esc(dt(r.generated_btmu_v2_at)) + '"><i class="bi bi-check2"></i> BTMUV2</span>';
                         if (r.is_generated_bri) badges += '<span class="badge bg-primary me-1 shadow-sm" title="BRI generated: ' + esc(dt(r.generated_bri_at)) + '"><i class="bi bi-check2"></i> BRI</span>';
                         if (!badges) badges = '<span class="badge bg-light text-muted border">Not yet</span>';
                         return badges;
@@ -1045,7 +1078,8 @@
                 }
                 const cd = res.headers.get('Content-Disposition') || '';
                 const m = cd.match(/filename="([^"]+)"/);
-                const filename = m ? m[1] : (bank + '-Generate_Text_File-' + new Date().toISOString().slice(0, 10) + '.csv');
+                const defExt = bank === 'BTMU_V2' ? '.txt' : '.csv';
+                const filename = m ? m[1] : (bank + '-Generate_Text_File-' + new Date().toISOString().slice(0, 10) + defExt);
 
                 const blob = await res.blob();
                 const blobUrl = URL.createObjectURL(blob);
@@ -1140,64 +1174,51 @@
             } catch (e) { toast(e.message, false); }
         };
 
-        document.getElementById('btnConfirmPrintPayment')?.addEventListener('click', () => {
-            const body = document.getElementById('paymentPrintModalBody');
-            const formsToPrint = pendingPrintForms.map((f, fi) => {
-                const hdrDesc = (body.querySelector(`.pj-hdr-desc[data-form="${fi}"]`)?.value || '').trim();
-                const approvedBy = (body.querySelector(`.pj-hdr-approved[data-form="${fi}"]`)?.value || '').trim();
-                const lines = (f.lines || []).map((ln, li) => {
-                    const lineDesc = (body.querySelector(`.pj-line-desc[data-form="${fi}"][data-line="${li}"]`)?.value || '').trim();
-                    return { ...ln, description: lineDesc || (ln.kind === 'BANK' ? hdrDesc : ln.description) };
-                });
-                return { ...f, description: hdrDesc, approved_by: approvedBy, lines };
-            });
+        const JOURNAL_PRINT_LINES_PER_PAGE = 12;
 
+        function fmtDDMMYYYY(s) {
+            const m = String(s || '').trim().match(/^(\d{4})-(\d{2})-(\d{2})/);
+            return m ? `${m[3]}/${m[2]}/${m[1]}` : String(s || '');
+        }
+
+        function fmtDDMMYYYYHHMM(iso) {
+            if (!iso) return '';
+            const d = new Date(iso);
+            if (Number.isNaN(d.getTime())) return '';
+            const p = n => String(n).padStart(2, '0');
+            return `${p(d.getDate())}/${p(d.getMonth() + 1)}/${d.getFullYear()} ${p(d.getHours())}:${p(d.getMinutes())}`;
+        }
+
+        function openJournalPrintWindow(docTitle, forms, linesPerPage = JOURNAL_PRINT_LINES_PER_PAGE) {
             const w = window.open('', '_blank');
-            if (!w) { toast('The browser blocked the pop-up', false); return; }
+            if (!w) { toast('The browser blocked the pop-up', false); return false; }
             const fmtAmt = n => Number(n || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+            const perPage = Math.max(1, Number(linesPerPage || JOURNAL_PRINT_LINES_PER_PAGE));
 
-            const pagesHtml = formsToPrint.map(f => {
-                const vendorLines = (f.lines || []).filter(l => l.kind !== 'BANK');
-                const bankLine = (f.lines || []).find(l => l.kind === 'BANK');
-                // Susun slot 4 baris per halaman: seluruh vendor rows dulu, lalu spacer jika halaman terakhir <4 slot, lalu 1 bank row di akhir
+            const pagesHtml = (forms || []).map(f => {
+                const allLines = Array.isArray(f.lines) ? f.lines : [];
                 const chunks = [];
-                if (vendorLines.length === 0) {
-                    const slots = [null, null, null, bankLine].filter((_, idx) => idx < 4);
-                    chunks.push(slots);
+                if (allLines.length === 0) {
+                    chunks.push([]);
                 } else {
-                    for (let i = 0; i < vendorLines.length; i += 4) {
-                        chunks.push(vendorLines.slice(i, i + 4));
-                    }
-                    const last = chunks[chunks.length - 1];
-                    if (last.length < 4) {
-                        while (last.length < 3) last.push(null); // sisakan slot ke-4 untuk Bank row
-                        if (bankLine) last.push(bankLine);
-                    } else {
-                        const pageSlots = [null, null, null];
-                        if (bankLine) pageSlots.push(bankLine);
-                        chunks.push(pageSlots);
+                    for (let i = 0; i < allLines.length; i += perPage) {
+                        chunks.push(allLines.slice(i, i + perPage));
                     }
                 }
                 const totalPages = chunks.length;
                 return chunks.map((slots, pi) => {
                     const isLast = pi === totalPages - 1;
-                    const rowsHtml = [0, 1, 2, 3].map(si => {
-                        const ln = slots[si];
-                        if (!ln) {
-                            return `<tr class="item-row empty-row"><td>&nbsp;</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>`;
-                        }
-                        return `<tr class="item-row">
-                            <td>${esc(ln.company_account)}</td>
-                            <td>${esc(ln.date)}</td>
-                            <td>${esc(ln.ledger_account)}</td>
-                            <td>${esc(ln.account_type)}</td>
-                            <td>${esc(ln.account_name)}</td>
-                            <td>${esc(ln.currency)}</td>
-                            <td class="num">${fmtAmt(ln.debit)}</td>
-                            <td class="num">${fmtAmt(ln.credit)}</td>
-                            <td>${esc(ln.description)}</td>
-                        </tr>`;
-                    }).join('');
+                    const rowsHtml = slots.map(ln => `<tr class="item-row">
+                        <td>${esc(ln.company_account)}</td>
+                        <td>${esc(ln.date)}</td>
+                        <td>${esc(ln.ledger_account)}</td>
+                        <td>${esc(ln.account_type)}</td>
+                        <td>${esc(ln.account_name)}</td>
+                        <td>${esc(ln.currency)}</td>
+                        <td class="num">${fmtAmt(ln.debit)}</td>
+                        <td class="num">${fmtAmt(ln.credit)}</td>
+                        <td>${esc(ln.description)}</td>
+                    </tr>`).join('');
 
                     const footerHtml = isLast ? `
                         <tr class="total-row">
@@ -1208,7 +1229,7 @@
                         </tr>
                     ` : '';
 
-                    const sigHtml = isLast ? `
+                    const sigHtml = `
                         <table class="sig-table">
                             <tr>
                                 <th>Prepared by</th><th>Checked by</th><th>Reviewed by</th><th>Approved by</th>
@@ -1237,12 +1258,12 @@
                                 </td>
                             </tr>
                         </table>
-                    ` : '';
+                    `;
 
                     return `<div class="page">
                         <div class="hdr-top">
                             <div>
-                                <div class="title">${esc(f.form_name || 'Payment Journal')}</div>
+                                <div class="title">${esc(f.form_name || docTitle)}</div>
                                 <div class="sub">${esc(f.company_text || 'BPI-IFRIC')}</div>
                             </div>
                             <div class="page-no">Page ${pi + 1} of ${totalPages}</div>
@@ -1254,7 +1275,7 @@
                                 <td class="lbl">Posted</td><td class="val">${esc(f.posted || 'No')}</td>
                             </tr>
                             <tr>
-                                <td class="lbl">Name</td><td class="val">${esc(f.name || 'Payment Posting')}</td>
+                                <td class="lbl">Name</td><td class="val">${esc(f.name || '')}</td>
                                 <td class="lbl">Rejected by</td><td class="val">${esc(f.rejected_by || '')}</td>
                                 <td class="lbl">Posted on</td><td class="val">${esc(f.posted_on || '')}</td>
                             </tr>
@@ -1269,16 +1290,16 @@
                                 <tr>
                                     <th rowspan="2" style="width:7%">Company<br>account</th>
                                     <th rowspan="2" style="width:9%">Date</th>
-                                    <th rowspan="2" style="width:14%">Ledger account</th>
+                                    <th rowspan="2" style="width:15%">Ledger account</th>
                                     <th rowspan="2" style="width:7%">Account<br>type</th>
                                     <th rowspan="2" style="width:16%">Account name</th>
                                     <th rowspan="2" style="width:5%">Curr</th>
-                                    <th colspan="2" style="width:20%">Amount in transaction currency</th>
+                                    <th colspan="2" style="width:19%">Amount in transaction currency</th>
                                     <th rowspan="2" style="width:22%">Description</th>
                                 </tr>
                                 <tr>
-                                    <th style="width:10%">Debit</th>
-                                    <th style="width:10%">Credit</th>
+                                    <th style="width:9.5%">Debit</th>
+                                    <th style="width:9.5%">Credit</th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -1291,36 +1312,54 @@
                 }).join('');
             }).join('');
 
-            w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>Payment Journal</title>
+            w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>${esc(docTitle)}</title>
                 <style>
-                    @page { size: A4 landscape; margin: 10mm; }
-                    body { font-family: Arial, Helvetica, sans-serif; color: #000; margin: 0; font-size: 10px; }
-                    .page { page-break-after: always; padding: 4px; }
+                    @page { size: A4 landscape; margin: 8mm 10mm; }
+                    body { font-family: Arial, Helvetica, sans-serif; color: #000; margin: 0; font-size: 9.5px; }
+                    .page { page-break-after: always; padding: 2px; }
                     .page:last-child { page-break-after: auto; }
-                    .hdr-top { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 6px; }
+                    .hdr-top { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 5px; }
                     .title { font-size: 16px; font-weight: bold; }
                     .sub { font-size: 10px; margin-top: 2px; }
                     .page-no { font-size: 10px; }
-                    .meta-table { width: 100%; border-collapse: collapse; border-top: 1.5px solid #000; border-bottom: 1.5px solid #000; margin-bottom: 8px; }
-                    .meta-table td { padding: 3px 6px; vertical-align: top; }
+                    .meta-table { width: 100%; border-collapse: collapse; border-top: 1.5px solid #000; border-bottom: 1.5px solid #000; margin-bottom: 6px; }
+                    .meta-table td { padding: 2.5px 6px; vertical-align: top; }
                     .meta-table .lbl { font-weight: bold; width: 13%; }
-                    .meta-table .val { width: 20%; }
+                    .meta-table .val { width: 20%; word-break: break-word; }
                     .grid-table { width: 100%; border-collapse: collapse; border: 1.5px solid #000; }
-                    .grid-table th, .grid-table td { border: 1px solid #000; padding: 4px 5px; vertical-align: top; }
+                    .grid-table th, .grid-table td { border: 1px solid #000; padding: 3.5px 5px; vertical-align: top; line-height: 1.25; }
                     .grid-table thead th { text-align: center; font-weight: bold; background: #fff; }
-                    .grid-table .item-row td { height: 28px; }
-                    .grid-table .num { text-align: right; font-variant-numeric: tabular-nums; }
+                    .grid-table .item-row { break-inside: avoid; page-break-inside: avoid; }
+                    .grid-table .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
                     .grid-table .total-row td { border-top: 1.5px solid #000; border-bottom: 1.5px solid #000; }
-                    .sig-table { width: 100%; border-collapse: collapse; border: 1.5px solid #000; border-top: none; }
+                    .sig-table { width: 100%; border-collapse: collapse; border: 1.5px solid #000; border-top: none; break-inside: avoid; page-break-inside: avoid; }
                     .sig-table th, .sig-table td { border: 1px solid #000; width: 25%; text-align: center; padding: 3px 6px; }
-                    .sig-box { height: 52px; vertical-align: bottom !important; text-align: left !important; }
+                    .sig-box { height: 46px; vertical-align: bottom !important; text-align: left !important; }
                     .sig-date { font-size: 9px; }
-                    .ack-table { width: 100%; border-collapse: collapse; border: 1.5px solid #000; margin-top: 8px; }
+                    .ack-table { width: 100%; border-collapse: collapse; border: 1.5px solid #000; margin-top: 6px; break-inside: avoid; page-break-inside: avoid; }
                     .ack-table th, .ack-table td { border: 1px solid #000; padding: 4px 8px; vertical-align: top; }
                     .ack-table th { text-align: center; }
-                    .line-field { margin: 4px 0; font-family: Arial, Helvetica, sans-serif; }
+                    .line-field { margin: 3px 0; font-family: Arial, Helvetica, sans-serif; }
                 </style></head><body>${pagesHtml}<script>window.onload=function(){window.print()}<\/script></body></html>`);
             w.document.close();
+            return true;
+        }
+
+        document.getElementById('btnConfirmPrintPayment')?.addEventListener('click', () => {
+            const body = document.getElementById('paymentPrintModalBody');
+            const formsToPrint = pendingPrintForms.map((f, fi) => {
+                const hdrDesc = (body.querySelector(`.pj-hdr-desc[data-form="${fi}"]`)?.value || '').trim();
+                const approvedBy = (body.querySelector(`.pj-hdr-approved[data-form="${fi}"]`)?.value || '').trim();
+                const lines = (f.lines || []).map((ln, li) => {
+                    const lineDesc = (body.querySelector(`.pj-line-desc[data-form="${fi}"][data-line="${li}"]`)?.value || '').trim();
+                    return { ...ln, description: lineDesc || (ln.kind === 'BANK' ? hdrDesc : ln.description) };
+                });
+                const vendorLines = lines.filter(l => l.kind !== 'BANK');
+                const bankLine = lines.find(l => l.kind === 'BANK');
+                return { ...f, description: hdrDesc, approved_by: approvedBy, lines: bankLine ? [...vendorLines, bankLine] : vendorLines };
+            });
+
+            if (!openJournalPrintWindow('Payment Journal', formsToPrint)) return;
             bootstrap.Modal.getInstance(document.getElementById('modalPaymentPrint'))?.hide();
         });
 
@@ -2108,26 +2147,118 @@
                 }
                 if (pr) {
                     const r = (store.acq || []).find(x => x.id === pr); if (!r) return;
-                    const w = window.open('', '_blank'); if (!w) { toast('The browser blocked the pop-up', false); return; }
-                    const row = (k, v) => `<tr><th>${esc(k)}</th><td>${esc(v)}</td></tr>`;
-                    w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>Parking General Journal Form Asset ${esc(r.reference)}</title>
-                        <style>body{font-family:Arial,sans-serif;margin:32px;color:#111}h2{margin:0 0 4px}table{border-collapse:collapse;width:100%;margin:16px 0}
-                        th,td{border:1px solid #999;padding:6px 8px;text-align:left;font-size:13px}th{width:35%;background:#f3f3f3}
-                        .sig{display:flex;gap:24px;margin-top:48px}.sig div{flex:1;border-top:1px solid #333;padding-top:6px;text-align:center;font-size:13px}</style></head><body>
-                        <h2>Parking General Journal Form Asset</h2><div>PT Bhimasena Power Indonesia</div>
-                        <table>${row('Document Number', r.document_number || '-')}${row('Reference', r.reference)}${row('Header Text', r.document_header_text || '-')}${row('Company Code', r.company_code)}${row('Asset', r.master_fixed_asset + '-' + r.fixed_asset)}${row('Asset Description', r.asset_description || '-')}${row('Profit Center', r.profit_center || '-')}${row('Cost Center', r.cost_center || '-')}
-                        ${row('Document Date', r.document_date)}${row('Posting Date', r.posting_date)}${row('Asset Value Date', r.asset_value_date)}
-                        ${row('Amount', fmt.format(Number(r.amount || 0)) + ' ' + r.currency)}${row('Offsetting Account', r.offsetting_account)}${row('Item Text', r.item_text)}
-                        ${row('Status', r.status)}${row('Parked By', r.parked_by)}</table>
-                        <div class="sig"><div>Prepared by<br>${esc(r.parked_by)}</div><div>Checked by</div><div>Approved by</div></div>
-                        <script>window.onload=function(){window.print()}<\/script></body></html>`);
-                    w.document.close();
-                    await api('POST', `/assets/acquisitions/${encodeURIComponent(pr)}/print`, {});
-                    loadAsset();
+                    const form = buildAssetPrintForm(r);
+                    pendingAssetPrint = { id: r.id, form };
+                    const body = document.getElementById('assetPrintModalBody');
+                    body.innerHTML = `
+                        <div class="border rounded p-3 bg-white">
+                            <div class="row g-2 mb-3 small">
+                                <div class="col-md-4"><span class="text-muted">Document Number:</span> <b class="font-monospace text-primary">${esc(form.document_number)}</b></div>
+                                <div class="col-md-4"><span class="text-muted">Reported as ready by:</span> <b>${esc(form.reported_as_ready_by || '-')}</b></div>
+                                <div class="col-md-4"><span class="text-muted">Posted:</span> <b>${esc(form.posted)}</b> ${form.posted_on ? `<span class="text-muted">(${esc(form.posted_on)})</span>` : ''}</div>
+                                <div class="col-md-4"><span class="text-muted">Approved by:</span> <b>${esc(form.approved_by || '-')}</b></div>
+                                <div class="col-md-4"><span class="text-muted">Rejected by:</span> <b>${esc(form.rejected_by || '-')}</b></div>
+                                <div class="col-md-4"><span class="text-muted">Total:</span> <b>${Number(form.total_debit || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</b> ${esc(form.lines[0]?.currency || '')}</div>
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label small fw-semibold mb-1">Description (Header)</label>
+                                <input type="text" class="form-control form-control-sm" id="assetPrintHdrDesc" value="${esc(form.description)}" placeholder="Contoh: Construction in Progress (CIP)">
+                            </div>
+                            <div class="table-responsive">
+                                <table class="table table-sm table-bordered mb-0 align-middle small">
+                                    <thead class="table-light">
+                                        <tr><th>Company</th><th>Date</th><th>Ledger Account</th><th>Type</th><th>Account Name</th><th>Curr</th><th class="text-end">Debit</th><th class="text-end">Credit</th><th style="min-width:220px;">Description (Detail)</th></tr>
+                                    </thead>
+                                    <tbody>
+                                        ${form.lines.map((ln, li) => `
+                                            <tr>
+                                                <td>${esc(ln.company_account)}</td>
+                                                <td>${esc(ln.date)}</td>
+                                                <td class="font-monospace">${esc(ln.ledger_account)}</td>
+                                                <td>${esc(ln.account_type)}</td>
+                                                <td>${esc(ln.account_name)}</td>
+                                                <td>${esc(ln.currency)}</td>
+                                                <td class="text-end font-monospace">${Number(ln.debit || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+                                                <td class="text-end font-monospace">${Number(ln.credit || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+                                                <td><input type="text" class="form-control form-control-sm asset-line-desc" data-line="${li}" value="${esc(ln.description)}" ${li === 0 ? '' : 'placeholder="Contoh: Asset Acq"'}></td>
+                                            </tr>
+                                        `).join('')}
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    `;
+                    bootstrap.Modal.getOrCreateInstance(document.getElementById('modalAssetPrint')).show();
+                    return;
                 } else if (ap) {
                     if (!confirm('Approve and post to SAP?')) return;
                     await api('POST', `/assets/acquisitions/${encodeURIComponent(ap)}/approve`, {}); toast('Approved and queued for posting to SAP', true); loadAsset();
                 }
+            } catch (e) { toast(e.message, false); }
+        });
+
+        let pendingAssetPrint = null;
+        function buildAssetPrintForm(r) {
+            const isPosted = String(r.status || '').toUpperCase() === 'POSTED';
+            const postDate = fmtDDMMYYYY(r.posting_date);
+            const amt = Number(r.amount || 0);
+            const cc = String(r.cost_center ?? '').trim();
+            const pc = String(r.profit_center ?? '').trim();
+            return {
+                form_name: 'Asset Acquisition',
+                company_text: 'BPI-IFRIC',
+                document_number: r.document_number || r.reference || '',
+                name: 'Asset Posting',
+                description: r.document_header_text || r.item_text || '',
+                reported_as_ready_by: r.parked_by || '',
+                rejected_by: r.rejected_by || '',
+                approved_by: r.approved_by || '',
+                posted: isPosted ? 'Yes' : 'No',
+                posted_on: isPosted ? fmtDDMMYYYYHHMM(r.updated_at) : '',
+                total_debit: amt,
+                total_credit: amt,
+                lines: [
+                    {
+                        company_account: r.company_code || '',
+                        date: postDate,
+                        ledger_account: [r.master_fixed_asset, r.fixed_asset, cc, pc].map(v => String(v ?? '').trim()).join('-'),
+                        account_type: 'Asset',
+                        account_name: r.asset_description || '',
+                        currency: r.currency || '',
+                        debit: amt,
+                        credit: 0,
+                        description: r.asset_description || ''
+                    },
+                    {
+                        company_account: r.company_code || '',
+                        date: postDate,
+                        ledger_account: [r.offsetting_account, cc, pc].map(v => String(v ?? '').trim()).join('-'),
+                        account_type: 'Ledger',
+                        account_name: r.item_text || '',
+                        currency: r.currency || '',
+                        debit: 0,
+                        credit: amt,
+                        description: 'Asset Acq'
+                    }
+                ]
+            };
+        }
+
+        document.getElementById('btnConfirmPrintAsset')?.addEventListener('click', async () => {
+            if (!pendingAssetPrint) return;
+            const { id, form } = pendingAssetPrint;
+            const body = document.getElementById('assetPrintModalBody');
+            const hdrDesc = (document.getElementById('assetPrintHdrDesc')?.value || '').trim();
+            const lines = (form.lines || []).map((ln, li) => {
+                const val = (body.querySelector(`.asset-line-desc[data-line="${li}"]`)?.value || '').trim();
+                return { ...ln, description: val || ln.description };
+            });
+            const formToPrint = { ...form, description: hdrDesc, lines };
+            if (!openJournalPrintWindow('Asset Acquisition', [formToPrint])) return;
+            bootstrap.Modal.getInstance(document.getElementById('modalAssetPrint'))?.hide();
+            try {
+                await api('POST', `/assets/acquisitions/${encodeURIComponent(id)}/print`, {});
+                loadAsset();
             } catch (e) { toast(e.message, false); }
         });
 

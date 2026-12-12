@@ -579,7 +579,7 @@ func TestIntegration_ExportToMaximo(t *testing.T) {
 	}
 	inv := dry.Messages[0]
 	if inv.SourceType != "INVOICE" || inv.SourceKey != "1000/2026/19000001" || inv.Rows[0].Vendor != "V100" || inv.Rows[0].LineCost != 25 ||
-		inv.Rows[0].SiteID != "P1000" || inv.Rows[0].BudgetNum != "600012026" || inv.Rows[0].CostLineNum != "19000001" {
+		inv.Rows[0].SiteID != "P1000" || inv.Rows[0].BudgetNum != "BC2026" || inv.Rows[0].CostLineNum != "19000001" {
 		t.Errorf("invoice row wrong: %+v", inv.Rows[0])
 	}
 	if dry.Messages[1].SourceType != "JOURNAL" || dry.Messages[1].SourceKey != "1000/2026/10000123" || dry.Messages[1].Rows[0].LineCost != 100 {

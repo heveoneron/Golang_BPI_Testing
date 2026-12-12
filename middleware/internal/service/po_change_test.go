@@ -969,3 +969,84 @@ func TestExecuteChangePOHeader_ZeroOrNullDownPayment(t *testing.T) {
 		})
 	}
 }
+
+func TestExecutePOChangePipeline_CloseAndRevCancelled_IsCompletelyDeliveredTrue(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		status string
+		rev    int
+	}{
+		{name: "CLOSE rev 0", status: "CLOSE", rev: 0},
+		{name: "CAN rev 1", status: "CAN", rev: 1},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			rawPO := json.RawMessage(`{
+				"PONUM": "4500000602",
+				"VENDOR": "VND-2785",
+				"ORDERDATE": "2026-12-01",
+				"CURRENCYCODE": "IDR",
+				"STATUS": "` + tc.status + `",
+				"REVISIONNUM": ` + string(rune('0'+tc.rev)) + `,
+				"SITEID": "BTNG",
+				"LINES": [
+					{"POLINENUM": 1, "ITEMNUM": "92-00307", "ORDERUNIT": "LS", "QTY": 1, "UNITCOST": 1000, "BPIBUDGETCODE": "10001"}
+				]
+			}`)
+			svc := &SyncService{}
+			transformed, err := svc.TransformPO(withoutBudgetLock(context.Background()), rawPO)
+			if err != nil {
+				t.Fatalf("TransformPO failed: %v", err)
+			}
+			var poPayload model.SAPGrowPOPayload
+			if err := json.Unmarshal(transformed, &poPayload); err != nil {
+				t.Fatal(err)
+			}
+			if len(poPayload.PurchaseOrderItem) != 1 || !poPayload.PurchaseOrderItem[0].IsCompletelyDelivered {
+				t.Fatalf("expected IsCompletelyDelivered=true for status %s, got %+v", tc.status, poPayload.PurchaseOrderItem)
+			}
+
+			hitClose := false
+			hitOther := false
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if r.Header.Get("x-csrf-token") == "fetch" {
+					w.Header().Set("x-csrf-token", "tok")
+					w.WriteHeader(http.StatusOK)
+					return
+				}
+				if r.Method == http.MethodPatch && strings.Contains(r.URL.Path, "PurchaseOrderItem") {
+					var body map[string]interface{}
+					_ = json.NewDecoder(r.Body).Decode(&body)
+					if delivered, ok := body["IsCompletelyDelivered"].(bool); ok && delivered {
+						hitClose = true
+					}
+					w.WriteHeader(http.StatusOK)
+					_ = json.NewEncoder(w).Encode(map[string]interface{}{"PurchaseOrder": "4500000602"})
+					return
+				}
+				hitOther = true
+				w.WriteHeader(http.StatusOK)
+			}))
+			defer srv.Close()
+
+			execSvc := &SyncService{SAPClient: client.NewSAPClient(srv.URL, "user", "pass")}
+			ep := &model.SAPEndpoint{
+				ServiceCode:  "PO",
+				BaseURL:      srv.URL,
+				EndpointPath: "/sap/opu/odata4/sap/api_purchaseorder_2/srvd_a2x/sap/purchaseorder/0001/PurchaseOrder",
+				ODataVersion: "v4",
+			}
+			code, docNo, _, err := execSvc.executePOChangePipeline(context.Background(), ep, model.Document{
+				DocType:    "PO_CHANGE",
+				DocumentNo: "4500000602",
+				RawPayload: rawPO,
+				SAPPayload: transformed,
+			})
+			if err != nil || code != http.StatusOK || docNo != poPayload.PurchaseOrder {
+				t.Fatalf("executePOChangePipeline failed: code=%d docNo=%q want=%q err=%v", code, docNo, poPayload.PurchaseOrder, err)
+			}
+			if !hitClose || hitOther {
+				t.Fatalf("expected only PurchaseOrderItem IsCompletelyDelivered=true PATCH, hitClose=%v hitOther=%v", hitClose, hitOther)
+			}
+		})
+	}
+}

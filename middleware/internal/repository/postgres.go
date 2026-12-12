@@ -122,12 +122,14 @@ func (r *PostgresRepository) UpsertCoreDocument(ctx context.Context, doc model.D
 			is_processing = FALSE,
 			sent_at = NULL,
 			updated_at = NOW()
-		-- Dokumen yang sudah sukses di SAP dengan data Maximo yang sama tidak dikirim ulang (cegah GR ganda).
-		WHERE NOT (documents.status = 'success' AND ` + sameRawSQL("documents.raw_payload", "EXCLUDED.raw_payload") + `);
+		-- Dokumen non-jurnal yang sudah sukses di SAP dengan data Maximo sama tidak dikirim ulang (cegah GR ganda),
+		-- sedangkan JOURNAL_GI / JOURNAL_ADJ tetap di-reset agar selalu bisa dikirim ulang ke SAP.
+		WHERE $15::boolean OR NOT (documents.status = 'success' AND ` + sameRawSQL("documents.raw_payload", "EXCLUDED.raw_payload") + `);
 	`
 	if doc.ID == uuid.Nil {
 		doc.ID = uuid.New()
 	}
+	allowResend := strings.EqualFold(doc.DocType, model.DocTypeJournalGI) || strings.EqualFold(doc.DocType, model.DocTypeJournalStockAdj)
 	var sapPayloadArg interface{}
 	if len(doc.SAPPayload) > 0 && string(doc.SAPPayload) != "null" {
 		sapPayloadArg = doc.SAPPayload
@@ -139,7 +141,7 @@ func (r *PostgresRepository) UpsertCoreDocument(ctx context.Context, doc model.D
 	_, err := r.Pool.Exec(ctx, query,
 		doc.ID, doc.DocType, doc.DocumentNo, doc.FlowType, doc.GroupID,
 		doc.ParentDocType, doc.ParentDocumentNo, doc.RawPayload, sapPayloadArg,
-		status, doc.RetryCount, doc.SyncBackStatus, doc.ErrorMessage, sapRespArg,
+		status, doc.RetryCount, doc.SyncBackStatus, doc.ErrorMessage, sapRespArg, allowResend,
 	)
 	return err
 }
@@ -249,6 +251,90 @@ func (r *PostgresRepository) UpdateSAPError(ctx context.Context, id uuid.UUID, s
 		WHERE id = $4
 	`, status, errMsg, sapResponse, id)
 	return err
+}
+
+// DeferPendingDocument mengembalikan dokumen yang sedang diklaim ke antrean pending tanpa menambah retry_count
+// saat dependensi upstream (mis. Vendor/Item sebelum PO, PO sebelum GRN, GRN sebelum GI/Stock Adj) belum selesai.
+func (r *PostgresRepository) DeferPendingDocument(ctx context.Context, id uuid.UUID, reason string) error {
+	if r == nil || r.Pool == nil {
+		return nil
+	}
+	_, err := r.Pool.Exec(ctx, `
+		UPDATE documents
+		SET status = 'pending', is_processing = FALSE, error_message = $1, last_attempt_at = NOW(), updated_at = NOW()
+		WHERE id = $2
+	`, reason, id)
+	return err
+}
+
+// FindActivePendingDependency mencari dokumen upstream yang masih aktif (pending/processing/error_conn < 5 retry) di tabel documents.
+func (r *PostgresRepository) FindActivePendingDependency(ctx context.Context, docTypes, docNos []string) (docType, docNo, status string, err error) {
+	if r == nil || r.Pool == nil || len(docTypes) == 0 {
+		return "", "", "", nil
+	}
+	upperTypes := make([]string, 0, len(docTypes))
+	for _, dt := range docTypes {
+		if c := strings.ToUpper(strings.TrimSpace(dt)); c != "" {
+			upperTypes = append(upperTypes, c)
+		}
+	}
+	if len(upperTypes) == 0 {
+		return "", "", "", nil
+	}
+	var nosArg interface{}
+	if len(docNos) > 0 {
+		cleanNos := make([]string, 0, len(docNos))
+		for _, dn := range docNos {
+			if c := strings.TrimSpace(dn); c != "" {
+				cleanNos = append(cleanNos, c)
+			}
+		}
+		if len(cleanNos) == 0 {
+			return "", "", "", nil
+		}
+		nosArg = cleanNos
+	}
+	err = r.Pool.QueryRow(ctx, `
+		SELECT doc_type, document_no, status
+		FROM documents
+		WHERE is_sent = FALSE
+		  AND (status IN ('pending', 'processing') OR (status = 'error_conn' AND retry_count < 5))
+		  AND UPPER(doc_type) = ANY($1::text[])
+		  AND ($2::text[] IS NULL OR document_no = ANY($2::text[]))
+		ORDER BY created_at ASC
+		LIMIT 1
+	`, upperTypes, nosArg).Scan(&docType, &docNo, &status)
+	if err != nil {
+		return "", "", "", nil
+	}
+	return docType, docNo, status, nil
+}
+
+// FindBlockingGRNForItem memeriksa apakah ada GRN aktif (pending/processing/error_conn < 5 retry) yang memuat item tertentu
+// sehingga GI / Stock Adjustment menunggu GRN selesai terlebih dahulu.
+func (r *PostgresRepository) FindBlockingGRNForItem(ctx context.Context, itemNum string) (docNo, status string, err error) {
+	item := strings.TrimSpace(itemNum)
+	if r == nil || r.Pool == nil || item == "" {
+		return "", "", nil
+	}
+	err = r.Pool.QueryRow(ctx, `
+		SELECT document_no, status
+		FROM documents
+		WHERE is_sent = FALSE
+		  AND (status IN ('pending', 'processing') OR (status = 'error_conn' AND retry_count < 5))
+		  AND UPPER(doc_type) IN ('GRN', 'AXRECEIPT', 'MATRECTRANS', 'RECEIPT', 'AXSERVICERECEIPT', 'SERVICERECEIPT')
+		  AND EXISTS (
+			SELECT 1
+			FROM jsonb_array_elements(COALESCE(raw_payload->'LINES', '[]'::jsonb)) elem
+			WHERE UPPER(TRIM(COALESCE(elem->>'ITEMNUM', ''))) = UPPER($1)
+		  )
+		ORDER BY created_at ASC
+		LIMIT 1
+	`, item).Scan(&docNo, &status)
+	if err != nil {
+		return "", "", nil
+	}
+	return docNo, status, nil
 }
 
 func (r *PostgresRepository) GetDocumentByTypeAndNo(ctx context.Context, docType, docNo string) (*model.Document, error) {

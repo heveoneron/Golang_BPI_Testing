@@ -171,8 +171,12 @@ func NewModuleScheduler(repo *repository.PostgresRepository, syncSvc *SyncServic
 			}
 		}
 	}
-	return &ModuleScheduler{Repo: repo, Sync: syncSvc, Fin: fin, defs: defs, byCode: by, running: map[string]bool{},
+	sched := &ModuleScheduler{Repo: repo, Sync: syncSvc, Fin: fin, defs: defs, byCode: by, running: map[string]bool{},
 		started: time.Now(), typeToModule: types, kicks: kicks}
+	if syncSvc != nil {
+		syncSvc.OnDocFinished = sched.notifyDownstream
+	}
+	return sched
 }
 
 // Migrate membuat tabel & baris default modul.
@@ -542,6 +546,22 @@ func (s *ModuleScheduler) Start(ctx context.Context, wg *sync.WaitGroup) {
 func (s *ModuleScheduler) Notify(docType string) {
 	if code, ok := s.typeToModule[strings.ToUpper(strings.TrimSpace(docType))]; ok {
 		s.kick(code)
+	}
+}
+
+// notifyDownstream membangunkan modul hilir begitu dokumen hulu selesai (Vendor & Item -> PO -> GRN -> GI / Stock Adj).
+func (s *ModuleScheduler) notifyDownstream(docType string) {
+	switch strings.ToUpper(strings.TrimSpace(docType)) {
+	case "AXVENDOR", "VENDOR", "COMPANIES", "BP":
+		s.kick("PUSH_PO")
+	case "ITEM", "AXITEM", "PRODUCT":
+		s.kick("PUSH_PO")
+		s.kick("PUSH_JOURNAL")
+	case "PO", "AXMXPO", "PO_CHANGE", "PO_CHANGE_SEQUENTIAL":
+		s.kick("PUSH_GRN")
+	case "GRN", "AXRECEIPT", "MATRECTRANS", "RECEIPT", "AXSERVICERECEIPT", "SERVICERECEIPT":
+		s.kick("PUSH_GRN")
+		s.kick("PUSH_JOURNAL")
 	}
 }
 

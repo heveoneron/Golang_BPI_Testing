@@ -118,7 +118,7 @@
                     </div>
                 </form>
                 <div class="text-muted mt-2 t-sm">
-                    Kolom template: <code>ponum, polinenum, taxcode1, dppercent, dpdate</code>. Nomor PO Maximo otomatis dikonversi ke format SAP. Jika <code>dppercent &gt; 0</code>, DP header di-PATCH (numeric + <code>DownPaymentAmount: 0</code>); bila <code>taxcode1</code> kosong/0 tetap POST <code>DRG1 = 0%</code>.
+                    Kolom template: <code>ponum, polinenum, taxcode1, dppercent, dpdate, currency</code>. Nomor PO Maximo otomatis dikonversi ke format SAP. Jika <code>dppercent &gt; 0</code>, DP header di-PATCH (numeric + <code>DownPaymentAmount: 0</code> + <code>DocumentCurrency</code>); bila <code>taxcode1</code> kosong/0 tetap POST <code>DRG1 = 0%</code>.
                 </div>
                 <div id="uploadDPResult" class="mt-2"></div>
             </div>
@@ -146,11 +146,11 @@
                         <thead>
                             <tr>
                                 <th><input type="checkbox" class="form-check-input" id="chkAllDP" aria-label="Select all DP"></th>
-                                <th>Status</th><th>PONUM</th><th>Line</th><th>taxcode1 (DRG1)</th><th>dppercent</th><th>dpdate</th>
+                                <th>Status</th><th>PONUM</th><th>Line</th><th>taxcode1 (DRG1)</th><th>dppercent</th><th>dpdate</th><th>Currency</th>
                                 <th>SAP PO</th><th>Error</th><th>Batch</th><th>Action</th>
                             </tr>
                         </thead>
-                        <tbody id="dpGridBody"><tr><td colspan="11" class="text-center text-muted py-4">Loading…</td></tr></tbody>
+                        <tbody id="dpGridBody"><tr><td colspan="12" class="text-center text-muted py-4">Loading…</td></tr></tbody>
                     </table>
                 </div>
             </div>
@@ -339,7 +339,7 @@
             const q = encodeURIComponent(document.getElementById('dpSearchBox').value.trim());
             const r = await api(`/api/po-dp-condition/list?status=${dpStatus}&q=${q}`);
             if (!r.ok) {
-                document.getElementById('dpGridBody').innerHTML = `<tr><td colspan="11" class="text-center text-danger py-4">${esc(r.data.message)}</td></tr>`;
+                document.getElementById('dpGridBody').innerHTML = `<tr><td colspan="12" class="text-center text-danger py-4">${esc(r.data.message)}</td></tr>`;
                 return;
             }
             dpRows = r.data.data || [];
@@ -353,7 +353,7 @@
         function renderDPGrid() {
             const body = document.getElementById('dpGridBody');
             if (!dpRows.length) {
-                body.innerHTML = `<tr><td colspan="11" class="text-center text-muted py-4">No data yet. Download Template &amp; upload to start.</td></tr>`;
+                body.innerHTML = `<tr><td colspan="12" class="text-center text-muted py-4">No data yet. Download Template &amp; upload to start.</td></tr>`;
                 updateDPSel();
                 return;
             }
@@ -367,6 +367,7 @@
                     <td>${esc(r.taxcode1 || '0')}</td>
                     <td class="num">${fmtNum(r.dppercent, 2)}</td>
                     <td>${esc(r.dpdate || '-')}</td>
+                    <td>${esc(r.currency || '-')}</td>
                     <td class="fw-semibold text-success">${esc(r.sap_po_number)}</td>
                     <td class="err">${esc(r.error_message)}${r.error_message && r.sap_payload ? `<div class="mt-1"><button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2" onclick="showSAPPayload('dp', ${r.id})"><i class="bi bi-braces"></i> JSON SAP</button></div>` : ''}</td>
                     <td class="text-muted">${esc(r.batch_id)}</td>

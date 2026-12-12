@@ -2102,3 +2102,157 @@
 2026/12/09 17:12:14.862839 [SCHEDULER] Modul GL_PULL (AUTO): 10 record(s) saved (10 fetched, 1 page(s))
 2026/12/09 17:12:14.942734 [SCHEDULER] Modul ASSET_PULL (AUTO): 9 record(s) saved (9 fetched, 1 page(s))
 2026/12/09 17:12:15.466738 [SCHEDULER] Modul PAYMENT_PULL (AUTO): 5 record(s) saved (16 fetched, 1 page(s))
+2026/12/10 11:45:49.452883 ⚡ STARTING BPI MAXIMO TO SAP GROW MIDDLEWARE ENGINE ⚡
+2026/12/10 11:45:49.644917 [INFO] Terhubung ke SQL Server Maximo (Ping OK).
+2026/12/10 11:45:50.129942 [WORKER] Scheduler per modul aktif (14 modul, cek tiap 1 menit, real time via notifikasi antrean). Atur mode di Panel > Scheduler.
+2026/12/10 11:45:50.130448 [WARN] ENGINE_API_KEY kosong: API Engine TANPA autentikasi. Isi ENGINE_API_KEY di luar lingkungan lokal.
+[GIN-debug] POST   /api/v1/finance/inventory/sync --> golang-bpi-testing/internal/controller.(*FinanceController).SyncInventoryJournals-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/scheduler/modules --> golang-bpi-testing/internal/controller.(*FinanceController).ListModuleSchedules-fm (5 handlers)
+[GIN-debug] PUT    /api/v1/finance/scheduler/modules/:code --> golang-bpi-testing/internal/controller.(*FinanceController).UpdateModuleSchedule-fm (5 handlers)
+[GIN-debug] POST   /api/v1/finance/scheduler/modules/:code/run --> golang-bpi-testing/internal/controller.(*FinanceController).RunModuleNow-fm (5 handlers)
+[GIN-debug] POST   /api/v1/finance/maximo/export --> golang-bpi-testing/internal/controller.(*FinanceController).ExportToMaximo-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/maximo/exports --> golang-bpi-testing/internal/controller.(*FinanceController).ListMaximoExports-fm (5 handlers)
+[GIN] 2026/12/10 - 11:46:11 | 200 |     20.2002ms |             ::1 | GET      "/api/v1/finance/scheduler/modules"
+2026/12/10 11:46:39.671345 [SCHEDULER] Modul MAXIMO_PULL dijalankan manual oleh admin (transid filter: 1060594)
+[GIN] 2026/12/10 - 11:46:39 | 200 |    190.0807ms |             ::1 | POST     "/api/v1/finance/scheduler/modules/MAXIMO_PULL/run"
+[GIN] 2026/12/10 - 11:46:39 | 200 |      2.8504ms |             ::1 | GET      "/api/v1/finance/scheduler/modules"
+[GIN] 2026/12/10 - 11:46:41 | 200 |      2.7625ms |             ::1 | GET      "/api/v1/finance/scheduler/modules"
+2026/12/10 11:47:09.846145 [SCHEDULER] Modul MAXIMO_PULL dijalankan manual oleh admin (transid filter: 1060599)
+[GIN] 2026/12/10 - 11:47:10 | 200 |     207.801ms |             ::1 | POST     "/api/v1/finance/scheduler/modules/MAXIMO_PULL/run"
+[GIN] 2026/12/10 - 11:47:10 | 200 |       2.808ms |             ::1 | GET      "/api/v1/finance/scheduler/modules"
+[GIN] 2026/12/10 - 11:47:11 | 200 |      2.1309ms |             ::1 | GET      "/api/v1/finance/scheduler/modules"
+2026/12/10 12:45:50.672716 [SCHEDULER] Modul PAYMENT_PULL (AUTO): 5 record(s) saved (16 fetched, 1 page(s))
+2026/12/10 12:45:50.799585 [SCHEDULER] Modul ASSET_PULL (AUTO): 11 record(s) saved (11 fetched, 1 page(s))
+2026/12/10 12:45:50.880080 [SCHEDULER] Modul GL_PULL (AUTO): 16 record(s) saved (16 fetched, 1 page(s))
+2026/12/10 13:45:50.649112 [SCHEDULER] Modul PAYMENT_PULL (AUTO): 5 record(s) saved (16 fetched, 1 page(s))
+2026/12/10 13:45:50.786342 [SCHEDULER] Modul ASSET_PULL (AUTO): 11 record(s) saved (11 fetched, 1 page(s))
+2026/12/10 13:45:50.852984 [SCHEDULER] Modul GL_PULL (AUTO): 8 record(s) saved (8 fetched, 1 page(s))
+[GIN] 2026/12/10 - 14:32:26 | 200 |     37.1768ms |             ::1 | GET      "/api/v1/finance/scheduler/modules"
+2026/12/10 14:32:49.343356 [SCHEDULER] Modul MAXIMO_PULL dijalankan manual oleh admin (transid filter: 1195946)
+[GIN] 2026/12/10 - 14:32:49 | 200 |    307.5801ms |             ::1 | POST     "/api/v1/finance/scheduler/modules/MAXIMO_PULL/run"
+[GIN] 2026/12/10 - 14:32:49 | 200 |     17.5929ms |             ::1 | GET      "/api/v1/finance/scheduler/modules"
+2026/12/10 14:45:50.657992 [SCHEDULER] Modul GL_PULL (AUTO): 12 record(s) saved (12 fetched, 1 page(s))
+2026/12/10 14:45:50.770003 [SCHEDULER] Modul ASSET_PULL (AUTO): 11 record(s) saved (11 fetched, 1 page(s))
+2026/12/10 14:45:51.168139 [SCHEDULER] Modul PAYMENT_PULL (AUTO): 3 record(s) saved (18 fetched, 1 page(s))
+[GIN] 2026/12/10 - 14:49:14 | 200 |     11.6648ms |             ::1 | GET      "/api/v1/finance/scheduler/modules"
+[GIN] 2026/12/10 - 15:07:33 | 200 |     63.9347ms |             ::1 | GET      "/api/v1/finance/scheduler/modules"
+2026/12/10 15:23:43.371801 ⚡ STARTING BPI MAXIMO TO SAP GROW MIDDLEWARE ENGINE ⚡
+2026/12/10 15:23:43.541378 [INFO] Terhubung ke SQL Server Maximo (Ping OK).
+2026/12/10 15:23:44.581941 [WORKER] Scheduler per modul aktif (14 modul, cek tiap 1 menit, real time via notifikasi antrean). Atur mode di Panel > Scheduler.
+2026/12/10 15:23:44.581941 [WARN] ENGINE_API_KEY kosong: API Engine TANPA autentikasi. Isi ENGINE_API_KEY di luar lingkungan lokal.
+[GIN-debug] POST   /api/v1/finance/inventory/sync --> golang-bpi-testing/internal/controller.(*FinanceController).SyncInventoryJournals-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/scheduler/modules --> golang-bpi-testing/internal/controller.(*FinanceController).ListModuleSchedules-fm (5 handlers)
+[GIN-debug] PUT    /api/v1/finance/scheduler/modules/:code --> golang-bpi-testing/internal/controller.(*FinanceController).UpdateModuleSchedule-fm (5 handlers)
+[GIN-debug] POST   /api/v1/finance/scheduler/modules/:code/run --> golang-bpi-testing/internal/controller.(*FinanceController).RunModuleNow-fm (5 handlers)
+[GIN-debug] POST   /api/v1/finance/maximo/export --> golang-bpi-testing/internal/controller.(*FinanceController).ExportToMaximo-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/maximo/exports --> golang-bpi-testing/internal/controller.(*FinanceController).ListMaximoExports-fm (5 handlers)
+[GIN] 2026/12/10 - 15:24:06 | 200 |     36.9864ms |             ::1 | GET      "/api/v1/finance/scheduler/modules"
+[GIN] 2026/12/10 - 15:24:09 | 200 |       2.902ms |             ::1 | GET      "/api/v1/finance/scheduler/modules"
+[GIN] 2026/12/10 - 15:38:54 | 200 |     20.0426ms |             ::1 | GET      "/api/v1/finance/scheduler/modules"
+2026/12/10 15:39:04.762255 [SCHEDULER] Modul MAXIMO_PULL dijalankan manual oleh admin (transid filter: 1195946)
+2026/12/10 15:39:05.012401 [WORKER-PULL] Staged PO_CHANGE 4500000602 (TransID: 1195946, Table: axmxpo)
+2026/12/10 15:39:05.121773 [SCHEDULER] Modul MAXIMO_PULL (MANUAL): 1 record(s) read from Maximo (transid filter: 1195946), 1 document(s) queued
+[GIN] 2026/12/10 - 15:39:05 | 200 |    371.4814ms |             ::1 | POST     "/api/v1/finance/scheduler/modules/MAXIMO_PULL/run"
+[GIN] 2026/12/10 - 15:39:05 | 200 |      2.0174ms |             ::1 | GET      "/api/v1/finance/scheduler/modules"
+2026/12/10 15:39:48.377658 [SCHEDULER] Modul PUSH_PO (AUTO): 1 document(s) sent to SAP
+2026/12/10 16:23:45.350985 [SCHEDULER] Modul ASSET_PULL (AUTO): 11 record(s) saved (11 fetched, 1 page(s))
+2026/12/10 16:23:45.463887 [SCHEDULER] Modul GL_PULL (AUTO): 12 record(s) saved (12 fetched, 1 page(s))
+2026/12/10 16:23:45.816799 [SCHEDULER] Modul PAYMENT_PULL (AUTO): 4 record(s) saved (19 fetched, 1 page(s))
+[GIN] 2026/12/10 - 16:30:02 | 200 |        2.66ms |             ::1 | GET      "/api/v1/finance/scheduler/modules"
+[GIN] 2026/12/10 - 16:31:02 | 200 |      7.4923ms |             ::1 | GET      "/api/v1/finance/scheduler/modules"
+2026/12/10 16:31:18.071909 [SCHEDULER] Modul MAXIMO_PULL dijalankan manual oleh admin (transid filter: 1006529)
+2026/12/10 16:31:18.256093 [WORKER-PULL] Staged JOURNAL_GI GI-6702 (TransID: 1006529, Table: AXINVISSUE)
+2026/12/10 16:31:18.765919 [SCHEDULER] Modul MAXIMO_PULL (MANUAL): 1 record(s) read from Maximo (transid filter: 1006529), 1 document(s) queued
+[GIN] 2026/12/10 - 16:31:18 | 200 |      694.01ms |             ::1 | POST     "/api/v1/finance/scheduler/modules/MAXIMO_PULL/run"
+[GIN] 2026/12/10 - 16:31:18 | 200 |      1.5393ms |             ::1 | GET      "/api/v1/finance/scheduler/modules"
+2026/12/10 16:31:45.154942 [SCHEDULER] Modul PUSH_JOURNAL (AUTO): 1 document(s) sent to SAP
+[GIN] 2026/12/10 - 16:38:47 | 200 |     15.9264ms |             ::1 | GET      "/api/v1/finance/scheduler/modules"
+2026/12/10 16:38:57.767376 [SCHEDULER] Modul MAXIMO_PULL dijalankan manual oleh admin (transid filter: 1001784,1001785)
+2026/12/10 16:38:58.009896 [WORKER-PULL] Staged JOURNAL_ADJ ADJ-1001785 (TransID: 1001785, Table: AXINVTRANS)
+2026/12/10 16:38:58.049210 [WORKER-PULL] Staged JOURNAL_ADJ ADJ-1001784 (TransID: 1001784, Table: AXINVTRANS)
+2026/12/10 16:38:58.379644 [SCHEDULER] Modul MAXIMO_PULL (MANUAL): 2 record(s) read from Maximo (transid filter: 1001784,1001785), 1 document(s) queued
+[GIN] 2026/12/10 - 16:38:58 | 200 |    612.2689ms |             ::1 | POST     "/api/v1/finance/scheduler/modules/MAXIMO_PULL/run"
+[GIN] 2026/12/10 - 16:38:58 | 200 |      1.7988ms |             ::1 | GET      "/api/v1/finance/scheduler/modules"
+2026/12/10 16:39:44.735456 [WARN] Push to SAP Failed for ADJ-1001785 (JOURNAL_ADJ) [Target API: https://my446666-api.s4hana.cloud.sap/sap/bc/srt/scs_ext/sap/journalentrycreaterequestconfi]: SAP returned no AccountingDocument number: Error in document: BKPFF $ 0M8U50U; Enter rate USD / IDR rate type M for 01/13/2023 in the system settings; Cost center A000/71099 does not exist on 01/13/2023.
+2026/12/10 16:40:55.354594 [WARN] Push to SAP Failed for ADJ-1001785 (JOURNAL_ADJ) [Target API: https://my446666-api.s4hana.cloud.sap/sap/bc/srt/scs_ext/sap/journalentrycreaterequestconfi]: SAP returned no AccountingDocument number: Error in document: BKPFF $ 0M8U50U; Enter rate USD / IDR rate type M for 01/13/2023 in the system settings; Cost center A000/71099 does not exist on 01/13/2023.
+2026/12/10 16:40:57.463027 [WARN] Push to SAP Failed for ADJ-1001785 (JOURNAL_ADJ) [Target API: https://my446666-api.s4hana.cloud.sap/sap/bc/srt/scs_ext/sap/journalentrycreaterequestconfi]: SAP returned no AccountingDocument number: Error in document: BKPFF $ 0M8U50U; Enter rate USD / IDR rate type M for 01/13/2023 in the system settings; Cost center A000/71099 does not exist on 01/13/2023.
+2026/12/10 16:40:58.780808 [WARN] Push to SAP Failed for ADJ-1001785 (JOURNAL_ADJ) [Target API: https://my446666-api.s4hana.cloud.sap/sap/bc/srt/scs_ext/sap/journalentrycreaterequestconfi]: SAP returned no AccountingDocument number: Error in document: BKPFF $ 0M8U50U; Enter rate USD / IDR rate type M for 01/13/2023 in the system settings; Cost center A000/71099 does not exist on 01/13/2023.
+[GIN] 2026/12/10 - 16:41:10 | 200 |     11.3136ms |             ::1 | GET      "/api/v1/finance/scheduler/modules"
+2026/12/10 16:41:17.677281 [SCHEDULER] Modul MAXIMO_PULL dijalankan manual oleh admin (transid filter: 1001784,1001785)
+2026/12/10 16:41:17.906221 [WORKER-PULL] Staged JOURNAL_ADJ ADJ-1001785 (TransID: 1001785, Table: AXINVTRANS)
+2026/12/10 16:41:17.934307 [WORKER-PULL] Staged JOURNAL_ADJ ADJ-1001784 (TransID: 1001784, Table: AXINVTRANS)
+2026/12/10 16:41:18.097403 [SCHEDULER] Modul MAXIMO_PULL (MANUAL): 2 record(s) read from Maximo (transid filter: 1001784,1001785), 1 document(s) queued
+[GIN] 2026/12/10 - 16:41:18 | 200 |    420.8822ms |             ::1 | POST     "/api/v1/finance/scheduler/modules/MAXIMO_PULL/run"
+[GIN] 2026/12/10 - 16:41:18 | 200 |        1.64ms |             ::1 | GET      "/api/v1/finance/scheduler/modules"
+2026/12/10 16:41:45.088217 [SCHEDULER] Modul PUSH_JOURNAL (AUTO): 1 document(s) sent to SAP
+[GIN] 2026/12/10 - 16:47:50 | 200 |    327.5816ms |             ::1 | POST     "/api/v1/finance/maximo/export"
+[GIN] 2026/12/10 - 16:53:29 | 200 |    213.7811ms |             ::1 | POST     "/api/v1/finance/maximo/export"
+2026/12/10 17:23:45.278982 [SCHEDULER] Modul ASSET_PULL (AUTO): 11 record(s) saved (11 fetched, 1 page(s))
+2026/12/10 17:23:45.402126 [SCHEDULER] Modul GL_PULL (AUTO): 19 record(s) saved (19 fetched, 1 page(s))
+2026/12/10 17:23:45.738251 [SCHEDULER] Modul PAYMENT_PULL (AUTO): 3 record(s) saved (20 fetched, 1 page(s))
+2026/12/10 21:51:35.670577 [SCHEDULER] Modul PAYMENT_PULL (AUTO): 4 record(s) saved (21 fetched, 1 page(s))
+2026/12/10 21:51:35.745640 [SCHEDULER] Modul ASSET_PULL (AUTO): 11 record(s) saved (11 fetched, 1 page(s))
+2026/12/10 21:51:35.745640 [SCHEDULER] Modul GL_PULL (AUTO): 19 record(s) saved (19 fetched, 1 page(s))
+2026/12/10 22:51:45.164611 [SCHEDULER] Modul GL_PULL (AUTO): 19 record(s) saved (19 fetched, 1 page(s))
+2026/12/10 22:51:45.168381 [SCHEDULER] Modul PAYMENT_PULL (AUTO): 3 record(s) saved (20 fetched, 1 page(s))
+2026/12/10 22:51:45.250690 [SCHEDULER] Modul ASSET_PULL (AUTO): 11 record(s) saved (11 fetched, 1 page(s))
+2026/12/10 23:16:08.548000 ⚡ STARTING BPI MAXIMO TO SAP GROW MIDDLEWARE ENGINE ⚡
+2026/12/10 23:16:08.653585 [INFO] Terhubung ke SQL Server Maximo (Ping OK).
+2026/12/10 23:16:10.032334 [WORKER] Scheduler per modul aktif (14 modul, cek tiap 1 menit, real time via notifikasi antrean). Atur mode di Panel > Scheduler.
+2026/12/10 23:16:10.032969 [WARN] ENGINE_API_KEY kosong: API Engine TANPA autentikasi. Isi ENGINE_API_KEY di luar lingkungan lokal.
+[GIN-debug] POST   /api/v1/finance/inventory/sync --> golang-bpi-testing/internal/controller.(*FinanceController).SyncInventoryJournals-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/scheduler/modules --> golang-bpi-testing/internal/controller.(*FinanceController).ListModuleSchedules-fm (5 handlers)
+[GIN-debug] PUT    /api/v1/finance/scheduler/modules/:code --> golang-bpi-testing/internal/controller.(*FinanceController).UpdateModuleSchedule-fm (5 handlers)
+[GIN-debug] POST   /api/v1/finance/scheduler/modules/:code/run --> golang-bpi-testing/internal/controller.(*FinanceController).RunModuleNow-fm (5 handlers)
+[GIN-debug] POST   /api/v1/finance/maximo/export --> golang-bpi-testing/internal/controller.(*FinanceController).ExportToMaximo-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/maximo/exports --> golang-bpi-testing/internal/controller.(*FinanceController).ListMaximoExports-fm (5 handlers)
+2026/12/11 09:00:37.297304 [SCHEDULER] Modul PAYMENT_PULL (AUTO) gagal: network error GET PAYMENT_PROPOSAL: Get "https://my446666-api.s4hana.cloud.sap/sap/opu/odata/sap/YY1_PAYMENTPROPOSAL_CDS/YY1_PaymentProposal?$top=500&$skip=0": context deadline exceeded (Client.Timeout exceeded while awaiting headers)
+2026/12/11 09:00:38.527257 [SCHEDULER] Modul GL_PULL (AUTO) gagal: network error GET GL_ACCOUNT_LINE_ITEMS: Get "https://my446666-api.s4hana.cloud.sap/sap/opu/odata/sap/API_GLACCOUNTLINEITEM/GLAccountLineItem?$top=500&$skip=0&$filter=CompanyCode%20eq%20%271000%27%20and%20Ledger%20eq%20%270L%27%20and%20PostingDate%20ge%20datetime%272026-12-09T00%3A00%3A00%27%20and%20PostingDate%20le%20datetime%272026-12-11T23%3A59%3A59%27%20and%20%28AccountingDocumentType%20eq%20%27KR%27%20or%20AccountingDocumentType%20eq%20%27RE%27%20or%20AccountingDocumentType%20eq%20%27SA%27%29": context deadline exceeded (Client.Timeout exceeded while awaiting headers)
+2026/12/11 09:01:02.976572 [SCHEDULER] Modul ASSET_PULL (AUTO) gagal: network error GET FIXED_ASSET: Get "https://my446666-api.s4hana.cloud.sap/sap/opu/odata4/sap/api_fixedasset/srvd_a2x/sap/fixedasset/0001/FixedAsset?$top=500&$skip=0&$filter=CompanyCode%20eq%20%271000%27": context deadline exceeded (Client.Timeout exceeded while awaiting headers)
+[GIN] 2026/12/11 - 09:15:35 | 200 |    430.4965ms |             ::1 | POST     "/api/v1/finance/maximo/export"
+2026/12/11 14:39:28.555753 ⚡ STARTING BPI MAXIMO TO SAP GROW MIDDLEWARE ENGINE ⚡
+2026/12/11 14:39:28.807491 [INFO] Terhubung ke SQL Server Maximo (Ping OK).
+2026/12/11 14:39:29.239259 [WORKER] Scheduler per modul aktif (14 modul, cek tiap 1 menit, real time via notifikasi antrean). Atur mode di Panel > Scheduler.
+2026/12/11 14:39:29.239871 [WARN] ENGINE_API_KEY kosong: API Engine TANPA autentikasi. Isi ENGINE_API_KEY di luar lingkungan lokal.
+[GIN-debug] POST   /api/v1/finance/inventory/sync --> golang-bpi-testing/internal/controller.(*FinanceController).SyncInventoryJournals-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/scheduler/modules --> golang-bpi-testing/internal/controller.(*FinanceController).ListModuleSchedules-fm (5 handlers)
+[GIN-debug] PUT    /api/v1/finance/scheduler/modules/:code --> golang-bpi-testing/internal/controller.(*FinanceController).UpdateModuleSchedule-fm (5 handlers)
+[GIN-debug] POST   /api/v1/finance/scheduler/modules/:code/run --> golang-bpi-testing/internal/controller.(*FinanceController).RunModuleNow-fm (5 handlers)
+[GIN-debug] POST   /api/v1/finance/maximo/export --> golang-bpi-testing/internal/controller.(*FinanceController).ExportToMaximo-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/maximo/exports --> golang-bpi-testing/internal/controller.(*FinanceController).ListMaximoExports-fm (5 handlers)
+[GIN] 2026/12/11 - 14:47:21 | 200 |     33.7182ms |             ::1 | GET      "/api/v1/finance/scheduler/modules"
+2026/12/11 14:47:28.299987 [SCHEDULER] Modul MAXIMO_PULL dijalankan manual oleh admin (transid filter: 1006529)
+2026/12/11 14:47:28.861913 [WORKER-PULL] Staged JOURNAL_GI GI-6702 (TransID: 1006529, Table: AXINVISSUE)
+2026/12/11 14:47:28.938447 [SKIP] JOURNAL_GI GI-6702 sudah sukses di SAP dengan data identik; kiriman ulang Maximo diabaikan
+2026/12/11 14:47:28.944669 [SCHEDULER] Modul MAXIMO_PULL (MANUAL): 1 record(s) read from Maximo (transid filter: 1006529), 0 document(s) queued
+[GIN] 2026/12/11 - 14:47:28 | 200 |    645.7255ms |             ::1 | POST     "/api/v1/finance/scheduler/modules/MAXIMO_PULL/run"
+[GIN] 2026/12/11 - 14:47:28 | 200 |      6.2137ms |             ::1 | GET      "/api/v1/finance/scheduler/modules"
+2026/12/11 15:20:26.309988 ⚡ STARTING BPI MAXIMO TO SAP GROW MIDDLEWARE ENGINE ⚡
+2026/12/11 15:20:26.479535 [INFO] Terhubung ke SQL Server Maximo (Ping OK).
+2026/12/11 15:20:27.113359 [WORKER] Scheduler per modul aktif (14 modul, cek tiap 1 menit, real time via notifikasi antrean). Atur mode di Panel > Scheduler.
+2026/12/11 15:20:27.113359 [WARN] ENGINE_API_KEY kosong: API Engine TANPA autentikasi. Isi ENGINE_API_KEY di luar lingkungan lokal.
+[GIN-debug] POST   /api/v1/finance/inventory/sync --> golang-bpi-testing/internal/controller.(*FinanceController).SyncInventoryJournals-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/scheduler/modules --> golang-bpi-testing/internal/controller.(*FinanceController).ListModuleSchedules-fm (5 handlers)
+[GIN-debug] PUT    /api/v1/finance/scheduler/modules/:code --> golang-bpi-testing/internal/controller.(*FinanceController).UpdateModuleSchedule-fm (5 handlers)
+[GIN-debug] POST   /api/v1/finance/scheduler/modules/:code/run --> golang-bpi-testing/internal/controller.(*FinanceController).RunModuleNow-fm (5 handlers)
+[GIN-debug] POST   /api/v1/finance/maximo/export --> golang-bpi-testing/internal/controller.(*FinanceController).ExportToMaximo-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/maximo/exports --> golang-bpi-testing/internal/controller.(*FinanceController).ListMaximoExports-fm (5 handlers)
+[GIN] 2026/12/11 - 15:21:51 | 200 |     11.5716ms |             ::1 | GET      "/api/v1/finance/scheduler/modules"
+2026/12/11 15:21:57.617295 [SCHEDULER] Modul MAXIMO_PULL dijalankan manual oleh admin (transid filter: 1006529)
+[GIN] 2026/12/11 - 15:21:57 | 200 |     41.0544ms |             ::1 | POST     "/api/v1/finance/scheduler/modules/MAXIMO_PULL/run"
+[GIN] 2026/12/11 - 15:21:57 | 200 |      1.8351ms |             ::1 | GET      "/api/v1/finance/scheduler/modules"
+[GIN] 2026/12/11 - 15:22:21 | 200 |       2.706ms |             ::1 | GET      "/api/v1/finance/scheduler/modules"
+[GIN] 2026/12/11 - 15:23:51 | 200 |      4.3108ms |             ::1 | GET      "/api/v1/finance/scheduler/modules"
+2026/12/11 15:24:16.107440 [SCHEDULER] Modul MAXIMO_PULL dijalankan manual oleh admin (transid filter: 1006529)
+2026/12/11 15:24:16.579270 [WORKER-PULL] Staged JOURNAL_GI GI-6702 (TransID: 1006529, Table: AXINVISSUE)
+2026/12/11 15:24:16.994989 [SCHEDULER] Modul MAXIMO_PULL (MANUAL): 1 record(s) read from Maximo (transid filter: 1006529), 1 document(s) queued
+[GIN] 2026/12/11 - 15:24:16 | 200 |    887.5497ms |             ::1 | POST     "/api/v1/finance/scheduler/modules/MAXIMO_PULL/run"
+[GIN] 2026/12/11 - 15:24:17 | 200 |      2.0442ms |             ::1 | GET      "/api/v1/finance/scheduler/modules"
+2026/12/11 15:24:27.588191 [SCHEDULER] Modul PUSH_JOURNAL (AUTO): 1 document(s) sent to SAP
+2026/12/11 15:55:27.180403 [SKIP] Dokumen 2024/PR-10271 (PR) dilewati: Table mapping 'PR' to SAP is INACTIVE in Table-to-API Mapping
+2026/12/11 16:20:27.847094 [SCHEDULER] Modul GL_PULL (AUTO): 22 record(s) saved (22 fetched, 1 page(s))
+2026/12/11 16:20:27.956910 [SCHEDULER] Modul ASSET_PULL (AUTO): 11 record(s) saved (11 fetched, 1 page(s))
+2026/12/11 16:20:28.378991 [SCHEDULER] Modul PAYMENT_PULL (AUTO): 3 record(s) saved (22 fetched, 1 page(s))
+2026/12/12 20:43:13.009854 [SCHEDULER] Modul PAYMENT_PULL (AUTO): 3 record(s) saved (22 fetched, 1 page(s))
+2026/12/12 20:43:13.826720 [SCHEDULER] Modul ASSET_PULL (AUTO): 9 record(s) saved (9 fetched, 1 page(s))
+2026/12/12 20:43:15.064978 [SCHEDULER] Modul GL_PULL (AUTO): 22 record(s) saved (22 fetched, 1 page(s))

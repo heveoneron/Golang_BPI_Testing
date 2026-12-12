@@ -892,19 +892,19 @@ func TestDetermineJournalEntry_GoodsIssue(t *testing.T) {
 		t.Fatalf("expected 2 items, got %d", len(req.Items))
 	}
 
-	// Baris 1: Inventory Posting, Kredit (H), tanpa Cost Center
+	// Baris 1: Inventory Posting, Kredit (H), tanpa Cost Center, DocumentItemText=qty, Material=itemnum
 	it1 := req.Items[0]
-	if it1.GLAccount != "114231" || it1.DebitCredit != "H" || it1.CostCenter != "" {
-		t.Errorf("Baris 1 salah (harus 114231/H tanpa CC): %+v", it1)
+	if it1.GLAccount != "114231" || it1.DebitCredit != "H" || it1.CostCenter != "" || it1.ItemText != "5" || it1.Material != "SP001" {
+		t.Errorf("Baris 1 salah (harus 114231/H tanpa CC, text='5', material='SP001'): %+v", it1)
 	}
 	if it1.Amount != 1000000 {
 		t.Errorf("expected amount 1000000, got %f", it1.Amount)
 	}
 
-	// Baris 2: Goods Issue, Debit (S), dengan Cost Center 71098
+	// Baris 2: Goods Issue, Debit (S), dengan Cost Center 71098, tanpa Material & DocumentItemText
 	it2 := req.Items[1]
-	if it2.GLAccount != "523001" || it2.DebitCredit != "S" || it2.CostCenter != "71098" {
-		t.Errorf("Baris 2 salah (harus 523001/S CC 71098): %+v", it2)
+	if it2.GLAccount != "523001" || it2.DebitCredit != "S" || it2.CostCenter != "71098" || it2.Material != "" || it2.ItemText != "" {
+		t.Errorf("Baris 2 salah (harus 523001/S CC 71098 tanpa Material & ItemText): %+v", it2)
 	}
 
 	// Cek envelope SOAP XML
@@ -917,6 +917,9 @@ func TestDetermineJournalEntry_GoodsIssue(t *testing.T) {
 	}
 	if !strings.Contains(envXML, "<CostCenter>71098</CostCenter>") {
 		t.Errorf("SOAP envelope missing CostCenter 71098")
+	}
+	if !strings.Contains(envXML, "<DocumentItemText>5</DocumentItemText>") || strings.Count(envXML, "<DocumentItemText>") != 1 || strings.Count(envXML, "<Material>SP001</Material>") != 1 {
+		t.Errorf("SOAP envelope must contain single qty DocumentItemText & single Material on Inventory Posting item:\n%s", envXML)
 	}
 }
 
@@ -945,15 +948,15 @@ func TestDetermineJournalEntry_StockAdjustment_Positive(t *testing.T) {
 		t.Errorf("expected HeaderText 'Stock Adjustment', got %q", req.HeaderText)
 	}
 
-	// Qty Positif: Inventory Posting Debit (S) tanpa CC, Stock Adj Kredit (H) dengan CC 71099
+	// Qty Positif: Inventory Posting Debit (S) tanpa CC (text=qty, material=itemnum), Stock Adj Kredit (H) dengan CC
 	it1 := req.Items[0]
-	if it1.GLAccount != "114242" || it1.DebitCredit != "S" || it1.CostCenter != "" {
-		t.Errorf("Baris 1 salah (Inventory harus 114242/S tanpa CC): %+v", it1)
+	if it1.GLAccount != "114242" || it1.DebitCredit != "S" || it1.CostCenter != "" || it1.ItemText != "10" || it1.Material != "SP002" {
+		t.Errorf("Baris 1 salah (Inventory harus 114242/S tanpa CC + qty/material): %+v", it1)
 	}
 
 	it2 := req.Items[1]
-	if it2.GLAccount != "524002" || it2.DebitCredit != "H" || it2.CostCenter != "71099" {
-		t.Errorf("Baris 2 salah (Stock Adj harus 524002/H CC 71099): %+v", it2)
+	if it2.GLAccount != "524002" || it2.DebitCredit != "H" || it2.CostCenter != "71099" || it2.Material != "" || it2.ItemText != "" {
+		t.Errorf("Baris 2 salah (Stock Adj harus 524002/H CC 71099 tanpa Material & ItemText): %+v", it2)
 	}
 }
 

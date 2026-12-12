@@ -453,21 +453,22 @@ func (c *FinanceController) SaveGLDocumentType(ctx *gin.Context) {
 		respondFinanceError(ctx, err)
 		return
 	}
-	ctx.JSON(http.StatusOK, gin.H{"status": "success", "message": "Document type " + t.Code + " saved", "data": t})
+	ctx.JSON(http.StatusOK, gin.H{"status": "success", "message": "Document type " + t.Code + " (" + t.Category + ") saved", "data": t})
 }
 
 // DeleteGLDocumentType godoc
 // @Summary      [RICEF 3/4] Hapus tipe dokumen G/L
 // @Tags         Finance - SAP Pull
 // @Produce      json
-// @Param        code  path  string  true  "Kode tipe dokumen"
+// @Param        code      path   string  true   "Kode tipe dokumen"
+// @Param        category  query  string  false  "Kategori (journal / invoice)"
 // @Success      200  {object}  map[string]interface{}
 // @Router       /finance/gl-document-types/{code} [delete]
 func (c *FinanceController) DeleteGLDocumentType(ctx *gin.Context) {
 	if !c.ready(ctx) {
 		return
 	}
-	if err := c.Svc.PGRepo.DeleteGLDocumentType(ctx.Request.Context(), ctx.Param("code")); err != nil {
+	if err := c.Svc.PGRepo.DeleteGLDocumentType(ctx.Request.Context(), ctx.Param("code"), ctx.Query("category")); err != nil {
 		respondFinanceError(ctx, err)
 		return
 	}
@@ -500,6 +501,7 @@ func (c *FinanceController) ListGLLineItems(ctx *gin.Context) {
 	}
 	headers, err := c.Svc.PGRepo.ListGLDocumentHeaders(ctx.Request.Context(), repository.GLLineItemFilter{
 		CompanyCode: ctx.Query("company_code"),
+		Category:    ctx.Query("category"),
 		FromDate:    ctx.Query("from"),
 		ToDate:      ctx.Query("to"),
 		DocTypes:    docTypes,
@@ -705,13 +707,20 @@ func (c *FinanceController) DownloadBankFile(ctx *gin.Context) {
 	}
 	vendors := service.VendorBankLookupFromList(vendorList)
 	var data []byte
+	ext := "csv"
+	contentType := "text/csv; charset=utf-8"
 	switch bank {
 	case "BTMU", "MUFG":
 		data, err = service.BuildBTMUFile(items, valueDate, vendors)
+	case "BTMU_V2", "BTMUV2":
+		bank = "BTMU_V2"
+		ext = "txt"
+		contentType = "text/plain; charset=utf-8"
+		data, err = service.BuildBTMUV2File(items, valueDate, vendors)
 	case "BRI":
 		data, err = service.BuildBRIFile(items, valueDate, vendors)
 	default:
-		ctx.JSON(http.StatusUnprocessableEntity, gin.H{"status": "error", "message": "bank must be BTMU or BRI"})
+		ctx.JSON(http.StatusUnprocessableEntity, gin.H{"status": "error", "message": "bank must be BTMU, BTMU_V2, or BRI"})
 		return
 	}
 	if err != nil {
@@ -730,10 +739,10 @@ func (c *FinanceController) DownloadBankFile(ctx *gin.Context) {
 		_ = c.Svc.PGRepo.MarkPaymentProposalsGenerated(ctx.Request.Context(), genKeys, bank)
 	}
 
-	name := fmt.Sprintf("%s-Generate_Text_File-%s.csv", bank, time.Now().Format("2006-01-02"))
+	name := fmt.Sprintf("%s-Generate_Text_File-%s.%s", bank, time.Now().Format("2006-01-02"), ext)
 	ctx.Header("Access-Control-Expose-Headers", "Content-Disposition")
 	ctx.Header("Content-Disposition", `attachment; filename="`+name+`"`)
-	ctx.Data(http.StatusOK, "text/csv; charset=utf-8", data)
+	ctx.Data(http.StatusOK, contentType, data)
 }
 
 // GetPaymentJournalPrintData menyiapkan data cetak Payment Journal Form (RICEF 5 - v.15).

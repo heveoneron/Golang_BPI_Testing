@@ -640,6 +640,7 @@ func execBatch(ctx context.Context, r *PostgresRepository, batch *pgx.Batch, n i
 // GLLineItemFilter adalah filter daftar GL line item tersimpan.
 type GLLineItemFilter struct {
 	CompanyCode string
+	Category    string
 	FromDate    string
 	ToDate      string
 	DocTypes    []string
@@ -724,9 +725,12 @@ func (r *PostgresRepository) ListGLDocumentHeaders(ctx context.Context, f GLLine
 		  AND (COALESCE(cardinality($4::text[]), 0) = 0 OR g.accounting_document_type = ANY($4))
 		  AND ($5 = '' OR g.accounting_document ILIKE '%' || $5 || '%' OR g.gl_account ILIKE '%' || $5 || '%' OR g.document_item_text ILIKE '%' || $5 || '%')
 		GROUP BY g.company_code, g.fiscal_year, g.accounting_document
+		HAVING ($7 = ''
+		        OR ($7 = 'invoice' AND bool_or(COALESCE(g.supplier, '') <> ''))
+		        OR ($7 = 'journal' AND NOT bool_or(COALESCE(g.supplier, '') <> '')))
 		ORDER BY MAX(g.posting_date) DESC NULLS LAST, g.accounting_document DESC
 		LIMIT $6
-	`, f.CompanyCode, f.FromDate, f.ToDate, f.DocTypes, f.Search, f.Limit)
+	`, f.CompanyCode, f.FromDate, f.ToDate, f.DocTypes, f.Search, f.Limit, strings.ToLower(strings.TrimSpace(f.Category)))
 	if err != nil {
 		return nil, err
 	}
@@ -858,7 +862,7 @@ func (r *PostgresRepository) ListPaymentProposals(ctx context.Context, search st
 	rows, err := r.Pool.Query(ctx, `
 		SELECT record_key, COALESCE(payment_run_id, ''), TO_CHAR(payment_run_date, 'YYYY-MM-DD'), COALESCE(company_code, ''),
 		       COALESCE(supplier, ''), COALESCE(payment_document, ''), COALESCE(NULLIF(accounting_document, ''), raw->>'AccountingDocument', raw->>'DocumentReferenceID', raw->>'BELNR', ''), COALESCE(amount, 0)::float8, COALESCE(currency, ''),
-		       COALESCE(is_generated_btmu, FALSE), generated_btmu_at, COALESCE(is_generated_bri, FALSE), generated_bri_at,
+		       COALESCE(is_generated_btmu, FALSE), generated_btmu_at, COALESCE(is_generated_btmu_v2, FALSE), generated_btmu_v2_at, COALESCE(is_generated_bri, FALSE), generated_bri_at,
 		       raw, synced_at
 		FROM sap_payment_proposals
 		WHERE ($1 = '' OR payment_run_id ILIKE '%' || $1 || '%' OR supplier ILIKE '%' || $1 || '%' OR payment_document ILIKE '%' || $1 || '%' OR accounting_document ILIKE '%' || $1 || '%' OR company_code ILIKE '%' || $1 || '%' OR (raw->>'AccountingDocument') ILIKE '%' || $1 || '%')
@@ -873,7 +877,7 @@ func (r *PostgresRepository) ListPaymentProposals(ctx context.Context, search st
 	for rows.Next() {
 		var p model.PaymentProposal
 		if err := rows.Scan(&p.RecordKey, &p.PaymentRunID, &p.PaymentRunDate, &p.CompanyCode, &p.Supplier, &p.PaymentDocument, &p.AccountingDocument,
-			&p.Amount, &p.Currency, &p.IsGeneratedBTMU, &p.GeneratedBTMUAt, &p.IsGeneratedBRI, &p.GeneratedBRIAt, &p.Raw, &p.SyncedAt); err != nil {
+			&p.Amount, &p.Currency, &p.IsGeneratedBTMU, &p.GeneratedBTMUAt, &p.IsGeneratedBTMUV2, &p.GeneratedBTMUV2At, &p.IsGeneratedBRI, &p.GeneratedBRIAt, &p.Raw, &p.SyncedAt); err != nil {
 			return nil, err
 		}
 		out = append(out, p)
@@ -891,7 +895,7 @@ func (r *PostgresRepository) ListPaymentProposalsByKeys(ctx context.Context, key
 	rows, err := r.Pool.Query(ctx, `
 		SELECT record_key, COALESCE(payment_run_id, ''), TO_CHAR(payment_run_date, 'YYYY-MM-DD'), COALESCE(company_code, ''),
 		       COALESCE(supplier, ''), COALESCE(payment_document, ''), COALESCE(NULLIF(accounting_document, ''), raw->>'AccountingDocument', raw->>'DocumentReferenceID', raw->>'BELNR', ''), COALESCE(amount, 0)::float8, COALESCE(currency, ''),
-		       COALESCE(is_generated_btmu, FALSE), generated_btmu_at, COALESCE(is_generated_bri, FALSE), generated_bri_at,
+		       COALESCE(is_generated_btmu, FALSE), generated_btmu_at, COALESCE(is_generated_btmu_v2, FALSE), generated_btmu_v2_at, COALESCE(is_generated_bri, FALSE), generated_bri_at,
 		       raw, synced_at
 		FROM sap_payment_proposals
 		WHERE record_key = ANY($1)
@@ -905,7 +909,7 @@ func (r *PostgresRepository) ListPaymentProposalsByKeys(ctx context.Context, key
 	for rows.Next() {
 		var p model.PaymentProposal
 		if err := rows.Scan(&p.RecordKey, &p.PaymentRunID, &p.PaymentRunDate, &p.CompanyCode, &p.Supplier, &p.PaymentDocument, &p.AccountingDocument,
-			&p.Amount, &p.Currency, &p.IsGeneratedBTMU, &p.GeneratedBTMUAt, &p.IsGeneratedBRI, &p.GeneratedBRIAt, &p.Raw, &p.SyncedAt); err != nil {
+			&p.Amount, &p.Currency, &p.IsGeneratedBTMU, &p.GeneratedBTMUAt, &p.IsGeneratedBTMUV2, &p.GeneratedBTMUV2At, &p.IsGeneratedBRI, &p.GeneratedBRIAt, &p.Raw, &p.SyncedAt); err != nil {
 			return nil, err
 		}
 		out = append(out, p)
@@ -921,6 +925,8 @@ func (r *PostgresRepository) MarkPaymentProposalsGenerated(ctx context.Context, 
 	var query string
 	if bank == "BTMU" || bank == "MUFG" {
 		query = `UPDATE sap_payment_proposals SET is_generated_btmu = TRUE, generated_btmu_at = NOW() WHERE record_key = ANY($1)`
+	} else if bank == "BTMU_V2" || bank == "BTMUV2" {
+		query = `UPDATE sap_payment_proposals SET is_generated_btmu_v2 = TRUE, generated_btmu_v2_at = NOW() WHERE record_key = ANY($1)`
 	} else if bank == "BRI" {
 		query = `UPDATE sap_payment_proposals SET is_generated_bri = TRUE, generated_bri_at = NOW() WHERE record_key = ANY($1)`
 	} else {

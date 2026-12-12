@@ -41,7 +41,7 @@ var DefaultValueSpecs = []DefaultValueSpec{
 	{Key: "PO_DEFAULT_TAX_RATE", Value: "11", Category: "PO", Description: "Tarif pajak (%) bila kode pajak Maximo tidak berisi angka"},
 	{Key: "PO_ITEM_NOTE_TEXT_TYPE", Value: "F01", Category: "PO", Description: "TextObjectType catatan item"},
 	{Key: "PO_LANGUAGE", Value: "EN", Category: "PO", Description: "Bahasa teks catatan item"},
-	{Key: "PO_ACTUAL_DATE_SAP_FIELD", Value: "", Category: "PO", Description: "Nama field JSON SAP untuk Actual Date PO dari upload PO Outstanding (mis. YY1_... / ValidityStartDate / PurchaseOrderDate; kosong = tidak dikirim ekstra)"},
+	{Key: "PO_ACTUAL_DATE_SAP_FIELD", Value: "CorrespncExternalReference", Category: "PO", Description: "Nama field JSON SAP untuk Actual Date PO dari upload PO Outstanding (default CorrespncExternalReference)"},
 	// Business Partner (API_BUSINESS_PARTNER)
 	{Key: "BP_COMPANY_CODE", Value: "5110", Category: "BP", Description: "CompanyCode supplier & lookup recon account"},
 	{Key: "BP_PURCHASING_ORG", Value: "5110", Category: "BP", Description: "PurchasingOrganization supplier"},
@@ -88,6 +88,10 @@ var DefaultValueSpecs = []DefaultValueSpec{
 	{Key: "FIN_BTMU_CLEARING_CODE", Value: "3", Category: "BANK_MUFG", Description: "Kolom 16 (kliring)", SeedEnv: "FIN_BTMU_CLEARING_CODE"},
 	{Key: "FIN_BTMU_INSTRUCTION", Value: "RRCR0142+", Category: "BANK_MUFG", Description: "Kolom 17 (kode instruksi)", SeedEnv: "FIN_BTMU_INSTRUCTION"},
 	{Key: "FIN_BTMU_CHARGE_BEARER", Value: "OUR", Category: "BANK_MUFG", Description: "Kolom 18 (charge bearer)", SeedEnv: "FIN_BTMU_CHARGE_BEARER"},
+	{Key: "FIN_BTMU_V2_ACCOUNT", Value: "51005110000015546", Category: "BANK_MUFG", Description: "Nomor rekening debit BPI pada format BTMU_V2 (kolom 1 + currency)"},
+	{Key: "FIN_BTMU_V2_NAME_MAX_LEN", Value: "15", Category: "BANK_MUFG", Description: "Panjang maksimum nama vendor di kolom 3 BTMU_V2"},
+	{Key: "FIN_BTMU_V2_BANK_NAME_MAX_LEN", Value: "30", Category: "BANK_MUFG", Description: "Panjang maksimum nama bank vendor di kolom 11 BTMU_V2"},
+	{Key: "FIN_BTMU_V2_CLEARING_CODE", Value: "03", Category: "BANK_MUFG", Description: "Kolom 16 clearing code 2 digit BTMU_V2"},
 	// File bank BRI (RICEF 5, "BPI - Mapping file bank BRI")
 	{Key: "FIN_BRI_SEPARATOR", Value: "|", Category: "BANK_BRI", Description: "Pemisah kolom file BRI", SeedEnv: "FIN_BRI_SEPARATOR"},
 	{Key: "FIN_BRI_REF_PREFIX", Value: "BRI", Category: "BANK_BRI", Description: "Awalan kolom 2 (awalan + nomor urut kolom 1, contoh BRI0000000001)"},
@@ -179,6 +183,9 @@ func (r *PostgresRepository) EnsureDefaultValues(ctx context.Context) error {
 		}
 		if s.Key == "PO_DEFAULT_PLANT" {
 			_, _ = r.Pool.Exec(ctx, `UPDATE sap_default_values SET value = $1, default_value = $1 WHERE key = 'PO_DEFAULT_PLANT' AND (value = '5110' OR value = '' OR default_value = '5110')`, s.Value)
+		}
+		if s.Key == "PO_ACTUAL_DATE_SAP_FIELD" {
+			_, _ = r.Pool.Exec(ctx, `UPDATE sap_default_values SET value = $1, default_value = $1 WHERE key = 'PO_ACTUAL_DATE_SAP_FIELD' AND value = ''`, s.Value)
 		}
 	}
 	r.InvalidateDefaultValues()

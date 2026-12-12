@@ -18,7 +18,7 @@ import (
 
 const glDocTypeDDL = `
 CREATE TABLE IF NOT EXISTS gl_document_types (
-    code              VARCHAR(4) PRIMARY KEY,
+    code              VARCHAR(4) NOT NULL,
     description       VARCHAR(120),
     category          VARCHAR(10) NOT NULL CHECK (category IN ('journal','invoice')),
     pull_from_sap     BOOLEAN NOT NULL DEFAULT TRUE,
@@ -26,8 +26,19 @@ CREATE TABLE IF NOT EXISTS gl_document_types (
     is_active         BOOLEAN NOT NULL DEFAULT TRUE,
     updated_by        VARCHAR(100),
     created_at        TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW(),
-    updated_at        TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW()
+    updated_at        TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW(),
+    PRIMARY KEY (code, category)
 );
+DO $$
+BEGIN
+    IF (SELECT array_length(i.indkey, 1)
+        FROM pg_index i
+        JOIN pg_class c ON c.oid = i.indrelid
+        WHERE c.relname = 'gl_document_types' AND i.indisprimary) = 1 THEN
+        ALTER TABLE gl_document_types DROP CONSTRAINT gl_document_types_pkey;
+        ALTER TABLE gl_document_types ADD PRIMARY KEY (code, category);
+    END IF;
+END $$;
 `
 
 // GLDocumentType adalah satu tipe dokumen G/L yang dipetakan di middleware.
@@ -95,7 +106,7 @@ func (r *PostgresRepository) EnsureGLDocumentTypes(ctx context.Context) error {
 		for _, c := range codes {
 			if _, err := r.Pool.Exec(ctx, `
 				INSERT INTO gl_document_types (code, description, category, updated_by)
-				VALUES ($1, $2, $3, 'seed') ON CONFLICT (code) DO NOTHING`, c, desc[c], category); err != nil {
+				VALUES ($1, $2, $3, 'seed') ON CONFLICT (code, category) DO NOTHING`, c, desc[c], category); err != nil {
 				return err
 			}
 		}
@@ -132,7 +143,7 @@ func (r *PostgresRepository) ListGLDocumentTypes(ctx context.Context) ([]GLDocum
 	return out, rows.Err()
 }
 
-// SaveGLDocumentType menambah atau mengubah satu tipe dokumen G/L.
+// SaveGLDocumentType menambah atau mengubah satu tipe dokumen G/L per kategori.
 func (r *PostgresRepository) SaveGLDocumentType(ctx context.Context, t GLDocumentType) error {
 	if r.Pool == nil {
 		return fmt.Errorf("postgres pool not available")
@@ -140,23 +151,25 @@ func (r *PostgresRepository) SaveGLDocumentType(ctx context.Context, t GLDocumen
 	_, err := r.Pool.Exec(ctx, `
 		INSERT INTO gl_document_types (code, description, category, pull_from_sap, export_to_maximo, is_active, updated_by)
 		VALUES ($1, NULLIF($2::text, ''), $3, $4, $5, $6, NULLIF($7::text, ''))
-		ON CONFLICT (code) DO UPDATE SET
-			description = EXCLUDED.description, category = EXCLUDED.category,
+		ON CONFLICT (code, category) DO UPDATE SET
+			description = EXCLUDED.description,
 			pull_from_sap = EXCLUDED.pull_from_sap, export_to_maximo = EXCLUDED.export_to_maximo,
 			is_active = EXCLUDED.is_active, updated_by = EXCLUDED.updated_by, updated_at = NOW()`,
 		t.Code, t.Description, t.Category, t.PullFromSAP, t.ExportToMaximo, t.IsActive, t.UpdatedBy)
 	return err
 }
 
-// DeleteGLDocumentType menghapus satu tipe dokumen G/L. Data GL yang sudah ditarik tidak ikut terhapus.
-func (r *PostgresRepository) DeleteGLDocumentType(ctx context.Context, code string) error {
+// DeleteGLDocumentType menghapus satu tipe dokumen G/L (spesifik kategori bila category diisi).
+func (r *PostgresRepository) DeleteGLDocumentType(ctx context.Context, code, category string) error {
 	if r.Pool == nil {
 		return fmt.Errorf("postgres pool not available")
 	}
-	if err := r.glDocumentTypeUsage(ctx, code); err != nil {
+	code = strings.ToUpper(strings.TrimSpace(code))
+	category = strings.ToLower(strings.TrimSpace(category))
+	if err := r.glDocumentTypeUsage(ctx, code, category); err != nil {
 		return err
 	}
-	tag, err := r.Pool.Exec(ctx, `DELETE FROM gl_document_types WHERE code = $1`, strings.ToUpper(strings.TrimSpace(code)))
+	tag, err := r.Pool.Exec(ctx, `DELETE FROM gl_document_types WHERE code = $1 AND ($2 = '' OR category = $2)`, code, category)
 	if err != nil {
 		return err
 	}
@@ -180,7 +193,7 @@ func (r *PostgresRepository) GLDocTypeCodes(ctx context.Context, category, purpo
 		cond = "is_active AND export_to_maximo"
 	}
 	rows, err := r.Pool.Query(ctx, `
-		SELECT code FROM gl_document_types
+		SELECT DISTINCT code FROM gl_document_types
 		WHERE `+cond+` AND ($1 = '' OR category = $1)
 		ORDER BY code`, strings.ToLower(strings.TrimSpace(category)))
 	if err != nil {

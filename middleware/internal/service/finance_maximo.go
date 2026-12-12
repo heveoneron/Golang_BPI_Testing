@@ -39,12 +39,44 @@ func round2f(v float64) float64 { return math.Round(v*100) / 100 }
 func maximoSiteID() string   { return envOr("FIN_MAXIMO_SITEID", "BTNG") }
 func maximoLineType() string { return envOr("FIN_MAXIMO_LINETYPE", "SERVICE") }
 
+func mapProfitCenterToSiteID(pc string) string {
+	switch strings.ToUpper(strings.TrimSpace(pc)) {
+	case "1000":
+		return "JKT"
+	case "2000":
+		return "BTNG"
+	default:
+		return strings.TrimSpace(pc)
+	}
+}
+
+// determineMxLineType menentukan LINETYPE Maximo dari kode Product/Material:
+// prefix 91- ke bawah -> ITEM, 92- ke atas -> SERVICE (kosong -> fallback SERVICE).
+func determineMxLineType(product string) string {
+	p := strings.TrimSpace(product)
+	if p == "" {
+		return maximoLineType()
+	}
+	head := p
+	if idx := strings.Index(p, "-"); idx > 0 {
+		head = p[:idx]
+	}
+	if n, err := strconv.Atoi(head); err == nil {
+		if n <= 91 {
+			return "ITEM"
+		}
+		return "SERVICE"
+	}
+	return maximoLineType()
+}
+
 // glExtra adalah field GLAccountLineItem yang tidak punya kolom sendiri di sap_gl_line_items dan dibaca dari raw.
 type glExtra struct {
 	LineNo         string
 	AmountGlobal   float64
 	GlobalCurrency string
 	Quantity       float64
+	Product        string
 	PurchasingDoc  string
 	PurchasingItem string
 	Assignment     string
@@ -70,6 +102,7 @@ func glExtras(it model.GLLineItem) glExtra {
 		AmountGlobal:   amount,
 		GlobalCurrency: str(m, "GlobalCurrency"),
 		Quantity:       math.Abs(parseODataNumber(m["Quantity"])),
+		Product:        str(m, "Product", "Material"),
 		PurchasingDoc:  str(m, "PurchasingDocument"),
 		PurchasingItem: strings.TrimLeft(str(m, "PurchasingDocumentItem"), "0"),
 		Assignment:     str(m, "AssignmentReference"),
@@ -119,8 +152,8 @@ func BuildMxInvoiceFromGL(sourceType string, items []model.GLLineItem) (model.Ma
 	}
 	site, costCenter, currency := "", "", ""
 	for i, it := range items {
-		if site == "" {
-			site = it.ProfitCenter
+		if site == "" && strings.TrimSpace(it.ProfitCenter) != "" {
+			site = mapProfitCenterToSiteID(it.ProfitCenter)
 		}
 		if costCenter == "" {
 			costCenter = it.CostCenter
@@ -137,8 +170,8 @@ func BuildMxInvoiceFromGL(sourceType string, items []model.GLLineItem) (model.Ma
 		currency = envOr("FIN_MAXIMO_GLOBAL_CURRENCY", "USD")
 	}
 	budgetNum := ""
-	if costCenter != "" {
-		budgetNum = costCenter + year
+	if year != "" {
+		budgetNum = "BC" + year
 	}
 
 	row := model.MxInvoiceRow{
@@ -186,7 +219,7 @@ func BuildMxInvoiceFromGL(sourceType string, items []model.GLLineItem) (model.Ma
 		row.GLDebitAcct = apItem.GLAccount
 		row.InvoiceQty = 0
 
-		// Ambil data item (ITEMNUM, PO, Quantity, WHT, Budget) dari baris selain AP:
+		// Ambil data item (ITEMNUM dari Product, PO, Quantity, WHT, BudgetCode) dari baris selain AP:
 		for i, it := range items {
 			x := extras[i]
 			if row.TaxCode2 == "" {
@@ -195,8 +228,8 @@ func BuildMxInvoiceFromGL(sourceType string, items []model.GLLineItem) (model.Ma
 			if i == ap {
 				continue // Lewati baris AP
 			}
-			if row.ItemNum == "" {
-				row.ItemNum = x.LineNo
+			if row.ItemNum == "" && x.Product != "" {
+				row.ItemNum = x.Product
 			}
 			if row.PONum == "" && x.PurchasingDoc != "" {
 				row.PONum = x.PurchasingDoc
@@ -209,15 +242,12 @@ func BuildMxInvoiceFromGL(sourceType string, items []model.GLLineItem) (model.Ma
 			}
 			if row.BudgetCode == "" && it.CostCenter != "" {
 				row.BudgetCode = it.CostCenter
-				row.BudgetNum = it.CostCenter + year
 			}
 		}
 		if row.ItemNum == "" {
-			row.ItemNum = apX.LineNo
-			if row.ItemNum == "" {
-				row.ItemNum = "1"
-			}
+			row.ItemNum = apX.Product
 		}
+		row.LineType = determineMxLineType(row.ItemNum)
 		if row.InvoiceQty <= 0 {
 			row.InvoiceQty = 1
 		}
@@ -245,19 +275,21 @@ func BuildMxInvoiceFromGL(sourceType string, items []model.GLLineItem) (model.Ma
 			x := extras[i]
 			r := row // salin atribut umum dokumen
 			r.InvoiceType = "JOURNAL"
-			r.InvoiceLineNum = lineIdx + 1
-			r.InvoiceQty = 1
-			itemNum := x.LineNo
-			if itemNum == "" {
-				itemNum = strconv.Itoa(lineIdx + 1)
+			r.Vendor = "VND-JOURNAL"
+			r.ItemNum = "" // ITEMNUM = NULL untuk Journal (GJ)
+			lineNo, convErr := strconv.Atoi(x.LineNo)
+			if convErr != nil || lineNo <= 0 {
+				lineNo = lineIdx + 1
 			}
-			r.ItemNum = itemNum
+			r.InvoiceLineNum = lineNo
+			r.InvoiceQty = 1
+			r.LineType = determineMxLineType(x.Product)
 			r.GLDebitAcct = it.GLAccount
 			r.BudgetCode = it.CostCenter
-			r.BudgetNum = it.CostCenter + year
 			if it.ProfitCenter != "" {
-				r.SiteID = it.ProfitCenter
-				r.POSiteID = it.ProfitCenter
+				converted := mapProfitCenterToSiteID(it.ProfitCenter)
+				r.SiteID = converted
+				r.POSiteID = converted
 			}
 			if it.DocumentItemText != "" {
 				r.InvoiceDesc = it.DocumentItemText

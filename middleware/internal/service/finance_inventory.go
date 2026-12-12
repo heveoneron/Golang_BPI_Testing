@@ -47,7 +47,7 @@ func mapInventoryStagingInput(row repository.InventoryStagingRow) (model.GIOrAdj
 	row.ItemNum = strings.TrimSpace(row.ItemNum)
 	row.TransType = strings.ToUpper(strings.TrimSpace(row.TransType))
 	row.ConditionCode = strings.ToUpper(strings.TrimSpace(row.ConditionCode))
-	if row.Quantity == 0 {
+	if row.Quantity == 0 && !(strings.EqualFold(strings.TrimSpace(row.Source), "axinvtrans") && row.TransType == "AVGCSTADJ" && row.LineCost != 0) {
 		return model.GIOrAdjustmentInput{}, "quantity is zero"
 	}
 	if row.ItemNum == "" {
@@ -61,10 +61,15 @@ func mapInventoryStagingInput(row repository.InventoryStagingRow) (model.GIOrAdj
 	if !row.ActualDate.IsZero() {
 		docDateStr = row.ActualDate.Format("2006-01-02")
 	}
+	totalAmt := math.Abs(row.LineCost)
+	// Untuk AVGCSTADJ (update price) saat qty=0, pertahankan tanda linecost negatif agar arah S/H Stock Adjustment akurat.
+	if row.Quantity == 0 && row.LineCost < 0 {
+		totalAmt = row.LineCost
+	}
 	in := model.GIOrAdjustmentInput{
 		ItemNum:      row.ItemNum,
 		Quantity:     row.Quantity,
-		TotalAmount:  math.Abs(row.LineCost),
+		TotalAmount:  totalAmt,
 		Currency:     strings.ToUpper(strings.TrimSpace(row.CurrencyCode)),
 		TransDate:    transDateStr,
 		DocumentDate: docDateStr,
@@ -97,7 +102,7 @@ func mapInventoryStagingInput(row repository.InventoryStagingRow) (model.GIOrAdj
 		}
 		in.ItemText = truncate(strings.TrimSpace(text), 50)
 	case "axinvtrans":
-		if allowed := envSet("FIN_ADJ_TRANSTYPES", ""); len(allowed) > 0 && !allowed[row.TransType] {
+		if !envSet("FIN_ADJ_TRANSTYPES", "AVGCSTADJ,RECBALADJ")[row.TransType] {
 			return in, fmt.Sprintf("transtype %q is outside FIN_ADJ_TRANSTYPES", row.TransType)
 		}
 		in.TransactionType = "STOCK_ADJUSTMENT"

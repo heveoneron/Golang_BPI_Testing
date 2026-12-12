@@ -105,6 +105,7 @@ type JournalEntryItem struct {
 	CostCenter  string  `json:"cost_center,omitempty" example:"51101101"`
 	BudgetCode  string  `json:"budget_code,omitempty" example:"10081"`
 	ItemText    string  `json:"item_text,omitempty" example:"Pemakaian bearing"`
+	Material    string  `json:"material,omitempty" example:"01-00001"`
 }
 
 // ValuationClassGLMapping merepresentasikan matriks pemetaan Valuation Class ke Akun GL & Cost Center
@@ -233,6 +234,8 @@ type PaymentProposal struct {
 	Currency           string          `json:"currency"`
 	IsGeneratedBTMU    bool            `json:"is_generated_btmu"`
 	GeneratedBTMUAt    *time.Time      `json:"generated_btmu_at,omitempty"`
+	IsGeneratedBTMUV2  bool            `json:"is_generated_btmu_v2"`
+	GeneratedBTMUV2At  *time.Time      `json:"generated_btmu_v2_at,omitempty"`
 	IsGeneratedBRI     bool            `json:"is_generated_bri"`
 	GeneratedBRIAt     *time.Time      `json:"generated_bri_at,omitempty"`
 	Raw                json.RawMessage `json:"raw,omitempty" swaggertype:"object"`

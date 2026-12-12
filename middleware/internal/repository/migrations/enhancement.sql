@@ -70,6 +70,8 @@ CREATE INDEX IF NOT EXISTS idx_po_outstanding_ponum ON stg_po_outstanding_legacy
 -- ===================== Fitur 5: Payment Proposals Bank File Generation Flags & Accounting Document =====================
 ALTER TABLE sap_payment_proposals ADD COLUMN IF NOT EXISTS is_generated_btmu BOOLEAN NOT NULL DEFAULT FALSE;
 ALTER TABLE sap_payment_proposals ADD COLUMN IF NOT EXISTS generated_btmu_at TIMESTAMP WITH TIME ZONE;
+ALTER TABLE sap_payment_proposals ADD COLUMN IF NOT EXISTS is_generated_btmu_v2 BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE sap_payment_proposals ADD COLUMN IF NOT EXISTS generated_btmu_v2_at TIMESTAMP WITH TIME ZONE;
 ALTER TABLE sap_payment_proposals ADD COLUMN IF NOT EXISTS is_generated_bri BOOLEAN NOT NULL DEFAULT FALSE;
 ALTER TABLE sap_payment_proposals ADD COLUMN IF NOT EXISTS generated_bri_at TIMESTAMP WITH TIME ZONE;
 ALTER TABLE sap_payment_proposals ADD COLUMN IF NOT EXISTS accounting_document VARCHAR(50);
@@ -95,7 +97,7 @@ CREATE TABLE IF NOT EXISTS master_offsetting_accounts (
 );
 
 -- ===================== Upload PO Outstanding DP & Condition (DRG1) =====================
--- Template: Template PO DP and TAX.xlsx (ponum, polinenum, taxcode1, dppercent, dpdate).
+-- Template: Template PO DP and TAX.xlsx (ponum, polinenum, taxcode1, dppercent, dpdate, currency).
 CREATE TABLE IF NOT EXISTS stg_po_dp_condition_uploads (
     id            BIGSERIAL PRIMARY KEY,
     batch_id      VARCHAR(50) NOT NULL,
@@ -105,6 +107,7 @@ CREATE TABLE IF NOT EXISTS stg_po_dp_condition_uploads (
     taxcode1      VARCHAR(20),
     dp_percentage NUMERIC(9, 4) NOT NULL DEFAULT 0,
     dp_date       DATE,
+    currency      VARCHAR(10),
     sync_status   VARCHAR(20) NOT NULL DEFAULT 'PENDING', -- PENDING / PROCESSING / SYNCED / FAILED
     sap_po_number VARCHAR(20),
     error_message TEXT,
@@ -120,6 +123,7 @@ CREATE TABLE IF NOT EXISTS stg_po_dp_condition_uploads (
 CREATE INDEX IF NOT EXISTS idx_po_dp_cond_status ON stg_po_dp_condition_uploads (sync_status);
 CREATE INDEX IF NOT EXISTS idx_po_dp_cond_ponum ON stg_po_dp_condition_uploads (ponum);
 ALTER TABLE stg_po_dp_condition_uploads ADD COLUMN IF NOT EXISTS sap_payload TEXT;
+ALTER TABLE stg_po_dp_condition_uploads ADD COLUMN IF NOT EXISTS currency VARCHAR(10);
 
 -- ===================== RICEF 8 & 9: Asset Master & Parking Enrichment =====================
 ALTER TABLE sap_fixed_assets ADD COLUMN IF NOT EXISTS cost_center VARCHAR(30);

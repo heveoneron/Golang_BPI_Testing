@@ -99,9 +99,76 @@ func intDefault(key string, def int) int {
 	return def
 }
 
+type btmuRowCommon struct {
+	currency      string
+	valueDateStr  string
+	vendorName    string
+	transferType  string
+	amount        string
+	bankName      string
+	vendorAccount string
+	beneficiary   string
+	clearing      string
+	instruction   string
+	chargeBearer  string
+	email         string
+}
+
+func resolveBTMURowCommon(p model.PaymentProposal, idx int, valueDate time.Time, vendors VendorBankLookup) (btmuRowCommon, string) {
+	cur := strings.ToUpper(firstNonEmpty(p.Currency, "IDR"))
+	if cur != "IDR" && cur != "USD" {
+		return btmuRowCommon{}, fmt.Sprintf("row %d: MUFG does not support currency %s", idx+1, cur)
+	}
+	v := vendors.get(p.Supplier)
+	name := firstNonEmpty(paymentField(p, "PAYEE_NAME"), paymentField(p, "SHORT_NAME"), p.Supplier)
+	bankName := firstNonEmpty(v.AccountHolder, paymentField(p, "BANK_NAME"), paymentField(p, "PAYEE_BANK_KEY"))
+
+	transfer := defaultValue("FIN_BTMU_TRANSFER_TYPE")
+	vendorBank := strings.ToUpper(firstNonEmpty(bankName, paymentField(p, "BANK"), paymentField(p, "SWIFT_CODE")))
+	if strings.Contains(vendorBank, "MUFG") || strings.Contains(vendorBank, "BTMU") || strings.Contains(vendorBank, "BOTK") {
+		transfer = "Book Transfer"
+	} else if cur == "USD" {
+		transfer = "Foreign Remittance"
+	} else if transfer == "" {
+		transfer = "Domestic"
+	}
+
+	city := paymentField(p, "CITY")
+	if city == "" {
+		city = "JAKARTA"
+	}
+	vendorName := strings.TrimSpace(name)
+
+	return btmuRowCommon{
+		currency:      cur,
+		valueDateStr:  bankValueDate(p, valueDate).Format("060102"),
+		vendorName:    vendorName,
+		transferType:  transfer,
+		amount:        bankAmount(p.Amount),
+		bankName:      strings.TrimSpace(bankName),
+		vendorAccount: firstNonEmpty(paymentField(p, "ACCOUNT"), v.BankAccount),
+		beneficiary:   strings.Trim(vendorName+"/"+city, "/"),
+		clearing:      firstNonEmpty(defaultValue("FIN_BTMU_CLEARING_CODE"), "3"),
+		instruction:   firstNonEmpty(defaultValue("FIN_BTMU_INSTRUCTION"), "RRCR0142+"),
+		chargeBearer:  firstNonEmpty(defaultValue("FIN_BTMU_CHARGE_BEARER"), "OUR"),
+		email:         firstNonEmpty(v.Email, paymentField(p, "EMAIL")),
+	}, ""
+}
+
+func padClearingCode2(s string) string {
+	s = strings.TrimSpace(s)
+	if s == "" {
+		return "03"
+	}
+	if len(s) == 1 && s[0] >= '0' && s[0] <= '9' {
+		return "0" + s
+	}
+	return s
+}
+
 // BuildBTMUFile menghasilkan file MUFG/BTMU sesuai file "BPI - Mapping file bank MUFG.csv":
-// Pemisah titik koma ";" diawali dengan ";" (leading semicolon) tanpa tanda kutip:
-//   ;3665IDRCUA5100015546;261001;PT. CAHAYA DEWA;Domestic;IDR;40090980.00;;;;;PT. BANK CENTRAL ASIA, TBK.;;2886866868;PT. CAHAYA DEWATA NUSANTARA/JAKARTA;;3;RRCR0142+;OUR
+// Pemisah titik koma ";" tanpa leading semicolon dan tanpa tanda kutip:
+//   3665IDRCUA5100015546;261001;PT. CAHAYA DEWA;Domestic;IDR;40090980.00;;;;;PT. BANK CENTRAL ASIA, TBK.;;2886866868;PT. CAHAYA DEWATA NUSANTARA/JAKARTA;;3;RRCR0142+;OUR
 func BuildBTMUFile(items []model.PaymentProposal, valueDate time.Time, vendors VendorBankLookup) ([]byte, error) {
 	sep := defaultValue("FIN_BTMU_SEPARATOR")
 	if sep == "" {
@@ -111,72 +178,96 @@ func BuildBTMUFile(items []model.PaymentProposal, valueDate time.Time, vendors V
 	branchDefault := defaultValue("FIN_BTMU_BRANCH")
 	account := firstNonEmpty(defaultValue("FIN_BTMU_ACCOUNT"), "5100015546")
 	accountType := firstNonEmpty(defaultValue("FIN_BTMU_ACCOUNT_TYPE"), "CUA")
-	clearing := firstNonEmpty(defaultValue("FIN_BTMU_CLEARING_CODE"), "3")
-	instruction := firstNonEmpty(defaultValue("FIN_BTMU_INSTRUCTION"), "RRCR0142+")
-	charge := firstNonEmpty(defaultValue("FIN_BTMU_CHARGE_BEARER"), "OUR")
 
 	var msgs []string
 	var b strings.Builder
 	for i, p := range items {
-		cur := strings.ToUpper(firstNonEmpty(p.Currency, "IDR"))
-		if cur != "IDR" && cur != "USD" {
-			msgs = append(msgs, fmt.Sprintf("row %d: MUFG does not support currency %s", i+1, cur))
+		row, errMsg := resolveBTMURowCommon(p, i, valueDate, vendors)
+		if errMsg != "" {
+			msgs = append(msgs, errMsg)
 			continue
 		}
 		branch := branchDefault
 		if branch == "" {
-			if cur == "USD" {
+			if row.currency == "USD" {
 				branch = "3655"
 			} else {
 				branch = "3665"
 			}
 		}
 
-		v := vendors.get(p.Supplier)
-		name := firstNonEmpty(paymentField(p, "PAYEE_NAME"), paymentField(p, "SHORT_NAME"), p.Supplier)
-		bankName := firstNonEmpty(v.AccountHolder, paymentField(p, "BANK_NAME"), paymentField(p, "PAYEE_BANK_KEY"))
-
-		// Transfer type determination
-		transfer := defaultValue("FIN_BTMU_TRANSFER_TYPE")
-		vendorBank := strings.ToUpper(firstNonEmpty(bankName, paymentField(p, "BANK"), paymentField(p, "SWIFT_CODE")))
-		if strings.Contains(vendorBank, "MUFG") || strings.Contains(vendorBank, "BTMU") || strings.Contains(vendorBank, "BOTK") {
-			transfer = "Book Transfer"
-		} else if cur == "USD" {
-			transfer = "Foreign Remittance"
-		} else if transfer == "" {
-			transfer = "Domestic"
-		}
-
-		city := paymentField(p, "CITY")
-		if city == "" {
-			city = "JAKARTA"
-		}
-
-		vendorName := strings.TrimSpace(name)
+		vendorName := row.vendorName
 		if nameMax > 0 {
 			vendorName = truncate(vendorName, nameMax)
 		}
 
 		cols := []string{
-			"", // leading semicolon
-			branch + cur + accountType + account,
-			bankValueDate(p, valueDate).Format("060102"),
+			branch + row.currency + accountType + account,
+			row.valueDateStr,
 			vendorName,
-			transfer,
-			cur,
-			bankAmount(p.Amount),
+			row.transferType,
+			row.currency,
+			row.amount,
 			"", "", "", "",
-			bankName,
+			row.bankName,
 			"",
-			firstNonEmpty(paymentField(p, "ACCOUNT"), v.BankAccount),
-			strings.Trim(vendorName+"/"+city, "/"),
+			row.vendorAccount,
+			strings.Trim(vendorName+"/"+firstNonEmpty(paymentField(p, "CITY"), "JAKARTA"), "/"),
 			"",
-			clearing,
-			instruction,
-			charge,
+			row.clearing,
+			row.instruction,
+			row.chargeBearer,
 		}
 
 		b.WriteString(strings.Join(cols, sep) + "\r\n")
+	}
+	if len(msgs) > 0 {
+		return nil, &ValidationError{Messages: msgs}
+	}
+	return []byte(b.String()), nil
+}
+
+// BuildBTMUV2File menghasilkan file text MUFG/BTMU V2 (31 kolom dikutip ganda dan dipisah koma)
+// sesuai contoh AX-BTMU-Generate_Text_File-17_12_2026 (2).txt.
+func BuildBTMUV2File(items []model.PaymentProposal, valueDate time.Time, vendors VendorBankLookup) ([]byte, error) {
+	account := firstNonEmpty(defaultValue("FIN_BTMU_V2_ACCOUNT"), "51005110000015546")
+	nameMax := intDefault("FIN_BTMU_V2_NAME_MAX_LEN", 15)
+	bankNameMax := intDefault("FIN_BTMU_V2_BANK_NAME_MAX_LEN", 30)
+	clearingOverride := defaultValue("FIN_BTMU_V2_CLEARING_CODE")
+
+	var msgs []string
+	var b strings.Builder
+	for i, p := range items {
+		row, errMsg := resolveBTMURowCommon(p, i, valueDate, vendors)
+		if errMsg != "" {
+			msgs = append(msgs, errMsg)
+			continue
+		}
+
+		cols := []string{
+			account + row.currency,
+			row.valueDateStr,
+			truncate(row.vendorName, nameMax),
+			row.transferType,
+			row.currency,
+			row.amount,
+			"", "", "", "",
+			truncate(row.bankName, bankNameMax),
+			"",
+			row.vendorAccount,
+			row.beneficiary,
+			"",
+			padClearingCode2(firstNonEmpty(clearingOverride, row.clearing)),
+			row.instruction,
+			row.chargeBearer,
+			"", "", "", "", "", "", "", "", "", "", "",
+			row.email,
+			"",
+		}
+		for idx, val := range cols {
+			cols[idx] = quoteCSV(val)
+		}
+		b.WriteString(strings.Join(cols, ",") + "\r\n")
 	}
 	if len(msgs) > 0 {
 		return nil, &ValidationError{Messages: msgs}

@@ -195,6 +195,7 @@ type SAPGrowPOPayload struct {
 	PurchasingGroup               string          `json:"PurchasingGroup"`
 	Supplier                      string          `json:"Supplier"`
 	SupplierRespSalesPersonName   string          `json:"SupplierRespSalesPersonName,omitempty"`
+	CorrespncExternalReference    string          `json:"CorrespncExternalReference,omitempty"`
 	DocumentCurrency              string          `json:"DocumentCurrency"`
 	Language                      string          `json:"Language,omitempty"`
 	PaymentTerms                  string          `json:"PaymentTerms,omitempty"`

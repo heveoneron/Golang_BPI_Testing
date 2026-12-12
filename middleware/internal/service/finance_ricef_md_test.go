@@ -26,9 +26,34 @@ func TestBuildBTMUFile_MatchesSample(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := ";3665IDRCUA5100015546;261001;PT. CAHAYA DEWATA NUSANTARA;Domestic;IDR;40090980.00;;;;;PT. BANK CENTRAL ASIA, TBK.;;2886866868;PT. CAHAYA DEWATA NUSANTARA/JAKARTA;;3;RRCR0142+;OUR\r\n"
+	want := "3665IDRCUA5100015546;261001;PT. CAHAYA DEWATA NUSANTARA;Domestic;IDR;40090980.00;;;;;PT. BANK CENTRAL ASIA, TBK.;;2886866868;PT. CAHAYA DEWATA NUSANTARA/JAKARTA;;3;RRCR0142+;OUR\r\n"
 	if string(data) != want {
 		t.Fatalf("BTMU mismatch\n got: %s\nwant: %s", data, want)
+	}
+}
+
+func TestBuildBTMUV2File_MatchesSample(t *testing.T) {
+	raw, _ := json.Marshal(map[string]any{
+		"OrganizationBPName1": "PT. ITS KEMITRAAN",
+		"PayeeCityName":       "JAKARTA",
+		"PayeeBankAccount":    "0077253747",
+	})
+	vendors := VendorBankLookupFromList([]model.EmployeeVendorMapping{
+		{
+			VendorCode:    "V100",
+			AccountHolder: "PT. BANK NEGARA INDONESIA (PERSERO)",
+			Email:         "annarosyth@yahoo.com",
+			IsActive:      true,
+		},
+	})
+	data, err := BuildBTMUV2File([]model.PaymentProposal{{Supplier: "V100", Amount: 234350000, Currency: "IDR", Raw: raw}},
+		time.Date(2026, 12, 17, 0, 0, 0, 0, time.UTC), vendors)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := "\"51005110000015546IDR\",\"261217\",\"PT. ITS KEMITRA\",\"Domestic\",\"IDR\",\"234350000.00\",\"\",\"\",\"\",\"\",\"PT. BANK NEGARA INDONESIA (PER\",\"\",\"0077253747\",\"PT. ITS KEMITRAAN/JAKARTA\",\"\",\"03\",\"RRCR0142+\",\"OUR\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"annarosyth@yahoo.com\",\"\"\r\n"
+	if string(data) != want {
+		t.Fatalf("BTMU_V2 mismatch\n got: %s\nwant: %s", data, want)
 	}
 }
 
@@ -94,12 +119,20 @@ func TestGIInputFromStaging(t *testing.T) {
 	if _, ok := GIInputFromStaging(repository.InventoryStagingRow{Source: "axinvissue", SourceID: 78, ItemNum: "SP001", Quantity: 3, TransType: "TRANSFER"}); ok {
 		t.Fatal("issuetype di luar FIN_GI_ISSUETYPES tidak boleh diproses")
 	}
-	adj, ok := GIInputFromStaging(repository.InventoryStagingRow{Source: "axinvtrans", SourceID: 5, ItemNum: "SP002", Quantity: -2, TransDate: td, TransType: "ADJUST"})
+	t.Setenv("FIN_ADJ_TRANSTYPES", "")
+	adj, ok := GIInputFromStaging(repository.InventoryStagingRow{Source: "axinvtrans", SourceID: 5, ItemNum: "SP002", Quantity: -2, TransDate: td, TransType: "RECBALADJ"})
 	if !ok || adj.Reference != "ADJ-5" || adj.TransactionType != "STOCK_ADJUSTMENT" {
-		t.Fatalf("ADJ mapping salah: %+v", adj)
+		t.Fatalf("RECBALADJ mapping salah: %+v ok=%v", adj, ok)
+	}
+	avgAdj, ok := GIInputFromStaging(repository.InventoryStagingRow{Source: "axinvtrans", SourceID: 7, ItemNum: "SP002", Quantity: 0, LineCost: -500, TransDate: td, TransType: "AVGCSTADJ"})
+	if !ok || avgAdj.Reference != "ADJ-7" || avgAdj.TransactionType != "STOCK_ADJUSTMENT" || avgAdj.TotalAmount != -500 {
+		t.Fatalf("AVGCSTADJ mapping salah: %+v ok=%v", avgAdj, ok)
+	}
+	if _, ok := GIInputFromStaging(repository.InventoryStagingRow{Source: "axinvtrans", SourceID: 8, ItemNum: "SP002", Quantity: 2, LineCost: 500, TransDate: td, TransType: "CURBALADJ"}); ok {
+		t.Fatal("transtype selain AVGCSTADJ/RECBALADJ tidak boleh diproses")
 	}
 	if _, ok := GIInputFromStaging(repository.InventoryStagingRow{Source: "axinvtrans", SourceID: 6, ItemNum: "SP002", Quantity: 0}); ok {
-		t.Fatal("quantity nol harus dilewati")
+		t.Fatal("quantity nol tanpa AVGCSTADJ linecost harus dilewati")
 	}
 }
 
@@ -237,8 +270,12 @@ func TestSyncService_TransformInventoryJournal_SOAPAndSkip(t *testing.T) {
 	}
 	var env string
 	if err := json.Unmarshal(out, &env); err != nil || !strings.Contains(env, "JournalEntryBulkCreateRequest") ||
-		!strings.Contains(env, "<DocumentReferenceID>GI-1006529</DocumentReferenceID>") ||
-		!strings.Contains(env, "<CreatedByUser>CC0000000002</CreatedByUser>") {
+		!strings.Contains(env, "<DocumentReferenceID></DocumentReferenceID>") ||
+		strings.Contains(env, "GI-1006529") ||
+		!strings.Contains(env, "<CreatedByUser>CC0000000002</CreatedByUser>") ||
+		strings.Count(env, "<Material>92-00307</Material>") != 1 ||
+		strings.Count(env, "<DocumentItemText>") != 1 ||
+		!strings.Contains(env, "<DocumentItemText>1</DocumentItemText>") {
 		t.Fatalf("unexpected SOAP payload: err=%v out=%s", err, string(out))
 	}
 

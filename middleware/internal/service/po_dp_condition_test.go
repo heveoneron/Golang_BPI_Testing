@@ -23,17 +23,17 @@ func TestParsePODPConditionFile_AndTemplateXLSX(t *testing.T) {
 	if err != nil || len(errs) != 0 || len(lines) != 4 {
 		t.Fatalf("parse template err=%v errs=%+v len=%d", err, errs, len(lines))
 	}
-	if lines[0].PONum != "45000010135" || lines[0].POLineNum != 1 || lines[0].TaxCode1 != "11" || lines[0].DPPercentage != 20 || lines[0].DPDate != "2026-11-30" {
+	if lines[0].PONum != "45000010135" || lines[0].POLineNum != 1 || lines[0].TaxCode1 != "11" || lines[0].DPPercentage != 20 || lines[0].DPDate != "2026-11-30" || lines[0].Currency != "IDR" {
 		t.Fatalf("unexpected row 0: %+v", lines[0])
 	}
 
-	// Validasi: dppercent > 0 tanpa dpdate harus ditolak, dan header DP berbeda antar line harus ditolak
-	badCSV := "ponum;polinenum;taxcode1;dppercent;dpdate\r\n" +
-		"45000010135;1;11;20;\r\n" +
-		"45000010135;2;;10;2026-11-30\r\n"
+	// Validasi: dppercent > 0 tanpa dpdate atau tanpa currency harus ditolak, dan header DP/currency berbeda antar line harus ditolak
+	badCSV := "ponum;polinenum;taxcode1;dppercent;dpdate;currency\r\n" +
+		"45000010135;1;11;20;;\r\n" +
+		"45000010135;2;;10;2026-11-30;USD\r\n"
 	_, badErrs, err := ParsePODPConditionFile("bad.csv", []byte(badCSV))
-	if err != nil || len(badErrs) < 2 {
-		t.Fatalf("expected validation errors, err=%v errs=%+v", err, badErrs)
+	if err != nil || len(badErrs) < 4 {
+		t.Fatalf("expected validation errors for missing dpdate/currency & mismatch, err=%v errs=%+v", err, badErrs)
 	}
 }
 
@@ -75,10 +75,10 @@ func TestSendPODPCondition_SAPRequests(t *testing.T) {
 		IsActive:     true,
 	}
 
-	// Kasus 1: dppercent > 0 & taxcode1 kosong pada line 2 -> PATCH DP numeric + DownPaymentAmount:0, Delete DRG1 line 1, Post DRG1 11% line 1 & 0% line 2
+	// Kasus 1: dppercent > 0 & taxcode1 kosong pada line 2 -> PATCH DP numeric + DownPaymentAmount:0 + DocumentCurrency, Delete DRG1 line 1, Post DRG1 11% line 1 & 0% line 2
 	sapPO, auditBytes, err := svc.sendPODPCondition(context.Background(), ep, nil, []repository.PODPConditionLine{
-		{PONum: "45000010135", POLineNum: 1, TaxCode1: "11", DPPercentage: 20, DPDate: "2026-11-30"},
-		{PONum: "45000010135", POLineNum: 2, TaxCode1: "", DPPercentage: 20, DPDate: "2026-11-30"},
+		{PONum: "45000010135", POLineNum: 1, TaxCode1: "11", DPPercentage: 20, DPDate: "2026-11-30", Currency: "USD"},
+		{PONum: "45000010135", POLineNum: 2, TaxCode1: "", DPPercentage: 20, DPDate: "2026-11-30", Currency: "USD"},
 	})
 	if err != nil || len(auditBytes) == 0 {
 		t.Fatalf("sendPODPCondition err=%v auditLen=%d", err, len(auditBytes))
@@ -96,7 +96,8 @@ func TestSendPODPCondition_SAPRequests(t *testing.T) {
 	if err := json.Unmarshal([]byte(calls[0].body), &dpBody); err != nil {
 		t.Fatal(err)
 	}
-	if dpBody["DownPaymentPercentageOfTotAmt"] != float64(20) || dpBody["DownPaymentAmount"] != float64(0) || dpBody["DownPaymentType"] != "V" {
+	if dpBody["DownPaymentPercentageOfTotAmt"] != float64(20) || dpBody["DownPaymentAmount"] != float64(0) ||
+		dpBody["DownPaymentType"] != "V" || dpBody["DownPaymentDueDate"] != "2026-11-30" || dpBody["DocumentCurrency"] != "USD" {
 		t.Fatalf("unexpected DP payload: %+v", dpBody)
 	}
 	if calls[1].method != "DELETE" || !strings.Contains(calls[1].path, "PricingDocument='1000009'") {

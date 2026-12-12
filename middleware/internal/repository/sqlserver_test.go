@@ -92,10 +92,16 @@ func TestBuildMxoutQueueQuery_AndParseTableFilters(t *testing.T) {
 	if !strings.Contains(q1, ") IN (@p1, @p2, @p3)") || strings.Contains(q1, "NOT IN") || len(args1) != 3 {
 		t.Fatalf("unexpected whitelist query without cursor: q=%s args=%+v", q1, args1)
 	}
+	if !strings.Contains(q1, "ORDER BY CASE") || !strings.Contains(q1, "transid ASC") {
+		t.Fatalf("expected priority CASE and transid ASC ordering: q=%s", q1)
+	}
 
-	q2, args2 := buildMxoutQueueQuery(50, 999, only, ignored)
-	if !strings.Contains(q2, "transid < @p1") || !strings.Contains(q2, ") IN (@p2, @p3, @p4)") || !strings.Contains(q2, "NOT IN (@p5, @p6, @p7)") || len(args2) != 7 {
+	q2, args2 := buildMxoutQueueQueryWithCursor(50, 2, 999, nil, only, ignored)
+	if !strings.Contains(q2, "> @p1") || !strings.Contains(q2, "transid > @p2") || !strings.Contains(q2, ") IN (@p3, @p4, @p5)") || !strings.Contains(q2, "NOT IN (@p6, @p7, @p8)") || len(args2) != 8 {
 		t.Fatalf("unexpected combined query with cursor: q=%s args=%+v", q2, args2)
+	}
+	if args2[0] != 2 || args2[1] != int64(999) {
+		t.Fatalf("expected cursor (priority=2, transid=999), got %+v", args2)
 	}
 
 	q3, args3 := buildMxoutQueueQueryWithTransIDs(50, 0, []int64{1021477, 1021478, 1021477, -5}, only, ignored)
@@ -104,6 +110,21 @@ func TestBuildMxoutQueueQuery_AndParseTableFilters(t *testing.T) {
 	}
 	if args3[0] != int64(1021477) || args3[1] != int64(1021478) {
 		t.Fatalf("expected deduplicated positive transids first, got %+v", args3)
+	}
+
+	if mxoutIfacePriority("AXVENDOR") >= mxoutIfacePriority("AXMXPO") ||
+		mxoutIfacePriority("AXITEM") >= mxoutIfacePriority("AXMXPO") ||
+		mxoutIfacePriority("AXMXPO") >= mxoutIfacePriority("AXSERVICERECEIPT") ||
+		mxoutIfacePriority("AXRECEIPT") >= mxoutIfacePriority("AXINVISSUE") ||
+		mxoutIfacePriority("AXINVTRANS") >= mxoutIfacePriority("AXBUDGET") {
+		t.Fatalf("unexpected priority ordering: vendor=%d item=%d po=%d receipt=%d issue=%d trans=%d other=%d",
+			mxoutIfacePriority("AXVENDOR"), mxoutIfacePriority("AXITEM"), mxoutIfacePriority("AXMXPO"),
+			mxoutIfacePriority("AXSERVICERECEIPT"), mxoutIfacePriority("AXINVISSUE"), mxoutIfacePriority("AXINVTRANS"), mxoutIfacePriority("AXBUDGET"))
+	}
+
+	mQuery, mArgs := buildMarkProcessedQuery([]string{"101", "102", "101", ""}, "axservicereceipt")
+	if !strings.Contains(mQuery, "transid IN (@p1, @p2)") || !strings.Contains(mQuery, "IN (@p3, @p4)") || len(mArgs) != 4 || mArgs[2] != "AXSERVICERECEIPT" || mArgs[3] != "SERVICERECEIPT" {
+		t.Fatalf("unexpected batch mark processed query: q=%s args=%+v", mQuery, mArgs)
 	}
 }
 
@@ -165,5 +186,70 @@ func TestBuildInvQueueByTransIDQuery(t *testing.T) {
 	qTransMissing := buildInvQueueByTransIDQuery("axinvtrans", map[string]bool{"itemnum": true})
 	if !strings.Contains(qTransMissing, "FROM dbo.axinvtrans") || !strings.Contains(qTransMissing, "CAST(0 AS BIGINT)") || !strings.Contains(qTransMissing, "CAST(NULL AS DATETIME)") {
 		t.Fatalf("unexpected axinvtrans fallback query: %s", qTransMissing)
+	}
+}
+
+func TestPOStatusFilterAndDocType(t *testing.T) {
+	for _, st := range []string{"APPR", "CAN", "CLOSE", " can ", "close"} {
+		if !shouldProcessPOStatus(st) {
+			t.Fatalf("expected status %q to be processed", st)
+		}
+	}
+	for _, st := range []string{"WAPPR", "INPRG", ""} {
+		if shouldProcessPOStatus(st) {
+			t.Fatalf("expected status %q to be skipped", st)
+		}
+	}
+	if got := resolvePODocType("APPR", 0); got != "PO" {
+		t.Fatalf("expected APPR rev=0 -> PO, got %q", got)
+	}
+	for _, tc := range []struct {
+		st  string
+		rev int
+	}{
+		{"CAN", 0}, {"CAN", 1}, {"CLOSE", 0}, {"CLOSE", 1}, {"APPR", 1},
+	} {
+		if got := resolvePODocType(tc.st, tc.rev); got != "PO_CHANGE" {
+			t.Fatalf("expected status=%s rev=%d -> PO_CHANGE, got %q", tc.st, tc.rev, got)
+		}
+	}
+}
+
+func TestParsePullMinDateAndQueueDateFilter(t *testing.T) {
+	t.Setenv("PULL_MIN_DATE", "")
+	if _, ok := ParsePullMinDate(); ok {
+		t.Fatal("empty PULL_MIN_DATE should disable min-date filter")
+	}
+	t.Setenv("PULL_MIN_DATE", "none")
+	if _, ok := ParsePullMinDate(); ok {
+		t.Fatal("'none' PULL_MIN_DATE should disable min-date filter")
+	}
+	t.Setenv("PULL_MIN_DATE", "2026-08-01")
+	minDate, ok := ParsePullMinDate()
+	if !ok || minDate.Format("2006-01-02") != "2026-08-01" {
+		t.Fatalf("expected 2026-08-01, got ok=%v date=%v", ok, minDate)
+	}
+
+	if got := buildDateCoalesceExpr("d", map[string]bool{"transdate": true, "actualdate": true}, []string{"transdate", "actualdate"}); got != "COALESCE(d.transdate, d.actualdate)" {
+		t.Fatalf("unexpected coalesce expr: %s", got)
+	}
+	if got := buildDateCoalesceExpr("d", map[string]bool{"orderdate": true}, []string{"orderdate", "transdate"}); got != "d.orderdate" {
+		t.Fatalf("unexpected single-col expr: %s", got)
+	}
+
+	specs := map[string]mxoutDateTableSpec{
+		"AXMXPO":           {tableSQL: "dbo.axmxpo", dateExpr: "d.orderdate"},
+		"AXRECEIPT":        {tableSQL: "dbo.axreceipt", dateExpr: "COALESCE(d.transdate, d.actualdate)"},
+		"AXSERVICERECEIPT": {tableSQL: "dbo.axservicereceipt", dateExpr: "COALESCE(d.transdate, d.actualdate)"},
+	}
+	q, args := buildMxoutQueueQueryFull(50, 0, 0, nil, []string{"AXMXPO", "AXVENDOR"}, nil, minDate, specs)
+	if !strings.Contains(q, "FROM dbo.axmxpo d WHERE d.transid = mxout_inter_trans.transid AND d.orderdate >= @p3") {
+		t.Fatalf("expected AXMXPO EXISTS date filter in query: %s", q)
+	}
+	if !strings.Contains(q, "ELSE 1 END) = 1") {
+		t.Fatalf("expected tables without date columns (e.g. AXVENDOR) to pass via ELSE 1: %s", q)
+	}
+	if len(args) != 3 || args[2] != minDate {
+		t.Fatalf("expected minDate at @p3, got %+v", args)
 	}
 }

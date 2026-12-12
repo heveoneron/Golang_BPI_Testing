@@ -15,7 +15,7 @@ import (
 )
 
 // PODPConditionTemplateHeaders mengikuti "Template PO DP and TAX.xlsx".
-var PODPConditionTemplateHeaders = []string{"ponum", "polinenum", "taxcode1", "dppercent", "dpdate"}
+var PODPConditionTemplateHeaders = []string{"ponum", "polinenum", "taxcode1", "dppercent", "dpdate", "currency"}
 
 type PODPConditionUploadResult struct {
 	BatchID   string                 `json:"batch_id"`
@@ -43,10 +43,10 @@ type PODPConditionSyncItem struct {
 // PODPConditionTemplateXLSX menghasilkan file .xlsx contoh sesuai Template PO DP and TAX.xlsx.
 func PODPConditionTemplateXLSX() ([]byte, error) {
 	rows := [][]interface{}{
-		{"45000010135", 1, "11", 20, "2026-11-30"},
-		{"45000010135", 2, "11", 20, "2026-11-30"},
-		{"45000010405", 1, "11", 40, "2026-11-30"},
-		{"45000010405", 2, "11", 40, "2026-11-30"},
+		{"45000010135", 1, "11", 20, "2026-11-30", "IDR"},
+		{"45000010135", 2, "11", 20, "2026-11-30", "IDR"},
+		{"45000010405", 1, "11", 40, "2026-11-30", "USD"},
+		{"45000010405", 2, "11", 40, "2026-11-30", "USD"},
 	}
 	return buildMinimalXLSX("PO DP and TAX", PODPConditionTemplateHeaders, rows)
 }
@@ -57,6 +57,8 @@ func poDPCondHeaderKey(h string) string {
 		return "dppercent"
 	case "dpreqdate", "downpaymentduedate":
 		return "dpdate"
+	case "currencycode", "documentcurrency":
+		return "currency"
 	default:
 		return poHeaderKey(h)
 	}
@@ -119,6 +121,7 @@ func ParsePODPConditionFile(fileName string, data []byte) ([]repository.PODPCond
 			RowNumber: rowNo,
 			PONum:     get(r, "ponum"),
 			TaxCode1:  get(r, "taxcode1"),
+			Currency:  strings.ToUpper(get(r, "currency")),
 		}
 		if l.PONum == "" {
 			addErr("ponum", "required")
@@ -147,6 +150,9 @@ func ParsePODPConditionFile(fileName string, data []byte) ([]repository.PODPCond
 		if l.DPPercentage > 0 && l.DPDate == "" {
 			addErr("dpdate", "required when dppercent > 0")
 		}
+		if l.DPPercentage > 0 && l.Currency == "" {
+			addErr("currency", "required when dppercent > 0")
+		}
 		if l.PONum != "" && l.POLineNum > 0 {
 			key := fmt.Sprintf("%s#%d", l.PONum, l.POLineNum)
 			if prev, dup := seen[key]; dup {
@@ -160,6 +166,9 @@ func ParsePODPConditionFile(fileName string, data []byte) ([]repository.PODPCond
 			}
 			if h.DPDate != l.DPDate {
 				addErr("dpdate", fmt.Sprintf("differs from other lines of PO %s (%q vs %q)", l.PONum, h.DPDate, l.DPDate))
+			}
+			if h.Currency != l.Currency {
+				addErr("currency", fmt.Sprintf("differs from other lines of PO %s (%q vs %q)", l.PONum, h.Currency, l.Currency))
 			}
 		} else if l.PONum != "" {
 			headerOf[l.PONum] = l
@@ -309,10 +318,15 @@ func (s *SyncService) sendPODPCondition(ctx context.Context, ep *model.SAPEndpoi
 
 	// 1. Edit DP Header jika dppercent > 0 (bila kosong/0, tidak PATCH DP sesuai FSD)
 	if lines[0].DPPercentage > 0 {
+		docCurrency := strings.ToUpper(strings.TrimSpace(lines[0].Currency))
+		if docCurrency == "" {
+			docCurrency = firstNonEmpty(strings.ToUpper(strings.TrimSpace(s.dv(ctx, "PO_DEFAULT_CURRENCY"))), "IDR")
+		}
 		dpPayload := map[string]interface{}{
 			"DownPaymentType":               "V",
 			"DownPaymentPercentageOfTotAmt": math.Round(lines[0].DPPercentage*100) / 100,
 			"DownPaymentAmount":             0,
+			"DocumentCurrency":              docCurrency,
 		}
 		if lines[0].DPDate != "" {
 			dpPayload["DownPaymentDueDate"] = lines[0].DPDate

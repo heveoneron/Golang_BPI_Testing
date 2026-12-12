@@ -21,10 +21,11 @@ import (
 )
 
 type SyncService struct {
-	SQLRepo   *repository.SQLServerRepository
-	PGRepo    *repository.PostgresRepository
-	SAPClient *client.SAPClient
-	FinSvc    *FinanceService
+	SQLRepo       *repository.SQLServerRepository
+	PGRepo        *repository.PostgresRepository
+	SAPClient     *client.SAPClient
+	FinSvc        *FinanceService
+	OnDocFinished func(docType string)
 }
 
 // dv membaca nilai dari menu Default Value (tabel sap_default_values, lihat repository.DefaultValueSpecs).
@@ -104,10 +105,20 @@ func (s *SyncService) PullDataFromSQLServerWithTransIDsResult(ctx context.Contex
 			insertedCount++
 			log.Printf("[WORKER-PULL] Staged %s %s (TransID: %s, Table: %s)", rec.DocType, rec.DocumentNo, rec.TransID, rec.IfaceTbName)
 			_ = s.PGRepo.InsertIntegrationLog(ctx, fmt.Sprintf("GRP-%s-%s", rec.DocType, rec.DocumentNo), "MAXIMO", "MIDDLEWARE", rec.DocType, rec.DocumentNo, "RECEIVED", "", fmt.Sprintf("Data pulled from SQL Server (TransID: %s, Table: %s)", rec.TransID, rec.IfaceTbName))
+			queueTable := rec.QueueIfaceTbName
+			if queueTable == "" {
+				queueTable = rec.IfaceTbName
+			}
 			if rec.TransID != "" && s.SQLRepo != nil {
-				_ = s.SQLRepo.MarkProcessed(ctx, rec.TransID, rec.IfaceTbName)
+				markIDs := make([]string, 0, 1+len(rec.AssociatedTransIDs))
+				markIDs = append(markIDs, rec.TransID)
 				for _, aid := range rec.AssociatedTransIDs {
-					_ = s.SQLRepo.MarkProcessed(ctx, fmt.Sprintf("%d", aid), rec.IfaceTbName)
+					if aid > 0 {
+						markIDs = append(markIDs, fmt.Sprintf("%d", aid))
+					}
+				}
+				if mErr := s.SQLRepo.MarkProcessedBatch(ctx, markIDs, queueTable); mErr != nil {
+					log.Printf("[WARN] Gagal update ax=1 di mxout_inter_trans untuk %s %s (table=%s, transids=%v): %v", rec.DocType, rec.DocumentNo, queueTable, markIDs, mErr)
 				}
 			}
 		} else {
@@ -140,12 +151,15 @@ func (s *SyncService) TransformStagingToCore(ctx context.Context) int {
 		var transformErr error
 		docNo := stage.DocumentNo
 
-		// Kiriman ulang Maximo untuk dokumen yang sudah sukses di SAP: jangan transform (budget lock) / post ulang.
-		if posted, err := s.PGRepo.IsAlreadyPosted(ctx, stage.DocType, docNo, stage.FlowType, stage.RawPayload); err == nil && posted {
-			log.Printf("[SKIP] %s %s sudah sukses di SAP dengan data identik; kiriman ulang Maximo diabaikan", stage.DocType, docNo)
-			_ = s.PGRepo.MarkStagingProcessed(ctx, stage.ID, "DUPLICATE", "Already in SAP with identical data")
-			_ = s.PGRepo.InsertIntegrationLog(ctx, fmt.Sprintf("GRP-%s-%s", stage.DocType, docNo), "MIDDLEWARE", "MIDDLEWARE", stage.DocType, docNo, "DUPLICATE", "", "Kiriman ulang Maximo diabaikan: dokumen sudah sukses di SAP")
-			continue
+		// Kiriman ulang Maximo untuk dokumen non-jurnal (PO/GRN) yang sudah sukses di SAP: jangan transform / post ulang.
+		// Untuk sending jurnal GI/Stock Adj ke SAP, tanpa validasi duplikat agar tetap dapat dikirim ke SAP.
+		if !isInventoryJournalDocType(stage.DocType) {
+			if posted, err := s.PGRepo.IsAlreadyPosted(ctx, stage.DocType, docNo, stage.FlowType, stage.RawPayload); err == nil && posted {
+				log.Printf("[SKIP] %s %s sudah sukses di SAP dengan data identik; kiriman ulang Maximo diabaikan", stage.DocType, docNo)
+				_ = s.PGRepo.MarkStagingProcessed(ctx, stage.ID, "DUPLICATE", "Already in SAP with identical data")
+				_ = s.PGRepo.InsertIntegrationLog(ctx, fmt.Sprintf("GRP-%s-%s", stage.DocType, docNo), "MIDDLEWARE", "MIDDLEWARE", stage.DocType, docNo, "DUPLICATE", "", "Kiriman ulang Maximo diabaikan: dokumen sudah sukses di SAP")
+				continue
+			}
 		}
 
 		sapPayloadBytes, transformErr = s.transformByDocType(ctx, stage.DocType, stage.RawPayload)
@@ -331,8 +345,14 @@ func buildDraftJournalSOAPForError(docType, docNo string, raw json.RawMessage) j
 		Reference1:   giInput.Reference1,
 		Reference2:   giInput.Reference2,
 		Items: []model.JournalEntryItem{
-			{GLAccount: "<UNRESOLVED>", Amount: amount, DebitCredit: dc1, ItemText: giInput.ItemText},
-			{GLAccount: "<UNRESOLVED>", Amount: amount, DebitCredit: dc2, CostCenter: "<UNRESOLVED>", ItemText: giInput.ItemText},
+			{
+				GLAccount:   "<UNRESOLVED>",
+				Amount:      amount,
+				DebitCredit: dc1,
+				ItemText:    formatJournalQuantity(giInput.Quantity),
+				Material:    strings.TrimSpace(giInput.ItemNum),
+			},
+			{GLAccount: "<UNRESOLVED>", Amount: amount, DebitCredit: dc2, CostCenter: "<UNRESOLVED>", ItemText: ""},
 		},
 	}
 	env, err := BuildJournalEntrySOAP(req, time.Now())
@@ -642,7 +662,7 @@ func (s *SyncService) transformPO(ctx context.Context, raw json.RawMessage) ([]b
 			OrderQuantity:              line.OrderQty,
 			NetPriceQuantity:           1,
 			InvoiceIsGoodsReceiptBased: true,
-			IsCompletelyDelivered:      strings.EqualFold(strings.TrimSpace(maxPO.Status), "CAN"),
+			IsCompletelyDelivered:      isPOClosedOrCancelled(maxPO.Status),
 			PurOrdAccountAssignment: []model.SAPGrowPurOrdAccountAssignment{
 				{
 					PurchaseOrder:           sapPONum,
@@ -732,13 +752,20 @@ func (s *SyncService) transformPO(ctx context.Context, raw json.RawMessage) ([]b
 		PurchaseOrderItem:             sapItems,
 	}
 
+	actualPOField := strings.TrimSpace(s.dv(ctx, "PO_ACTUAL_DATE_SAP_FIELD"))
+	if actualPOField == "" {
+		actualPOField = "CorrespncExternalReference"
+	}
+	actualPODate := normalizePODateOnly(maxPO.ActualDatePO)
+	if actualPODate != "" && actualPOField == "CorrespncExternalReference" {
+		sapPO.CorrespncExternalReference = actualPODate
+	}
+
 	outBytes, err := json.Marshal(sapPO)
 	if err != nil {
 		return nil, err
 	}
-	actualPOField := strings.TrimSpace(s.dv(ctx, "PO_ACTUAL_DATE_SAP_FIELD"))
-	actualPODate := normalizePODateOnly(maxPO.ActualDatePO)
-	if actualPOField != "" && actualPODate != "" {
+	if actualPOField != "" && actualPOField != "CorrespncExternalReference" && actualPODate != "" {
 		var rawOut map[string]interface{}
 		if uErr := json.Unmarshal(outBytes, &rawOut); uErr == nil {
 			rawOut[actualPOField] = actualPODate
@@ -1694,6 +1721,115 @@ func (s *SyncService) PushDocumentsToSAP(ctx context.Context) int {
 	return s.PushDocumentsToSAPFiltered(ctx, nil, nil)
 }
 
+func appendUniqueTrimmed(dst []string, seen map[string]bool, vals ...string) []string {
+	for _, v := range vals {
+		c := strings.TrimSpace(v)
+		if c == "" {
+			continue
+		}
+		k := strings.ToUpper(c)
+		if seen[k] {
+			continue
+		}
+		seen[k] = true
+		dst = append(dst, c)
+	}
+	return dst
+}
+
+// checkPushDependency memastikan urutan kirim SAP terjaga (Vendor & Item -> PO -> GRN -> GI / Stock Adj)
+// ketika dokumen dependensi masih berstatus pending/processing/error_conn di antrean PostgreSQL.
+func (s *SyncService) checkPushDependency(ctx context.Context, doc model.Document) string {
+	if s == nil || s.PGRepo == nil || s.PGRepo.Pool == nil {
+		return ""
+	}
+	dtUpper := strings.ToUpper(strings.TrimSpace(doc.DocType))
+
+	switch {
+	case dtUpper == "PO" || dtUpper == "AXMXPO" || strings.HasPrefix(dtUpper, "PO_CHANGE"):
+		var po struct {
+			Vendor string `json:"VENDOR"`
+			Lines  []struct {
+				ItemNum string `json:"ITEMNUM"`
+			} `json:"LINES"`
+		}
+		_ = json.Unmarshal(doc.RawPayload, &po)
+		if v := strings.TrimSpace(po.Vendor); v != "" {
+			if bt, bn, bs, err := s.PGRepo.FindActivePendingDependency(ctx, []string{"AXVENDOR", "VENDOR", "COMPANIES", "BP"}, []string{v}); err == nil && bt != "" {
+				return fmt.Sprintf("waiting for %s %s (status: %s)", bt, bn, bs)
+			}
+		}
+		itemKeys := make([]string, 0, len(po.Lines)*2)
+		seenItem := make(map[string]bool)
+		for _, ln := range po.Lines {
+			if itm := strings.TrimSpace(ln.ItemNum); itm != "" {
+				itemKeys = appendUniqueTrimmed(itemKeys, seenItem, "ITEM-"+itm, itm)
+			}
+		}
+		if len(itemKeys) > 0 {
+			if bt, bn, bs, err := s.PGRepo.FindActivePendingDependency(ctx, []string{"ITEM", "AXITEM", "PRODUCT"}, itemKeys); err == nil && bt != "" {
+				return fmt.Sprintf("waiting for %s %s (status: %s)", bt, bn, bs)
+			}
+		}
+		if strings.HasPrefix(dtUpper, "PO_CHANGE") && strings.TrimSpace(doc.DocumentNo) != "" {
+			if bt, bn, bs, err := s.PGRepo.FindActivePendingDependency(ctx, []string{"PO", "AXMXPO"}, []string{doc.DocumentNo}); err == nil && bt != "" {
+				return fmt.Sprintf("waiting for %s %s (status: %s)", bt, bn, bs)
+			}
+		}
+
+	case dtUpper == "GRN" || dtUpper == "AXRECEIPT" || dtUpper == "MATRECTRANS" || dtUpper == "RECEIPT" || dtUpper == "AXSERVICERECEIPT" || dtUpper == "SERVICERECEIPT":
+		rec, err := parseMaximoReceiptHeader(doc.RawPayload)
+		if err != nil {
+			return ""
+		}
+		poKeys := make([]string, 0, 1+len(rec.Lines))
+		seenPO := make(map[string]bool)
+		poKeys = appendUniqueTrimmed(poKeys, seenPO, rec.PONum)
+		for _, ln := range rec.Lines {
+			poKeys = appendUniqueTrimmed(poKeys, seenPO, ln.PONum)
+		}
+		if len(poKeys) > 0 {
+			if bt, bn, bs, err := s.PGRepo.FindActivePendingDependency(ctx, []string{"PO", "AXMXPO", "PO_CHANGE", "PO_CHANGE_SEQUENTIAL"}, poKeys); err == nil && bt != "" {
+				return fmt.Sprintf("waiting for %s %s (status: %s)", bt, bn, bs)
+			}
+		}
+		isCancel, isReturn := classifyGRNOperation(rec.IssueType, rec.Status)
+		if isCancel || isReturn {
+			refKeys := make([]string, 0, 3)
+			seenRef := make(map[string]bool)
+			refKeys = appendUniqueTrimmed(refKeys, seenRef, rec.RefBPIGRNNumber, rec.ReceiptRefNum)
+			if len(refKeys) > 0 {
+				if bt, bn, bs, err := s.PGRepo.FindActivePendingDependency(ctx, []string{"GRN", "AXRECEIPT", "MATRECTRANS", "RECEIPT", "AXSERVICERECEIPT", "SERVICERECEIPT"}, refKeys); err == nil && bt != "" {
+					return fmt.Sprintf("waiting for %s %s (status: %s)", bt, bn, bs)
+				}
+			}
+		}
+
+	case isInventoryJournalDocType(dtUpper):
+		giInput, err := parseInventoryJournalInput(doc.DocType, doc.RawPayload)
+		if err != nil {
+			return ""
+		}
+		itm := strings.TrimSpace(giInput.ItemNum)
+		if itm == "" {
+			return ""
+		}
+		if bt, bn, bs, err := s.PGRepo.FindActivePendingDependency(ctx, []string{"ITEM", "AXITEM", "PRODUCT"}, []string{"ITEM-" + itm, itm}); err == nil && bt != "" {
+			return fmt.Sprintf("waiting for %s %s (status: %s)", bt, bn, bs)
+		}
+		if grnNo, gs, err := s.PGRepo.FindBlockingGRNForItem(ctx, itm); err == nil && grnNo != "" {
+			return fmt.Sprintf("waiting for GRN %s for item %s (status: %s)", grnNo, itm, gs)
+		}
+	}
+	return ""
+}
+
+func (s *SyncService) notifyDocFinished(docType string) {
+	if s != nil && s.OnDocFinished != nil {
+		s.OnDocFinished(docType)
+	}
+}
+
 // PushDocumentsToSAPFiltered mengirim dokumen antrean yang tipenya ada di onlyTypes (nil = semua)
 // dan tidak ada di excludeTypes. Dipakai scheduler per modul (mode AUTO/MANUAL per tipe dokumen).
 func (s *SyncService) PushDocumentsToSAPFiltered(ctx context.Context, onlyTypes, excludeTypes []string) int {
@@ -1741,7 +1877,14 @@ func (s *SyncService) PushDocumentsToSAPFiltered(ctx context.Context, onlyTypes,
 			continue
 		}
 
-		// 2. Eksekusi request ke SAP Grow OData dengan auth & token handshake terisolasi
+		// 2.5. Dependency gate: jaga urutan eksekusi SAP (Vendor & Item -> PO -> GRN -> GI / Stock Adj)
+		if waitReason := s.checkPushDependency(ctx, doc); waitReason != "" {
+			log.Printf("[DEFER] Dokumen %s (%s) ditahan sementara: %s", doc.DocumentNo, doc.DocType, waitReason)
+			_ = s.PGRepo.DeferPendingDocument(ctx, doc.ID, waitReason)
+			continue
+		}
+
+		// 3. Eksekusi request ke SAP Grow OData dengan auth & token handshake terisolasi
 		epToSend := ep
 		payloadToSend := doc.SAPPayload
 
@@ -1833,7 +1976,7 @@ func (s *SyncService) PushDocumentsToSAPFiltered(ctx context.Context, onlyTypes,
 				rev = int(r)
 			}
 			st, _ := rawMap["STATUS"].(string)
-			if rev > 0 || strings.EqualFold(st, "CAN") {
+			if rev > 0 || isPOClosedOrCancelled(st) {
 				isPOChangeDoc = true
 			}
 		}
@@ -1849,6 +1992,9 @@ func (s *SyncService) PushDocumentsToSAPFiltered(ctx context.Context, onlyTypes,
 				}
 				_ = s.PGRepo.UpdateSAPError(ctx, doc.ID, statusType, sapErr.Error(), toJSONResponse(respBody))
 				_ = s.PGRepo.InsertIntegrationLog(ctx, doc.GroupID, "MIDDLEWARE", "SAP GROW", doc.DocType, doc.DocumentNo, "FAILED", sapErr.Error(), sapErr.Error())
+				if statusType == "error_data" || doc.RetryCount+1 >= 5 {
+					s.notifyDocFinished(doc.DocType)
+				}
 				continue
 			}
 
@@ -1856,6 +2002,7 @@ func (s *SyncService) PushDocumentsToSAPFiltered(ctx context.Context, onlyTypes,
 			log.Printf("[SUCCESS] %s", successMsg)
 			_ = s.PGRepo.UpdateSAPSuccess(ctx, doc.ID, sapDocNo, toJSONResponse(respBody))
 			_ = s.PGRepo.InsertIntegrationLog(ctx, doc.GroupID, "MIDDLEWARE", "SAP GROW", doc.DocType, doc.DocumentNo, "SUCCESS", "", successMsg)
+			s.notifyDocFinished(doc.DocType)
 			pushedCount++
 			continue
 		}
@@ -1930,10 +2077,14 @@ func (s *SyncService) PushDocumentsToSAPFiltered(ctx context.Context, onlyTypes,
 			_ = s.PGRepo.InsertIntegrationLog(ctx, doc.GroupID, "MIDDLEWARE", "SAP GROW", doc.DocType, doc.DocumentNo, "FAILED", sapErr.Error(), errMsg)
 			if statusType == "error_data" {
 				s.afterPushRejected(ctx, doc, sapErr.Error())
+				s.notifyDocFinished(doc.DocType)
+			} else if doc.RetryCount+1 >= 5 {
+				s.notifyDocFinished(doc.DocType)
 			}
 		} else {
 			_ = s.PGRepo.UpdateSAPSuccess(ctx, doc.ID, sapDocNo, toJSONResponse(respBody))
 			s.afterPushSuccess(ctx, doc, sapDocNo)
+			s.notifyDocFinished(doc.DocType)
 			successMsg := fmt.Sprintf("Successfully posted to SAP Grow via %s [Target API: %s] (SAP Doc: %s)", ep.ServiceCode, targetURL, sapDocNo)
 			_ = s.PGRepo.InsertIntegrationLog(ctx, doc.GroupID, "MIDDLEWARE", "SAP GROW", doc.DocType, doc.DocumentNo, "SUCCESS", "", successMsg)
 			pushedCount++

@@ -240,9 +240,15 @@ func (s *SyncService) classifyPOChangeItems(ctx context.Context, ep *model.SAPEn
 	return toAdd, toUpdate, toClose
 }
 
+// isPOClosedOrCancelled mengembalikan true jika status PO Maximo adalah CAN atau CLOSE.
+func isPOClosedOrCancelled(status string) bool {
+	st := strings.ToUpper(strings.TrimSpace(status))
+	return st == "CAN" || st == "CLOSE"
+}
+
 // executePOChangePipeline menjalankan eksekusi berantai perubahan PO ke SAP S/4HANA Grow OData v4
 // sesuai sheet Change PO:
-// - Status = "CAN": close seluruh item dengan IsCompletelyDelivered = true.
+// - Status = "CAN" / "CLOSE": close seluruh item dengan IsCompletelyDelivered = true.
 // - PO Change (RevisionNum > 0 & Status APPR):
 //   - Diff item terhadap SAP: Nambah Line Item (POST), Close Line Item (PATCH IsCompletelyDelivered = true)
 //   - Item existing: Seq 1 Header -> Seq 2 Delete DRG1 & Change PO Item (+NetPriceAmount) -> Seq 3 Harga -> Seq 4 Post DRG1 -> Seq 5/6 Note -> Seq 7 Cost Center.
@@ -278,7 +284,8 @@ func (s *SyncService) executePOChangePipeline(ctx context.Context, ep *model.SAP
 	}
 
 	// Validasi Material Document di SAP wajib memakai nomor PO SAP (maks 10 karakter), bukan nomor Maximo (mis. 4700000030-2).
-	if s.PGRepo != nil {
+	// Untuk status CAN / CLOSE, penutupan item (IsCompletelyDelivered = true) tetap diproses meski PO sudah punya GR.
+	if s.PGRepo != nil && !isPOClosedOrCancelled(rawStatus) {
 		canChange, reason, vErr := s.ValidatePOChange(ctx, sapPONum)
 		if vErr != nil {
 			code := 0
@@ -307,10 +314,10 @@ func (s *SyncService) executePOChangePipeline(ctx context.Context, ep *model.SAP
 	}
 
 	// =========================================================================
-	// KONDISI 1: PO CANCELLED / CLOSED (Status = CAN)
+	// KONDISI 1: PO CANCELLED / CLOSED (Status = CAN / CLOSE)
 	// Menutup semua item dengan IsCompletelyDelivered = true.
 	// =========================================================================
-	if rawStatus == "CAN" {
+	if isPOClosedOrCancelled(rawStatus) {
 		lastCode := 200
 		for _, item := range poPayload.PurchaseOrderItem {
 			itemNum := strings.TrimSpace(item.PurchaseOrderItem)
@@ -326,7 +333,7 @@ func (s *SyncService) executePOChangePipeline(ctx context.Context, ep *model.SAP
 			lastCode = code
 		}
 		report.Status = "SUCCESS"
-		report.Message = fmt.Sprintf("PO %s closed (IsCompletelyDelivered = true)", sapPONum)
+		report.Message = fmt.Sprintf("PO %s closed (IsCompletelyDelivered = true, status=%s)", sapPONum, rawStatus)
 		reportBytes, _ := json.Marshal(report)
 		return lastCode, sapPONum, string(reportBytes), nil
 	}
@@ -633,7 +640,7 @@ func (s *SyncService) executePOItemChangeSequences(ep *model.SAPEndpoint, baseUR
 		"InvoiceIsGoodsReceiptBased":     true,
 		"NetPriceAmount":                 item.NetPriceAmount,
 		"OrderQuantity":                  item.OrderQuantity,
-		"IsCompletelyDelivered":          false,
+		"IsCompletelyDelivered":          item.IsCompletelyDelivered,
 	}
 	itemBytes, _ := json.Marshal(itemMap)
 

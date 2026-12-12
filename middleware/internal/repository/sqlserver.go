@@ -19,6 +19,7 @@ type SQLServerRepository struct {
 type ExtractedRecord struct {
 	TransID            string
 	IfaceTbName        string
+	QueueIfaceTbName   string
 	DocType            string
 	DocumentNo         string
 	PayloadJSON        json.RawMessage
@@ -69,6 +70,25 @@ func ParseIgnoredIfaceTables() []string {
 	return parseTableListEnv("PULL_IGNORE_TABLES")
 }
 
+// ParsePullMinDate membaca batas tanggal minimum penarikan Maximo dari ENV PULL_MIN_DATE (format YYYY-MM-DD).
+// Kosong atau "none"/"off" berarti tarik semua tanggal.
+func ParsePullMinDate() (time.Time, bool) {
+	raw := strings.TrimSpace(os.Getenv("PULL_MIN_DATE"))
+	if raw == "" || strings.EqualFold(raw, "none") || strings.EqualFold(raw, "off") || raw == "0" {
+		return time.Time{}, false
+	}
+	for _, layout := range []string{"2006-01-02", time.RFC3339, "2006-01-02 15:04:05"} {
+		if t, err := time.ParseInLocation(layout, raw, time.Local); err == nil {
+			if layout == "2006-01-02" {
+				t = time.Date(t.Year(), t.Month(), t.Day(), 0, 0, 0, 0, time.Local)
+			}
+			return t, true
+		}
+	}
+	log.Printf("[WARN] Format PULL_MIN_DATE=%q tidak valid (gunakan YYYY-MM-DD, mis. 2026-08-01); filter tanggal diabaikan.", raw)
+	return time.Time{}, false
+}
+
 func appendInClause(conds []string, args []interface{}, paramIdx int, tables []string, negate bool) ([]string, []interface{}, int) {
 	if len(tables) == 0 {
 		return conds, args, paramIdx
@@ -117,18 +137,152 @@ func sanitizeTransIDs(transIDs []int64) []int64 {
 	return out
 }
 
+// mxoutPrioritySQLExpr menentukan urutan prioritas eksekusi Maximo -> SAP:
+// 1: Master Data (Vendor & Item) -> 2: PO -> 3: GRN / Service Receipt -> 4: GI / Stock Adj -> 9: Lainnya.
+const mxoutPrioritySQLExpr = `CASE UPPER(LTRIM(RTRIM(ISNULL(ifacetbname, ''))))
+			WHEN 'AXVENDOR' THEN 1
+			WHEN 'VENDOR' THEN 1
+			WHEN 'COMPANIES' THEN 1
+			WHEN 'AXITEM' THEN 1
+			WHEN 'ITEM' THEN 1
+			WHEN 'AXMXPO' THEN 2
+			WHEN 'AXRECEIPT' THEN 3
+			WHEN 'MATRECTRANS' THEN 3
+			WHEN 'RECEIPT' THEN 3
+			WHEN 'AXSERVICERECEIPT' THEN 3
+			WHEN 'SERVICERECEIPT' THEN 3
+			WHEN 'AXINVISSUE' THEN 4
+			WHEN 'INVISSUE' THEN 4
+			WHEN 'AXINVTRANS' THEN 4
+			WHEN 'INVTRANS' THEN 4
+			ELSE 9
+		END`
+
+func mxoutIfacePriority(tb string) int {
+	switch strings.ToUpper(strings.TrimSpace(tb)) {
+	case "AXVENDOR", "VENDOR", "COMPANIES", "AXITEM", "ITEM":
+		return 1
+	case "AXMXPO":
+		return 2
+	case "AXRECEIPT", "MATRECTRANS", "RECEIPT", "AXSERVICERECEIPT", "SERVICERECEIPT":
+		return 3
+	case "AXINVISSUE", "INVISSUE", "AXINVTRANS", "INVTRANS":
+		return 4
+	default:
+		return 9
+	}
+}
+
 func buildMxoutQueueQuery(batchSize int, lastTransID int64, only []string, ignored []string) (string, []interface{}) {
-	return buildMxoutQueueQueryWithTransIDs(batchSize, lastTransID, nil, only, ignored)
+	return buildMxoutQueueQueryWithCursor(batchSize, 0, lastTransID, nil, only, ignored)
 }
 
 func buildMxoutQueueQueryWithTransIDs(batchSize int, lastTransID int64, transIDs []int64, only []string, ignored []string) (string, []interface{}) {
+	return buildMxoutQueueQueryWithCursor(batchSize, 0, lastTransID, transIDs, only, ignored)
+}
+
+type mxoutDateTableSpec struct {
+	tableSQL string
+	dateExpr string
+}
+
+var defaultMxoutDateCandidates = []struct {
+	ifaceTables []string
+	sqlTable    string
+	colOrder    []string
+}{
+	{[]string{"AXMXPO"}, "dbo.axmxpo", []string{"orderdate", "transdate", "changedate", "statusdate"}},
+	{[]string{"AXPR"}, "dbo.axpr", []string{"issuedate", "transdate", "reqdate"}},
+	{[]string{"AXRECEIPT", "RECEIPT"}, "dbo.axreceipt", []string{"transdate", "actualdate", "enterdate"}},
+	{[]string{"MATRECTRANS"}, "dbo.MATRECTRANS", []string{"transdate", "actualdate", "enterdate"}},
+	{[]string{"AXSERVICERECEIPT", "SERVICERECEIPT"}, "dbo.axservicereceipt", []string{"transdate", "actualdate", "enterdate"}},
+	{[]string{"AXINVISSUE", "INVISSUE"}, "dbo.axinvissue", []string{"transdate", "actualdate", "enterdate"}},
+	{[]string{"AXINVTRANS", "INVTRANS"}, "dbo.axinvtrans", []string{"transdate", "actualdate", "enterdate"}},
+	{[]string{"AXVENDOR", "VENDOR", "COMPANIES"}, "dbo.axvendor", []string{"transdate", "changedate", "enterdate", "statusdate", "createddate"}},
+	{[]string{"AXITEM", "ITEM"}, "dbo.axitem", []string{"transdate", "changedate", "enterdate", "statusdate", "createddate"}},
+}
+
+func buildDateCoalesceExpr(alias string, cols map[string]bool, candidates []string) string {
+	var present []string
+	for _, c := range candidates {
+		if cols[c] {
+			present = append(present, alias+"."+c)
+		}
+	}
+	if len(present) == 0 {
+		return ""
+	}
+	if len(present) == 1 {
+		return present[0]
+	}
+	return "COALESCE(" + strings.Join(present, ", ") + ")"
+}
+
+func (r *SQLServerRepository) detectMxoutDateSpecs(ctx context.Context) map[string]mxoutDateTableSpec {
+	specs := make(map[string]mxoutDateTableSpec)
+	if r == nil || r.DB == nil {
+		return specs
+	}
+	for _, item := range defaultMxoutDateCandidates {
+		rawTable := strings.TrimPrefix(item.sqlTable, "dbo.")
+		cols := r.getTableColumns(ctx, rawTable)
+		expr := buildDateCoalesceExpr("d", cols, item.colOrder)
+		if expr == "" {
+			continue
+		}
+		for _, tb := range item.ifaceTables {
+			specs[tb] = mxoutDateTableSpec{tableSQL: item.sqlTable, dateExpr: expr}
+		}
+	}
+	return specs
+}
+
+func appendMxoutMinDateClause(conds []string, args []interface{}, paramIdx int, minDate time.Time, specs map[string]mxoutDateTableSpec) ([]string, []interface{}, int) {
+	if minDate.IsZero() || len(specs) == 0 {
+		return conds, args, paramIdx
+	}
+	paramName := fmt.Sprintf("@p%d", paramIdx)
+	var whenClauses []string
+	for _, item := range defaultMxoutDateCandidates {
+		for _, tb := range item.ifaceTables {
+			sp, ok := specs[tb]
+			if !ok || sp.tableSQL == "" || sp.dateExpr == "" {
+				continue
+			}
+			whenClauses = append(whenClauses, fmt.Sprintf(
+				"WHEN '%s' THEN CASE WHEN EXISTS (SELECT 1 FROM %s d WHERE d.transid = mxout_inter_trans.transid AND %s >= %s) THEN 1 ELSE 0 END",
+				tb, sp.tableSQL, sp.dateExpr, paramName,
+			))
+		}
+	}
+	if len(whenClauses) == 0 {
+		return conds, args, paramIdx
+	}
+	clause := fmt.Sprintf(
+		"(CASE UPPER(LTRIM(RTRIM(ISNULL(ifacetbname, '')))) %s ELSE 1 END) = 1",
+		strings.Join(whenClauses, " "),
+	)
+	conds = append(conds, clause)
+	args = append(args, minDate)
+	return conds, args, paramIdx + 1
+}
+
+func buildMxoutQueueQueryWithCursor(batchSize int, lastPriority int, lastTransID int64, transIDs []int64, only []string, ignored []string) (string, []interface{}) {
+	return buildMxoutQueueQueryFull(batchSize, lastPriority, lastTransID, transIDs, only, ignored, time.Time{}, nil)
+}
+
+func buildMxoutQueueQueryFull(batchSize int, lastPriority int, lastTransID int64, transIDs []int64, only []string, ignored []string, minDate time.Time, dateSpecs map[string]mxoutDateTableSpec) (string, []interface{}) {
 	var conds []string
 	var args []interface{}
 	conds = append(conds, "(ax = 0 OR ax IS NULL)")
 	paramIdx := 1
 
-	if lastTransID > 0 {
-		conds = append(conds, fmt.Sprintf("transid < @p%d", paramIdx))
+	if lastPriority > 0 && lastTransID > 0 {
+		conds = append(conds, fmt.Sprintf("(%s > @p%d OR (%s = @p%d AND transid > @p%d))", mxoutPrioritySQLExpr, paramIdx, mxoutPrioritySQLExpr, paramIdx, paramIdx+1))
+		args = append(args, lastPriority, lastTransID)
+		paramIdx += 2
+	} else if lastTransID > 0 {
+		conds = append(conds, fmt.Sprintf("transid > @p%d", paramIdx))
 		args = append(args, lastTransID)
 		paramIdx++
 	}
@@ -136,14 +290,15 @@ func buildMxoutQueueQueryWithTransIDs(batchSize int, lastTransID int64, transIDs
 	cleanTransIDs := sanitizeTransIDs(transIDs)
 	conds, args, paramIdx = appendInt64InClause(conds, args, paramIdx, "transid", cleanTransIDs)
 	conds, args, paramIdx = appendInClause(conds, args, paramIdx, only, false)
-	conds, args, _ = appendInClause(conds, args, paramIdx, ignored, true)
+	conds, args, paramIdx = appendInClause(conds, args, paramIdx, ignored, true)
+	conds, args, _ = appendMxoutMinDateClause(conds, args, paramIdx, minDate, dateSpecs)
 
 	query := fmt.Sprintf(`
 		SELECT TOP (%d) transid, ISNULL(ifacename, ''), ISNULL(ifacetbname, ''), ISNULL([action], '')
 		FROM mxout_inter_trans
 		WHERE %s
-		ORDER BY transid DESC
-	`, batchSize, strings.Join(conds, " AND "))
+		ORDER BY %s ASC, transid ASC
+	`, batchSize, strings.Join(conds, " AND "), mxoutPrioritySQLExpr)
 
 	return query, args
 }
@@ -181,8 +336,15 @@ func (r *SQLServerRepository) ExtractDataWithTransIDs(ctx context.Context, limit
 		ignoredSet[tbl] = true
 	}
 
+	minDate, hasMinDate := ParsePullMinDate()
+	var dateSpecs map[string]mxoutDateTableSpec
+	if hasMinDate {
+		dateSpecs = r.detectMxoutDateSpecs(ctx)
+	}
+
 	var records []ExtractedRecord
 	seenTransIDs := make(map[int64]bool)
+	var lastPriority int = 0
 	var lastTransID int64 = 0
 
 	// Scan antrean sampai terkumpul sejumlah 'limit' data valid yang memiliki data detail di kedua tabel,
@@ -192,7 +354,7 @@ func (r *SQLServerRepository) ExtractDataWithTransIDs(ctx context.Context, limit
 		if len(cleanTransIDs) > batchSize {
 			batchSize = len(cleanTransIDs)
 		}
-		query, args := buildMxoutQueueQueryWithTransIDs(batchSize, lastTransID, cleanTransIDs, onlyList, ignoredList)
+		query, args := buildMxoutQueueQueryFull(batchSize, lastPriority, lastTransID, cleanTransIDs, onlyList, ignoredList, minDate, dateSpecs)
 		rows, err := r.DB.QueryContext(ctx, query, args...)
 
 		if err != nil {
@@ -224,8 +386,10 @@ func (r *SQLServerRepository) ExtractDataWithTransIDs(ctx context.Context, limit
 			break
 		}
 
-		// Update cursor pagination ke transid terkecil di batch ini
-		lastTransID = items[len(items)-1].transID
+		// Update cursor pagination ke pasangan (priority, transid) terakhir di batch ini
+		lastItem := items[len(items)-1]
+		lastPriority = mxoutIfacePriority(lastItem.ifacetbname)
+		lastTransID = lastItem.transID
 
 		for _, it := range items {
 			if seenTransIDs[it.transID] {
@@ -271,6 +435,14 @@ func (r *SQLServerRepository) ExtractDataWithTransIDs(ctx context.Context, limit
 			}
 
 			if len(extraRecs) > 0 {
+				for i := range extraRecs {
+					if extraRecs[i].QueueIfaceTbName == "" {
+						extraRecs[i].QueueIfaceTbName = it.ifacetbname
+					}
+					if extraRecs[i].IfaceTbName == "" {
+						extraRecs[i].IfaceTbName = it.ifacetbname
+					}
+				}
 				records = append(records, extraRecs...)
 				if len(records) >= limit {
 					break
@@ -288,19 +460,20 @@ func (r *SQLServerRepository) ExtractDataWithTransIDs(ctx context.Context, limit
 			// VALIDASI GR & Cancel GR (TransDate menit, PO, POLineNum, Qty +/- sama -> mark ax = 1 tanpa ditarik ke Golang)
 			if rec.SkipPull {
 				log.Printf("[SKIP-GR-CANCEL] mxout_inter_trans transid=%d (partner=%v, table=%s) dibatalkan di menit yang sama -> set ax=1 tanpa ditarik ke Golang.", it.transID, rec.AssociatedTransIDs, it.ifacetbname)
-				if err := r.MarkProcessed(ctx, rec.TransID, it.ifacetbname); err != nil {
-					log.Printf("[WARN] Gagal set ax=1 untuk transid %s (%s): %v", rec.TransID, it.ifacetbname, err)
-				}
+				allSkipIDs := append([]string{rec.TransID}, int64SliceToStrings(rec.AssociatedTransIDs)...)
 				for _, aid := range rec.AssociatedTransIDs {
 					seenTransIDs[aid] = true
-					if err := r.MarkProcessed(ctx, fmt.Sprintf("%d", aid), it.ifacetbname); err != nil {
-						log.Printf("[WARN] Gagal set ax=1 untuk partner transid %d (%s): %v", aid, it.ifacetbname, err)
-					}
+				}
+				if err := r.MarkProcessedBatch(ctx, allSkipIDs, it.ifacetbname); err != nil {
+					log.Printf("[WARN] Gagal set ax=1 untuk skip GR transids %v (%s): %v", allSkipIDs, it.ifacetbname, err)
 				}
 				continue
 			}
 
-			// Pastikan IfaceTbName selalu terisi sesuai antrean sumber
+			// Pastikan IfaceTbName selalu terisi dan QueueIfaceTbName menyimpan nilai asli mxout_inter_trans.ifacetbname.
+			if rec.QueueIfaceTbName == "" {
+				rec.QueueIfaceTbName = it.ifacetbname
+			}
 			if rec.IfaceTbName == "" {
 				rec.IfaceTbName = it.ifacetbname
 			}
@@ -319,24 +492,113 @@ func (r *SQLServerRepository) ExtractDataWithTransIDs(ctx context.Context, limit
 	return records, nil
 }
 
+func int64SliceToStrings(ids []int64) []string {
+	if len(ids) == 0 {
+		return nil
+	}
+	out := make([]string, 0, len(ids))
+	for _, id := range ids {
+		if id > 0 {
+			out = append(out, fmt.Sprintf("%d", id))
+		}
+	}
+	return out
+}
+
+func ifaceTableAliases(tbName string) []string {
+	clean := strings.ToUpper(strings.TrimSpace(tbName))
+	if clean == "" {
+		return nil
+	}
+	switch clean {
+	case "AXSERVICERECEIPT", "SERVICERECEIPT":
+		return []string{"AXSERVICERECEIPT", "SERVICERECEIPT"}
+	case "AXRECEIPT", "RECEIPT", "MATRECTRANS":
+		return []string{"AXRECEIPT", "RECEIPT", "MATRECTRANS"}
+	case "AXVENDOR", "VENDOR", "COMPANIES":
+		return []string{"AXVENDOR", "VENDOR", "COMPANIES"}
+	case "AXITEM", "ITEM":
+		return []string{"AXITEM", "ITEM"}
+	case "AXINVISSUE", "INVISSUE":
+		return []string{"AXINVISSUE", "INVISSUE"}
+	case "AXINVTRANS", "INVTRANS":
+		return []string{"AXINVTRANS", "INVTRANS"}
+	default:
+		return []string{clean}
+	}
+}
+
+func buildMarkProcessedQuery(transIDs []string, tbName string) (string, []interface{}) {
+	cleanIDs := make([]string, 0, len(transIDs))
+	seen := make(map[string]bool, len(transIDs))
+	for _, id := range transIDs {
+		s := strings.TrimSpace(id)
+		if s == "" || seen[s] {
+			continue
+		}
+		seen[s] = true
+		cleanIDs = append(cleanIDs, s)
+	}
+	if len(cleanIDs) == 0 {
+		return "", nil
+	}
+
+	args := make([]interface{}, 0, len(cleanIDs)+4)
+	paramIdx := 1
+	idPlaceholders := make([]string, 0, len(cleanIDs))
+	for _, id := range cleanIDs {
+		idPlaceholders = append(idPlaceholders, fmt.Sprintf("@p%d", paramIdx))
+		args = append(args, id)
+		paramIdx++
+	}
+
+	where := fmt.Sprintf("transid IN (%s)", strings.Join(idPlaceholders, ", "))
+	if aliases := ifaceTableAliases(tbName); len(aliases) > 0 {
+		tbPlaceholders := make([]string, 0, len(aliases))
+		for _, a := range aliases {
+			tbPlaceholders = append(tbPlaceholders, fmt.Sprintf("@p%d", paramIdx))
+			args = append(args, a)
+			paramIdx++
+		}
+		where += fmt.Sprintf(" AND UPPER(LTRIM(RTRIM(ISNULL(ifacetbname, '')))) IN (%s)", strings.Join(tbPlaceholders, ", "))
+	}
+
+	return "UPDATE mxout_inter_trans SET ax = 1 WHERE " + where, args
+}
+
+// MarkProcessedBatch menandai status ax = 1 pada banyak transid sekaligus di mxout_inter_trans.
+func (r *SQLServerRepository) MarkProcessedBatch(ctx context.Context, transIDs []string, ifacetbname string) error {
+	if r == nil || r.DB == nil {
+		return nil
+	}
+	const chunkSize = 200
+	for start := 0; start < len(transIDs); start += chunkSize {
+		end := start + chunkSize
+		if end > len(transIDs) {
+			end = len(transIDs)
+		}
+		query, args := buildMarkProcessedQuery(transIDs[start:end], ifacetbname)
+		if query == "" {
+			continue
+		}
+		if _, err := r.DB.ExecContext(ctx, query, args...); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 // MarkProcessed menandai status ax = 1 pada mxout_inter_trans agar record tidak ditarik berulang.
-// Menggunakan pasangan transid dan ifacetbname (persis seperti standar makro integrasi Maximo STG_MXOUT_UPDATE_START).
+// Menggunakan pasangan transid dan alias ifacetbname secara case-insensitive agar semua baris GRN/master ikut ter-update.
 func (r *SQLServerRepository) MarkProcessed(ctx context.Context, transID string, ifacetbname ...string) error {
-	if r.DB == nil {
+	if r == nil || r.DB == nil {
 		return nil
 	}
 	tbName := ""
 	if len(ifacetbname) > 0 {
 		tbName = strings.TrimSpace(ifacetbname[0])
 	}
-
-	if tbName != "" {
-		_, err := r.DB.ExecContext(ctx, "UPDATE mxout_inter_trans SET ax = 1 WHERE transid = @p1 AND ifacetbname = @p2", transID, tbName)
-		return err
-	}
-
-	_, err := r.DB.ExecContext(ctx, "UPDATE mxout_inter_trans SET ax = 1 WHERE transid = @p1", transID)
-	return err
+	return r.MarkProcessedBatch(ctx, []string{transID}, tbName)
 }
 
 // InsertInboundControl mencatat transaksi masuk ke Maximo melalui tabel mxin_inter_trans
@@ -446,6 +708,19 @@ func buildExtractPOQuery(cols map[string]bool) string {
 	)
 }
 
+func shouldProcessPOStatus(status string) bool {
+	stUpper := strings.ToUpper(strings.TrimSpace(status))
+	return stUpper == "APPR" || stUpper == "CAN" || stUpper == "CLOSE"
+}
+
+func resolvePODocType(status string, revisionNum int) string {
+	stUpper := strings.ToUpper(strings.TrimSpace(status))
+	if revisionNum > 0 || stUpper == "CAN" || stUpper == "CLOSE" {
+		return "PO_CHANGE"
+	}
+	return "PO"
+}
+
 // Ekstraksi data PO Maximo (Header + Lines) dari tabel axmxpo
 func (r *SQLServerRepository) extractPO(ctx context.Context, transID int64, action string) (*ExtractedRecord, error) {
 	cols := r.getTableColumns(ctx, "axmxpo")
@@ -498,23 +773,23 @@ func (r *SQLServerRepository) extractPO(ctx context.Context, transID int64, acti
 		}
 
 		lines = append(lines, map[string]interface{}{
-			"POLINENUM":   pLine,
-			"PRNUM":       prNum,
-			"PRLINENUM":   prLine,
-			"LINETYPE":    lType,
-			"ITEMNUM":     itm,
-			"DESCRIPTION": polDesc,
-			"POL_DESC_LD": polDesc,
-			"ORDERUNIT":   unit,
-			"QTY":         qty,
-			"UNITCOST":    cost,
+			"POLINENUM":     pLine,
+			"PRNUM":         prNum,
+			"PRLINENUM":     prLine,
+			"LINETYPE":      lType,
+			"ITEMNUM":       itm,
+			"DESCRIPTION":   polDesc,
+			"POL_DESC_LD":   polDesc,
+			"ORDERUNIT":     unit,
+			"QTY":           qty,
+			"UNITCOST":      cost,
 			"BUDGETCODE":    bCode,
 			"BPIBUDGETCODE": bCode,
-			"DEPARTMENT":  dept,
-			"MAINACCOUNT": coa,
-			"TAXCODE1":    tax1,
-			"STORELOC":    sLoc,
-			"BUDGETYEAR":  bYear,
+			"DEPARTMENT":    dept,
+			"MAINACCOUNT":   coa,
+			"TAXCODE1":      tax1,
+			"STORELOC":      sLoc,
+			"BUDGETYEAR":    bYear,
 		})
 	}
 	if err := rows.Err(); err != nil {
@@ -526,16 +801,9 @@ func (r *SQLServerRepository) extractPO(ctx context.Context, transID int64, acti
 		return nil, nil
 	}
 
-	// Filter status Maximo: Hanya status APPR dan CAN yang diproses
-	stUpper := strings.ToUpper(strings.TrimSpace(status))
-	if stUpper != "APPR" && stUpper != "CAN" {
-		log.Printf("[SKIP] PO %s (transid=%d) dilewati: status '%s' di luar filter (hanya APPR dan CAN)", poNum, transID, status)
-		return nil, nil
-	}
-
-	// Aturan PO Change: jika revisionnum bukan 0, maka status harus APPR
-	if revisionNum > 0 && stUpper != "APPR" {
-		log.Printf("[SKIP] PO Change %s rev=%d (transid=%d) dilewati: status '%s' bukan APPR", poNum, revisionNum, transID, status)
+	// Filter status Maximo: Hanya status APPR, CAN, dan CLOSE yang diproses (baik rev 0 maupun rev > 0).
+	if !shouldProcessPOStatus(status) {
+		log.Printf("[SKIP] PO %s rev=%d (transid=%d) dilewati: status '%s' di luar filter (hanya APPR, CAN, dan CLOSE)", poNum, revisionNum, transID, status)
 		return nil, nil
 	}
 
@@ -574,10 +842,7 @@ func (r *SQLServerRepository) extractPO(ctx context.Context, transID int64, acti
 		return nil, err
 	}
 
-	docType := "PO"
-	if revisionNum > 0 || stUpper == "CAN" {
-		docType = "PO_CHANGE"
-	}
+	docType := resolvePODocType(status, revisionNum)
 
 	return &ExtractedRecord{
 		TransID:       fmt.Sprintf("%d", transID),
@@ -651,15 +916,15 @@ func (r *SQLServerRepository) extractPR(ctx context.Context, transID int64, acti
 		}
 
 		lines = append(lines, map[string]interface{}{
-			"PRLINENUM":   prLine,
-			"ITEMNUM":     itm,
-			"LINETYPE":    lType,
-			"ORDERQTY":    qty,
-			"ORDERUNIT":   unit,
+			"PRLINENUM":     prLine,
+			"ITEMNUM":       itm,
+			"LINETYPE":      lType,
+			"ORDERQTY":      qty,
+			"ORDERUNIT":     unit,
 			"BUDGETCODE":    bCode,
 			"BPIBUDGETCODE": bCode,
-			"DEPARTMENT":  dept,
-			"MAINACCOUNT": coa,
+			"DEPARTMENT":    dept,
+			"MAINACCOUNT":   coa,
 		})
 	}
 	if err := rows.Err(); err != nil {
@@ -726,6 +991,11 @@ func (r *SQLServerRepository) extractReceipt(ctx context.Context, transID int64,
 	}
 
 	cols := r.getTableColumns(ctx, targetTable)
+	if !isServiceReceipt && len(cols) > 0 && !cols["bpigrnnumber"] && cols["grnnumber"] {
+		grnCol = "grnnumber"
+	} else if isServiceReceipt && len(cols) > 0 && !cols["grnnumber"] && cols["bpigrnnumber"] {
+		grnCol = "bpigrnnumber"
+	}
 	receiptRefNumCol := "''"
 	if cols["receiptrefnum"] {
 		receiptRefNumCol = "ISNULL(CONVERT(NVARCHAR(100), receiptrefnum), '')"
@@ -862,7 +1132,8 @@ func (r *SQLServerRepository) extractReceipt(ctx context.Context, transID int64,
 				ISNULL(ponum, ''),
 				ISNULL(siteid, '')
 			FROM %s
-			WHERE %s = @p1 AND (issuetype = @p2 OR (@p2 = 'RECEIPT' AND issuetype IS NULL))
+			WHERE LTRIM(RTRIM(ISNULL(%s, ''))) = @p1
+			  AND UPPER(LTRIM(RTRIM(ISNULL(NULLIF(issuetype, ''), 'RECEIPT')))) = @p2
 			ORDER BY polinenum ASC, transseq ASC
 		`, qtyCol, receiptRefNumCol, condCodeCol, targetTable, grnCol)
 
@@ -870,6 +1141,7 @@ func (r *SQLServerRepository) extractReceipt(ctx context.Context, transID int64,
 		if mErr == nil {
 			var combinedLines []map[string]interface{}
 			seenLines := make(map[string]bool)
+			seenPartners := map[int64]bool{transID: true}
 
 			for mRows.Next() {
 				var pLine, seq int
@@ -884,7 +1156,8 @@ func (r *SQLServerRepository) extractReceipt(ctx context.Context, transID int64,
 					key := fmt.Sprintf("%d|%s|%d|%d", pLine, itm, tID, seq)
 					if !seenLines[key] {
 						seenLines[key] = true
-						if tID != transID {
+						if tID > 0 && !seenPartners[tID] {
+							seenPartners[tID] = true
 							associatedTransIDs = append(associatedTransIDs, tID)
 						}
 						combinedLines = append(combinedLines, map[string]interface{}{

@@ -34,6 +34,13 @@ func nullInt(v *int) interface{} {
 	return int64(*v)
 }
 
+func nullString(s string) interface{} {
+	if strings.TrimSpace(s) == "" {
+		return sql.NullString{}
+	}
+	return s
+}
+
 func costLineNumArg(s string, fallback int) int {
 	v, err := strconv.Atoi(strings.TrimSpace(s))
 	if err != nil || v <= 0 || v > 2147483647 {
@@ -50,7 +57,7 @@ func mxInvoiceArgs(r model.MxInvoiceRow) []interface{} {
 	return []interface{}{
 		r.CurrencyCode, r.InvoiceDesc, r.InvoiceType, nullTime(r.DueDate), nullTime(r.GLPostDate), nullTime(r.InvoiceDate),
 		r.InvoiceNum, r.Paid, nullTime(r.PaidDate), r.SiteID, r.Status, r.Vendor, r.BudgetCode, r.BudgetNum, r.BPIChargeCode,
-		r.BPIChargeValue, r.ItemDesc, r.BPIGRNNumber, r.InvoiceLineNum, r.InvoiceQty, r.ItemNum, r.LineCost, r.LineType,
+		r.BPIChargeValue, r.ItemDesc, r.BPIGRNNumber, r.InvoiceLineNum, r.InvoiceQty, nullString(r.ItemNum), r.LineCost, r.LineType,
 		nullInt(r.POLineNum), r.PONum, r.POSiteID, r.TaxCode1, r.TaxCode2, r.UnitCost, costLineNumArg(r.CostLineNum, r.InvoiceLineNum), r.GLDebitAcct,
 		r.TransID, r.TransSeq,
 	}

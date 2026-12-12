@@ -12131,3 +12131,1014 @@
 2026/12/09 17:23:14.275251 [SKIP] Dokumen 2024/PR-10271 (PR) dilewati: Table mapping 'PR' to SAP is INACTIVE in Table-to-API Mapping
 2026/12/09 17:31:22.687995 [INFO] Mematikan service secara graceful...
 2026/12/09 17:31:22.700631 [INFO] Engine berhasil dimatikan dengan aman.
+2026/12/10 11:45:49.449372 =====================================================
+2026/12/10 11:45:49.452883 ⚡ STARTING BPI MAXIMO TO SAP GROW MIDDLEWARE ENGINE ⚡
+2026/12/10 11:45:49.453488 [INFO] Direktori file log aktif: logs
+2026/12/10 11:45:49.454043 =====================================================
+2026/12/10 11:45:49.514876 [INFO] Terhubung ke PostgreSQL Staging Engine.
+2026/12/10 11:45:49.644917 [INFO] Terhubung ke SQL Server Maximo (Ping OK).
+2026/12/10 11:45:50.104252 [INFO] Migrasi finance (RICEF 1-9) selesai.
+2026/12/10 11:45:50.129942 [WORKER] Scheduler per modul aktif (14 modul, cek tiap 1 menit, real time via notifikasi antrean). Atur mode di Panel > Scheduler.
+[GIN-debug] [WARNING] Creating an Engine instance with the Logger and Recovery middleware already attached.
+
+[GIN-debug] [WARNING] Running in "debug" mode. Switch to "release" mode in production.
+ - using env:	export GIN_MODE=release
+ - using code:	gin.SetMode(gin.ReleaseMode)
+
+2026/12/10 11:45:50.130448 [WARN] ENGINE_API_KEY kosong: API Engine TANPA autentikasi. Isi ENGINE_API_KEY di luar lingkungan lokal.
+[GIN-debug] GET    /                         --> golang-bpi-testing/internal/routes.SetupRouter.func2 (5 handlers)
+[GIN-debug] GET    /swagger                  --> golang-bpi-testing/internal/routes.SetupRouter.func3 (5 handlers)
+[GIN-debug] GET    /swagger/*any             --> github.com/swaggo/gin-swagger.CustomWrapHandler.func1 (5 handlers)
+[GIN-debug] GET    /api/v1/health            --> golang-bpi-testing/internal/controller.(*WebController).HealthCheck-fm (5 handlers)
+[GIN-debug] GET    /api/v1/system/connections --> golang-bpi-testing/internal/controller.(*WebController).GetSystemConnections-fm (5 handlers)
+[GIN-debug] GET    /api/v1/system/logs       --> golang-bpi-testing/internal/controller.(*WebController).GetSystemLogs-fm (5 handlers)
+[GIN-debug] GET    /api/v1/documents         --> golang-bpi-testing/internal/controller.(*WebController).GetDocuments-fm (5 handlers)
+[GIN-debug] GET    /api/v1/integration-logs  --> golang-bpi-testing/internal/controller.(*WebController).GetIntegrationLogs-fm (5 handlers)
+[GIN-debug] POST   /api/v1/ingest/po         --> golang-bpi-testing/internal/controller.(*WebController).IngestManualPO-fm (5 handlers)
+[GIN-debug] POST   /api/v1/ingest/vendor     --> golang-bpi-testing/internal/controller.(*WebController).IngestManualVendor-fm (5 handlers)
+[GIN-debug] POST   /api/v1/ingest/bp         --> golang-bpi-testing/internal/controller.(*WebController).IngestManualVendor-fm (5 handlers)
+[GIN-debug] POST   /api/v1/ingest/item       --> golang-bpi-testing/internal/controller.(*WebController).IngestManualItem-fm (5 handlers)
+[GIN-debug] POST   /api/v1/ingest/product    --> golang-bpi-testing/internal/controller.(*WebController).IngestManualItem-fm (5 handlers)
+[GIN-debug] POST   /api/v1/trigger/push      --> golang-bpi-testing/internal/controller.(*WebController).TriggerPush-fm (5 handlers)
+[GIN-debug] POST   /api/v1/trigger/pull      --> golang-bpi-testing/internal/controller.(*WebController).TriggerPull-fm (5 handlers)
+[GIN-debug] GET    /api/v1/trigger/pull      --> golang-bpi-testing/internal/controller.(*WebController).TriggerPull-fm (5 handlers)
+[GIN-debug] GET    /api/v1/sap/endpoints     --> golang-bpi-testing/internal/controller.(*WebController).GetSAPEndpoints-fm (5 handlers)
+[GIN-debug] POST   /api/v1/sap/endpoints/test --> golang-bpi-testing/internal/controller.(*WebController).TestSAPEndpoint-fm (5 handlers)
+[GIN-debug] POST   /api/v1/sap/endpoints     --> golang-bpi-testing/internal/controller.(*WebController).SaveSAPEndpoint-fm (5 handlers)
+[GIN-debug] POST   /api/v1/sap/execute-test  --> golang-bpi-testing/internal/controller.(*WebController).ExecuteSAPTest-fm (5 handlers)
+[GIN-debug] POST   /api/v1/exchange-rate     --> golang-bpi-testing/internal/controller.(*WebController).ReceiveExchangeRate-fm (5 handlers)
+[GIN-debug] GET    /api/v1/exchange-rates    --> golang-bpi-testing/internal/controller.(*WebController).GetExchangeRates-fm (5 handlers)
+[GIN-debug] GET    /api/v1/uom-mappings      --> golang-bpi-testing/internal/controller.(*WebController).GetUOMMappings-fm (5 handlers)
+[GIN-debug] GET    /api/v1/sap/material-document/:doc_no --> golang-bpi-testing/internal/controller.(*WebController).GetSAPMaterialDocumentDetail-fm (5 handlers)
+[GIN-debug] POST   /api/v1/documents/transform-preview --> golang-bpi-testing/internal/controller.(*WebController).PreviewTransform-fm (5 handlers)
+[GIN-debug] GET    /api/v1/po-outstanding    --> golang-bpi-testing/internal/controller.(*WebController).ListPOOutstanding-fm (5 handlers)
+[GIN-debug] GET    /api/v1/po-outstanding/template --> golang-bpi-testing/internal/controller.(*WebController).POOutstandingTemplate-fm (5 handlers)
+[GIN-debug] POST   /api/v1/po-outstanding/upload --> golang-bpi-testing/internal/controller.(*WebController).UploadPOOutstanding-fm (5 handlers)
+[GIN-debug] POST   /api/v1/po-outstanding/sync --> golang-bpi-testing/internal/controller.(*WebController).SyncPOOutstanding-fm (5 handlers)
+[GIN-debug] POST   /api/v1/po-outstanding/delete --> golang-bpi-testing/internal/controller.(*WebController).DeletePOOutstanding-fm (5 handlers)
+[GIN-debug] DELETE /api/v1/po-outstanding/:id --> golang-bpi-testing/internal/controller.(*WebController).DeletePOOutstanding-fm (5 handlers)
+[GIN-debug] GET    /api/v1/po-dp-condition   --> golang-bpi-testing/internal/controller.(*WebController).ListPODPCondition-fm (5 handlers)
+[GIN-debug] GET    /api/v1/po-dp-condition/template --> golang-bpi-testing/internal/controller.(*WebController).PODPConditionTemplate-fm (5 handlers)
+[GIN-debug] POST   /api/v1/po-dp-condition/upload --> golang-bpi-testing/internal/controller.(*WebController).UploadPODPCondition-fm (5 handlers)
+[GIN-debug] POST   /api/v1/po-dp-condition/sync --> golang-bpi-testing/internal/controller.(*WebController).SyncPODPCondition-fm (5 handlers)
+[GIN-debug] POST   /api/v1/po-dp-condition/delete --> golang-bpi-testing/internal/controller.(*WebController).DeletePODPCondition-fm (5 handlers)
+[GIN-debug] DELETE /api/v1/po-dp-condition/:id --> golang-bpi-testing/internal/controller.(*WebController).DeletePODPCondition-fm (5 handlers)
+[GIN-debug] GET    /admin/integration-logs   --> golang-bpi-testing/internal/controller.(*WebController).GetIntegrationLogs-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/budget/masters --> golang-bpi-testing/internal/controller.(*FinanceController).ListBudgetMasters-fm (5 handlers)
+[GIN-debug] POST   /api/v1/finance/budget/masters --> golang-bpi-testing/internal/controller.(*FinanceController).SaveBudgetMaster-fm (5 handlers)
+[GIN-debug] POST   /api/v1/finance/budget/supplement --> golang-bpi-testing/internal/controller.(*FinanceController).SupplementBudget-fm (5 handlers)
+[GIN-debug] POST   /api/v1/finance/budget/transfer --> golang-bpi-testing/internal/controller.(*FinanceController).TransferBudget-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/budget/locks --> golang-bpi-testing/internal/controller.(*FinanceController).ListBudgetLocks-fm (5 handlers)
+[GIN-debug] POST   /api/v1/finance/budget/locks/release --> golang-bpi-testing/internal/controller.(*FinanceController).ReleaseBudgetLock-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/journal-entries --> golang-bpi-testing/internal/controller.(*FinanceController).ListJournalEntries-fm (5 handlers)
+[GIN-debug] POST   /api/v1/finance/journal-entries --> golang-bpi-testing/internal/controller.(*FinanceController).CreateJournalEntry-fm (5 handlers)
+[GIN-debug] POST   /api/v1/finance/goods-issue-adjustment --> golang-bpi-testing/internal/controller.(*FinanceController).ProcessGoodsIssueOrAdjustment-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/valuation-class-mappings --> golang-bpi-testing/internal/controller.(*FinanceController).ListValuationClassGLMappings-fm (5 handlers)
+[GIN-debug] POST   /api/v1/finance/valuation-class-mappings --> golang-bpi-testing/internal/controller.(*FinanceController).SaveValuationClassGLMapping-fm (5 handlers)
+[GIN-debug] POST   /api/v1/finance/inventory/sync --> golang-bpi-testing/internal/controller.(*FinanceController).SyncInventoryJournals-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/sap-environment --> golang-bpi-testing/internal/controller.(*FinanceController).GetSAPEnvironment-fm (5 handlers)
+[GIN-debug] PUT    /api/v1/finance/sap-environment --> golang-bpi-testing/internal/controller.(*FinanceController).SetSAPEnvironment-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/gl-line-items --> golang-bpi-testing/internal/controller.(*FinanceController).ListGLLineItems-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/gl-line-items/detail --> golang-bpi-testing/internal/controller.(*FinanceController).GetGLLineItemDetail-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/payment-proposals --> golang-bpi-testing/internal/controller.(*FinanceController).ListPaymentProposals-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/payment-proposals/bank-file --> golang-bpi-testing/internal/controller.(*FinanceController).DownloadBankFile-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/payment-proposals/print-data --> golang-bpi-testing/internal/controller.(*FinanceController).GetPaymentJournalPrintData-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/fixed-assets --> golang-bpi-testing/internal/controller.(*FinanceController).ListFixedAssets-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/fixed-assets/detail --> golang-bpi-testing/internal/controller.(*FinanceController).GetFixedAssetDetail-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/fixed-assets/template --> golang-bpi-testing/internal/controller.(*FinanceController).FixedAssetMasterTemplate-fm (5 handlers)
+[GIN-debug] POST   /api/v1/finance/fixed-assets/upload --> golang-bpi-testing/internal/controller.(*FinanceController).UploadFixedAssetMasters-fm (5 handlers)
+[GIN-debug] POST   /api/v1/finance/sync/:target --> golang-bpi-testing/internal/controller.(*FinanceController).TriggerSync-fm (5 handlers)
+[GIN-debug] POST   /api/v1/finance/exchange-rates/queue --> golang-bpi-testing/internal/controller.(*FinanceController).QueueExchangeRates-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/exchange-rates/documents --> golang-bpi-testing/internal/controller.(*FinanceController).ListExchangeRateDocuments-fm (5 handlers)
+[GIN-debug] POST   /api/v1/finance/exchange-rates/documents/:id/retry --> golang-bpi-testing/internal/controller.(*FinanceController).RetryExchangeRateDocument-fm (5 handlers)
+[GIN-debug] DELETE /api/v1/finance/exchange-rates/documents/:id --> golang-bpi-testing/internal/controller.(*FinanceController).DeleteExchangeRateDocument-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/exchange-rates/kmk-list --> golang-bpi-testing/internal/controller.(*FinanceController).ListExchangeRateKMKs-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/exchange-rates/logs --> golang-bpi-testing/internal/controller.(*FinanceController).ListExchangeRateLogs-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/gl-document-types --> golang-bpi-testing/internal/controller.(*FinanceController).ListGLDocumentTypes-fm (5 handlers)
+[GIN-debug] POST   /api/v1/finance/gl-document-types --> golang-bpi-testing/internal/controller.(*FinanceController).SaveGLDocumentType-fm (5 handlers)
+[GIN-debug] DELETE /api/v1/finance/gl-document-types/:code --> golang-bpi-testing/internal/controller.(*FinanceController).DeleteGLDocumentType-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/scheduler/modules --> golang-bpi-testing/internal/controller.(*FinanceController).ListModuleSchedules-fm (5 handlers)
+[GIN-debug] PUT    /api/v1/finance/scheduler/modules/:code --> golang-bpi-testing/internal/controller.(*FinanceController).UpdateModuleSchedule-fm (5 handlers)
+[GIN-debug] POST   /api/v1/finance/scheduler/modules/:code/run --> golang-bpi-testing/internal/controller.(*FinanceController).RunModuleNow-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/exchange-rates/transactions --> golang-bpi-testing/internal/controller.(*FinanceController).ListExchangeRateTransactions-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/exchange-rates/allowed-currencies --> golang-bpi-testing/internal/controller.(*FinanceController).ListAllowedCurrencies-fm (5 handlers)
+[GIN-debug] POST   /api/v1/finance/exchange-rates/allowed-currencies --> golang-bpi-testing/internal/controller.(*FinanceController).SaveAllowedCurrency-fm (5 handlers)
+[GIN-debug] DELETE /api/v1/finance/exchange-rates/allowed-currencies/:code --> golang-bpi-testing/internal/controller.(*FinanceController).DeleteAllowedCurrency-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/exchange-rates/batch-preview --> golang-bpi-testing/internal/controller.(*FinanceController).PreviewExchangeRateBatch-fm (5 handlers)
+[GIN-debug] POST   /api/v1/finance/supplier-invoices/upload --> golang-bpi-testing/internal/controller.(*FinanceController).UploadSupplierInvoices-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/supplier-invoices --> golang-bpi-testing/internal/controller.(*FinanceController).ListSupplierInvoices-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/supplier-invoices/template --> golang-bpi-testing/internal/controller.(*FinanceController).SupplierInvoiceTemplate-fm (5 handlers)
+[GIN-debug] PUT    /api/v1/finance/supplier-invoices/:id --> golang-bpi-testing/internal/controller.(*FinanceController).UpdateSupplierInvoice-fm (5 handlers)
+[GIN-debug] POST   /api/v1/finance/supplier-invoices/:id/enqueue --> golang-bpi-testing/internal/controller.(*FinanceController).EnqueueSupplierInvoice-fm (5 handlers)
+[GIN-debug] POST   /api/v1/finance/supplier-invoices/:id/retry --> golang-bpi-testing/internal/controller.(*FinanceController).RetrySupplierInvoice-fm (5 handlers)
+[GIN-debug] DELETE /api/v1/finance/supplier-invoices/:id --> golang-bpi-testing/internal/controller.(*FinanceController).DeleteSupplierInvoice-fm (5 handlers)
+[GIN-debug] DELETE /api/v1/finance/supplier-invoices/batches/:id --> golang-bpi-testing/internal/controller.(*FinanceController).DeleteUploadBatch-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/reimbursement-mappings --> golang-bpi-testing/internal/controller.(*FinanceController).ListReimbursementMappings-fm (5 handlers)
+[GIN-debug] POST   /api/v1/finance/reimbursement-mappings --> golang-bpi-testing/internal/controller.(*FinanceController).SaveReimbursementMapping-fm (5 handlers)
+[GIN-debug] PUT    /api/v1/finance/reimbursement-mappings/:id --> golang-bpi-testing/internal/controller.(*FinanceController).UpdateReimbursementMapping-fm (5 handlers)
+[GIN-debug] DELETE /api/v1/finance/reimbursement-mappings/:id --> golang-bpi-testing/internal/controller.(*FinanceController).DeleteReimbursementMapping-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/employee-vendors --> golang-bpi-testing/internal/controller.(*FinanceController).ListEmployeeVendors-fm (5 handlers)
+[GIN-debug] POST   /api/v1/finance/employee-vendors --> golang-bpi-testing/internal/controller.(*FinanceController).SaveEmployeeVendor-fm (5 handlers)
+[GIN-debug] POST   /api/v1/finance/employee-vendors/import --> golang-bpi-testing/internal/controller.(*FinanceController).ImportEmployeeVendors-fm (5 handlers)
+[GIN-debug] DELETE /api/v1/finance/employee-vendors/:code --> golang-bpi-testing/internal/controller.(*FinanceController).DeleteEmployeeVendor-fm (5 handlers)
+[GIN-debug] POST   /api/v1/finance/vendor-master/sync-sap --> golang-bpi-testing/internal/controller.(*FinanceController).SyncVendorMaster-fm (5 handlers)
+[GIN-debug] POST   /api/v1/finance/maximo/export --> golang-bpi-testing/internal/controller.(*FinanceController).ExportToMaximo-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/maximo/exports --> golang-bpi-testing/internal/controller.(*FinanceController).ListMaximoExports-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/assets/acquisitions --> golang-bpi-testing/internal/controller.(*FinanceController).ListAssetAcquisitions-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/assets/acquisitions/export --> golang-bpi-testing/internal/controller.(*FinanceController).ExportAssetAcquisitions-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/assets/acquisitions/template --> golang-bpi-testing/internal/controller.(*FinanceController).AssetAcquisitionTemplate-fm (5 handlers)
+[GIN-debug] POST   /api/v1/finance/assets/acquisitions/upload --> golang-bpi-testing/internal/controller.(*FinanceController).UploadAssetAcquisitions-fm (5 handlers)
+[GIN-debug] POST   /api/v1/finance/assets/acquisitions --> golang-bpi-testing/internal/controller.(*FinanceController).ParkAssetAcquisition-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/assets/offsetting-accounts --> golang-bpi-testing/internal/controller.(*FinanceController).ListMasterOffsettingAccounts-fm (5 handlers)
+[GIN-debug] POST   /api/v1/finance/assets/offsetting-accounts --> golang-bpi-testing/internal/controller.(*FinanceController).CreateMasterOffsettingAccount-fm (5 handlers)
+[GIN-debug] PUT    /api/v1/finance/assets/offsetting-accounts/:account_no --> golang-bpi-testing/internal/controller.(*FinanceController).UpdateMasterOffsettingAccount-fm (5 handlers)
+[GIN-debug] DELETE /api/v1/finance/assets/offsetting-accounts/:account_no --> golang-bpi-testing/internal/controller.(*FinanceController).DeleteMasterOffsettingAccount-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/assets/acquisitions/:id --> golang-bpi-testing/internal/controller.(*FinanceController).GetAssetAcquisition-fm (5 handlers)
+[GIN-debug] PUT    /api/v1/finance/assets/acquisitions/:id --> golang-bpi-testing/internal/controller.(*FinanceController).EditAssetAcquisition-fm (5 handlers)
+[GIN-debug] POST   /api/v1/finance/assets/acquisitions/:id/print --> golang-bpi-testing/internal/controller.(*FinanceController).PrintAssetAcquisition-fm (5 handlers)
+[GIN-debug] POST   /api/v1/finance/assets/acquisitions/:id/approve --> golang-bpi-testing/internal/controller.(*FinanceController).ApproveAssetAcquisition-fm (5 handlers)
+[GIN-debug] POST   /api/v1/finance/assets/acquisitions/:id/reject --> golang-bpi-testing/internal/controller.(*FinanceController).RejectAssetAcquisition-fm (5 handlers)
+2026/12/10 11:45:50.147412 [INFO] Swagger OpenAPI UI: http://localhost:8085/swagger/index.html
+2026/12/10 11:45:50.147412 [INFO] HTTP API Server mendengarkan di port :8085
+[GIN] 2026/12/10 - 11:46:11 | 200 |     20.2002ms |             ::1 | GET      "/api/v1/finance/scheduler/modules"
+2026/12/10 11:46:39.671345 [SCHEDULER] Modul MAXIMO_PULL dijalankan manual oleh admin (transid filter: 1060594)
+2026/12/10 11:46:39.789454 [SKIP-GR-CANCEL] mxout_inter_trans transid=1060594 (partner=[1060599], table=AXRECEIPT) dibatalkan di menit yang sama -> set ax=1 tanpa ditarik ke Golang.
+[GIN] 2026/12/10 - 11:46:39 | 200 |    190.0807ms |             ::1 | POST     "/api/v1/finance/scheduler/modules/MAXIMO_PULL/run"
+[GIN] 2026/12/10 - 11:46:39 | 200 |      2.8504ms |             ::1 | GET      "/api/v1/finance/scheduler/modules"
+[GIN] 2026/12/10 - 11:46:41 | 200 |      2.7625ms |             ::1 | GET      "/api/v1/finance/scheduler/modules"
+2026/12/10 11:46:50.217866 [SKIP] Dokumen 2024/PR-10271 (PR) dilewati: Table mapping 'PR' to SAP is INACTIVE in Table-to-API Mapping
+2026/12/10 11:47:09.846145 [SCHEDULER] Modul MAXIMO_PULL dijalankan manual oleh admin (transid filter: 1060599)
+2026/12/10 11:47:09.984056 [SKIP-GR-CANCEL] mxout_inter_trans transid=1060599 (partner=[1060594], table=AXRECEIPT) dibatalkan di menit yang sama -> set ax=1 tanpa ditarik ke Golang.
+[GIN] 2026/12/10 - 11:47:10 | 200 |     207.801ms |             ::1 | POST     "/api/v1/finance/scheduler/modules/MAXIMO_PULL/run"
+[GIN] 2026/12/10 - 11:47:10 | 200 |       2.808ms |             ::1 | GET      "/api/v1/finance/scheduler/modules"
+[GIN] 2026/12/10 - 11:47:11 | 200 |      2.1309ms |             ::1 | GET      "/api/v1/finance/scheduler/modules"
+2026/12/10 11:57:50.226887 [SKIP] Dokumen 2024/PR-10271 (PR) dilewati: Table mapping 'PR' to SAP is INACTIVE in Table-to-API Mapping
+2026/12/10 12:07:50.168790 [SKIP] Dokumen 2024/PR-10271 (PR) dilewati: Table mapping 'PR' to SAP is INACTIVE in Table-to-API Mapping
+2026/12/10 12:17:50.186118 [SKIP] Dokumen 2024/PR-10271 (PR) dilewati: Table mapping 'PR' to SAP is INACTIVE in Table-to-API Mapping
+2026/12/10 12:28:50.168600 [SKIP] Dokumen 2024/PR-10271 (PR) dilewati: Table mapping 'PR' to SAP is INACTIVE in Table-to-API Mapping
+2026/12/10 12:39:50.143509 [SKIP] Dokumen 2024/PR-10271 (PR) dilewati: Table mapping 'PR' to SAP is INACTIVE in Table-to-API Mapping
+2026/12/10 12:45:50.672716 [SCHEDULER] Modul PAYMENT_PULL (AUTO): 5 record(s) saved (16 fetched, 1 page(s))
+2026/12/10 12:45:50.799585 [SCHEDULER] Modul ASSET_PULL (AUTO): 11 record(s) saved (11 fetched, 1 page(s))
+2026/12/10 12:45:50.880080 [SCHEDULER] Modul GL_PULL (AUTO): 16 record(s) saved (16 fetched, 1 page(s))
+2026/12/10 12:50:50.144806 [SKIP] Dokumen 2024/PR-10271 (PR) dilewati: Table mapping 'PR' to SAP is INACTIVE in Table-to-API Mapping
+2026/12/10 13:01:50.140971 [SKIP] Dokumen 2024/PR-10271 (PR) dilewati: Table mapping 'PR' to SAP is INACTIVE in Table-to-API Mapping
+2026/12/10 13:11:50.144413 [SKIP] Dokumen 2024/PR-10271 (PR) dilewati: Table mapping 'PR' to SAP is INACTIVE in Table-to-API Mapping
+2026/12/10 13:22:50.158791 [SKIP] Dokumen 2024/PR-10271 (PR) dilewati: Table mapping 'PR' to SAP is INACTIVE in Table-to-API Mapping
+2026/12/10 13:32:50.148846 [SKIP] Dokumen 2024/PR-10271 (PR) dilewati: Table mapping 'PR' to SAP is INACTIVE in Table-to-API Mapping
+2026/12/10 13:43:50.155877 [SKIP] Dokumen 2024/PR-10271 (PR) dilewati: Table mapping 'PR' to SAP is INACTIVE in Table-to-API Mapping
+2026/12/10 13:45:50.649112 [SCHEDULER] Modul PAYMENT_PULL (AUTO): 5 record(s) saved (16 fetched, 1 page(s))
+2026/12/10 13:45:50.786342 [SCHEDULER] Modul ASSET_PULL (AUTO): 11 record(s) saved (11 fetched, 1 page(s))
+2026/12/10 13:45:50.852984 [SCHEDULER] Modul GL_PULL (AUTO): 8 record(s) saved (8 fetched, 1 page(s))
+2026/12/10 13:53:50.168355 [SKIP] Dokumen 2024/PR-10271 (PR) dilewati: Table mapping 'PR' to SAP is INACTIVE in Table-to-API Mapping
+2026/12/10 14:04:50.146074 [SKIP] Dokumen 2024/PR-10271 (PR) dilewati: Table mapping 'PR' to SAP is INACTIVE in Table-to-API Mapping
+2026/12/10 14:14:50.191438 [SKIP] Dokumen 2024/PR-10271 (PR) dilewati: Table mapping 'PR' to SAP is INACTIVE in Table-to-API Mapping
+2026/12/10 14:25:50.162991 [SKIP] Dokumen 2024/PR-10271 (PR) dilewati: Table mapping 'PR' to SAP is INACTIVE in Table-to-API Mapping
+[GIN] 2026/12/10 - 14:32:26 | 200 |     37.1768ms |             ::1 | GET      "/api/v1/finance/scheduler/modules"
+2026/12/10 14:32:49.343356 [SCHEDULER] Modul MAXIMO_PULL dijalankan manual oleh admin (transid filter: 1195946)
+2026/12/10 14:32:49.582676 [SKIP] PO Change 4500000602 rev=1 (transid=1195946) dilewati: status 'CAN' bukan APPR
+2026/12/10 14:32:49.582676 [SKIP] mxout_inter_trans transid=1195946 (BPIAXPO) di-skip: TIDAK ADA data detail terkait di tabel dbo.[AXMXPO]. Status ax tetap 0 (belum diposting ke staging).
+[GIN] 2026/12/10 - 14:32:49 | 200 |    307.5801ms |             ::1 | POST     "/api/v1/finance/scheduler/modules/MAXIMO_PULL/run"
+[GIN] 2026/12/10 - 14:32:49 | 200 |     17.5929ms |             ::1 | GET      "/api/v1/finance/scheduler/modules"
+2026/12/10 14:36:50.190626 [SKIP] Dokumen 2024/PR-10271 (PR) dilewati: Table mapping 'PR' to SAP is INACTIVE in Table-to-API Mapping
+2026/12/10 14:45:50.657992 [SCHEDULER] Modul GL_PULL (AUTO): 12 record(s) saved (12 fetched, 1 page(s))
+2026/12/10 14:45:50.770003 [SCHEDULER] Modul ASSET_PULL (AUTO): 11 record(s) saved (11 fetched, 1 page(s))
+2026/12/10 14:45:51.168139 [SCHEDULER] Modul PAYMENT_PULL (AUTO): 3 record(s) saved (18 fetched, 1 page(s))
+2026/12/10 14:47:50.160877 [SKIP] Dokumen 2024/PR-10271 (PR) dilewati: Table mapping 'PR' to SAP is INACTIVE in Table-to-API Mapping
+[GIN] 2026/12/10 - 14:49:14 | 200 |     11.6648ms |             ::1 | GET      "/api/v1/finance/scheduler/modules"
+2026/12/10 14:58:50.207630 [SKIP] Dokumen 2024/PR-10271 (PR) dilewati: Table mapping 'PR' to SAP is INACTIVE in Table-to-API Mapping
+[GIN] 2026/12/10 - 15:07:33 | 200 |     63.9347ms |             ::1 | GET      "/api/v1/finance/scheduler/modules"
+2026/12/10 15:08:50.224724 [SKIP] Dokumen 2024/PR-10271 (PR) dilewati: Table mapping 'PR' to SAP is INACTIVE in Table-to-API Mapping
+2026/12/10 15:19:51.395439 [SKIP] Dokumen 2024/PR-10271 (PR) dilewati: Table mapping 'PR' to SAP is INACTIVE in Table-to-API Mapping
+2026/12/10 15:23:32.753886 [INFO] Mematikan service secara graceful...
+2026/12/10 15:23:32.760759 [INFO] Engine berhasil dimatikan dengan aman.
+2026/12/10 15:23:43.371195 =====================================================
+2026/12/10 15:23:43.371801 ⚡ STARTING BPI MAXIMO TO SAP GROW MIDDLEWARE ENGINE ⚡
+2026/12/10 15:23:43.374158 [INFO] Direktori file log aktif: logs
+2026/12/10 15:23:43.374158 =====================================================
+2026/12/10 15:23:43.418639 [INFO] Terhubung ke PostgreSQL Staging Engine.
+2026/12/10 15:23:43.541378 [INFO] Terhubung ke SQL Server Maximo (Ping OK).
+2026/12/10 15:23:44.562001 [INFO] Migrasi finance (RICEF 1-9) selesai.
+[GIN-debug] [WARNING] Creating an Engine instance with the Logger and Recovery middleware already attached.
+
+[GIN-debug] [WARNING] Running in "debug" mode. Switch to "release" mode in production.
+ - using env:	export GIN_MODE=release
+ - using code:	gin.SetMode(gin.ReleaseMode)
+
+2026/12/10 15:23:44.581941 [WORKER] Scheduler per modul aktif (14 modul, cek tiap 1 menit, real time via notifikasi antrean). Atur mode di Panel > Scheduler.
+2026/12/10 15:23:44.581941 [WARN] ENGINE_API_KEY kosong: API Engine TANPA autentikasi. Isi ENGINE_API_KEY di luar lingkungan lokal.
+[GIN-debug] GET    /                         --> golang-bpi-testing/internal/routes.SetupRouter.func2 (5 handlers)
+[GIN-debug] GET    /swagger                  --> golang-bpi-testing/internal/routes.SetupRouter.func3 (5 handlers)
+[GIN-debug] GET    /swagger/*any             --> github.com/swaggo/gin-swagger.CustomWrapHandler.func1 (5 handlers)
+[GIN-debug] GET    /api/v1/health            --> golang-bpi-testing/internal/controller.(*WebController).HealthCheck-fm (5 handlers)
+[GIN-debug] GET    /api/v1/system/connections --> golang-bpi-testing/internal/controller.(*WebController).GetSystemConnections-fm (5 handlers)
+[GIN-debug] GET    /api/v1/system/logs       --> golang-bpi-testing/internal/controller.(*WebController).GetSystemLogs-fm (5 handlers)
+[GIN-debug] GET    /api/v1/documents         --> golang-bpi-testing/internal/controller.(*WebController).GetDocuments-fm (5 handlers)
+[GIN-debug] GET    /api/v1/integration-logs  --> golang-bpi-testing/internal/controller.(*WebController).GetIntegrationLogs-fm (5 handlers)
+[GIN-debug] POST   /api/v1/ingest/po         --> golang-bpi-testing/internal/controller.(*WebController).IngestManualPO-fm (5 handlers)
+[GIN-debug] POST   /api/v1/ingest/vendor     --> golang-bpi-testing/internal/controller.(*WebController).IngestManualVendor-fm (5 handlers)
+[GIN-debug] POST   /api/v1/ingest/bp         --> golang-bpi-testing/internal/controller.(*WebController).IngestManualVendor-fm (5 handlers)
+[GIN-debug] POST   /api/v1/ingest/item       --> golang-bpi-testing/internal/controller.(*WebController).IngestManualItem-fm (5 handlers)
+[GIN-debug] POST   /api/v1/ingest/product    --> golang-bpi-testing/internal/controller.(*WebController).IngestManualItem-fm (5 handlers)
+[GIN-debug] POST   /api/v1/trigger/push      --> golang-bpi-testing/internal/controller.(*WebController).TriggerPush-fm (5 handlers)
+[GIN-debug] POST   /api/v1/trigger/pull      --> golang-bpi-testing/internal/controller.(*WebController).TriggerPull-fm (5 handlers)
+[GIN-debug] GET    /api/v1/trigger/pull      --> golang-bpi-testing/internal/controller.(*WebController).TriggerPull-fm (5 handlers)
+[GIN-debug] GET    /api/v1/sap/endpoints     --> golang-bpi-testing/internal/controller.(*WebController).GetSAPEndpoints-fm (5 handlers)
+[GIN-debug] POST   /api/v1/sap/endpoints/test --> golang-bpi-testing/internal/controller.(*WebController).TestSAPEndpoint-fm (5 handlers)
+[GIN-debug] POST   /api/v1/sap/endpoints     --> golang-bpi-testing/internal/controller.(*WebController).SaveSAPEndpoint-fm (5 handlers)
+[GIN-debug] POST   /api/v1/sap/execute-test  --> golang-bpi-testing/internal/controller.(*WebController).ExecuteSAPTest-fm (5 handlers)
+[GIN-debug] POST   /api/v1/exchange-rate     --> golang-bpi-testing/internal/controller.(*WebController).ReceiveExchangeRate-fm (5 handlers)
+[GIN-debug] GET    /api/v1/exchange-rates    --> golang-bpi-testing/internal/controller.(*WebController).GetExchangeRates-fm (5 handlers)
+[GIN-debug] GET    /api/v1/uom-mappings      --> golang-bpi-testing/internal/controller.(*WebController).GetUOMMappings-fm (5 handlers)
+[GIN-debug] GET    /api/v1/sap/material-document/:doc_no --> golang-bpi-testing/internal/controller.(*WebController).GetSAPMaterialDocumentDetail-fm (5 handlers)
+[GIN-debug] POST   /api/v1/documents/transform-preview --> golang-bpi-testing/internal/controller.(*WebController).PreviewTransform-fm (5 handlers)
+[GIN-debug] GET    /api/v1/po-outstanding    --> golang-bpi-testing/internal/controller.(*WebController).ListPOOutstanding-fm (5 handlers)
+[GIN-debug] GET    /api/v1/po-outstanding/template --> golang-bpi-testing/internal/controller.(*WebController).POOutstandingTemplate-fm (5 handlers)
+[GIN-debug] POST   /api/v1/po-outstanding/upload --> golang-bpi-testing/internal/controller.(*WebController).UploadPOOutstanding-fm (5 handlers)
+[GIN-debug] POST   /api/v1/po-outstanding/sync --> golang-bpi-testing/internal/controller.(*WebController).SyncPOOutstanding-fm (5 handlers)
+[GIN-debug] POST   /api/v1/po-outstanding/delete --> golang-bpi-testing/internal/controller.(*WebController).DeletePOOutstanding-fm (5 handlers)
+[GIN-debug] DELETE /api/v1/po-outstanding/:id --> golang-bpi-testing/internal/controller.(*WebController).DeletePOOutstanding-fm (5 handlers)
+[GIN-debug] GET    /api/v1/po-dp-condition   --> golang-bpi-testing/internal/controller.(*WebController).ListPODPCondition-fm (5 handlers)
+[GIN-debug] GET    /api/v1/po-dp-condition/template --> golang-bpi-testing/internal/controller.(*WebController).PODPConditionTemplate-fm (5 handlers)
+[GIN-debug] POST   /api/v1/po-dp-condition/upload --> golang-bpi-testing/internal/controller.(*WebController).UploadPODPCondition-fm (5 handlers)
+[GIN-debug] POST   /api/v1/po-dp-condition/sync --> golang-bpi-testing/internal/controller.(*WebController).SyncPODPCondition-fm (5 handlers)
+[GIN-debug] POST   /api/v1/po-dp-condition/delete --> golang-bpi-testing/internal/controller.(*WebController).DeletePODPCondition-fm (5 handlers)
+[GIN-debug] DELETE /api/v1/po-dp-condition/:id --> golang-bpi-testing/internal/controller.(*WebController).DeletePODPCondition-fm (5 handlers)
+[GIN-debug] GET    /admin/integration-logs   --> golang-bpi-testing/internal/controller.(*WebController).GetIntegrationLogs-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/budget/masters --> golang-bpi-testing/internal/controller.(*FinanceController).ListBudgetMasters-fm (5 handlers)
+[GIN-debug] POST   /api/v1/finance/budget/masters --> golang-bpi-testing/internal/controller.(*FinanceController).SaveBudgetMaster-fm (5 handlers)
+[GIN-debug] POST   /api/v1/finance/budget/supplement --> golang-bpi-testing/internal/controller.(*FinanceController).SupplementBudget-fm (5 handlers)
+[GIN-debug] POST   /api/v1/finance/budget/transfer --> golang-bpi-testing/internal/controller.(*FinanceController).TransferBudget-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/budget/locks --> golang-bpi-testing/internal/controller.(*FinanceController).ListBudgetLocks-fm (5 handlers)
+[GIN-debug] POST   /api/v1/finance/budget/locks/release --> golang-bpi-testing/internal/controller.(*FinanceController).ReleaseBudgetLock-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/journal-entries --> golang-bpi-testing/internal/controller.(*FinanceController).ListJournalEntries-fm (5 handlers)
+[GIN-debug] POST   /api/v1/finance/journal-entries --> golang-bpi-testing/internal/controller.(*FinanceController).CreateJournalEntry-fm (5 handlers)
+[GIN-debug] POST   /api/v1/finance/goods-issue-adjustment --> golang-bpi-testing/internal/controller.(*FinanceController).ProcessGoodsIssueOrAdjustment-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/valuation-class-mappings --> golang-bpi-testing/internal/controller.(*FinanceController).ListValuationClassGLMappings-fm (5 handlers)
+[GIN-debug] POST   /api/v1/finance/valuation-class-mappings --> golang-bpi-testing/internal/controller.(*FinanceController).SaveValuationClassGLMapping-fm (5 handlers)
+[GIN-debug] POST   /api/v1/finance/inventory/sync --> golang-bpi-testing/internal/controller.(*FinanceController).SyncInventoryJournals-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/sap-environment --> golang-bpi-testing/internal/controller.(*FinanceController).GetSAPEnvironment-fm (5 handlers)
+[GIN-debug] PUT    /api/v1/finance/sap-environment --> golang-bpi-testing/internal/controller.(*FinanceController).SetSAPEnvironment-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/gl-line-items --> golang-bpi-testing/internal/controller.(*FinanceController).ListGLLineItems-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/gl-line-items/detail --> golang-bpi-testing/internal/controller.(*FinanceController).GetGLLineItemDetail-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/payment-proposals --> golang-bpi-testing/internal/controller.(*FinanceController).ListPaymentProposals-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/payment-proposals/bank-file --> golang-bpi-testing/internal/controller.(*FinanceController).DownloadBankFile-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/payment-proposals/print-data --> golang-bpi-testing/internal/controller.(*FinanceController).GetPaymentJournalPrintData-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/fixed-assets --> golang-bpi-testing/internal/controller.(*FinanceController).ListFixedAssets-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/fixed-assets/detail --> golang-bpi-testing/internal/controller.(*FinanceController).GetFixedAssetDetail-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/fixed-assets/template --> golang-bpi-testing/internal/controller.(*FinanceController).FixedAssetMasterTemplate-fm (5 handlers)
+[GIN-debug] POST   /api/v1/finance/fixed-assets/upload --> golang-bpi-testing/internal/controller.(*FinanceController).UploadFixedAssetMasters-fm (5 handlers)
+[GIN-debug] POST   /api/v1/finance/sync/:target --> golang-bpi-testing/internal/controller.(*FinanceController).TriggerSync-fm (5 handlers)
+[GIN-debug] POST   /api/v1/finance/exchange-rates/queue --> golang-bpi-testing/internal/controller.(*FinanceController).QueueExchangeRates-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/exchange-rates/documents --> golang-bpi-testing/internal/controller.(*FinanceController).ListExchangeRateDocuments-fm (5 handlers)
+[GIN-debug] POST   /api/v1/finance/exchange-rates/documents/:id/retry --> golang-bpi-testing/internal/controller.(*FinanceController).RetryExchangeRateDocument-fm (5 handlers)
+[GIN-debug] DELETE /api/v1/finance/exchange-rates/documents/:id --> golang-bpi-testing/internal/controller.(*FinanceController).DeleteExchangeRateDocument-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/exchange-rates/kmk-list --> golang-bpi-testing/internal/controller.(*FinanceController).ListExchangeRateKMKs-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/exchange-rates/logs --> golang-bpi-testing/internal/controller.(*FinanceController).ListExchangeRateLogs-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/gl-document-types --> golang-bpi-testing/internal/controller.(*FinanceController).ListGLDocumentTypes-fm (5 handlers)
+[GIN-debug] POST   /api/v1/finance/gl-document-types --> golang-bpi-testing/internal/controller.(*FinanceController).SaveGLDocumentType-fm (5 handlers)
+[GIN-debug] DELETE /api/v1/finance/gl-document-types/:code --> golang-bpi-testing/internal/controller.(*FinanceController).DeleteGLDocumentType-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/scheduler/modules --> golang-bpi-testing/internal/controller.(*FinanceController).ListModuleSchedules-fm (5 handlers)
+[GIN-debug] PUT    /api/v1/finance/scheduler/modules/:code --> golang-bpi-testing/internal/controller.(*FinanceController).UpdateModuleSchedule-fm (5 handlers)
+[GIN-debug] POST   /api/v1/finance/scheduler/modules/:code/run --> golang-bpi-testing/internal/controller.(*FinanceController).RunModuleNow-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/exchange-rates/transactions --> golang-bpi-testing/internal/controller.(*FinanceController).ListExchangeRateTransactions-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/exchange-rates/allowed-currencies --> golang-bpi-testing/internal/controller.(*FinanceController).ListAllowedCurrencies-fm (5 handlers)
+[GIN-debug] POST   /api/v1/finance/exchange-rates/allowed-currencies --> golang-bpi-testing/internal/controller.(*FinanceController).SaveAllowedCurrency-fm (5 handlers)
+[GIN-debug] DELETE /api/v1/finance/exchange-rates/allowed-currencies/:code --> golang-bpi-testing/internal/controller.(*FinanceController).DeleteAllowedCurrency-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/exchange-rates/batch-preview --> golang-bpi-testing/internal/controller.(*FinanceController).PreviewExchangeRateBatch-fm (5 handlers)
+[GIN-debug] POST   /api/v1/finance/supplier-invoices/upload --> golang-bpi-testing/internal/controller.(*FinanceController).UploadSupplierInvoices-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/supplier-invoices --> golang-bpi-testing/internal/controller.(*FinanceController).ListSupplierInvoices-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/supplier-invoices/template --> golang-bpi-testing/internal/controller.(*FinanceController).SupplierInvoiceTemplate-fm (5 handlers)
+[GIN-debug] PUT    /api/v1/finance/supplier-invoices/:id --> golang-bpi-testing/internal/controller.(*FinanceController).UpdateSupplierInvoice-fm (5 handlers)
+[GIN-debug] POST   /api/v1/finance/supplier-invoices/:id/enqueue --> golang-bpi-testing/internal/controller.(*FinanceController).EnqueueSupplierInvoice-fm (5 handlers)
+[GIN-debug] POST   /api/v1/finance/supplier-invoices/:id/retry --> golang-bpi-testing/internal/controller.(*FinanceController).RetrySupplierInvoice-fm (5 handlers)
+[GIN-debug] DELETE /api/v1/finance/supplier-invoices/:id --> golang-bpi-testing/internal/controller.(*FinanceController).DeleteSupplierInvoice-fm (5 handlers)
+[GIN-debug] DELETE /api/v1/finance/supplier-invoices/batches/:id --> golang-bpi-testing/internal/controller.(*FinanceController).DeleteUploadBatch-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/reimbursement-mappings --> golang-bpi-testing/internal/controller.(*FinanceController).ListReimbursementMappings-fm (5 handlers)
+[GIN-debug] POST   /api/v1/finance/reimbursement-mappings --> golang-bpi-testing/internal/controller.(*FinanceController).SaveReimbursementMapping-fm (5 handlers)
+[GIN-debug] PUT    /api/v1/finance/reimbursement-mappings/:id --> golang-bpi-testing/internal/controller.(*FinanceController).UpdateReimbursementMapping-fm (5 handlers)
+[GIN-debug] DELETE /api/v1/finance/reimbursement-mappings/:id --> golang-bpi-testing/internal/controller.(*FinanceController).DeleteReimbursementMapping-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/employee-vendors --> golang-bpi-testing/internal/controller.(*FinanceController).ListEmployeeVendors-fm (5 handlers)
+[GIN-debug] POST   /api/v1/finance/employee-vendors --> golang-bpi-testing/internal/controller.(*FinanceController).SaveEmployeeVendor-fm (5 handlers)
+[GIN-debug] POST   /api/v1/finance/employee-vendors/import --> golang-bpi-testing/internal/controller.(*FinanceController).ImportEmployeeVendors-fm (5 handlers)
+[GIN-debug] DELETE /api/v1/finance/employee-vendors/:code --> golang-bpi-testing/internal/controller.(*FinanceController).DeleteEmployeeVendor-fm (5 handlers)
+[GIN-debug] POST   /api/v1/finance/vendor-master/sync-sap --> golang-bpi-testing/internal/controller.(*FinanceController).SyncVendorMaster-fm (5 handlers)
+[GIN-debug] POST   /api/v1/finance/maximo/export --> golang-bpi-testing/internal/controller.(*FinanceController).ExportToMaximo-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/maximo/exports --> golang-bpi-testing/internal/controller.(*FinanceController).ListMaximoExports-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/assets/acquisitions --> golang-bpi-testing/internal/controller.(*FinanceController).ListAssetAcquisitions-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/assets/acquisitions/export --> golang-bpi-testing/internal/controller.(*FinanceController).ExportAssetAcquisitions-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/assets/acquisitions/template --> golang-bpi-testing/internal/controller.(*FinanceController).AssetAcquisitionTemplate-fm (5 handlers)
+[GIN-debug] POST   /api/v1/finance/assets/acquisitions/upload --> golang-bpi-testing/internal/controller.(*FinanceController).UploadAssetAcquisitions-fm (5 handlers)
+[GIN-debug] POST   /api/v1/finance/assets/acquisitions --> golang-bpi-testing/internal/controller.(*FinanceController).ParkAssetAcquisition-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/assets/offsetting-accounts --> golang-bpi-testing/internal/controller.(*FinanceController).ListMasterOffsettingAccounts-fm (5 handlers)
+[GIN-debug] POST   /api/v1/finance/assets/offsetting-accounts --> golang-bpi-testing/internal/controller.(*FinanceController).CreateMasterOffsettingAccount-fm (5 handlers)
+[GIN-debug] PUT    /api/v1/finance/assets/offsetting-accounts/:account_no --> golang-bpi-testing/internal/controller.(*FinanceController).UpdateMasterOffsettingAccount-fm (5 handlers)
+[GIN-debug] DELETE /api/v1/finance/assets/offsetting-accounts/:account_no --> golang-bpi-testing/internal/controller.(*FinanceController).DeleteMasterOffsettingAccount-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/assets/acquisitions/:id --> golang-bpi-testing/internal/controller.(*FinanceController).GetAssetAcquisition-fm (5 handlers)
+[GIN-debug] PUT    /api/v1/finance/assets/acquisitions/:id --> golang-bpi-testing/internal/controller.(*FinanceController).EditAssetAcquisition-fm (5 handlers)
+[GIN-debug] POST   /api/v1/finance/assets/acquisitions/:id/print --> golang-bpi-testing/internal/controller.(*FinanceController).PrintAssetAcquisition-fm (5 handlers)
+[GIN-debug] POST   /api/v1/finance/assets/acquisitions/:id/approve --> golang-bpi-testing/internal/controller.(*FinanceController).ApproveAssetAcquisition-fm (5 handlers)
+[GIN-debug] POST   /api/v1/finance/assets/acquisitions/:id/reject --> golang-bpi-testing/internal/controller.(*FinanceController).RejectAssetAcquisition-fm (5 handlers)
+2026/12/10 15:23:44.595786 [INFO] Swagger OpenAPI UI: http://localhost:8085/swagger/index.html
+2026/12/10 15:23:44.595786 [INFO] HTTP API Server mendengarkan di port :8085
+[GIN] 2026/12/10 - 15:24:06 | 200 |     36.9864ms |             ::1 | GET      "/api/v1/finance/scheduler/modules"
+[GIN] 2026/12/10 - 15:24:09 | 200 |       2.902ms |             ::1 | GET      "/api/v1/finance/scheduler/modules"
+[GIN] 2026/12/10 - 15:24:17 | 200 |     19.4567ms |             ::1 | GET      "/api/v1/po-outstanding?status=&q="
+[GIN] 2026/12/10 - 15:24:19 | 200 |      8.0218ms |             ::1 | GET      "/api/v1/po-dp-condition?status=&q="
+[GIN] 2026/12/10 - 15:24:23 | 200 |      3.9573ms |             ::1 | GET      "/api/v1/po-dp-condition/template"
+[GIN] 2026/12/10 - 15:30:10 | 200 |     21.6455ms |             ::1 | GET      "/api/v1/po-outstanding?status=&q="
+[GIN] 2026/12/10 - 15:30:12 | 200 |      7.2956ms |             ::1 | GET      "/api/v1/po-dp-condition?status=&q="
+[GIN] 2026/12/10 - 15:30:17 | 200 |     40.6211ms |             ::1 | POST     "/api/v1/po-dp-condition/upload"
+[GIN] 2026/12/10 - 15:30:17 | 200 |      2.1696ms |             ::1 | GET      "/api/v1/po-dp-condition?status=&q="
+[GIN] 2026/12/10 - 15:30:27 | 200 |    3.2759322s |             ::1 | POST     "/api/v1/po-dp-condition/sync"
+[GIN] 2026/12/10 - 15:30:27 | 200 |      2.7354ms |             ::1 | GET      "/api/v1/po-dp-condition?status=&q="
+[GIN] 2026/12/10 - 15:30:28 | 200 |      4.4019ms |             ::1 | GET      "/api/v1/po-outstanding?status=&q="
+2026/12/10 15:30:44.633786 [SKIP] Dokumen 2024/PR-10271 (PR) dilewati: Table mapping 'PR' to SAP is INACTIVE in Table-to-API Mapping
+[GIN] 2026/12/10 - 15:38:54 | 200 |     20.0426ms |             ::1 | GET      "/api/v1/finance/scheduler/modules"
+2026/12/10 15:39:04.762255 [SCHEDULER] Modul MAXIMO_PULL dijalankan manual oleh admin (transid filter: 1195946)
+2026/12/10 15:39:05.012401 [WORKER-PULL] Staged PO_CHANGE 4500000602 (TransID: 1195946, Table: axmxpo)
+2026/12/10 15:39:05.121773 [SCHEDULER] Modul MAXIMO_PULL (MANUAL): 1 record(s) read from Maximo (transid filter: 1195946), 1 document(s) queued
+[GIN] 2026/12/10 - 15:39:05 | 200 |    371.4814ms |             ::1 | POST     "/api/v1/finance/scheduler/modules/MAXIMO_PULL/run"
+[GIN] 2026/12/10 - 15:39:05 | 200 |      2.0174ms |             ::1 | GET      "/api/v1/finance/scheduler/modules"
+2026/12/10 15:39:48.358659 [SUCCESS] PO change (4500000602) posted to SAP (doc 450000602)
+2026/12/10 15:39:48.377658 [SCHEDULER] Modul PUSH_PO (AUTO): 1 document(s) sent to SAP
+2026/12/10 15:41:44.594035 [SKIP] Dokumen 2024/PR-10271 (PR) dilewati: Table mapping 'PR' to SAP is INACTIVE in Table-to-API Mapping
+[GIN] 2026/12/10 - 15:43:20 | 200 |      15.227ms |             ::1 | GET      "/api/v1/po-outstanding?status=&q="
+[GIN] 2026/12/10 - 15:43:30 | 200 |       505.1µs |             ::1 | GET      "/api/v1/po-outstanding/template"
+2026/12/10 15:52:44.638094 [SKIP] Dokumen 2024/PR-10271 (PR) dilewati: Table mapping 'PR' to SAP is INACTIVE in Table-to-API Mapping
+2026/12/10 16:02:44.610549 [SKIP] Dokumen 2024/PR-10271 (PR) dilewati: Table mapping 'PR' to SAP is INACTIVE in Table-to-API Mapping
+[GIN] 2026/12/10 - 16:08:29 | 200 |     35.7088ms |             ::1 | GET      "/api/v1/finance/gl-document-types"
+[GIN] 2026/12/10 - 16:08:29 | 200 |    141.0556ms |             ::1 | GET      "/api/v1/finance/gl-line-items?category=&doc_type=&from=&q=&to="
+[GIN] 2026/12/10 - 16:08:31 | 200 |     16.6329ms |             ::1 | GET      "/api/v1/finance/payment-proposals?q="
+[GIN] 2026/12/10 - 16:10:06 | 200 |     33.7608ms |             ::1 | GET      "/api/v1/finance/payment-proposals/print-data?keys=YY1_PaymentProposal%28%27.1~20261123.2~00005.3~X.4~1000.5~VND%2526c0001%2522.6~.7~.8~F110000001.9~1000.10~1900000014.11~2026.12~001%27%29%2CYY1_PaymentProposal%28%27.1~20261123.2~00005.3~X.4~1000.5~VND%2526c0001%2522.6~.7~.8~F110000001.9~1000.10~5100000006.11~2026.12~001%27%29"
+2026/12/10 16:13:44.632016 [SKIP] Dokumen 2024/PR-10271 (PR) dilewati: Table mapping 'PR' to SAP is INACTIVE in Table-to-API Mapping
+[GIN] 2026/12/10 - 16:21:21 | 200 |      9.6507ms |             ::1 | GET      "/api/v1/po-outstanding?status=&q="
+[GIN] 2026/12/10 - 16:21:39 | 200 |            0s |             ::1 | GET      "/api/v1/po-outstanding/template"
+2026/12/10 16:23:44.616202 [SKIP] Dokumen 2024/PR-10271 (PR) dilewati: Table mapping 'PR' to SAP is INACTIVE in Table-to-API Mapping
+2026/12/10 16:23:45.350985 [SCHEDULER] Modul ASSET_PULL (AUTO): 11 record(s) saved (11 fetched, 1 page(s))
+2026/12/10 16:23:45.463887 [SCHEDULER] Modul GL_PULL (AUTO): 12 record(s) saved (12 fetched, 1 page(s))
+2026/12/10 16:23:45.816799 [SCHEDULER] Modul PAYMENT_PULL (AUTO): 4 record(s) saved (19 fetched, 1 page(s))
+[GIN] 2026/12/10 - 16:24:32 | 200 |      20.913ms |             ::1 | POST     "/api/v1/po-outstanding/upload"
+[GIN] 2026/12/10 - 16:24:32 | 200 |      2.3653ms |             ::1 | GET      "/api/v1/po-outstanding?status=&q="
+[GIN] 2026/12/10 - 16:24:42 | 200 |    1.9794048s |             ::1 | POST     "/api/v1/po-outstanding/sync"
+[GIN] 2026/12/10 - 16:24:42 | 200 |      2.3022ms |             ::1 | GET      "/api/v1/po-outstanding?status=&q="
+[GIN] 2026/12/10 - 16:30:02 | 200 |        2.66ms |             ::1 | GET      "/api/v1/finance/scheduler/modules"
+[GIN] 2026/12/10 - 16:31:02 | 200 |      7.4923ms |             ::1 | GET      "/api/v1/finance/scheduler/modules"
+2026/12/10 16:31:18.071909 [SCHEDULER] Modul MAXIMO_PULL dijalankan manual oleh admin (transid filter: 1006529)
+2026/12/10 16:31:18.256093 [WORKER-PULL] Staged JOURNAL_GI GI-6702 (TransID: 1006529, Table: AXINVISSUE)
+2026/12/10 16:31:18.765919 [SCHEDULER] Modul MAXIMO_PULL (MANUAL): 1 record(s) read from Maximo (transid filter: 1006529), 1 document(s) queued
+[GIN] 2026/12/10 - 16:31:18 | 200 |      694.01ms |             ::1 | POST     "/api/v1/finance/scheduler/modules/MAXIMO_PULL/run"
+[GIN] 2026/12/10 - 16:31:18 | 200 |      1.5393ms |             ::1 | GET      "/api/v1/finance/scheduler/modules"
+2026/12/10 16:31:45.151757 [INFO] Push to SAP Success: GI-6702 -> 4900000009/2026 [Target API: https://my446666-api.s4hana.cloud.sap/sap/bc/srt/scs_ext/sap/journalentrycreaterequestconfi]
+2026/12/10 16:31:45.154942 [SCHEDULER] Modul PUSH_JOURNAL (AUTO): 1 document(s) sent to SAP
+2026/12/10 16:34:44.610988 [SKIP] Dokumen 2024/PR-10271 (PR) dilewati: Table mapping 'PR' to SAP is INACTIVE in Table-to-API Mapping
+[GIN] 2026/12/10 - 16:38:47 | 200 |     15.9264ms |             ::1 | GET      "/api/v1/finance/scheduler/modules"
+2026/12/10 16:38:57.767376 [SCHEDULER] Modul MAXIMO_PULL dijalankan manual oleh admin (transid filter: 1001784,1001785)
+2026/12/10 16:38:58.009896 [WORKER-PULL] Staged JOURNAL_ADJ ADJ-1001785 (TransID: 1001785, Table: AXINVTRANS)
+2026/12/10 16:38:58.049210 [WORKER-PULL] Staged JOURNAL_ADJ ADJ-1001784 (TransID: 1001784, Table: AXINVTRANS)
+2026/12/10 16:38:58.373744 [SKIP] JOURNAL_ADJ ADJ-1001784 dilewati: inventory staging skipped: transtype "INSERTITEM" is outside FIN_ADJ_TRANSTYPES
+2026/12/10 16:38:58.379644 [SCHEDULER] Modul MAXIMO_PULL (MANUAL): 2 record(s) read from Maximo (transid filter: 1001784,1001785), 1 document(s) queued
+[GIN] 2026/12/10 - 16:38:58 | 200 |    612.2689ms |             ::1 | POST     "/api/v1/finance/scheduler/modules/MAXIMO_PULL/run"
+[GIN] 2026/12/10 - 16:38:58 | 200 |      1.7988ms |             ::1 | GET      "/api/v1/finance/scheduler/modules"
+2026/12/10 16:39:44.735456 [WARN] Push to SAP Failed for ADJ-1001785 (JOURNAL_ADJ) [Target API: https://my446666-api.s4hana.cloud.sap/sap/bc/srt/scs_ext/sap/journalentrycreaterequestconfi]: SAP returned no AccountingDocument number: Error in document: BKPFF $ 0M8U50U; Enter rate USD / IDR rate type M for 01/13/2023 in the system settings; Cost center A000/71099 does not exist on 01/13/2023.
+2026/12/10 16:40:55.354594 [WARN] Push to SAP Failed for ADJ-1001785 (JOURNAL_ADJ) [Target API: https://my446666-api.s4hana.cloud.sap/sap/bc/srt/scs_ext/sap/journalentrycreaterequestconfi]: SAP returned no AccountingDocument number: Error in document: BKPFF $ 0M8U50U; Enter rate USD / IDR rate type M for 01/13/2023 in the system settings; Cost center A000/71099 does not exist on 01/13/2023.
+[GIN] 2026/12/10 - 16:40:55 | 200 |    166.5954ms |             ::1 | POST     "/api/v1/trigger/push"
+2026/12/10 16:40:57.463027 [WARN] Push to SAP Failed for ADJ-1001785 (JOURNAL_ADJ) [Target API: https://my446666-api.s4hana.cloud.sap/sap/bc/srt/scs_ext/sap/journalentrycreaterequestconfi]: SAP returned no AccountingDocument number: Error in document: BKPFF $ 0M8U50U; Enter rate USD / IDR rate type M for 01/13/2023 in the system settings; Cost center A000/71099 does not exist on 01/13/2023.
+[GIN] 2026/12/10 - 16:40:57 | 200 |    117.5922ms |             ::1 | POST     "/api/v1/trigger/push"
+2026/12/10 16:40:58.780808 [WARN] Push to SAP Failed for ADJ-1001785 (JOURNAL_ADJ) [Target API: https://my446666-api.s4hana.cloud.sap/sap/bc/srt/scs_ext/sap/journalentrycreaterequestconfi]: SAP returned no AccountingDocument number: Error in document: BKPFF $ 0M8U50U; Enter rate USD / IDR rate type M for 01/13/2023 in the system settings; Cost center A000/71099 does not exist on 01/13/2023.
+[GIN] 2026/12/10 - 16:40:58 | 200 |    114.7971ms |             ::1 | POST     "/api/v1/trigger/push"
+[GIN] 2026/12/10 - 16:41:10 | 200 |     11.3136ms |             ::1 | GET      "/api/v1/finance/scheduler/modules"
+2026/12/10 16:41:17.677281 [SCHEDULER] Modul MAXIMO_PULL dijalankan manual oleh admin (transid filter: 1001784,1001785)
+2026/12/10 16:41:17.906221 [WORKER-PULL] Staged JOURNAL_ADJ ADJ-1001785 (TransID: 1001785, Table: AXINVTRANS)
+2026/12/10 16:41:17.934307 [WORKER-PULL] Staged JOURNAL_ADJ ADJ-1001784 (TransID: 1001784, Table: AXINVTRANS)
+2026/12/10 16:41:17.968535 [SKIP] JOURNAL_ADJ ADJ-1001784 dilewati: inventory staging skipped: transtype "INSERTITEM" is outside FIN_ADJ_TRANSTYPES
+2026/12/10 16:41:18.097403 [SCHEDULER] Modul MAXIMO_PULL (MANUAL): 2 record(s) read from Maximo (transid filter: 1001784,1001785), 1 document(s) queued
+[GIN] 2026/12/10 - 16:41:18 | 200 |    420.8822ms |             ::1 | POST     "/api/v1/finance/scheduler/modules/MAXIMO_PULL/run"
+[GIN] 2026/12/10 - 16:41:18 | 200 |        1.64ms |             ::1 | GET      "/api/v1/finance/scheduler/modules"
+2026/12/10 16:41:45.082629 [INFO] Push to SAP Success: ADJ-1001785 -> 4900000010/2026 [Target API: https://my446666-api.s4hana.cloud.sap/sap/bc/srt/scs_ext/sap/journalentrycreaterequestconfi]
+2026/12/10 16:41:45.088217 [SCHEDULER] Modul PUSH_JOURNAL (AUTO): 1 document(s) sent to SAP
+[GIN] 2026/12/10 - 16:45:14 | 200 |     10.9959ms |             ::1 | GET      "/api/v1/finance/gl-document-types"
+[GIN] 2026/12/10 - 16:45:14 | 200 |     64.1353ms |             ::1 | GET      "/api/v1/finance/gl-line-items?category=&doc_type=&from=&q=&to="
+[GIN] 2026/12/10 - 16:45:33 | 200 |    500.2673ms |             ::1 | POST     "/api/v1/finance/sync/gl?from=&to="
+[GIN] 2026/12/10 - 16:45:33 | 200 |      8.2857ms |             ::1 | GET      "/api/v1/finance/gl-line-items?category=&doc_type=&from=&q=&to="
+2026/12/10 16:45:44.610751 [SKIP] Dokumen 2024/PR-10271 (PR) dilewati: Table mapping 'PR' to SAP is INACTIVE in Table-to-API Mapping
+[GIN] 2026/12/10 - 16:46:25 | 200 |       4.801ms |             ::1 | GET      "/api/v1/finance/gl-document-types"
+[GIN] 2026/12/10 - 16:46:25 | 200 |     59.5708ms |             ::1 | GET      "/api/v1/finance/gl-line-items?category=&doc_type=&from=&q=&to="
+[GIN] 2026/12/10 - 16:47:50 | 200 |    327.5816ms |             ::1 | POST     "/api/v1/finance/maximo/export"
+[GIN] 2026/12/10 - 16:47:50 | 200 |     13.2519ms |             ::1 | GET      "/api/v1/finance/gl-line-items?category=&doc_type=&from=&q=&to="
+[GIN] 2026/12/10 - 16:53:04 | 200 |    873.8611ms |             ::1 | POST     "/api/v1/finance/sync/gl?from=&to="
+[GIN] 2026/12/10 - 16:53:04 | 200 |     16.3758ms |             ::1 | GET      "/api/v1/finance/gl-line-items?category=&doc_type=&from=&q=&to="
+[GIN] 2026/12/10 - 16:53:29 | 200 |    213.7811ms |             ::1 | POST     "/api/v1/finance/maximo/export"
+[GIN] 2026/12/10 - 16:53:29 | 200 |     12.9934ms |             ::1 | GET      "/api/v1/finance/gl-line-items?category=&doc_type=&from=&q=&to="
+2026/12/10 16:55:44.609155 [SKIP] Dokumen 2024/PR-10271 (PR) dilewati: Table mapping 'PR' to SAP is INACTIVE in Table-to-API Mapping
+2026/12/10 17:06:44.594527 [SKIP] Dokumen 2024/PR-10271 (PR) dilewati: Table mapping 'PR' to SAP is INACTIVE in Table-to-API Mapping
+2026/12/10 17:16:44.634958 [SKIP] Dokumen 2024/PR-10271 (PR) dilewati: Table mapping 'PR' to SAP is INACTIVE in Table-to-API Mapping
+2026/12/10 17:23:45.278982 [SCHEDULER] Modul ASSET_PULL (AUTO): 11 record(s) saved (11 fetched, 1 page(s))
+2026/12/10 17:23:45.402126 [SCHEDULER] Modul GL_PULL (AUTO): 19 record(s) saved (19 fetched, 1 page(s))
+2026/12/10 17:23:45.738251 [SCHEDULER] Modul PAYMENT_PULL (AUTO): 3 record(s) saved (20 fetched, 1 page(s))
+2026/12/10 17:26:44.677932 [SKIP] Dokumen 2024/PR-10271 (PR) dilewati: Table mapping 'PR' to SAP is INACTIVE in Table-to-API Mapping
+[GIN] 2026/12/10 - 17:30:22 | 200 |     10.4057ms |             ::1 | GET      "/api/v1/finance/gl-document-types"
+[GIN] 2026/12/10 - 17:30:23 | 200 |     70.7525ms |             ::1 | GET      "/api/v1/finance/gl-line-items?category=&doc_type=&from=&q=&to="
+[GIN] 2026/12/10 - 17:30:32 | 200 |      18.542ms |             ::1 | GET      "/api/v1/finance/gl-line-items/detail?company_code=1000&doc=5100000028&fiscal_year=2026&key="
+2026/12/10 17:37:44.637991 [SKIP] Dokumen 2024/PR-10271 (PR) dilewati: Table mapping 'PR' to SAP is INACTIVE in Table-to-API Mapping
+[GIN] 2026/12/10 - 17:37:57 | 200 |      31.892ms |             ::1 | GET      "/api/v1/finance/gl-line-items/detail?company_code=1000&doc=5100000034&fiscal_year=2026&key="
+2026/12/10 17:48:44.657291 [SKIP] Dokumen 2024/PR-10271 (PR) dilewati: Table mapping 'PR' to SAP is INACTIVE in Table-to-API Mapping
+[GIN] 2026/12/10 - 17:58:35 | 200 |     69.5758ms |             ::1 | GET      "/api/v1/finance/gl-document-types"
+[GIN] 2026/12/10 - 17:58:35 | 200 |    148.3793ms |             ::1 | GET      "/api/v1/finance/gl-line-items?category=&doc_type=&from=&q=&to="
+[GIN] 2026/12/10 - 17:58:45 | 200 |     22.3566ms |             ::1 | POST     "/api/v1/finance/gl-document-types"
+[GIN] 2026/12/10 - 17:58:45 | 200 |     20.0095ms |             ::1 | GET      "/api/v1/finance/gl-document-types"
+[GIN] 2026/12/10 - 17:58:48 | 200 |      2.6601ms |             ::1 | GET      "/api/v1/finance/gl-document-types"
+[GIN] 2026/12/10 - 17:58:48 | 200 |     55.8205ms |             ::1 | GET      "/api/v1/finance/gl-line-items?category=&doc_type=&from=&q=&to="
+[GIN] 2026/12/10 - 17:59:07 | 200 |      8.2966ms |             ::1 | POST     "/api/v1/finance/gl-document-types"
+[GIN] 2026/12/10 - 17:59:07 | 200 |      1.0383ms |             ::1 | GET      "/api/v1/finance/gl-document-types"
+2026/12/10 17:59:44.650826 [SKIP] Dokumen 2024/PR-10271 (PR) dilewati: Table mapping 'PR' to SAP is INACTIVE in Table-to-API Mapping
+2026/12/10 21:51:30.651322 [SKIP] Dokumen 2024/PR-10271 (PR) dilewati: Table mapping 'PR' to SAP is INACTIVE in Table-to-API Mapping
+2026/12/10 21:51:35.670577 [SCHEDULER] Modul PAYMENT_PULL (AUTO): 4 record(s) saved (21 fetched, 1 page(s))
+2026/12/10 21:51:35.745640 [SCHEDULER] Modul ASSET_PULL (AUTO): 11 record(s) saved (11 fetched, 1 page(s))
+2026/12/10 21:51:35.745640 [SCHEDULER] Modul GL_PULL (AUTO): 19 record(s) saved (19 fetched, 1 page(s))
+2026/12/10 22:05:44.677257 [SKIP] Dokumen 2024/PR-10271 (PR) dilewati: Table mapping 'PR' to SAP is INACTIVE in Table-to-API Mapping
+2026/12/10 22:15:44.643631 [SKIP] Dokumen 2024/PR-10271 (PR) dilewati: Table mapping 'PR' to SAP is INACTIVE in Table-to-API Mapping
+2026/12/10 22:26:44.622126 [SKIP] Dokumen 2024/PR-10271 (PR) dilewati: Table mapping 'PR' to SAP is INACTIVE in Table-to-API Mapping
+[GIN] 2026/12/10 - 22:26:57 | 200 |     23.6234ms |             ::1 | GET      "/api/v1/finance/gl-document-types"
+[GIN] 2026/12/10 - 22:26:57 | 200 |    113.1466ms |             ::1 | GET      "/api/v1/finance/gl-line-items?category=&doc_type=&from=&q=&to="
+[GIN] 2026/12/10 - 22:26:59 | 200 |     15.9664ms |             ::1 | GET      "/api/v1/finance/payment-proposals?q="
+[GIN] 2026/12/10 - 22:27:07 | 200 |      9.4781ms |             ::1 | GET      "/api/v1/finance/payment-proposals/print-data?keys=YY1_PaymentProposal%28%27.1~20261123.2~00005.3~X.4~1000.5~VND%2526c0001%2522.6~.7~.8~F110000001.9~1000.10~1900000014.11~2026.12~001%27%29%2CYY1_PaymentProposal%28%27.1~20261123.2~00005.3~X.4~1000.5~VND%2526c0001%2522.6~.7~.8~F110000001.9~1000.10~5100000006.11~2026.12~001%27%29"
+[GIN] 2026/12/10 - 22:27:36 | 200 |     10.2408ms |             ::1 | GET      "/api/v1/finance/payment-proposals/print-data?keys=YY1_PaymentProposal%28%27.1~20261209.2~00009.3~X.4~1000.5~VND%2526c0304.6~.7~.8~F110000001.9~1000.10~5100000010.11~2026.12~001%27%29%2CYY1_PaymentProposal%28%27.1~20261123.2~00005.3~X.4~1000.5~VND%2526c0001%2522.6~.7~.8~F110000001.9~1000.10~1900000014.11~2026.12~001%27%29%2CYY1_PaymentProposal%28%27.1~20261123.2~00005.3~X.4~1000.5~VND%2526c0001%2522.6~.7~.8~F110000001.9~1000.10~5100000006.11~2026.12~001%27%29"
+[GIN] 2026/12/10 - 22:28:07 | 200 |     17.5249ms |             ::1 | GET      "/api/v1/finance/payment-proposals/print-data?keys=YY1_PaymentProposal%28%27.1~20261209.2~00009.3~X.4~1000.5~VND%2526c0304.6~.7~.8~F110000001.9~1000.10~5100000010.11~2026.12~001%27%29%2CYY1_PaymentProposal%28%27.1~20261123.2~00005.3~X.4~1000.5~VND%2526c0001%2522.6~.7~.8~F110000001.9~1000.10~1900000014.11~2026.12~001%27%29%2CYY1_PaymentProposal%28%27.1~20261123.2~00005.3~X.4~1000.5~VND%2526c0001%2522.6~.7~.8~F110000001.9~1000.10~5100000006.11~2026.12~001%27%29%2CYY1_PaymentProposal%28%27.1~20261118.2~0004.3~X.4~1000.5~VND%2526c0007%2522.6~.7~.8~F110000001.9~1000.10~1900000019.11~2026.12~001%27%29"
+[GIN] 2026/12/10 - 22:30:50 | 200 |     17.9989ms |             ::1 | GET      "/api/v1/finance/assets/offsetting-accounts"
+[GIN] 2026/12/10 - 22:30:50 | 200 |     30.8041ms |             ::1 | GET      "/api/v1/finance/assets/acquisitions"
+[GIN] 2026/12/10 - 22:30:50 | 200 |     17.7972ms |             ::1 | GET      "/api/v1/finance/fixed-assets"
+[GIN] 2026/12/10 - 22:31:12 | 200 |      5.4259ms |             ::1 | GET      "/api/v1/finance/payment-proposals?q="
+[GIN] 2026/12/10 - 22:33:39 | 200 |     18.8269ms |             ::1 | GET      "/api/v1/finance/gl-line-items?category=&doc_type=&from=&q=&to="
+2026/12/10 22:36:44.685666 [SKIP] Dokumen 2024/PR-10271 (PR) dilewati: Table mapping 'PR' to SAP is INACTIVE in Table-to-API Mapping
+[GIN] 2026/12/10 - 22:40:12 | 200 |     66.1494ms |             ::1 | GET      "/api/v1/finance/gl-line-items/detail?company_code=1000&doc=5100000028&fiscal_year=2026&key="
+[GIN] 2026/12/10 - 22:40:18 | 200 |      4.0744ms |             ::1 | GET      "/api/v1/finance/gl-line-items/detail?company_code=1000&doc=5100000034&fiscal_year=2026&key="
+[GIN] 2026/12/10 - 22:40:25 | 200 |      2.0056ms |             ::1 | GET      "/api/v1/finance/gl-line-items/detail?company_code=1000&doc=5100000034&fiscal_year=2026&key="
+2026/12/10 22:46:44.708471 [SKIP] Dokumen 2024/PR-10271 (PR) dilewati: Table mapping 'PR' to SAP is INACTIVE in Table-to-API Mapping
+2026/12/10 22:51:45.164611 [SCHEDULER] Modul GL_PULL (AUTO): 19 record(s) saved (19 fetched, 1 page(s))
+2026/12/10 22:51:45.168381 [SCHEDULER] Modul PAYMENT_PULL (AUTO): 3 record(s) saved (20 fetched, 1 page(s))
+2026/12/10 22:51:45.250690 [SCHEDULER] Modul ASSET_PULL (AUTO): 11 record(s) saved (11 fetched, 1 page(s))
+2026/12/10 22:57:44.610240 [SKIP] Dokumen 2024/PR-10271 (PR) dilewati: Table mapping 'PR' to SAP is INACTIVE in Table-to-API Mapping
+2026/12/10 23:07:44.615423 [SKIP] Dokumen 2024/PR-10271 (PR) dilewati: Table mapping 'PR' to SAP is INACTIVE in Table-to-API Mapping
+2026/12/10 23:15:59.701189 [INFO] Mematikan service secara graceful...
+2026/12/10 23:15:59.709273 [INFO] Engine berhasil dimatikan dengan aman.
+2026/12/10 23:16:08.546795 =====================================================
+2026/12/10 23:16:08.548000 ⚡ STARTING BPI MAXIMO TO SAP GROW MIDDLEWARE ENGINE ⚡
+2026/12/10 23:16:08.548518 [INFO] Direktori file log aktif: logs
+2026/12/10 23:16:08.548518 =====================================================
+2026/12/10 23:16:08.584158 [INFO] Terhubung ke PostgreSQL Staging Engine.
+2026/12/10 23:16:08.653585 [INFO] Terhubung ke SQL Server Maximo (Ping OK).
+2026/12/10 23:16:10.013655 [INFO] Migrasi finance (RICEF 1-9) selesai.
+[GIN-debug] [WARNING] Creating an Engine instance with the Logger and Recovery middleware already attached.
+
+[GIN-debug] [WARNING] Running in "debug" mode. Switch to "release" mode in production.
+ - using env:	export GIN_MODE=release
+ - using code:	gin.SetMode(gin.ReleaseMode)
+
+2026/12/10 23:16:10.032334 [WORKER] Scheduler per modul aktif (14 modul, cek tiap 1 menit, real time via notifikasi antrean). Atur mode di Panel > Scheduler.
+2026/12/10 23:16:10.032969 [WARN] ENGINE_API_KEY kosong: API Engine TANPA autentikasi. Isi ENGINE_API_KEY di luar lingkungan lokal.
+[GIN-debug] GET    /                         --> golang-bpi-testing/internal/routes.SetupRouter.func2 (5 handlers)
+[GIN-debug] GET    /swagger                  --> golang-bpi-testing/internal/routes.SetupRouter.func3 (5 handlers)
+[GIN-debug] GET    /swagger/*any             --> github.com/swaggo/gin-swagger.CustomWrapHandler.func1 (5 handlers)
+[GIN-debug] GET    /api/v1/health            --> golang-bpi-testing/internal/controller.(*WebController).HealthCheck-fm (5 handlers)
+[GIN-debug] GET    /api/v1/system/connections --> golang-bpi-testing/internal/controller.(*WebController).GetSystemConnections-fm (5 handlers)
+[GIN-debug] GET    /api/v1/system/logs       --> golang-bpi-testing/internal/controller.(*WebController).GetSystemLogs-fm (5 handlers)
+[GIN-debug] GET    /api/v1/documents         --> golang-bpi-testing/internal/controller.(*WebController).GetDocuments-fm (5 handlers)
+[GIN-debug] GET    /api/v1/integration-logs  --> golang-bpi-testing/internal/controller.(*WebController).GetIntegrationLogs-fm (5 handlers)
+[GIN-debug] POST   /api/v1/ingest/po         --> golang-bpi-testing/internal/controller.(*WebController).IngestManualPO-fm (5 handlers)
+[GIN-debug] POST   /api/v1/ingest/vendor     --> golang-bpi-testing/internal/controller.(*WebController).IngestManualVendor-fm (5 handlers)
+[GIN-debug] POST   /api/v1/ingest/bp         --> golang-bpi-testing/internal/controller.(*WebController).IngestManualVendor-fm (5 handlers)
+[GIN-debug] POST   /api/v1/ingest/item       --> golang-bpi-testing/internal/controller.(*WebController).IngestManualItem-fm (5 handlers)
+[GIN-debug] POST   /api/v1/ingest/product    --> golang-bpi-testing/internal/controller.(*WebController).IngestManualItem-fm (5 handlers)
+[GIN-debug] POST   /api/v1/trigger/push      --> golang-bpi-testing/internal/controller.(*WebController).TriggerPush-fm (5 handlers)
+[GIN-debug] POST   /api/v1/trigger/pull      --> golang-bpi-testing/internal/controller.(*WebController).TriggerPull-fm (5 handlers)
+[GIN-debug] GET    /api/v1/trigger/pull      --> golang-bpi-testing/internal/controller.(*WebController).TriggerPull-fm (5 handlers)
+[GIN-debug] GET    /api/v1/sap/endpoints     --> golang-bpi-testing/internal/controller.(*WebController).GetSAPEndpoints-fm (5 handlers)
+[GIN-debug] POST   /api/v1/sap/endpoints/test --> golang-bpi-testing/internal/controller.(*WebController).TestSAPEndpoint-fm (5 handlers)
+[GIN-debug] POST   /api/v1/sap/endpoints     --> golang-bpi-testing/internal/controller.(*WebController).SaveSAPEndpoint-fm (5 handlers)
+[GIN-debug] POST   /api/v1/sap/execute-test  --> golang-bpi-testing/internal/controller.(*WebController).ExecuteSAPTest-fm (5 handlers)
+[GIN-debug] POST   /api/v1/exchange-rate     --> golang-bpi-testing/internal/controller.(*WebController).ReceiveExchangeRate-fm (5 handlers)
+[GIN-debug] GET    /api/v1/exchange-rates    --> golang-bpi-testing/internal/controller.(*WebController).GetExchangeRates-fm (5 handlers)
+[GIN-debug] GET    /api/v1/uom-mappings      --> golang-bpi-testing/internal/controller.(*WebController).GetUOMMappings-fm (5 handlers)
+[GIN-debug] GET    /api/v1/sap/material-document/:doc_no --> golang-bpi-testing/internal/controller.(*WebController).GetSAPMaterialDocumentDetail-fm (5 handlers)
+[GIN-debug] POST   /api/v1/documents/transform-preview --> golang-bpi-testing/internal/controller.(*WebController).PreviewTransform-fm (5 handlers)
+[GIN-debug] GET    /api/v1/po-outstanding    --> golang-bpi-testing/internal/controller.(*WebController).ListPOOutstanding-fm (5 handlers)
+[GIN-debug] GET    /api/v1/po-outstanding/template --> golang-bpi-testing/internal/controller.(*WebController).POOutstandingTemplate-fm (5 handlers)
+[GIN-debug] POST   /api/v1/po-outstanding/upload --> golang-bpi-testing/internal/controller.(*WebController).UploadPOOutstanding-fm (5 handlers)
+[GIN-debug] POST   /api/v1/po-outstanding/sync --> golang-bpi-testing/internal/controller.(*WebController).SyncPOOutstanding-fm (5 handlers)
+[GIN-debug] POST   /api/v1/po-outstanding/delete --> golang-bpi-testing/internal/controller.(*WebController).DeletePOOutstanding-fm (5 handlers)
+[GIN-debug] DELETE /api/v1/po-outstanding/:id --> golang-bpi-testing/internal/controller.(*WebController).DeletePOOutstanding-fm (5 handlers)
+[GIN-debug] GET    /api/v1/po-dp-condition   --> golang-bpi-testing/internal/controller.(*WebController).ListPODPCondition-fm (5 handlers)
+[GIN-debug] GET    /api/v1/po-dp-condition/template --> golang-bpi-testing/internal/controller.(*WebController).PODPConditionTemplate-fm (5 handlers)
+[GIN-debug] POST   /api/v1/po-dp-condition/upload --> golang-bpi-testing/internal/controller.(*WebController).UploadPODPCondition-fm (5 handlers)
+[GIN-debug] POST   /api/v1/po-dp-condition/sync --> golang-bpi-testing/internal/controller.(*WebController).SyncPODPCondition-fm (5 handlers)
+[GIN-debug] POST   /api/v1/po-dp-condition/delete --> golang-bpi-testing/internal/controller.(*WebController).DeletePODPCondition-fm (5 handlers)
+[GIN-debug] DELETE /api/v1/po-dp-condition/:id --> golang-bpi-testing/internal/controller.(*WebController).DeletePODPCondition-fm (5 handlers)
+[GIN-debug] GET    /admin/integration-logs   --> golang-bpi-testing/internal/controller.(*WebController).GetIntegrationLogs-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/budget/masters --> golang-bpi-testing/internal/controller.(*FinanceController).ListBudgetMasters-fm (5 handlers)
+[GIN-debug] POST   /api/v1/finance/budget/masters --> golang-bpi-testing/internal/controller.(*FinanceController).SaveBudgetMaster-fm (5 handlers)
+[GIN-debug] POST   /api/v1/finance/budget/supplement --> golang-bpi-testing/internal/controller.(*FinanceController).SupplementBudget-fm (5 handlers)
+[GIN-debug] POST   /api/v1/finance/budget/transfer --> golang-bpi-testing/internal/controller.(*FinanceController).TransferBudget-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/budget/locks --> golang-bpi-testing/internal/controller.(*FinanceController).ListBudgetLocks-fm (5 handlers)
+[GIN-debug] POST   /api/v1/finance/budget/locks/release --> golang-bpi-testing/internal/controller.(*FinanceController).ReleaseBudgetLock-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/journal-entries --> golang-bpi-testing/internal/controller.(*FinanceController).ListJournalEntries-fm (5 handlers)
+[GIN-debug] POST   /api/v1/finance/journal-entries --> golang-bpi-testing/internal/controller.(*FinanceController).CreateJournalEntry-fm (5 handlers)
+[GIN-debug] POST   /api/v1/finance/goods-issue-adjustment --> golang-bpi-testing/internal/controller.(*FinanceController).ProcessGoodsIssueOrAdjustment-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/valuation-class-mappings --> golang-bpi-testing/internal/controller.(*FinanceController).ListValuationClassGLMappings-fm (5 handlers)
+[GIN-debug] POST   /api/v1/finance/valuation-class-mappings --> golang-bpi-testing/internal/controller.(*FinanceController).SaveValuationClassGLMapping-fm (5 handlers)
+[GIN-debug] POST   /api/v1/finance/inventory/sync --> golang-bpi-testing/internal/controller.(*FinanceController).SyncInventoryJournals-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/sap-environment --> golang-bpi-testing/internal/controller.(*FinanceController).GetSAPEnvironment-fm (5 handlers)
+[GIN-debug] PUT    /api/v1/finance/sap-environment --> golang-bpi-testing/internal/controller.(*FinanceController).SetSAPEnvironment-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/gl-line-items --> golang-bpi-testing/internal/controller.(*FinanceController).ListGLLineItems-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/gl-line-items/detail --> golang-bpi-testing/internal/controller.(*FinanceController).GetGLLineItemDetail-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/payment-proposals --> golang-bpi-testing/internal/controller.(*FinanceController).ListPaymentProposals-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/payment-proposals/bank-file --> golang-bpi-testing/internal/controller.(*FinanceController).DownloadBankFile-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/payment-proposals/print-data --> golang-bpi-testing/internal/controller.(*FinanceController).GetPaymentJournalPrintData-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/fixed-assets --> golang-bpi-testing/internal/controller.(*FinanceController).ListFixedAssets-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/fixed-assets/detail --> golang-bpi-testing/internal/controller.(*FinanceController).GetFixedAssetDetail-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/fixed-assets/template --> golang-bpi-testing/internal/controller.(*FinanceController).FixedAssetMasterTemplate-fm (5 handlers)
+[GIN-debug] POST   /api/v1/finance/fixed-assets/upload --> golang-bpi-testing/internal/controller.(*FinanceController).UploadFixedAssetMasters-fm (5 handlers)
+[GIN-debug] POST   /api/v1/finance/sync/:target --> golang-bpi-testing/internal/controller.(*FinanceController).TriggerSync-fm (5 handlers)
+[GIN-debug] POST   /api/v1/finance/exchange-rates/queue --> golang-bpi-testing/internal/controller.(*FinanceController).QueueExchangeRates-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/exchange-rates/documents --> golang-bpi-testing/internal/controller.(*FinanceController).ListExchangeRateDocuments-fm (5 handlers)
+[GIN-debug] POST   /api/v1/finance/exchange-rates/documents/:id/retry --> golang-bpi-testing/internal/controller.(*FinanceController).RetryExchangeRateDocument-fm (5 handlers)
+[GIN-debug] DELETE /api/v1/finance/exchange-rates/documents/:id --> golang-bpi-testing/internal/controller.(*FinanceController).DeleteExchangeRateDocument-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/exchange-rates/kmk-list --> golang-bpi-testing/internal/controller.(*FinanceController).ListExchangeRateKMKs-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/exchange-rates/logs --> golang-bpi-testing/internal/controller.(*FinanceController).ListExchangeRateLogs-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/gl-document-types --> golang-bpi-testing/internal/controller.(*FinanceController).ListGLDocumentTypes-fm (5 handlers)
+[GIN-debug] POST   /api/v1/finance/gl-document-types --> golang-bpi-testing/internal/controller.(*FinanceController).SaveGLDocumentType-fm (5 handlers)
+[GIN-debug] DELETE /api/v1/finance/gl-document-types/:code --> golang-bpi-testing/internal/controller.(*FinanceController).DeleteGLDocumentType-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/scheduler/modules --> golang-bpi-testing/internal/controller.(*FinanceController).ListModuleSchedules-fm (5 handlers)
+[GIN-debug] PUT    /api/v1/finance/scheduler/modules/:code --> golang-bpi-testing/internal/controller.(*FinanceController).UpdateModuleSchedule-fm (5 handlers)
+[GIN-debug] POST   /api/v1/finance/scheduler/modules/:code/run --> golang-bpi-testing/internal/controller.(*FinanceController).RunModuleNow-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/exchange-rates/transactions --> golang-bpi-testing/internal/controller.(*FinanceController).ListExchangeRateTransactions-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/exchange-rates/allowed-currencies --> golang-bpi-testing/internal/controller.(*FinanceController).ListAllowedCurrencies-fm (5 handlers)
+[GIN-debug] POST   /api/v1/finance/exchange-rates/allowed-currencies --> golang-bpi-testing/internal/controller.(*FinanceController).SaveAllowedCurrency-fm (5 handlers)
+[GIN-debug] DELETE /api/v1/finance/exchange-rates/allowed-currencies/:code --> golang-bpi-testing/internal/controller.(*FinanceController).DeleteAllowedCurrency-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/exchange-rates/batch-preview --> golang-bpi-testing/internal/controller.(*FinanceController).PreviewExchangeRateBatch-fm (5 handlers)
+[GIN-debug] POST   /api/v1/finance/supplier-invoices/upload --> golang-bpi-testing/internal/controller.(*FinanceController).UploadSupplierInvoices-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/supplier-invoices --> golang-bpi-testing/internal/controller.(*FinanceController).ListSupplierInvoices-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/supplier-invoices/template --> golang-bpi-testing/internal/controller.(*FinanceController).SupplierInvoiceTemplate-fm (5 handlers)
+[GIN-debug] PUT    /api/v1/finance/supplier-invoices/:id --> golang-bpi-testing/internal/controller.(*FinanceController).UpdateSupplierInvoice-fm (5 handlers)
+[GIN-debug] POST   /api/v1/finance/supplier-invoices/:id/enqueue --> golang-bpi-testing/internal/controller.(*FinanceController).EnqueueSupplierInvoice-fm (5 handlers)
+[GIN-debug] POST   /api/v1/finance/supplier-invoices/:id/retry --> golang-bpi-testing/internal/controller.(*FinanceController).RetrySupplierInvoice-fm (5 handlers)
+[GIN-debug] DELETE /api/v1/finance/supplier-invoices/:id --> golang-bpi-testing/internal/controller.(*FinanceController).DeleteSupplierInvoice-fm (5 handlers)
+[GIN-debug] DELETE /api/v1/finance/supplier-invoices/batches/:id --> golang-bpi-testing/internal/controller.(*FinanceController).DeleteUploadBatch-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/reimbursement-mappings --> golang-bpi-testing/internal/controller.(*FinanceController).ListReimbursementMappings-fm (5 handlers)
+[GIN-debug] POST   /api/v1/finance/reimbursement-mappings --> golang-bpi-testing/internal/controller.(*FinanceController).SaveReimbursementMapping-fm (5 handlers)
+[GIN-debug] PUT    /api/v1/finance/reimbursement-mappings/:id --> golang-bpi-testing/internal/controller.(*FinanceController).UpdateReimbursementMapping-fm (5 handlers)
+[GIN-debug] DELETE /api/v1/finance/reimbursement-mappings/:id --> golang-bpi-testing/internal/controller.(*FinanceController).DeleteReimbursementMapping-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/employee-vendors --> golang-bpi-testing/internal/controller.(*FinanceController).ListEmployeeVendors-fm (5 handlers)
+[GIN-debug] POST   /api/v1/finance/employee-vendors --> golang-bpi-testing/internal/controller.(*FinanceController).SaveEmployeeVendor-fm (5 handlers)
+[GIN-debug] POST   /api/v1/finance/employee-vendors/import --> golang-bpi-testing/internal/controller.(*FinanceController).ImportEmployeeVendors-fm (5 handlers)
+[GIN-debug] DELETE /api/v1/finance/employee-vendors/:code --> golang-bpi-testing/internal/controller.(*FinanceController).DeleteEmployeeVendor-fm (5 handlers)
+[GIN-debug] POST   /api/v1/finance/vendor-master/sync-sap --> golang-bpi-testing/internal/controller.(*FinanceController).SyncVendorMaster-fm (5 handlers)
+[GIN-debug] POST   /api/v1/finance/maximo/export --> golang-bpi-testing/internal/controller.(*FinanceController).ExportToMaximo-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/maximo/exports --> golang-bpi-testing/internal/controller.(*FinanceController).ListMaximoExports-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/assets/acquisitions --> golang-bpi-testing/internal/controller.(*FinanceController).ListAssetAcquisitions-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/assets/acquisitions/export --> golang-bpi-testing/internal/controller.(*FinanceController).ExportAssetAcquisitions-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/assets/acquisitions/template --> golang-bpi-testing/internal/controller.(*FinanceController).AssetAcquisitionTemplate-fm (5 handlers)
+[GIN-debug] POST   /api/v1/finance/assets/acquisitions/upload --> golang-bpi-testing/internal/controller.(*FinanceController).UploadAssetAcquisitions-fm (5 handlers)
+[GIN-debug] POST   /api/v1/finance/assets/acquisitions --> golang-bpi-testing/internal/controller.(*FinanceController).ParkAssetAcquisition-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/assets/offsetting-accounts --> golang-bpi-testing/internal/controller.(*FinanceController).ListMasterOffsettingAccounts-fm (5 handlers)
+[GIN-debug] POST   /api/v1/finance/assets/offsetting-accounts --> golang-bpi-testing/internal/controller.(*FinanceController).CreateMasterOffsettingAccount-fm (5 handlers)
+[GIN-debug] PUT    /api/v1/finance/assets/offsetting-accounts/:account_no --> golang-bpi-testing/internal/controller.(*FinanceController).UpdateMasterOffsettingAccount-fm (5 handlers)
+[GIN-debug] DELETE /api/v1/finance/assets/offsetting-accounts/:account_no --> golang-bpi-testing/internal/controller.(*FinanceController).DeleteMasterOffsettingAccount-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/assets/acquisitions/:id --> golang-bpi-testing/internal/controller.(*FinanceController).GetAssetAcquisition-fm (5 handlers)
+[GIN-debug] PUT    /api/v1/finance/assets/acquisitions/:id --> golang-bpi-testing/internal/controller.(*FinanceController).EditAssetAcquisition-fm (5 handlers)
+[GIN-debug] POST   /api/v1/finance/assets/acquisitions/:id/print --> golang-bpi-testing/internal/controller.(*FinanceController).PrintAssetAcquisition-fm (5 handlers)
+[GIN-debug] POST   /api/v1/finance/assets/acquisitions/:id/approve --> golang-bpi-testing/internal/controller.(*FinanceController).ApproveAssetAcquisition-fm (5 handlers)
+[GIN-debug] POST   /api/v1/finance/assets/acquisitions/:id/reject --> golang-bpi-testing/internal/controller.(*FinanceController).RejectAssetAcquisition-fm (5 handlers)
+2026/12/10 23:16:10.044088 [INFO] Swagger OpenAPI UI: http://localhost:8085/swagger/index.html
+2026/12/10 23:16:10.044088 [INFO] HTTP API Server mendengarkan di port :8085
+[GIN] 2026/12/10 - 23:16:32 | 200 |      3.3896ms |             ::1 | GET      "/api/v1/finance/gl-document-types"
+[GIN] 2026/12/10 - 23:16:33 | 200 |     65.4502ms |             ::1 | GET      "/api/v1/finance/gl-line-items?category=&doc_type=&from=&q=&to="
+[GIN] 2026/12/10 - 23:16:49 | 200 |       8.183ms |             ::1 | POST     "/api/v1/finance/gl-document-types"
+[GIN] 2026/12/10 - 23:16:49 | 200 |      2.0327ms |             ::1 | GET      "/api/v1/finance/gl-document-types"
+[GIN] 2026/12/10 - 23:16:55 | 200 |     38.8765ms |             ::1 | GET      "/api/v1/finance/payment-proposals?q="
+[GIN] 2026/12/10 - 23:17:02 | 200 |      7.5917ms |             ::1 | GET      "/api/v1/finance/payment-proposals/print-data?keys=YY1_PaymentProposal%28%27.1~20261123.2~00005.3~X.4~1000.5~VND%2526c0001%2522.6~.7~.8~F110000001.9~1000.10~1900000014.11~2026.12~001%27%29%2CYY1_PaymentProposal%28%27.1~20261123.2~00005.3~X.4~1000.5~VND%2526c0001%2522.6~.7~.8~F110000001.9~1000.10~5100000006.11~2026.12~001%27%29"
+[GIN] 2026/12/10 - 23:17:17 | 200 |        6.17ms |             ::1 | GET      "/api/v1/finance/assets/offsetting-accounts"
+[GIN] 2026/12/10 - 23:17:17 | 200 |     32.0725ms |             ::1 | GET      "/api/v1/finance/assets/acquisitions"
+[GIN] 2026/12/10 - 23:17:17 | 200 |      6.4049ms |             ::1 | GET      "/api/v1/finance/fixed-assets"
+[GIN] 2026/12/10 - 23:17:24 | 200 |     17.1486ms |             ::1 | GET      "/api/v1/finance/supplier-invoices"
+[GIN] 2026/12/10 - 23:17:24 | 200 |      2.6848ms |             ::1 | GET      "/api/v1/finance/reimbursement-mappings"
+[GIN] 2026/12/10 - 23:17:26 | 200 |      6.5821ms |             ::1 | GET      "/api/v1/finance/payment-proposals?q="
+[GIN] 2026/12/10 - 23:17:34 | 200 |       17.04ms |             ::1 | GET      "/api/v1/finance/payment-proposals/bank-file?bank=BTMU_V2&keys=YY1_PaymentProposal%28%27.1~20261123.2~00005.3~X.4~1000.5~VND%2526c0001%2522.6~.7~.8~F110000001.9~1000.10~1900000014.11~2026.12~001%27%29"
+[GIN] 2026/12/10 - 23:17:34 | 200 |      3.0508ms |             ::1 | GET      "/api/v1/finance/payment-proposals?q="
+[GIN] 2026/12/10 - 23:17:59 | 200 |     35.9221ms |             ::1 | GET      "/api/v1/finance/gl-line-items?category=&doc_type=&from=&q=&to="
+2026/12/10 23:18:10.078137 [SKIP] Dokumen 2024/PR-10271 (PR) dilewati: Table mapping 'PR' to SAP is INACTIVE in Table-to-API Mapping
+[GIN] 2026/12/10 - 23:18:31 | 200 |      1.8344ms |             ::1 | GET      "/api/v1/finance/gl-document-types"
+[GIN] 2026/12/10 - 23:18:31 | 200 |     19.2001ms |             ::1 | GET      "/api/v1/finance/gl-line-items?category=&doc_type=&from=&q=&to="
+2026/12/11 09:00:15.464226 [SKIP] Dokumen 2024/PR-10271 (PR) dilewati: Table mapping 'PR' to SAP is INACTIVE in Table-to-API Mapping
+2026/12/11 09:00:37.297304 [SCHEDULER] Modul PAYMENT_PULL (AUTO) gagal: network error GET PAYMENT_PROPOSAL: Get "https://my446666-api.s4hana.cloud.sap/sap/opu/odata/sap/YY1_PAYMENTPROPOSAL_CDS/YY1_PaymentProposal?$top=500&$skip=0": context deadline exceeded (Client.Timeout exceeded while awaiting headers)
+2026/12/11 09:00:38.527257 [SCHEDULER] Modul GL_PULL (AUTO) gagal: network error GET GL_ACCOUNT_LINE_ITEMS: Get "https://my446666-api.s4hana.cloud.sap/sap/opu/odata/sap/API_GLACCOUNTLINEITEM/GLAccountLineItem?$top=500&$skip=0&$filter=CompanyCode%20eq%20%271000%27%20and%20Ledger%20eq%20%270L%27%20and%20PostingDate%20ge%20datetime%272026-12-09T00%3A00%3A00%27%20and%20PostingDate%20le%20datetime%272026-12-11T23%3A59%3A59%27%20and%20%28AccountingDocumentType%20eq%20%27KR%27%20or%20AccountingDocumentType%20eq%20%27RE%27%20or%20AccountingDocumentType%20eq%20%27SA%27%29": context deadline exceeded (Client.Timeout exceeded while awaiting headers)
+2026/12/11 09:01:02.976572 [SCHEDULER] Modul ASSET_PULL (AUTO) gagal: network error GET FIXED_ASSET: Get "https://my446666-api.s4hana.cloud.sap/sap/opu/odata4/sap/api_fixedasset/srvd_a2x/sap/fixedasset/0001/FixedAsset?$top=500&$skip=0&$filter=CompanyCode%20eq%20%271000%27": context deadline exceeded (Client.Timeout exceeded while awaiting headers)
+2026/12/11 09:11:10.119601 [SKIP] Dokumen 2024/PR-10271 (PR) dilewati: Table mapping 'PR' to SAP is INACTIVE in Table-to-API Mapping
+[GIN] 2026/12/11 - 09:15:30 | 200 |     42.1767ms |             ::1 | GET      "/api/v1/finance/gl-document-types"
+[GIN] 2026/12/11 - 09:15:30 | 200 |    128.4135ms |             ::1 | GET      "/api/v1/finance/gl-line-items?category=&doc_type=&from=&q=&to="
+[GIN] 2026/12/11 - 09:15:35 | 200 |    430.4965ms |             ::1 | POST     "/api/v1/finance/maximo/export"
+[GIN] 2026/12/11 - 09:15:35 | 200 |     15.4728ms |             ::1 | GET      "/api/v1/finance/gl-line-items?category=&doc_type=&from=&q=&to="
+[GIN] 2026/12/11 - 09:16:04 | 200 |     21.1992ms |             ::1 | GET      "/api/v1/finance/gl-line-items/detail?company_code=1000&doc=5100000034&fiscal_year=2026&key="
+[GIN] 2026/12/11 - 09:18:07 | 200 |    343.6272ms |             ::1 | GET      "/api/v1/finance/gl-line-items/detail?company_code=1000&doc=5100000034&fiscal_year=2026&key="
+[GIN] 2026/12/11 - 09:18:26 | 200 |     25.6677ms |             ::1 | GET      "/api/v1/finance/gl-line-items/detail?company_code=1000&doc=5100000033&fiscal_year=2026&key="
+2026/12/11 09:22:10.078226 [SKIP] Dokumen 2024/PR-10271 (PR) dilewati: Table mapping 'PR' to SAP is INACTIVE in Table-to-API Mapping
+2026/12/11 09:27:50.952716 [INFO] Mematikan service secara graceful...
+2026/12/11 09:27:50.957120 [INFO] Engine berhasil dimatikan dengan aman.
+2026/12/11 14:39:28.551912 =====================================================
+2026/12/11 14:39:28.555753 ⚡ STARTING BPI MAXIMO TO SAP GROW MIDDLEWARE ENGINE ⚡
+2026/12/11 14:39:28.556786 [INFO] Direktori file log aktif: logs
+2026/12/11 14:39:28.557299 =====================================================
+2026/12/11 14:39:28.708917 [INFO] Terhubung ke PostgreSQL Staging Engine.
+2026/12/11 14:39:28.807491 [INFO] Terhubung ke SQL Server Maximo (Ping OK).
+2026/12/11 14:39:29.211780 [INFO] Migrasi finance (RICEF 1-9) selesai.
+2026/12/11 14:39:29.239259 [WORKER] Scheduler per modul aktif (14 modul, cek tiap 1 menit, real time via notifikasi antrean). Atur mode di Panel > Scheduler.
+[GIN-debug] [WARNING] Creating an Engine instance with the Logger and Recovery middleware already attached.
+
+[GIN-debug] [WARNING] Running in "debug" mode. Switch to "release" mode in production.
+ - using env:	export GIN_MODE=release
+ - using code:	gin.SetMode(gin.ReleaseMode)
+
+2026/12/11 14:39:29.239871 [WARN] ENGINE_API_KEY kosong: API Engine TANPA autentikasi. Isi ENGINE_API_KEY di luar lingkungan lokal.
+[GIN-debug] GET    /                         --> golang-bpi-testing/internal/routes.SetupRouter.func2 (5 handlers)
+[GIN-debug] GET    /swagger                  --> golang-bpi-testing/internal/routes.SetupRouter.func3 (5 handlers)
+[GIN-debug] GET    /swagger/*any             --> github.com/swaggo/gin-swagger.CustomWrapHandler.func1 (5 handlers)
+[GIN-debug] GET    /api/v1/health            --> golang-bpi-testing/internal/controller.(*WebController).HealthCheck-fm (5 handlers)
+[GIN-debug] GET    /api/v1/system/connections --> golang-bpi-testing/internal/controller.(*WebController).GetSystemConnections-fm (5 handlers)
+[GIN-debug] GET    /api/v1/system/logs       --> golang-bpi-testing/internal/controller.(*WebController).GetSystemLogs-fm (5 handlers)
+[GIN-debug] GET    /api/v1/documents         --> golang-bpi-testing/internal/controller.(*WebController).GetDocuments-fm (5 handlers)
+[GIN-debug] GET    /api/v1/integration-logs  --> golang-bpi-testing/internal/controller.(*WebController).GetIntegrationLogs-fm (5 handlers)
+[GIN-debug] POST   /api/v1/ingest/po         --> golang-bpi-testing/internal/controller.(*WebController).IngestManualPO-fm (5 handlers)
+[GIN-debug] POST   /api/v1/ingest/vendor     --> golang-bpi-testing/internal/controller.(*WebController).IngestManualVendor-fm (5 handlers)
+[GIN-debug] POST   /api/v1/ingest/bp         --> golang-bpi-testing/internal/controller.(*WebController).IngestManualVendor-fm (5 handlers)
+[GIN-debug] POST   /api/v1/ingest/item       --> golang-bpi-testing/internal/controller.(*WebController).IngestManualItem-fm (5 handlers)
+[GIN-debug] POST   /api/v1/ingest/product    --> golang-bpi-testing/internal/controller.(*WebController).IngestManualItem-fm (5 handlers)
+[GIN-debug] POST   /api/v1/trigger/push      --> golang-bpi-testing/internal/controller.(*WebController).TriggerPush-fm (5 handlers)
+[GIN-debug] POST   /api/v1/trigger/pull      --> golang-bpi-testing/internal/controller.(*WebController).TriggerPull-fm (5 handlers)
+[GIN-debug] GET    /api/v1/trigger/pull      --> golang-bpi-testing/internal/controller.(*WebController).TriggerPull-fm (5 handlers)
+[GIN-debug] GET    /api/v1/sap/endpoints     --> golang-bpi-testing/internal/controller.(*WebController).GetSAPEndpoints-fm (5 handlers)
+[GIN-debug] POST   /api/v1/sap/endpoints/test --> golang-bpi-testing/internal/controller.(*WebController).TestSAPEndpoint-fm (5 handlers)
+[GIN-debug] POST   /api/v1/sap/endpoints     --> golang-bpi-testing/internal/controller.(*WebController).SaveSAPEndpoint-fm (5 handlers)
+[GIN-debug] POST   /api/v1/sap/execute-test  --> golang-bpi-testing/internal/controller.(*WebController).ExecuteSAPTest-fm (5 handlers)
+[GIN-debug] POST   /api/v1/exchange-rate     --> golang-bpi-testing/internal/controller.(*WebController).ReceiveExchangeRate-fm (5 handlers)
+[GIN-debug] GET    /api/v1/exchange-rates    --> golang-bpi-testing/internal/controller.(*WebController).GetExchangeRates-fm (5 handlers)
+[GIN-debug] GET    /api/v1/uom-mappings      --> golang-bpi-testing/internal/controller.(*WebController).GetUOMMappings-fm (5 handlers)
+[GIN-debug] GET    /api/v1/sap/material-document/:doc_no --> golang-bpi-testing/internal/controller.(*WebController).GetSAPMaterialDocumentDetail-fm (5 handlers)
+[GIN-debug] POST   /api/v1/documents/transform-preview --> golang-bpi-testing/internal/controller.(*WebController).PreviewTransform-fm (5 handlers)
+[GIN-debug] GET    /api/v1/po-outstanding    --> golang-bpi-testing/internal/controller.(*WebController).ListPOOutstanding-fm (5 handlers)
+[GIN-debug] GET    /api/v1/po-outstanding/template --> golang-bpi-testing/internal/controller.(*WebController).POOutstandingTemplate-fm (5 handlers)
+[GIN-debug] POST   /api/v1/po-outstanding/upload --> golang-bpi-testing/internal/controller.(*WebController).UploadPOOutstanding-fm (5 handlers)
+[GIN-debug] POST   /api/v1/po-outstanding/sync --> golang-bpi-testing/internal/controller.(*WebController).SyncPOOutstanding-fm (5 handlers)
+[GIN-debug] POST   /api/v1/po-outstanding/delete --> golang-bpi-testing/internal/controller.(*WebController).DeletePOOutstanding-fm (5 handlers)
+[GIN-debug] DELETE /api/v1/po-outstanding/:id --> golang-bpi-testing/internal/controller.(*WebController).DeletePOOutstanding-fm (5 handlers)
+[GIN-debug] GET    /api/v1/po-dp-condition   --> golang-bpi-testing/internal/controller.(*WebController).ListPODPCondition-fm (5 handlers)
+[GIN-debug] GET    /api/v1/po-dp-condition/template --> golang-bpi-testing/internal/controller.(*WebController).PODPConditionTemplate-fm (5 handlers)
+[GIN-debug] POST   /api/v1/po-dp-condition/upload --> golang-bpi-testing/internal/controller.(*WebController).UploadPODPCondition-fm (5 handlers)
+[GIN-debug] POST   /api/v1/po-dp-condition/sync --> golang-bpi-testing/internal/controller.(*WebController).SyncPODPCondition-fm (5 handlers)
+[GIN-debug] POST   /api/v1/po-dp-condition/delete --> golang-bpi-testing/internal/controller.(*WebController).DeletePODPCondition-fm (5 handlers)
+[GIN-debug] DELETE /api/v1/po-dp-condition/:id --> golang-bpi-testing/internal/controller.(*WebController).DeletePODPCondition-fm (5 handlers)
+[GIN-debug] GET    /admin/integration-logs   --> golang-bpi-testing/internal/controller.(*WebController).GetIntegrationLogs-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/budget/masters --> golang-bpi-testing/internal/controller.(*FinanceController).ListBudgetMasters-fm (5 handlers)
+[GIN-debug] POST   /api/v1/finance/budget/masters --> golang-bpi-testing/internal/controller.(*FinanceController).SaveBudgetMaster-fm (5 handlers)
+[GIN-debug] POST   /api/v1/finance/budget/supplement --> golang-bpi-testing/internal/controller.(*FinanceController).SupplementBudget-fm (5 handlers)
+[GIN-debug] POST   /api/v1/finance/budget/transfer --> golang-bpi-testing/internal/controller.(*FinanceController).TransferBudget-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/budget/locks --> golang-bpi-testing/internal/controller.(*FinanceController).ListBudgetLocks-fm (5 handlers)
+[GIN-debug] POST   /api/v1/finance/budget/locks/release --> golang-bpi-testing/internal/controller.(*FinanceController).ReleaseBudgetLock-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/journal-entries --> golang-bpi-testing/internal/controller.(*FinanceController).ListJournalEntries-fm (5 handlers)
+[GIN-debug] POST   /api/v1/finance/journal-entries --> golang-bpi-testing/internal/controller.(*FinanceController).CreateJournalEntry-fm (5 handlers)
+[GIN-debug] POST   /api/v1/finance/goods-issue-adjustment --> golang-bpi-testing/internal/controller.(*FinanceController).ProcessGoodsIssueOrAdjustment-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/valuation-class-mappings --> golang-bpi-testing/internal/controller.(*FinanceController).ListValuationClassGLMappings-fm (5 handlers)
+[GIN-debug] POST   /api/v1/finance/valuation-class-mappings --> golang-bpi-testing/internal/controller.(*FinanceController).SaveValuationClassGLMapping-fm (5 handlers)
+[GIN-debug] POST   /api/v1/finance/inventory/sync --> golang-bpi-testing/internal/controller.(*FinanceController).SyncInventoryJournals-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/sap-environment --> golang-bpi-testing/internal/controller.(*FinanceController).GetSAPEnvironment-fm (5 handlers)
+[GIN-debug] PUT    /api/v1/finance/sap-environment --> golang-bpi-testing/internal/controller.(*FinanceController).SetSAPEnvironment-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/gl-line-items --> golang-bpi-testing/internal/controller.(*FinanceController).ListGLLineItems-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/gl-line-items/detail --> golang-bpi-testing/internal/controller.(*FinanceController).GetGLLineItemDetail-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/payment-proposals --> golang-bpi-testing/internal/controller.(*FinanceController).ListPaymentProposals-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/payment-proposals/bank-file --> golang-bpi-testing/internal/controller.(*FinanceController).DownloadBankFile-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/payment-proposals/print-data --> golang-bpi-testing/internal/controller.(*FinanceController).GetPaymentJournalPrintData-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/fixed-assets --> golang-bpi-testing/internal/controller.(*FinanceController).ListFixedAssets-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/fixed-assets/detail --> golang-bpi-testing/internal/controller.(*FinanceController).GetFixedAssetDetail-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/fixed-assets/template --> golang-bpi-testing/internal/controller.(*FinanceController).FixedAssetMasterTemplate-fm (5 handlers)
+[GIN-debug] POST   /api/v1/finance/fixed-assets/upload --> golang-bpi-testing/internal/controller.(*FinanceController).UploadFixedAssetMasters-fm (5 handlers)
+[GIN-debug] POST   /api/v1/finance/sync/:target --> golang-bpi-testing/internal/controller.(*FinanceController).TriggerSync-fm (5 handlers)
+[GIN-debug] POST   /api/v1/finance/exchange-rates/queue --> golang-bpi-testing/internal/controller.(*FinanceController).QueueExchangeRates-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/exchange-rates/documents --> golang-bpi-testing/internal/controller.(*FinanceController).ListExchangeRateDocuments-fm (5 handlers)
+[GIN-debug] POST   /api/v1/finance/exchange-rates/documents/:id/retry --> golang-bpi-testing/internal/controller.(*FinanceController).RetryExchangeRateDocument-fm (5 handlers)
+[GIN-debug] DELETE /api/v1/finance/exchange-rates/documents/:id --> golang-bpi-testing/internal/controller.(*FinanceController).DeleteExchangeRateDocument-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/exchange-rates/kmk-list --> golang-bpi-testing/internal/controller.(*FinanceController).ListExchangeRateKMKs-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/exchange-rates/logs --> golang-bpi-testing/internal/controller.(*FinanceController).ListExchangeRateLogs-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/gl-document-types --> golang-bpi-testing/internal/controller.(*FinanceController).ListGLDocumentTypes-fm (5 handlers)
+[GIN-debug] POST   /api/v1/finance/gl-document-types --> golang-bpi-testing/internal/controller.(*FinanceController).SaveGLDocumentType-fm (5 handlers)
+[GIN-debug] DELETE /api/v1/finance/gl-document-types/:code --> golang-bpi-testing/internal/controller.(*FinanceController).DeleteGLDocumentType-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/scheduler/modules --> golang-bpi-testing/internal/controller.(*FinanceController).ListModuleSchedules-fm (5 handlers)
+[GIN-debug] PUT    /api/v1/finance/scheduler/modules/:code --> golang-bpi-testing/internal/controller.(*FinanceController).UpdateModuleSchedule-fm (5 handlers)
+[GIN-debug] POST   /api/v1/finance/scheduler/modules/:code/run --> golang-bpi-testing/internal/controller.(*FinanceController).RunModuleNow-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/exchange-rates/transactions --> golang-bpi-testing/internal/controller.(*FinanceController).ListExchangeRateTransactions-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/exchange-rates/allowed-currencies --> golang-bpi-testing/internal/controller.(*FinanceController).ListAllowedCurrencies-fm (5 handlers)
+[GIN-debug] POST   /api/v1/finance/exchange-rates/allowed-currencies --> golang-bpi-testing/internal/controller.(*FinanceController).SaveAllowedCurrency-fm (5 handlers)
+[GIN-debug] DELETE /api/v1/finance/exchange-rates/allowed-currencies/:code --> golang-bpi-testing/internal/controller.(*FinanceController).DeleteAllowedCurrency-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/exchange-rates/batch-preview --> golang-bpi-testing/internal/controller.(*FinanceController).PreviewExchangeRateBatch-fm (5 handlers)
+[GIN-debug] POST   /api/v1/finance/supplier-invoices/upload --> golang-bpi-testing/internal/controller.(*FinanceController).UploadSupplierInvoices-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/supplier-invoices --> golang-bpi-testing/internal/controller.(*FinanceController).ListSupplierInvoices-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/supplier-invoices/template --> golang-bpi-testing/internal/controller.(*FinanceController).SupplierInvoiceTemplate-fm (5 handlers)
+[GIN-debug] PUT    /api/v1/finance/supplier-invoices/:id --> golang-bpi-testing/internal/controller.(*FinanceController).UpdateSupplierInvoice-fm (5 handlers)
+[GIN-debug] POST   /api/v1/finance/supplier-invoices/:id/enqueue --> golang-bpi-testing/internal/controller.(*FinanceController).EnqueueSupplierInvoice-fm (5 handlers)
+[GIN-debug] POST   /api/v1/finance/supplier-invoices/:id/retry --> golang-bpi-testing/internal/controller.(*FinanceController).RetrySupplierInvoice-fm (5 handlers)
+[GIN-debug] DELETE /api/v1/finance/supplier-invoices/:id --> golang-bpi-testing/internal/controller.(*FinanceController).DeleteSupplierInvoice-fm (5 handlers)
+[GIN-debug] DELETE /api/v1/finance/supplier-invoices/batches/:id --> golang-bpi-testing/internal/controller.(*FinanceController).DeleteUploadBatch-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/reimbursement-mappings --> golang-bpi-testing/internal/controller.(*FinanceController).ListReimbursementMappings-fm (5 handlers)
+[GIN-debug] POST   /api/v1/finance/reimbursement-mappings --> golang-bpi-testing/internal/controller.(*FinanceController).SaveReimbursementMapping-fm (5 handlers)
+[GIN-debug] PUT    /api/v1/finance/reimbursement-mappings/:id --> golang-bpi-testing/internal/controller.(*FinanceController).UpdateReimbursementMapping-fm (5 handlers)
+[GIN-debug] DELETE /api/v1/finance/reimbursement-mappings/:id --> golang-bpi-testing/internal/controller.(*FinanceController).DeleteReimbursementMapping-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/employee-vendors --> golang-bpi-testing/internal/controller.(*FinanceController).ListEmployeeVendors-fm (5 handlers)
+[GIN-debug] POST   /api/v1/finance/employee-vendors --> golang-bpi-testing/internal/controller.(*FinanceController).SaveEmployeeVendor-fm (5 handlers)
+[GIN-debug] POST   /api/v1/finance/employee-vendors/import --> golang-bpi-testing/internal/controller.(*FinanceController).ImportEmployeeVendors-fm (5 handlers)
+[GIN-debug] DELETE /api/v1/finance/employee-vendors/:code --> golang-bpi-testing/internal/controller.(*FinanceController).DeleteEmployeeVendor-fm (5 handlers)
+[GIN-debug] POST   /api/v1/finance/vendor-master/sync-sap --> golang-bpi-testing/internal/controller.(*FinanceController).SyncVendorMaster-fm (5 handlers)
+[GIN-debug] POST   /api/v1/finance/maximo/export --> golang-bpi-testing/internal/controller.(*FinanceController).ExportToMaximo-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/maximo/exports --> golang-bpi-testing/internal/controller.(*FinanceController).ListMaximoExports-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/assets/acquisitions --> golang-bpi-testing/internal/controller.(*FinanceController).ListAssetAcquisitions-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/assets/acquisitions/export --> golang-bpi-testing/internal/controller.(*FinanceController).ExportAssetAcquisitions-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/assets/acquisitions/template --> golang-bpi-testing/internal/controller.(*FinanceController).AssetAcquisitionTemplate-fm (5 handlers)
+[GIN-debug] POST   /api/v1/finance/assets/acquisitions/upload --> golang-bpi-testing/internal/controller.(*FinanceController).UploadAssetAcquisitions-fm (5 handlers)
+[GIN-debug] POST   /api/v1/finance/assets/acquisitions --> golang-bpi-testing/internal/controller.(*FinanceController).ParkAssetAcquisition-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/assets/offsetting-accounts --> golang-bpi-testing/internal/controller.(*FinanceController).ListMasterOffsettingAccounts-fm (5 handlers)
+[GIN-debug] POST   /api/v1/finance/assets/offsetting-accounts --> golang-bpi-testing/internal/controller.(*FinanceController).CreateMasterOffsettingAccount-fm (5 handlers)
+[GIN-debug] PUT    /api/v1/finance/assets/offsetting-accounts/:account_no --> golang-bpi-testing/internal/controller.(*FinanceController).UpdateMasterOffsettingAccount-fm (5 handlers)
+[GIN-debug] DELETE /api/v1/finance/assets/offsetting-accounts/:account_no --> golang-bpi-testing/internal/controller.(*FinanceController).DeleteMasterOffsettingAccount-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/assets/acquisitions/:id --> golang-bpi-testing/internal/controller.(*FinanceController).GetAssetAcquisition-fm (5 handlers)
+[GIN-debug] PUT    /api/v1/finance/assets/acquisitions/:id --> golang-bpi-testing/internal/controller.(*FinanceController).EditAssetAcquisition-fm (5 handlers)
+[GIN-debug] POST   /api/v1/finance/assets/acquisitions/:id/print --> golang-bpi-testing/internal/controller.(*FinanceController).PrintAssetAcquisition-fm (5 handlers)
+[GIN-debug] POST   /api/v1/finance/assets/acquisitions/:id/approve --> golang-bpi-testing/internal/controller.(*FinanceController).ApproveAssetAcquisition-fm (5 handlers)
+[GIN-debug] POST   /api/v1/finance/assets/acquisitions/:id/reject --> golang-bpi-testing/internal/controller.(*FinanceController).RejectAssetAcquisition-fm (5 handlers)
+2026/12/11 14:39:29.252134 [INFO] Swagger OpenAPI UI: http://localhost:8085/swagger/index.html
+2026/12/11 14:39:29.252134 [INFO] HTTP API Server mendengarkan di port :8085
+[GIN] 2026/12/11 - 14:40:26 | 200 |     12.1521ms |             ::1 | GET      "/api/v1/finance/gl-document-types"
+[GIN] 2026/12/11 - 14:40:26 | 200 |     79.6975ms |             ::1 | GET      "/api/v1/finance/gl-line-items?category=&doc_type=&from=&q=&to="
+[GIN] 2026/12/11 - 14:40:27 | 200 |      9.3821ms |             ::1 | GET      "/api/v1/finance/payment-proposals?q="
+2026/12/11 14:40:29.317908 [SKIP] Dokumen 2024/PR-10271 (PR) dilewati: Table mapping 'PR' to SAP is INACTIVE in Table-to-API Mapping
+[GIN] 2026/12/11 - 14:40:34 | 200 |    475.3113ms |             ::1 | POST     "/api/v1/finance/sync/payment"
+[GIN] 2026/12/11 - 14:40:34 | 200 |      3.3358ms |             ::1 | GET      "/api/v1/finance/payment-proposals?q="
+[GIN] 2026/12/11 - 14:40:41 | 200 |      3.8564ms |             ::1 | GET      "/api/v1/finance/gl-document-types"
+[GIN] 2026/12/11 - 14:40:41 | 200 |     19.0755ms |             ::1 | GET      "/api/v1/finance/gl-line-items?category=&doc_type=&from=&q=&to="
+[GIN] 2026/12/11 - 14:40:43 | 200 |        3.56ms |             ::1 | GET      "/api/v1/finance/payment-proposals?q="
+[GIN] 2026/12/11 - 14:40:49 | 200 |      5.3945ms |             ::1 | GET      "/api/v1/finance/payment-proposals/print-data?keys=YY1_PaymentProposal%28%27.1~20261210.2~UFJ01.3~X.4~1000.5~VND%2526c0304.6~.7~.8~F110000001.9~1000.10~5100000030.11~2026.12~001%27%29"
+[GIN] 2026/12/11 - 14:41:16 | 200 |      2.4284ms |             ::1 | GET      "/api/v1/finance/payment-proposals/print-data?keys=YY1_PaymentProposal%28%27.1~20261210.2~UFJ01.3~X.4~1000.5~VND%2526c0304.6~.7~.8~F110000001.9~1000.10~5100000030.11~2026.12~001%27%29%2CYY1_PaymentProposal%28%27.1~20261123.2~00005.3~X.4~1000.5~VND%2526c0001%2522.6~.7~.8~F110000001.9~1000.10~1900000014.11~2026.12~001%27%29%2CYY1_PaymentProposal%28%27.1~20261123.2~00005.3~X.4~1000.5~VND%2526c0001%2522.6~.7~.8~F110000001.9~1000.10~5100000006.11~2026.12~001%27%29"
+[GIN] 2026/12/11 - 14:41:47 | 200 |      6.2736ms |             ::1 | GET      "/api/v1/finance/assets/offsetting-accounts"
+[GIN] 2026/12/11 - 14:41:47 | 200 |      15.448ms |             ::1 | GET      "/api/v1/finance/assets/acquisitions"
+[GIN] 2026/12/11 - 14:41:47 | 200 |      6.7476ms |             ::1 | GET      "/api/v1/finance/fixed-assets"
+[GIN] 2026/12/11 - 14:41:53 | 200 |     17.5135ms |             ::1 | POST     "/api/v1/finance/assets/acquisitions/aec85fda-5e8e-4150-871a-5256541b1e38/print"
+[GIN] 2026/12/11 - 14:44:03 | 200 |      1.9532ms |             ::1 | GET      "/api/v1/finance/assets/offsetting-accounts"
+[GIN] 2026/12/11 - 14:44:03 | 200 |      8.3024ms |             ::1 | GET      "/api/v1/finance/assets/acquisitions"
+[GIN] 2026/12/11 - 14:44:03 | 200 |      3.3817ms |             ::1 | GET      "/api/v1/finance/fixed-assets"
+[GIN] 2026/12/11 - 14:44:08 | 200 |      6.7172ms |             ::1 | POST     "/api/v1/finance/assets/acquisitions/a5c11ed8-bf09-442e-82fc-f7c855a559e2/print"
+[GIN] 2026/12/11 - 14:44:11 | 200 |      1.7068ms |             ::1 | GET      "/api/v1/finance/assets/offsetting-accounts"
+[GIN] 2026/12/11 - 14:44:11 | 200 |      1.9779ms |             ::1 | GET      "/api/v1/finance/assets/acquisitions"
+[GIN] 2026/12/11 - 14:44:11 | 200 |      1.6512ms |             ::1 | GET      "/api/v1/finance/fixed-assets"
+[GIN] 2026/12/11 - 14:44:20 | 200 |      3.0503ms |             ::1 | GET      "/api/v1/finance/payment-proposals?q="
+[GIN] 2026/12/11 - 14:47:21 | 200 |     33.7182ms |             ::1 | GET      "/api/v1/finance/scheduler/modules"
+2026/12/11 14:47:28.299987 [SCHEDULER] Modul MAXIMO_PULL dijalankan manual oleh admin (transid filter: 1006529)
+2026/12/11 14:47:28.861913 [WORKER-PULL] Staged JOURNAL_GI GI-6702 (TransID: 1006529, Table: AXINVISSUE)
+2026/12/11 14:47:28.938447 [SKIP] JOURNAL_GI GI-6702 sudah sukses di SAP dengan data identik; kiriman ulang Maximo diabaikan
+2026/12/11 14:47:28.944669 [SCHEDULER] Modul MAXIMO_PULL (MANUAL): 1 record(s) read from Maximo (transid filter: 1006529), 0 document(s) queued
+[GIN] 2026/12/11 - 14:47:28 | 200 |    645.7255ms |             ::1 | POST     "/api/v1/finance/scheduler/modules/MAXIMO_PULL/run"
+[GIN] 2026/12/11 - 14:47:28 | 200 |      6.2137ms |             ::1 | GET      "/api/v1/finance/scheduler/modules"
+2026/12/11 14:51:29.302994 [SKIP] Dokumen 2024/PR-10271 (PR) dilewati: Table mapping 'PR' to SAP is INACTIVE in Table-to-API Mapping
+[GIN] 2026/12/11 - 14:52:56 | 200 |     16.2907ms |             ::1 | GET      "/api/v1/finance/gl-document-types"
+[GIN] 2026/12/11 - 14:52:56 | 200 |    138.5827ms |             ::1 | GET      "/api/v1/finance/gl-line-items?category=&doc_type=&from=&q=&to="
+[GIN] 2026/12/11 - 14:52:57 | 200 |     11.7227ms |             ::1 | GET      "/api/v1/finance/payment-proposals?q="
+[GIN] 2026/12/11 - 14:53:00 | 200 |    630.0761ms |             ::1 | POST     "/api/v1/finance/sync/payment"
+[GIN] 2026/12/11 - 14:53:00 | 200 |      3.0833ms |             ::1 | GET      "/api/v1/finance/payment-proposals?q="
+[GIN] 2026/12/11 - 14:53:02 | 200 |      3.0412ms |             ::1 | GET      "/api/v1/finance/gl-document-types"
+[GIN] 2026/12/11 - 14:53:02 | 200 |     19.6863ms |             ::1 | GET      "/api/v1/finance/gl-line-items?category=&doc_type=&from=&q=&to="
+[GIN] 2026/12/11 - 14:53:03 | 200 |      4.5635ms |             ::1 | GET      "/api/v1/finance/payment-proposals?q="
+[GIN] 2026/12/11 - 14:53:07 | 200 |    145.0669ms |             ::1 | POST     "/api/v1/finance/sync/payment"
+[GIN] 2026/12/11 - 14:53:07 | 200 |      2.4487ms |             ::1 | GET      "/api/v1/finance/payment-proposals?q="
+[GIN] 2026/12/11 - 14:53:20 | 200 |    718.6753ms |             ::1 | POST     "/api/v1/finance/sync/payment?run_id=ID002"
+[GIN] 2026/12/11 - 14:53:20 | 200 |      3.0149ms |             ::1 | GET      "/api/v1/finance/payment-proposals?q="
+[GIN] 2026/12/11 - 14:59:38 | 200 |    284.5083ms |             ::1 | POST     "/api/v1/finance/sync/payment?run_id=ID002"
+[GIN] 2026/12/11 - 14:59:38 | 200 |     16.1126ms |             ::1 | GET      "/api/v1/finance/payment-proposals?q="
+[GIN] 2026/12/11 - 14:59:40 | 200 |      3.8696ms |             ::1 | GET      "/api/v1/finance/gl-document-types"
+[GIN] 2026/12/11 - 14:59:40 | 200 |    102.6049ms |             ::1 | GET      "/api/v1/finance/gl-line-items?category=&doc_type=&from=&q=&to="
+[GIN] 2026/12/11 - 14:59:52 | 200 |      2.3033ms |             ::1 | GET      "/api/v1/finance/gl-document-types"
+[GIN] 2026/12/11 - 14:59:52 | 200 |     15.9616ms |             ::1 | GET      "/api/v1/finance/gl-line-items?category=&doc_type=&from=&q=&to="
+[GIN] 2026/12/11 - 14:59:54 | 200 |    396.8572ms |             ::1 | POST     "/api/v1/finance/sync/gl?from=&to="
+[GIN] 2026/12/11 - 14:59:54 | 200 |     12.7033ms |             ::1 | GET      "/api/v1/finance/gl-line-items?category=&doc_type=&from=&q=&to="
+[GIN] 2026/12/11 - 14:59:57 | 200 |      4.5897ms |             ::1 | GET      "/api/v1/finance/payment-proposals?q="
+[GIN] 2026/12/11 - 15:00:00 | 200 |    165.0785ms |             ::1 | POST     "/api/v1/finance/sync/payment"
+[GIN] 2026/12/11 - 15:00:00 | 200 |      2.1045ms |             ::1 | GET      "/api/v1/finance/payment-proposals?q="
+[GIN] 2026/12/11 - 15:00:05 | 200 |    157.0054ms |             ::1 | POST     "/api/v1/finance/sync/payment"
+[GIN] 2026/12/11 - 15:00:05 | 200 |      5.0161ms |             ::1 | GET      "/api/v1/finance/payment-proposals?q="
+[GIN] 2026/12/11 - 15:00:07 | 200 |    143.8635ms |             ::1 | POST     "/api/v1/finance/sync/payment"
+[GIN] 2026/12/11 - 15:00:07 | 200 |      2.9821ms |             ::1 | GET      "/api/v1/finance/payment-proposals?q="
+[GIN] 2026/12/11 - 15:00:09 | 200 |    143.9441ms |             ::1 | POST     "/api/v1/finance/sync/payment"
+[GIN] 2026/12/11 - 15:00:09 | 200 |      1.9643ms |             ::1 | GET      "/api/v1/finance/payment-proposals?q="
+[GIN] 2026/12/11 - 15:00:18 | 200 |    604.3394ms |             ::1 | POST     "/api/v1/finance/sync/payment?run_id=ID002"
+[GIN] 2026/12/11 - 15:00:18 | 200 |      2.2935ms |             ::1 | GET      "/api/v1/finance/payment-proposals?q="
+[GIN] 2026/12/11 - 15:00:24 | 200 |    103.0619ms |             ::1 | POST     "/api/v1/finance/sync/payment?run_id=ID002"
+[GIN] 2026/12/11 - 15:00:24 | 200 |      1.5546ms |             ::1 | GET      "/api/v1/finance/payment-proposals?q="
+2026/12/11 15:02:29.271896 [SKIP] Dokumen 2024/PR-10271 (PR) dilewati: Table mapping 'PR' to SAP is INACTIVE in Table-to-API Mapping
+[GIN] 2026/12/11 - 15:05:59 | 200 |    232.3337ms |             ::1 | POST     "/api/v1/finance/sync/payment?run_id=ID002"
+[GIN] 2026/12/11 - 15:06:00 | 200 |       8.202ms |             ::1 | GET      "/api/v1/finance/payment-proposals?q="
+[GIN] 2026/12/11 - 15:06:25 | 200 |     14.2439ms |             ::1 | GET      "/swagger/index.html"
+[GIN] 2026/12/11 - 15:06:25 | 200 |            0s |             ::1 | GET      "/swagger/index.css"
+[GIN] 2026/12/11 - 15:06:25 | 200 |     16.5433ms |             ::1 | GET      "/swagger/swagger-initializer.js"
+[GIN] 2026/12/11 - 15:06:25 | 200 |     36.1243ms |             ::1 | GET      "/swagger/swagger-ui.css"
+[GIN] 2026/12/11 - 15:06:25 | 200 |     23.3925ms |             ::1 | GET      "/swagger/swagger-ui-standalone-preset.js"
+[GIN] 2026/12/11 - 15:06:25 | 200 |      62.578ms |             ::1 | GET      "/swagger/swagger-ui-bundle.js"
+[GIN] 2026/12/11 - 15:06:26 | 200 |      3.1389ms |             ::1 | GET      "/swagger/doc.json"
+[GIN] 2026/12/11 - 15:06:26 | 200 |            0s |             ::1 | GET      "/swagger/favicon-32x32.png"
+[GIN] 2026/12/11 - 15:11:39 | 200 |    274.4012ms |             ::1 | POST     "/api/v1/finance/sync/payment?run_id=ID002"
+[GIN] 2026/12/11 - 15:11:40 | 200 |     30.9737ms |             ::1 | GET      "/api/v1/finance/payment-proposals?q="
+2026/12/11 15:12:29.268416 [SKIP] Dokumen 2024/PR-10271 (PR) dilewati: Table mapping 'PR' to SAP is INACTIVE in Table-to-API Mapping
+[GIN] 2026/12/11 - 15:13:29 | 200 |    884.6245ms |             ::1 | POST     "/api/v1/finance/sync/payment?run_id=ID002"
+[GIN] 2026/12/11 - 15:13:29 | 200 |     15.3879ms |             ::1 | GET      "/api/v1/finance/payment-proposals?q="
+[GIN] 2026/12/11 - 15:13:59 | 200 |     13.3617ms |             ::1 | GET      "/api/v1/finance/payment-proposals/print-data?keys=YY1_PaymentProposal%28%27.1~20261211.2~ID002.3~X.4~1000.5~VND%2526c0337.6~.7~.8~F110000002.9~1000.10~5100000034.11~2026.12~001%27%29%2CYY1_PaymentProposal%28%27.1~20261211.2~ID002.3~X.4~1000.5~VND%2526c2785.6~.7~.8~F110000003.9~1000.10~5100000037.11~2026.12~001%27%29%2CYY1_PaymentProposal%28%27.1~20261211.2~ID002.3~X.4~1000.5~VND%2526c0304.6~.7~.8~F110000001.9~1000.10~5100000035.11~2026.12~001%27%29%2CYY1_PaymentProposal%28%27.1~20261211.2~ID002.3~X.4~1000.5~0000000001.6~.7~.8~.9~1000.10~5100000028.11~2026.12~001%27%29"
+[GIN] 2026/12/11 - 15:15:12 | 200 |     14.9183ms |             ::1 | GET      "/api/v1/finance/payment-proposals/print-data?keys=YY1_PaymentProposal%28%27.1~20261211.2~ID002.3~X.4~1000.5~VND%2526c0337.6~.7~.8~F110000002.9~1000.10~5100000034.11~2026.12~001%27%29%2CYY1_PaymentProposal%28%27.1~20261211.2~ID002.3~X.4~1000.5~VND%2526c2785.6~.7~.8~F110000003.9~1000.10~5100000037.11~2026.12~001%27%29%2CYY1_PaymentProposal%28%27.1~20261211.2~ID002.3~X.4~1000.5~VND%2526c0304.6~.7~.8~F110000001.9~1000.10~5100000035.11~2026.12~001%27%29%2CYY1_PaymentProposal%28%27.1~20261211.2~ID002.3~X.4~1000.5~0000000001.6~.7~.8~.9~1000.10~5100000028.11~2026.12~001%27%29"
+[GIN] 2026/12/11 - 15:16:02 | 200 |      4.3946ms |             ::1 | GET      "/api/v1/finance/payment-proposals/print-data?keys=YY1_PaymentProposal%28%27.1~20261211.2~ID002.3~X.4~1000.5~VND%2526c0337.6~.7~.8~F110000002.9~1000.10~5100000034.11~2026.12~001%27%29%2CYY1_PaymentProposal%28%27.1~20261211.2~ID002.3~X.4~1000.5~VND%2526c2785.6~.7~.8~F110000003.9~1000.10~5100000037.11~2026.12~001%27%29%2CYY1_PaymentProposal%28%27.1~20261211.2~ID002.3~X.4~1000.5~VND%2526c0304.6~.7~.8~F110000001.9~1000.10~5100000035.11~2026.12~001%27%29%2CYY1_PaymentProposal%28%27.1~20261211.2~ID002.3~X.4~1000.5~0000000001.6~.7~.8~.9~1000.10~5100000028.11~2026.12~001%27%29"
+[GIN] 2026/12/11 - 15:16:10 | 200 |      3.0728ms |             ::1 | GET      "/api/v1/finance/payment-proposals/print-data?keys=YY1_PaymentProposal%28%27.1~20261211.2~ID002.3~X.4~1000.5~VND%2526c0337.6~.7~.8~F110000002.9~1000.10~5100000034.11~2026.12~001%27%29%2CYY1_PaymentProposal%28%27.1~20261211.2~ID002.3~X.4~1000.5~VND%2526c2785.6~.7~.8~F110000003.9~1000.10~5100000037.11~2026.12~001%27%29%2CYY1_PaymentProposal%28%27.1~20261211.2~ID002.3~X.4~1000.5~VND%2526c0304.6~.7~.8~F110000001.9~1000.10~5100000035.11~2026.12~001%27%29"
+[GIN] 2026/12/11 - 15:16:17 | 200 |      2.1509ms |             ::1 | GET      "/api/v1/finance/payment-proposals/print-data?keys=YY1_PaymentProposal%28%27.1~20261211.2~ID002.3~X.4~1000.5~VND%2526c0337.6~.7~.8~F110000002.9~1000.10~5100000034.11~2026.12~001%27%29"
+[GIN] 2026/12/11 - 15:16:22 | 200 |      2.2675ms |             ::1 | GET      "/api/v1/finance/payment-proposals/print-data?keys=YY1_PaymentProposal%28%27.1~20261211.2~ID002.3~X.4~1000.5~VND%2526c2785.6~.7~.8~F110000003.9~1000.10~5100000037.11~2026.12~001%27%29"
+[GIN] 2026/12/11 - 15:16:30 | 200 |     33.5166ms |             ::1 | GET      "/api/v1/finance/payment-proposals/print-data?keys=YY1_PaymentProposal%28%27.1~20261211.2~ID002.3~X.4~1000.5~VND%2526c0337.6~.7~.8~F110000002.9~1000.10~5100000034.11~2026.12~001%27%29"
+[GIN] 2026/12/11 - 15:16:35 | 200 |      2.6149ms |             ::1 | GET      "/api/v1/finance/payment-proposals/print-data?keys=YY1_PaymentProposal%28%27.1~20261211.2~ID002.3~X.4~1000.5~VND%2526c0304.6~.7~.8~F110000001.9~1000.10~5100000035.11~2026.12~001%27%29"
+[GIN] 2026/12/11 - 15:16:46 | 200 |      2.5384ms |             ::1 | GET      "/api/v1/finance/payment-proposals/print-data?keys=YY1_PaymentProposal%28%27.1~20261211.2~ID002.3~X.4~1000.5~VND%2526c0337.6~.7~.8~F110000002.9~1000.10~5100000034.11~2026.12~001%27%29%2CYY1_PaymentProposal%28%27.1~20261211.2~ID002.3~X.4~1000.5~VND%2526c2785.6~.7~.8~F110000003.9~1000.10~5100000037.11~2026.12~001%27%29%2CYY1_PaymentProposal%28%27.1~20261211.2~ID002.3~X.4~1000.5~VND%2526c0304.6~.7~.8~F110000001.9~1000.10~5100000035.11~2026.12~001%27%29"
+[GIN] 2026/12/11 - 15:17:03 | 200 |      2.4344ms |             ::1 | GET      "/api/v1/finance/payment-proposals/print-data?keys=YY1_PaymentProposal%28%27.1~20261211.2~ID002.3~X.4~1000.5~0000000001.6~.7~.8~.9~1000.10~5100000028.11~2026.12~001%27%29"
+[GIN] 2026/12/11 - 15:17:49 | 200 |     19.0741ms |             ::1 | GET      "/api/v1/finance/payment-proposals/print-data?keys=YY1_PaymentProposal%28%27.1~20261211.2~ID002.3~X.4~1000.5~VND%2526c0337.6~.7~.8~F110000002.9~1000.10~5100000034.11~2026.12~001%27%29%2CYY1_PaymentProposal%28%27.1~20261211.2~ID002.3~X.4~1000.5~VND%2526c2785.6~.7~.8~F110000003.9~1000.10~5100000037.11~2026.12~001%27%29%2CYY1_PaymentProposal%28%27.1~20261211.2~ID002.3~X.4~1000.5~VND%2526c0304.6~.7~.8~F110000001.9~1000.10~5100000035.11~2026.12~001%27%29"
+2026/12/11 15:20:21.225549 [INFO] Mematikan service secara graceful...
+2026/12/11 15:20:21.229329 [INFO] Engine berhasil dimatikan dengan aman.
+2026/12/11 15:20:26.301875 =====================================================
+2026/12/11 15:20:26.309988 ⚡ STARTING BPI MAXIMO TO SAP GROW MIDDLEWARE ENGINE ⚡
+2026/12/11 15:20:26.311016 [INFO] Direktori file log aktif: logs
+2026/12/11 15:20:26.311016 =====================================================
+2026/12/11 15:20:26.389600 [INFO] Terhubung ke PostgreSQL Staging Engine.
+2026/12/11 15:20:26.479535 [INFO] Terhubung ke SQL Server Maximo (Ping OK).
+2026/12/11 15:20:27.095420 [INFO] Migrasi finance (RICEF 1-9) selesai.
+[GIN-debug] [WARNING] Creating an Engine instance with the Logger and Recovery middleware already attached.
+
+[GIN-debug] [WARNING] Running in "debug" mode. Switch to "release" mode in production.
+ - using env:	export GIN_MODE=release
+ - using code:	gin.SetMode(gin.ReleaseMode)
+
+2026/12/11 15:20:27.113359 [WORKER] Scheduler per modul aktif (14 modul, cek tiap 1 menit, real time via notifikasi antrean). Atur mode di Panel > Scheduler.
+2026/12/11 15:20:27.113359 [WARN] ENGINE_API_KEY kosong: API Engine TANPA autentikasi. Isi ENGINE_API_KEY di luar lingkungan lokal.
+[GIN-debug] GET    /                         --> golang-bpi-testing/internal/routes.SetupRouter.func2 (5 handlers)
+[GIN-debug] GET    /swagger                  --> golang-bpi-testing/internal/routes.SetupRouter.func3 (5 handlers)
+[GIN-debug] GET    /swagger/*any             --> github.com/swaggo/gin-swagger.CustomWrapHandler.func1 (5 handlers)
+[GIN-debug] GET    /api/v1/health            --> golang-bpi-testing/internal/controller.(*WebController).HealthCheck-fm (5 handlers)
+[GIN-debug] GET    /api/v1/system/connections --> golang-bpi-testing/internal/controller.(*WebController).GetSystemConnections-fm (5 handlers)
+[GIN-debug] GET    /api/v1/system/logs       --> golang-bpi-testing/internal/controller.(*WebController).GetSystemLogs-fm (5 handlers)
+[GIN-debug] GET    /api/v1/documents         --> golang-bpi-testing/internal/controller.(*WebController).GetDocuments-fm (5 handlers)
+[GIN-debug] GET    /api/v1/integration-logs  --> golang-bpi-testing/internal/controller.(*WebController).GetIntegrationLogs-fm (5 handlers)
+[GIN-debug] POST   /api/v1/ingest/po         --> golang-bpi-testing/internal/controller.(*WebController).IngestManualPO-fm (5 handlers)
+[GIN-debug] POST   /api/v1/ingest/vendor     --> golang-bpi-testing/internal/controller.(*WebController).IngestManualVendor-fm (5 handlers)
+[GIN-debug] POST   /api/v1/ingest/bp         --> golang-bpi-testing/internal/controller.(*WebController).IngestManualVendor-fm (5 handlers)
+[GIN-debug] POST   /api/v1/ingest/item       --> golang-bpi-testing/internal/controller.(*WebController).IngestManualItem-fm (5 handlers)
+[GIN-debug] POST   /api/v1/ingest/product    --> golang-bpi-testing/internal/controller.(*WebController).IngestManualItem-fm (5 handlers)
+[GIN-debug] POST   /api/v1/trigger/push      --> golang-bpi-testing/internal/controller.(*WebController).TriggerPush-fm (5 handlers)
+[GIN-debug] POST   /api/v1/trigger/pull      --> golang-bpi-testing/internal/controller.(*WebController).TriggerPull-fm (5 handlers)
+[GIN-debug] GET    /api/v1/trigger/pull      --> golang-bpi-testing/internal/controller.(*WebController).TriggerPull-fm (5 handlers)
+[GIN-debug] GET    /api/v1/sap/endpoints     --> golang-bpi-testing/internal/controller.(*WebController).GetSAPEndpoints-fm (5 handlers)
+[GIN-debug] POST   /api/v1/sap/endpoints/test --> golang-bpi-testing/internal/controller.(*WebController).TestSAPEndpoint-fm (5 handlers)
+[GIN-debug] POST   /api/v1/sap/endpoints     --> golang-bpi-testing/internal/controller.(*WebController).SaveSAPEndpoint-fm (5 handlers)
+[GIN-debug] POST   /api/v1/sap/execute-test  --> golang-bpi-testing/internal/controller.(*WebController).ExecuteSAPTest-fm (5 handlers)
+[GIN-debug] POST   /api/v1/exchange-rate     --> golang-bpi-testing/internal/controller.(*WebController).ReceiveExchangeRate-fm (5 handlers)
+[GIN-debug] GET    /api/v1/exchange-rates    --> golang-bpi-testing/internal/controller.(*WebController).GetExchangeRates-fm (5 handlers)
+[GIN-debug] GET    /api/v1/uom-mappings      --> golang-bpi-testing/internal/controller.(*WebController).GetUOMMappings-fm (5 handlers)
+[GIN-debug] GET    /api/v1/sap/material-document/:doc_no --> golang-bpi-testing/internal/controller.(*WebController).GetSAPMaterialDocumentDetail-fm (5 handlers)
+[GIN-debug] POST   /api/v1/documents/transform-preview --> golang-bpi-testing/internal/controller.(*WebController).PreviewTransform-fm (5 handlers)
+[GIN-debug] GET    /api/v1/po-outstanding    --> golang-bpi-testing/internal/controller.(*WebController).ListPOOutstanding-fm (5 handlers)
+[GIN-debug] GET    /api/v1/po-outstanding/template --> golang-bpi-testing/internal/controller.(*WebController).POOutstandingTemplate-fm (5 handlers)
+[GIN-debug] POST   /api/v1/po-outstanding/upload --> golang-bpi-testing/internal/controller.(*WebController).UploadPOOutstanding-fm (5 handlers)
+[GIN-debug] POST   /api/v1/po-outstanding/sync --> golang-bpi-testing/internal/controller.(*WebController).SyncPOOutstanding-fm (5 handlers)
+[GIN-debug] POST   /api/v1/po-outstanding/delete --> golang-bpi-testing/internal/controller.(*WebController).DeletePOOutstanding-fm (5 handlers)
+[GIN-debug] DELETE /api/v1/po-outstanding/:id --> golang-bpi-testing/internal/controller.(*WebController).DeletePOOutstanding-fm (5 handlers)
+[GIN-debug] GET    /api/v1/po-dp-condition   --> golang-bpi-testing/internal/controller.(*WebController).ListPODPCondition-fm (5 handlers)
+[GIN-debug] GET    /api/v1/po-dp-condition/template --> golang-bpi-testing/internal/controller.(*WebController).PODPConditionTemplate-fm (5 handlers)
+[GIN-debug] POST   /api/v1/po-dp-condition/upload --> golang-bpi-testing/internal/controller.(*WebController).UploadPODPCondition-fm (5 handlers)
+[GIN-debug] POST   /api/v1/po-dp-condition/sync --> golang-bpi-testing/internal/controller.(*WebController).SyncPODPCondition-fm (5 handlers)
+[GIN-debug] POST   /api/v1/po-dp-condition/delete --> golang-bpi-testing/internal/controller.(*WebController).DeletePODPCondition-fm (5 handlers)
+[GIN-debug] DELETE /api/v1/po-dp-condition/:id --> golang-bpi-testing/internal/controller.(*WebController).DeletePODPCondition-fm (5 handlers)
+[GIN-debug] GET    /admin/integration-logs   --> golang-bpi-testing/internal/controller.(*WebController).GetIntegrationLogs-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/budget/masters --> golang-bpi-testing/internal/controller.(*FinanceController).ListBudgetMasters-fm (5 handlers)
+[GIN-debug] POST   /api/v1/finance/budget/masters --> golang-bpi-testing/internal/controller.(*FinanceController).SaveBudgetMaster-fm (5 handlers)
+[GIN-debug] POST   /api/v1/finance/budget/supplement --> golang-bpi-testing/internal/controller.(*FinanceController).SupplementBudget-fm (5 handlers)
+[GIN-debug] POST   /api/v1/finance/budget/transfer --> golang-bpi-testing/internal/controller.(*FinanceController).TransferBudget-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/budget/locks --> golang-bpi-testing/internal/controller.(*FinanceController).ListBudgetLocks-fm (5 handlers)
+[GIN-debug] POST   /api/v1/finance/budget/locks/release --> golang-bpi-testing/internal/controller.(*FinanceController).ReleaseBudgetLock-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/journal-entries --> golang-bpi-testing/internal/controller.(*FinanceController).ListJournalEntries-fm (5 handlers)
+[GIN-debug] POST   /api/v1/finance/journal-entries --> golang-bpi-testing/internal/controller.(*FinanceController).CreateJournalEntry-fm (5 handlers)
+[GIN-debug] POST   /api/v1/finance/goods-issue-adjustment --> golang-bpi-testing/internal/controller.(*FinanceController).ProcessGoodsIssueOrAdjustment-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/valuation-class-mappings --> golang-bpi-testing/internal/controller.(*FinanceController).ListValuationClassGLMappings-fm (5 handlers)
+[GIN-debug] POST   /api/v1/finance/valuation-class-mappings --> golang-bpi-testing/internal/controller.(*FinanceController).SaveValuationClassGLMapping-fm (5 handlers)
+[GIN-debug] POST   /api/v1/finance/inventory/sync --> golang-bpi-testing/internal/controller.(*FinanceController).SyncInventoryJournals-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/sap-environment --> golang-bpi-testing/internal/controller.(*FinanceController).GetSAPEnvironment-fm (5 handlers)
+[GIN-debug] PUT    /api/v1/finance/sap-environment --> golang-bpi-testing/internal/controller.(*FinanceController).SetSAPEnvironment-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/gl-line-items --> golang-bpi-testing/internal/controller.(*FinanceController).ListGLLineItems-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/gl-line-items/detail --> golang-bpi-testing/internal/controller.(*FinanceController).GetGLLineItemDetail-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/payment-proposals --> golang-bpi-testing/internal/controller.(*FinanceController).ListPaymentProposals-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/payment-proposals/bank-file --> golang-bpi-testing/internal/controller.(*FinanceController).DownloadBankFile-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/payment-proposals/print-data --> golang-bpi-testing/internal/controller.(*FinanceController).GetPaymentJournalPrintData-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/fixed-assets --> golang-bpi-testing/internal/controller.(*FinanceController).ListFixedAssets-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/fixed-assets/detail --> golang-bpi-testing/internal/controller.(*FinanceController).GetFixedAssetDetail-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/fixed-assets/template --> golang-bpi-testing/internal/controller.(*FinanceController).FixedAssetMasterTemplate-fm (5 handlers)
+[GIN-debug] POST   /api/v1/finance/fixed-assets/upload --> golang-bpi-testing/internal/controller.(*FinanceController).UploadFixedAssetMasters-fm (5 handlers)
+[GIN-debug] POST   /api/v1/finance/sync/:target --> golang-bpi-testing/internal/controller.(*FinanceController).TriggerSync-fm (5 handlers)
+[GIN-debug] POST   /api/v1/finance/exchange-rates/queue --> golang-bpi-testing/internal/controller.(*FinanceController).QueueExchangeRates-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/exchange-rates/documents --> golang-bpi-testing/internal/controller.(*FinanceController).ListExchangeRateDocuments-fm (5 handlers)
+[GIN-debug] POST   /api/v1/finance/exchange-rates/documents/:id/retry --> golang-bpi-testing/internal/controller.(*FinanceController).RetryExchangeRateDocument-fm (5 handlers)
+[GIN-debug] DELETE /api/v1/finance/exchange-rates/documents/:id --> golang-bpi-testing/internal/controller.(*FinanceController).DeleteExchangeRateDocument-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/exchange-rates/kmk-list --> golang-bpi-testing/internal/controller.(*FinanceController).ListExchangeRateKMKs-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/exchange-rates/logs --> golang-bpi-testing/internal/controller.(*FinanceController).ListExchangeRateLogs-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/gl-document-types --> golang-bpi-testing/internal/controller.(*FinanceController).ListGLDocumentTypes-fm (5 handlers)
+[GIN-debug] POST   /api/v1/finance/gl-document-types --> golang-bpi-testing/internal/controller.(*FinanceController).SaveGLDocumentType-fm (5 handlers)
+[GIN-debug] DELETE /api/v1/finance/gl-document-types/:code --> golang-bpi-testing/internal/controller.(*FinanceController).DeleteGLDocumentType-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/scheduler/modules --> golang-bpi-testing/internal/controller.(*FinanceController).ListModuleSchedules-fm (5 handlers)
+[GIN-debug] PUT    /api/v1/finance/scheduler/modules/:code --> golang-bpi-testing/internal/controller.(*FinanceController).UpdateModuleSchedule-fm (5 handlers)
+[GIN-debug] POST   /api/v1/finance/scheduler/modules/:code/run --> golang-bpi-testing/internal/controller.(*FinanceController).RunModuleNow-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/exchange-rates/transactions --> golang-bpi-testing/internal/controller.(*FinanceController).ListExchangeRateTransactions-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/exchange-rates/allowed-currencies --> golang-bpi-testing/internal/controller.(*FinanceController).ListAllowedCurrencies-fm (5 handlers)
+[GIN-debug] POST   /api/v1/finance/exchange-rates/allowed-currencies --> golang-bpi-testing/internal/controller.(*FinanceController).SaveAllowedCurrency-fm (5 handlers)
+[GIN-debug] DELETE /api/v1/finance/exchange-rates/allowed-currencies/:code --> golang-bpi-testing/internal/controller.(*FinanceController).DeleteAllowedCurrency-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/exchange-rates/batch-preview --> golang-bpi-testing/internal/controller.(*FinanceController).PreviewExchangeRateBatch-fm (5 handlers)
+[GIN-debug] POST   /api/v1/finance/supplier-invoices/upload --> golang-bpi-testing/internal/controller.(*FinanceController).UploadSupplierInvoices-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/supplier-invoices --> golang-bpi-testing/internal/controller.(*FinanceController).ListSupplierInvoices-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/supplier-invoices/template --> golang-bpi-testing/internal/controller.(*FinanceController).SupplierInvoiceTemplate-fm (5 handlers)
+[GIN-debug] PUT    /api/v1/finance/supplier-invoices/:id --> golang-bpi-testing/internal/controller.(*FinanceController).UpdateSupplierInvoice-fm (5 handlers)
+[GIN-debug] POST   /api/v1/finance/supplier-invoices/:id/enqueue --> golang-bpi-testing/internal/controller.(*FinanceController).EnqueueSupplierInvoice-fm (5 handlers)
+[GIN-debug] POST   /api/v1/finance/supplier-invoices/:id/retry --> golang-bpi-testing/internal/controller.(*FinanceController).RetrySupplierInvoice-fm (5 handlers)
+[GIN-debug] DELETE /api/v1/finance/supplier-invoices/:id --> golang-bpi-testing/internal/controller.(*FinanceController).DeleteSupplierInvoice-fm (5 handlers)
+[GIN-debug] DELETE /api/v1/finance/supplier-invoices/batches/:id --> golang-bpi-testing/internal/controller.(*FinanceController).DeleteUploadBatch-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/reimbursement-mappings --> golang-bpi-testing/internal/controller.(*FinanceController).ListReimbursementMappings-fm (5 handlers)
+[GIN-debug] POST   /api/v1/finance/reimbursement-mappings --> golang-bpi-testing/internal/controller.(*FinanceController).SaveReimbursementMapping-fm (5 handlers)
+[GIN-debug] PUT    /api/v1/finance/reimbursement-mappings/:id --> golang-bpi-testing/internal/controller.(*FinanceController).UpdateReimbursementMapping-fm (5 handlers)
+[GIN-debug] DELETE /api/v1/finance/reimbursement-mappings/:id --> golang-bpi-testing/internal/controller.(*FinanceController).DeleteReimbursementMapping-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/employee-vendors --> golang-bpi-testing/internal/controller.(*FinanceController).ListEmployeeVendors-fm (5 handlers)
+[GIN-debug] POST   /api/v1/finance/employee-vendors --> golang-bpi-testing/internal/controller.(*FinanceController).SaveEmployeeVendor-fm (5 handlers)
+[GIN-debug] POST   /api/v1/finance/employee-vendors/import --> golang-bpi-testing/internal/controller.(*FinanceController).ImportEmployeeVendors-fm (5 handlers)
+[GIN-debug] DELETE /api/v1/finance/employee-vendors/:code --> golang-bpi-testing/internal/controller.(*FinanceController).DeleteEmployeeVendor-fm (5 handlers)
+[GIN-debug] POST   /api/v1/finance/vendor-master/sync-sap --> golang-bpi-testing/internal/controller.(*FinanceController).SyncVendorMaster-fm (5 handlers)
+[GIN-debug] POST   /api/v1/finance/maximo/export --> golang-bpi-testing/internal/controller.(*FinanceController).ExportToMaximo-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/maximo/exports --> golang-bpi-testing/internal/controller.(*FinanceController).ListMaximoExports-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/assets/acquisitions --> golang-bpi-testing/internal/controller.(*FinanceController).ListAssetAcquisitions-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/assets/acquisitions/export --> golang-bpi-testing/internal/controller.(*FinanceController).ExportAssetAcquisitions-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/assets/acquisitions/template --> golang-bpi-testing/internal/controller.(*FinanceController).AssetAcquisitionTemplate-fm (5 handlers)
+[GIN-debug] POST   /api/v1/finance/assets/acquisitions/upload --> golang-bpi-testing/internal/controller.(*FinanceController).UploadAssetAcquisitions-fm (5 handlers)
+[GIN-debug] POST   /api/v1/finance/assets/acquisitions --> golang-bpi-testing/internal/controller.(*FinanceController).ParkAssetAcquisition-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/assets/offsetting-accounts --> golang-bpi-testing/internal/controller.(*FinanceController).ListMasterOffsettingAccounts-fm (5 handlers)
+[GIN-debug] POST   /api/v1/finance/assets/offsetting-accounts --> golang-bpi-testing/internal/controller.(*FinanceController).CreateMasterOffsettingAccount-fm (5 handlers)
+[GIN-debug] PUT    /api/v1/finance/assets/offsetting-accounts/:account_no --> golang-bpi-testing/internal/controller.(*FinanceController).UpdateMasterOffsettingAccount-fm (5 handlers)
+[GIN-debug] DELETE /api/v1/finance/assets/offsetting-accounts/:account_no --> golang-bpi-testing/internal/controller.(*FinanceController).DeleteMasterOffsettingAccount-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/assets/acquisitions/:id --> golang-bpi-testing/internal/controller.(*FinanceController).GetAssetAcquisition-fm (5 handlers)
+[GIN-debug] PUT    /api/v1/finance/assets/acquisitions/:id --> golang-bpi-testing/internal/controller.(*FinanceController).EditAssetAcquisition-fm (5 handlers)
+[GIN-debug] POST   /api/v1/finance/assets/acquisitions/:id/print --> golang-bpi-testing/internal/controller.(*FinanceController).PrintAssetAcquisition-fm (5 handlers)
+[GIN-debug] POST   /api/v1/finance/assets/acquisitions/:id/approve --> golang-bpi-testing/internal/controller.(*FinanceController).ApproveAssetAcquisition-fm (5 handlers)
+[GIN-debug] POST   /api/v1/finance/assets/acquisitions/:id/reject --> golang-bpi-testing/internal/controller.(*FinanceController).RejectAssetAcquisition-fm (5 handlers)
+2026/12/11 15:20:27.124359 [INFO] Swagger OpenAPI UI: http://localhost:8085/swagger/index.html
+2026/12/11 15:20:27.124359 [INFO] HTTP API Server mendengarkan di port :8085
+[GIN] 2026/12/11 - 15:20:49 | 200 |     11.0121ms |             ::1 | GET      "/api/v1/finance/gl-document-types"
+[GIN] 2026/12/11 - 15:20:49 | 200 |    129.9573ms |             ::1 | GET      "/api/v1/finance/gl-line-items?category=&doc_type=&from=&q=&to="
+[GIN] 2026/12/11 - 15:20:50 | 200 |     64.8182ms |             ::1 | GET      "/api/v1/finance/payment-proposals?q="
+[GIN] 2026/12/11 - 15:20:53 | 200 |      510.86ms |             ::1 | POST     "/api/v1/finance/sync/payment"
+[GIN] 2026/12/11 - 15:20:53 | 200 |      2.9844ms |             ::1 | GET      "/api/v1/finance/payment-proposals?q="
+[GIN] 2026/12/11 - 15:21:01 | 200 |      9.6156ms |             ::1 | GET      "/api/v1/finance/payment-proposals/print-data?keys=YY1_PaymentProposal%28%27.1~20261211.2~ID002.3~X.4~1000.5~0000000001.6~.7~.8~.9~1000.10~5100000028.11~2026.12~001%27%29%2CYY1_PaymentProposal%28%27.1~20261211.2~ID002.3~X.4~1000.5~VND%2526c0337.6~.7~.8~F110000002.9~1000.10~5100000034.11~2026.12~001%27%29%2CYY1_PaymentProposal%28%27.1~20261211.2~ID002.3~X.4~1000.5~VND%2526c0304.6~.7~.8~F110000001.9~1000.10~5100000035.11~2026.12~001%27%29%2CYY1_PaymentProposal%28%27.1~20261211.2~ID002.3~X.4~1000.5~VND%2526c2785.6~.7~.8~F110000003.9~1000.10~5100000037.11~2026.12~001%27%29"
+[GIN] 2026/12/11 - 15:21:51 | 200 |     11.5716ms |             ::1 | GET      "/api/v1/finance/scheduler/modules"
+2026/12/11 15:21:57.617295 [SCHEDULER] Modul MAXIMO_PULL dijalankan manual oleh admin (transid filter: 1006529)
+[GIN] 2026/12/11 - 15:21:57 | 200 |     41.0544ms |             ::1 | POST     "/api/v1/finance/scheduler/modules/MAXIMO_PULL/run"
+[GIN] 2026/12/11 - 15:21:57 | 200 |      1.8351ms |             ::1 | GET      "/api/v1/finance/scheduler/modules"
+[GIN] 2026/12/11 - 15:22:21 | 200 |       2.706ms |             ::1 | GET      "/api/v1/finance/scheduler/modules"
+2026/12/11 15:23:27.152115 [SKIP] Dokumen 2024/PR-10271 (PR) dilewati: Table mapping 'PR' to SAP is INACTIVE in Table-to-API Mapping
+[GIN] 2026/12/11 - 15:23:51 | 200 |      4.3108ms |             ::1 | GET      "/api/v1/finance/scheduler/modules"
+2026/12/11 15:24:16.107440 [SCHEDULER] Modul MAXIMO_PULL dijalankan manual oleh admin (transid filter: 1006529)
+2026/12/11 15:24:16.579270 [WORKER-PULL] Staged JOURNAL_GI GI-6702 (TransID: 1006529, Table: AXINVISSUE)
+2026/12/11 15:24:16.994989 [SCHEDULER] Modul MAXIMO_PULL (MANUAL): 1 record(s) read from Maximo (transid filter: 1006529), 1 document(s) queued
+[GIN] 2026/12/11 - 15:24:16 | 200 |    887.5497ms |             ::1 | POST     "/api/v1/finance/scheduler/modules/MAXIMO_PULL/run"
+[GIN] 2026/12/11 - 15:24:17 | 200 |      2.0442ms |             ::1 | GET      "/api/v1/finance/scheduler/modules"
+2026/12/11 15:24:27.586392 [INFO] Push to SAP Success: GI-6702 -> 4900000012/2026 [Target API: https://my446666-api.s4hana.cloud.sap/sap/bc/srt/scs_ext/sap/journalentrycreaterequestconfi]
+2026/12/11 15:24:27.588191 [SCHEDULER] Modul PUSH_JOURNAL (AUTO): 1 document(s) sent to SAP
+[GIN] 2026/12/11 - 15:25:26 | 200 |      6.2688ms |             ::1 | GET      "/api/v1/finance/gl-document-types"
+[GIN] 2026/12/11 - 15:25:26 | 200 |     33.3258ms |             ::1 | GET      "/api/v1/finance/gl-line-items?category=&doc_type=&from=&q=&to="
+[GIN] 2026/12/11 - 15:25:28 | 200 |      5.9574ms |             ::1 | GET      "/api/v1/finance/payment-proposals?q="
+[GIN] 2026/12/11 - 15:25:35 | 200 |      8.0091ms |             ::1 | GET      "/api/v1/finance/assets/offsetting-accounts"
+[GIN] 2026/12/11 - 15:25:35 | 200 |     16.8019ms |             ::1 | GET      "/api/v1/finance/assets/acquisitions"
+[GIN] 2026/12/11 - 15:25:35 | 200 |     11.9238ms |             ::1 | GET      "/api/v1/finance/fixed-assets"
+[GIN] 2026/12/11 - 15:25:40 | 200 |      3.0004ms |             ::1 | GET      "/api/v1/finance/payment-proposals?q="
+2026/12/11 15:34:27.129099 [SKIP] Dokumen 2024/PR-10271 (PR) dilewati: Table mapping 'PR' to SAP is INACTIVE in Table-to-API Mapping
+2026/12/11 15:44:27.174363 [SKIP] Dokumen 2024/PR-10271 (PR) dilewati: Table mapping 'PR' to SAP is INACTIVE in Table-to-API Mapping
+2026/12/11 15:55:27.180403 [SKIP] Dokumen 2024/PR-10271 (PR) dilewati: Table mapping 'PR' to SAP is INACTIVE in Table-to-API Mapping
+2026/12/11 16:05:27.155499 [SKIP] Dokumen 2024/PR-10271 (PR) dilewati: Table mapping 'PR' to SAP is INACTIVE in Table-to-API Mapping
+2026/12/11 16:15:27.146240 [SKIP] Dokumen 2024/PR-10271 (PR) dilewati: Table mapping 'PR' to SAP is INACTIVE in Table-to-API Mapping
+2026/12/11 16:20:27.847094 [SCHEDULER] Modul GL_PULL (AUTO): 22 record(s) saved (22 fetched, 1 page(s))
+2026/12/11 16:20:27.956910 [SCHEDULER] Modul ASSET_PULL (AUTO): 11 record(s) saved (11 fetched, 1 page(s))
+2026/12/11 16:20:28.378991 [SCHEDULER] Modul PAYMENT_PULL (AUTO): 3 record(s) saved (22 fetched, 1 page(s))
+2026/12/11 16:25:27.130167 [SKIP] Dokumen 2024/PR-10271 (PR) dilewati: Table mapping 'PR' to SAP is INACTIVE in Table-to-API Mapping
+2026/12/11 16:36:27.146863 [SKIP] Dokumen 2024/PR-10271 (PR) dilewati: Table mapping 'PR' to SAP is INACTIVE in Table-to-API Mapping
+2026/12/12 20:43:01.397202 [SKIP] Dokumen 2024/PR-10271 (PR) dilewati: Table mapping 'PR' to SAP is INACTIVE in Table-to-API Mapping
+2026/12/12 20:43:13.009854 [SCHEDULER] Modul PAYMENT_PULL (AUTO): 3 record(s) saved (22 fetched, 1 page(s))
+2026/12/12 20:43:13.826720 [SCHEDULER] Modul ASSET_PULL (AUTO): 9 record(s) saved (9 fetched, 1 page(s))
+2026/12/12 20:43:15.064978 [SCHEDULER] Modul GL_PULL (AUTO): 22 record(s) saved (22 fetched, 1 page(s))
+2026/12/12 20:53:27.253646 [SKIP] Dokumen 2024/PR-10271 (PR) dilewati: Table mapping 'PR' to SAP is INACTIVE in Table-to-API Mapping
+2026/12/12 21:04:27.200037 [SKIP] Dokumen 2024/PR-10271 (PR) dilewati: Table mapping 'PR' to SAP is INACTIVE in Table-to-API Mapping
+2026/12/12 21:14:27.147296 [SKIP] Dokumen 2024/PR-10271 (PR) dilewati: Table mapping 'PR' to SAP is INACTIVE in Table-to-API Mapping
+2026/12/12 21:24:27.490942 [SKIP] Dokumen 2024/PR-10271 (PR) dilewati: Table mapping 'PR' to SAP is INACTIVE in Table-to-API Mapping
+2026/12/12 21:35:29.588115 [SKIP] Dokumen 2024/PR-10271 (PR) dilewati: Table mapping 'PR' to SAP is INACTIVE in Table-to-API Mapping
+2026/12/12 21:41:13.544688 [INFO] Mematikan service secara graceful...
+2026/12/12 21:41:13.554322 [INFO] Engine berhasil dimatikan dengan aman.
