@@ -355,12 +355,13 @@ CREATE TABLE IF NOT EXISTS users (
     created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
     updated_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
     deleted_at TIMESTAMP WITH TIME ZONE,
-    username VARCHAR(50) NOT NULL UNIQUE,
+    username VARCHAR(100) NOT NULL UNIQUE,
     password VARCHAR(255) NOT NULL,
     full_name VARCHAR(100),
     email VARCHAR(100),
     role VARCHAR(30) DEFAULT 'operator',
     allowed_menus TEXT DEFAULT '*',
+    auth_source VARCHAR(20) DEFAULT 'local',
     is_active BOOLEAN DEFAULT TRUE,
     last_login_at TIMESTAMP WITH TIME ZONE
 );
@@ -555,7 +556,7 @@ INSERT INTO material_config_mappings (config_type, maximo_value, sap_value, desc
 INSERT INTO material_config_mappings (config_type, maximo_value, sap_value, description, is_active, created_at, updated_at) VALUES ('ITEM_GROUP', 'IN-01', 'N001', 'ITEM_GROUP Mapping: IN-01 -> N001', true, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP) ON CONFLICT (config_type, maximo_value) DO UPDATE SET sap_value = EXCLUDED.sap_value, updated_at = CURRENT_TIMESTAMP;
 INSERT INTO material_config_mappings (config_type, maximo_value, sap_value, description, is_active, created_at, updated_at) VALUES ('STOCK_TYPE', 'Stock', 'ZSTK', 'STOCK_TYPE Mapping: Stock -> ZSTK', true, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP) ON CONFLICT (config_type, maximo_value) DO UPDATE SET sap_value = EXCLUDED.sap_value, updated_at = CURRENT_TIMESTAMP;
 INSERT INTO material_config_mappings (config_type, maximo_value, sap_value, description, is_active, created_at, updated_at) VALUES ('ITEM_GROUP', 'IN-03', 'N003', 'ITEM_GROUP Mapping: IN-03 -> N003', true, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP) ON CONFLICT (config_type, maximo_value) DO UPDATE SET sap_value = EXCLUDED.sap_value, updated_at = CURRENT_TIMESTAMP;
-INSERT INTO material_config_mappings (config_type, maximo_value, sap_value, description, is_active, created_at, updated_at) VALUES ('STOCK_TYPE', 'Non-stock', 'ZNST', 'STOCK_TYPE Mapping: Non-stock -> ZNST', true, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP) ON CONFLICT (config_type, maximo_value) DO UPDATE SET sap_value = EXCLUDED.sap_value, updated_at = CURRENT_TIMESTAMP;
+INSERT INTO material_config_mappings (config_type, maximo_value, sap_value, description, is_active, created_at, updated_at) VALUES ('STOCK_TYPE', 'Non Stock', 'ZNST', 'STOCK_TYPE Mapping: Non Stock -> ZNST', true, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP) ON CONFLICT (config_type, maximo_value) DO UPDATE SET sap_value = EXCLUDED.sap_value, updated_at = CURRENT_TIMESTAMP;
 INSERT INTO material_config_mappings (config_type, maximo_value, sap_value, description, is_active, created_at, updated_at) VALUES ('ITEM_GROUP', 'IN-04', 'N004', 'ITEM_GROUP Mapping: IN-04 -> N004', true, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP) ON CONFLICT (config_type, maximo_value) DO UPDATE SET sap_value = EXCLUDED.sap_value, updated_at = CURRENT_TIMESTAMP;
 INSERT INTO material_config_mappings (config_type, maximo_value, sap_value, description, is_active, created_at, updated_at) VALUES ('ITEM_GROUP', 'IN-05', 'N005', 'ITEM_GROUP Mapping: IN-05 -> N005', true, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP) ON CONFLICT (config_type, maximo_value) DO UPDATE SET sap_value = EXCLUDED.sap_value, updated_at = CURRENT_TIMESTAMP;
 INSERT INTO material_config_mappings (config_type, maximo_value, sap_value, description, is_active, created_at, updated_at) VALUES ('ITEM_GROUP', 'IN-06', 'N006', 'ITEM_GROUP Mapping: IN-06 -> N006', true, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP) ON CONFLICT (config_type, maximo_value) DO UPDATE SET sap_value = EXCLUDED.sap_value, updated_at = CURRENT_TIMESTAMP;
@@ -832,7 +833,8 @@ INSERT INTO material_config_mappings (config_type, maximo_value, sap_value, desc
 INSERT INTO material_config_mappings (config_type, maximo_value, sap_value, description, is_active, created_at, updated_at) VALUES ('ITEM_GROUP', 'SO-226', 'O226', 'ITEM_GROUP Mapping: SO-226 -> O226', true, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP) ON CONFLICT (config_type, maximo_value) DO UPDATE SET sap_value = EXCLUDED.sap_value, updated_at = CURRENT_TIMESTAMP;
 INSERT INTO material_config_mappings (config_type, maximo_value, sap_value, description, is_active, created_at, updated_at) VALUES ('ITEM_GROUP', 'SO-227', 'O227', 'ITEM_GROUP Mapping: SO-227 -> O227', true, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP) ON CONFLICT (config_type, maximo_value) DO UPDATE SET sap_value = EXCLUDED.sap_value, updated_at = CURRENT_TIMESTAMP;
 INSERT INTO material_config_mappings (config_type, maximo_value, sap_value, description, is_active, created_at, updated_at) VALUES ('ITEM_GROUP', 'SO-228', 'O228', 'ITEM_GROUP Mapping: SO-228 -> O228', true, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP) ON CONFLICT (config_type, maximo_value) DO UPDATE SET sap_value = EXCLUDED.sap_value, updated_at = CURRENT_TIMESTAMP;
-INSERT INTO material_config_mappings (config_type, maximo_value, sap_value, description, is_active, created_at, updated_at) VALUES ('ITEM_TYPE', 'Service', 'ZSVC', 'ITEM_TYPE Mapping: Service -> ZSVC', true, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP) ON CONFLICT (config_type, maximo_value) DO UPDATE SET sap_value = EXCLUDED.sap_value, updated_at = CURRENT_TIMESTAMP;
+INSERT INTO material_config_mappings (config_type, maximo_value, sap_value, description, is_active, created_at, updated_at) VALUES ('ITEM_TYPE', 'STDSERVICE', 'ZSVC', 'ITEM_TYPE Mapping: STDSERVICE -> ZSVC', true, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP) ON CONFLICT (config_type, maximo_value) DO UPDATE SET sap_value = EXCLUDED.sap_value, updated_at = CURRENT_TIMESTAMP;
+INSERT INTO material_config_mappings (config_type, maximo_value, sap_value, description, is_active, created_at, updated_at) VALUES ('ITEM_TYPE', 'TOOL', 'ZITM', 'ITEM_TYPE Mapping: TOOL -> ZITM', true, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP) ON CONFLICT (config_type, maximo_value) DO UPDATE SET sap_value = EXCLUDED.sap_value, updated_at = CURRENT_TIMESTAMP;
 INSERT INTO material_config_mappings (config_type, maximo_value, sap_value, description, is_active, created_at, updated_at) VALUES ('STOCK_TYPE', 'Service', 'ZSVC', 'STOCK_TYPE Mapping: Service -> ZSVC', true, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP) ON CONFLICT (config_type, maximo_value) DO UPDATE SET sap_value = EXCLUDED.sap_value, updated_at = CURRENT_TIMESTAMP;
 
 -- 20. TABEL MASTER VENDOR & MULTIPLE REKENING BANK (Outbound Master Data Vendor)

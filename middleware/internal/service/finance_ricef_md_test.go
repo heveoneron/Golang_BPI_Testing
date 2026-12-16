@@ -16,7 +16,7 @@ import (
 func TestBuildBTMUFile_MatchesSample(t *testing.T) {
 	raw, _ := json.Marshal(map[string]any{
 		"OrganizationBPName1": "PT. CAHAYA DEWATA NUSANTARA", "PayeeCityName": "JAKARTA",
-		"PayeeBankAccount": "2886866868", "BankAccount": "5637331931",
+		"PayeeBankAccount": "2886866868", "BankAccount": "510-0015546",
 	})
 	vendors := VendorBankLookupFromList([]model.EmployeeVendorMapping{
 		{VendorCode: "261001", AccountHolder: "PT. BANK CENTRAL ASIA, TBK.", IsActive: true},
@@ -33,27 +33,90 @@ func TestBuildBTMUFile_MatchesSample(t *testing.T) {
 }
 
 func TestBuildBTMUV2File_MatchesSample(t *testing.T) {
-	raw, _ := json.Marshal(map[string]any{
-		"OrganizationBPName1": "PT. ITS KEMITRAAN",
+	raw1, _ := json.Marshal(map[string]any{
+		"OrganizationBPName1": "PT. SAMUDRA KARYA MUSTIKA",
 		"PayeeCityName":       "JAKARTA",
-		"PayeeBankAccount":    "0077253747",
+		"PayeeBankAccount":    "024501003307308",
+	})
+	raw2, _ := json.Marshal(map[string]any{
+		"OrganizationBPName1": "SYSDATA SOLUSI DIGITAL, PT",
+		"PayeeCityName":       "JAKARTA",
+		"PayeeBankAccount":    "8831980583",
 	})
 	vendors := VendorBankLookupFromList([]model.EmployeeVendorMapping{
 		{
 			VendorCode:    "V100",
-			AccountHolder: "PT. BANK NEGARA INDONESIA (PERSERO)",
-			Email:         "annarosyth@yahoo.com",
+			AccountHolder: "PT.BRI (PERSERO) TBK.",
+			IsActive:      true,
+		},
+		{
+			VendorCode:    "V101",
+			AccountHolder: "PT. BANK CENTRAL ASIA, TBK.",
+			Email:         "finance@sysdata.co.id",
 			IsActive:      true,
 		},
 	})
-	data, err := BuildBTMUV2File([]model.PaymentProposal{{Supplier: "V100", Amount: 234350000, Currency: "IDR", Raw: raw}},
-		time.Date(2026, 12, 17, 0, 0, 0, 0, time.UTC), vendors)
+	data, err := BuildBTMUV2File([]model.PaymentProposal{
+		{Supplier: "V100", Amount: 123170000, Currency: "IDR", Raw: raw1},
+		{Supplier: "V101", Amount: 9793946.25, Currency: "IDR", Raw: raw2},
+	}, time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC), vendors)
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := "\"51005110000015546IDR\",\"261217\",\"PT. ITS KEMITRA\",\"Domestic\",\"IDR\",\"234350000.00\",\"\",\"\",\"\",\"\",\"PT. BANK NEGARA INDONESIA (PER\",\"\",\"0077253747\",\"PT. ITS KEMITRAAN/JAKARTA\",\"\",\"03\",\"RRCR0142+\",\"OUR\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"annarosyth@yahoo.com\",\"\"\r\n"
+	want := "\"3665IDRCUA5100015546\",\"261201\",\"PT. SAMUDRA KAR\",\"Domestic\",\"IDR\",\"123170000.00\",\"\",\"\",\"\",\"\",\"PT.BRI (PERSERO) TBK.\",\"\",\"024501003307308\",\"PT. SAMUDRA KARYA MUSTIKA/JAKARTA\",\"\",\"03\",\"RRCR0142+\",\"OUR\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\"\r\n" +
+		"\"3665IDRCUA5100015546\",\"261201\",\"SYSDATA SOLUSI \",\"Domestic\",\"IDR\",\"9793946.25\",\"\",\"\",\"\",\"\",\"PT. BANK CENTRAL ASIA, TBK.\",\"\",\"8831980583\",\"SYSDATA SOLUSI DIGITAL, PT/JAKARTA\",\"\",\"03\",\"RRCR0142+\",\"OUR\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"finance@sysdata.co.id\",\"\"\r\n"
 	if string(data) != want {
 		t.Fatalf("BTMU_V2 mismatch\n got: %s\nwant: %s", data, want)
+	}
+	lines := strings.Split(strings.TrimSuffix(string(data), "\r\n"), "\r\n")
+	if cols := strings.Split(lines[0], ","); len(cols) != 30 {
+		t.Fatalf("BTMU_V2 harus 30 kolom, dapat %d", len(cols))
+	}
+}
+
+func TestBuildBTMU_UsesHouseAccountDomesticAndGolangBankTable(t *testing.T) {
+	raw, _ := json.Marshal(map[string]any{
+		"OrganizationBPName1": "Achmad Totok Suryanto",
+		"PayeeCityName":       "JAKARTA",
+		"PayeeBankAccount":    "9000013181210",
+		"PayeeBankName":       "MUFG Bank, Ltd., Jakarta Branch",
+		"BankAccount":         "510-0015546",
+	})
+	vendors := VendorBankLookupFromList([]model.EmployeeVendorMapping{
+		{
+			VendorCode:    "VND-0009",
+			AccountHolder: "Achmad Totok Suryanto",
+			IsActive:      true,
+			BankAccounts: []model.VendorBankAccount{
+				{
+					VendorCode:            "VND-0009",
+					BankAccount:           "9000013181210",
+					BankName:              "PT. BANK MANDIRI (PERSERO) TBK.",
+					BankAccountHolderName: "Achmad Totok Suryanto",
+					IsDefault:             true,
+				},
+			},
+		},
+	})
+	date := time.Date(2026, 12, 14, 0, 0, 0, 0, time.UTC)
+	prop := []model.PaymentProposal{{Supplier: "VND-0009", Amount: 147165000, Currency: "IDR", Raw: raw}}
+
+	v1, err := BuildBTMUFile(prop, date, vendors)
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantV1 := "3665IDRCUA5100015546;261214;Achmad Totok Suryanto;Domestic;IDR;147165000.00;;;;;PT. BANK MANDIRI (PERSERO) TBK.;;9000013181210;Achmad Totok Suryanto/JAKARTA;;3;RRCR0142+;OUR\r\n"
+	if string(v1) != wantV1 {
+		t.Fatalf("BTMU v1 mismatch\n got: %s\nwant: %s", v1, wantV1)
+	}
+
+	v2, err := BuildBTMUV2File(prop, date, vendors)
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantV2 := "\"3665IDRCUA5100015546\",\"261214\",\"Achmad Totok Su\",\"Domestic\",\"IDR\",\"147165000.00\",\"\",\"\",\"\",\"\",\"PT. BANK MANDIRI (PERSERO) TBK\",\"\",\"9000013181210\",\"Achmad Totok Suryanto/JAKARTA\",\"\",\"03\",\"RRCR0142+\",\"OUR\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\"\r\n"
+	if string(v2) != wantV2 {
+		t.Fatalf("BTMU v2 mismatch\n got: %s\nwant: %s", v2, wantV2)
 	}
 }
 

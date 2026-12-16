@@ -290,12 +290,12 @@ type AssetAcquisitionUploadResult struct {
 func AssetAcquisitionTemplateXLSX() ([]byte, error) {
 	headers := []string{
 		"Reference", "Company Code", "Master Fixed Asset", "Sub Number",
-		"Document Date", "Posting Date", "Asset Value Date",
+		"Document Date", "Posting Date", "Asset Value Date", "Exchange Rate Date",
 		"Currency", "Amount", "Offsetting Account", "Header Text", "Item Text",
 	}
 	today := time.Now().Format("2006-01-02")
 	rows := [][]interface{}{
-		{"AQ-2026-0001", "1000", "50000001", "0", today, today, today, "IDR", 15000000, "121112", "Akuisisi Aset", "Pengakuan aset pompa"},
+		{"AQ-2026-0001", "1000", "50000001", "0", today, today, today, today, "IDR", 15000000, "121112", "Akuisisi Aset", "Pengakuan aset pompa"},
 	}
 	return buildMinimalXLSX("Asset Parking", headers, rows)
 }
@@ -324,6 +324,7 @@ func ParseAssetAcquisitionFile(fileName string, data []byte, parkedBy string) ([
 	cDocD, okDoc := hasCol("documentdate")
 	cPostD, okPost := hasCol("postingdate")
 	cValD, okVal := hasCol("assetvaluedate", "valuedate")
+	cExchD, okExch := hasCol("exchangeratedate", "exchratedate")
 	cCur, okCur := hasCol("currency")
 	cAmt, okAmt := hasCol("amount")
 	cOff, okOff := hasCol("offsettingaccount")
@@ -373,6 +374,7 @@ func ParseAssetAcquisitionFile(fileName string, data []byte, parkedBy string) ([
 			DocumentDate:       today,
 			PostingDate:        today,
 			AssetValueDate:     today,
+			ExchangeRateDate:   today,
 			Currency:           cell(r, cCur, okCur),
 			OffsettingAccount:  cell(r, cOff, okOff),
 			DocumentHeaderText: cell(r, cHdr, okHdr),
@@ -392,6 +394,8 @@ func ParseAssetAcquisitionFile(fileName string, data []byte, parkedBy string) ([
 			} else {
 				errs = append(errs, model.UploadRowError{Row: rowNo, Field: "Posting Date", Message: "invalid date"})
 			}
+		} else {
+			// keep today
 		}
 		if d := cell(r, cValD, okVal); d != "" {
 			if parsed, ok := parseFlexibleDate(d); ok {
@@ -399,6 +403,15 @@ func ParseAssetAcquisitionFile(fileName string, data []byte, parkedBy string) ([
 			} else {
 				errs = append(errs, model.UploadRowError{Row: rowNo, Field: "Asset Value Date", Message: "invalid date"})
 			}
+		}
+		if d := cell(r, cExchD, okExch); d != "" {
+			if parsed, ok := parseFlexibleDate(d); ok {
+				req.ExchangeRateDate = parsed
+			} else {
+				errs = append(errs, model.UploadRowError{Row: rowNo, Field: "Exchange Rate Date", Message: "invalid date"})
+			}
+		} else {
+			req.ExchangeRateDate = req.PostingDate
 		}
 		if amt, ok := parseAmount(cell(r, cAmt, okAmt)); !ok || amt <= 0 {
 			errs = append(errs, model.UploadRowError{Row: rowNo, Field: "Amount", Message: "must be > 0"})

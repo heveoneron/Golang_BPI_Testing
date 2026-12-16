@@ -42,9 +42,14 @@ func (c *AuthController) ProcessLogin(ctx *gin.Context) {
 		return
 	}
 
+	sessionUsername := req.Username
+	if apiResp.Username != "" {
+		sessionUsername = apiResp.Username
+	}
+
 	session := sessions.Default(ctx)
-	session.Set("user_id", req.Username)
-	session.Set("username", req.Username)
+	session.Set("user_id", sessionUsername)
+	session.Set("username", sessionUsername)
 	session.Set("token", apiResp.Token)
 	session.Set("role", apiResp.Role)
 	session.Set("allowed_menus", apiResp.AllowedMenus)
@@ -53,6 +58,7 @@ func (c *AuthController) ProcessLogin(ctx *gin.Context) {
 	ctx.JSON(http.StatusOK, gin.H{
 		"status":        "success",
 		"message":       "Login successful. Preparing your workspace...",
+		"username":      sessionUsername,
 		"role":          apiResp.Role,
 		"allowed_menus": apiResp.AllowedMenus,
 	})

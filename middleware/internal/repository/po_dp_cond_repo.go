@@ -106,7 +106,7 @@ func (r *PostgresRepository) ListPODPCondition(ctx context.Context, status, sear
 	}
 	rows, err := r.Pool.Query(ctx, `SELECT `+poDPCondCols+` FROM stg_po_dp_condition_uploads
 		WHERE ($1 = '' OR sync_status = $1)
-		  AND ($2 = '' OR ponum ILIKE '%' || $2 || '%' OR sap_po_number ILIKE '%' || $2 || '%' OR batch_id ILIKE '%' || $2 || '%')
+		  AND ($2 = '' OR ponum ILIKE '%' || $2 || '%' OR COALESCE(sap_po_number, '') ILIKE '%' || $2 || '%' OR COALESCE(batch_id, '') ILIKE '%' || $2 || '%' OR COALESCE(taxcode1, '') ILIKE '%' || $2 || '%' OR COALESCE(currency, '') ILIKE '%' || $2 || '%')
 		ORDER BY ponum, polinenum LIMIT $3`, strings.ToUpper(strings.TrimSpace(status)), strings.TrimSpace(search), limit)
 	if err != nil {
 		return nil, err

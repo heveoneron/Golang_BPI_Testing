@@ -123,6 +123,12 @@ func (r *PostgresRepository) MigrateFinance(ctx context.Context) error {
 	if err := r.seedOffsettingAccounts(ctx); err != nil {
 		return fmt.Errorf("seed offsetting accounts: %w", err)
 	}
+	if err := r.seedMaterialConfigSTDSERVICE(ctx); err != nil {
+		return fmt.Errorf("seed material config STDSERVICE: %w", err)
+	}
+	if err := r.seedMaterialConfigMaximoValues(ctx); err != nil {
+		return fmt.Errorf("seed material config Maximo values: %w", err)
+	}
 	if err := r.EnsureDefaultValues(ctx); err != nil {
 		return fmt.Errorf("seed default values: %w", err)
 	}
@@ -668,10 +674,13 @@ func (r *PostgresRepository) ListGLLineItems(ctx context.Context, f GLLineItemFi
 		  AND ($2 = '' OR posting_date >= NULLIF($2, '')::date)
 		  AND ($3 = '' OR posting_date <= NULLIF($3, '')::date)
 		  AND (COALESCE(cardinality($4::text[]), 0) = 0 OR accounting_document_type = ANY($4))
-		  AND ($5 = '' OR accounting_document ILIKE '%' || $5 || '%' OR gl_account ILIKE '%' || $5 || '%' OR document_item_text ILIKE '%' || $5 || '%')
+		  AND ($5 = '' OR accounting_document ILIKE '%' || $5 || '%' OR gl_account ILIKE '%' || $5 || '%' OR document_item_text ILIKE '%' || $5 || '%'
+		       OR COALESCE(supplier, '') ILIKE '%' || $5 || '%'
+		       OR COALESCE(raw->>'AccountingDocumentHeaderText', '') ILIKE '%' || $5 || '%'
+		       OR COALESCE(raw->>'Reference', raw->>'DocumentReferenceID', '') ILIKE '%' || $5 || '%')
 		ORDER BY posting_date DESC NULLS LAST, accounting_document DESC, ledger_gl_line_item ASC
 		LIMIT $6
-	`, f.CompanyCode, f.FromDate, f.ToDate, f.DocTypes, f.Search, f.Limit)
+	`, strings.TrimSpace(f.CompanyCode), strings.TrimSpace(f.FromDate), strings.TrimSpace(f.ToDate), f.DocTypes, strings.TrimSpace(f.Search), f.Limit)
 	if err != nil {
 		return nil, err
 	}
@@ -723,14 +732,18 @@ func (r *PostgresRepository) ListGLDocumentHeaders(ctx context.Context, f GLLine
 		  AND ($2 = '' OR g.posting_date >= NULLIF($2, '')::date)
 		  AND ($3 = '' OR g.posting_date <= NULLIF($3, '')::date)
 		  AND (COALESCE(cardinality($4::text[]), 0) = 0 OR g.accounting_document_type = ANY($4))
-		  AND ($5 = '' OR g.accounting_document ILIKE '%' || $5 || '%' OR g.gl_account ILIKE '%' || $5 || '%' OR g.document_item_text ILIKE '%' || $5 || '%')
+		  AND ($5 = '' OR g.accounting_document ILIKE '%' || $5 || '%' OR g.gl_account ILIKE '%' || $5 || '%' OR g.document_item_text ILIKE '%' || $5 || '%'
+		       OR COALESCE(g.supplier, '') ILIKE '%' || $5 || '%'
+		       OR COALESCE(g.raw->>'AccountingDocumentHeaderText', '') ILIKE '%' || $5 || '%'
+		       OR COALESCE(g.raw->>'Reference', g.raw->>'DocumentReferenceID', '') ILIKE '%' || $5 || '%'
+		       OR COALESCE(g.raw->>'AccountingDocCreatedByUser', g.raw->>'CreatedByUser', '') ILIKE '%' || $5 || '%')
 		GROUP BY g.company_code, g.fiscal_year, g.accounting_document
 		HAVING ($7 = ''
 		        OR ($7 = 'invoice' AND bool_or(COALESCE(g.supplier, '') <> ''))
 		        OR ($7 = 'journal' AND NOT bool_or(COALESCE(g.supplier, '') <> '')))
 		ORDER BY MAX(g.posting_date) DESC NULLS LAST, g.accounting_document DESC
 		LIMIT $6
-	`, f.CompanyCode, f.FromDate, f.ToDate, f.DocTypes, f.Search, f.Limit, strings.ToLower(strings.TrimSpace(f.Category)))
+	`, strings.TrimSpace(f.CompanyCode), strings.TrimSpace(f.FromDate), strings.TrimSpace(f.ToDate), f.DocTypes, strings.TrimSpace(f.Search), f.Limit, strings.ToLower(strings.TrimSpace(f.Category)))
 	if err != nil {
 		return nil, err
 	}
@@ -865,10 +878,15 @@ func (r *PostgresRepository) ListPaymentProposals(ctx context.Context, search st
 		       COALESCE(is_generated_btmu, FALSE), generated_btmu_at, COALESCE(is_generated_btmu_v2, FALSE), generated_btmu_v2_at, COALESCE(is_generated_bri, FALSE), generated_bri_at,
 		       raw, synced_at
 		FROM sap_payment_proposals
-		WHERE ($1 = '' OR payment_run_id ILIKE '%' || $1 || '%' OR supplier ILIKE '%' || $1 || '%' OR payment_document ILIKE '%' || $1 || '%' OR accounting_document ILIKE '%' || $1 || '%' OR company_code ILIKE '%' || $1 || '%' OR (raw->>'AccountingDocument') ILIKE '%' || $1 || '%')
+		WHERE ($1 = '' OR payment_run_id ILIKE '%' || $1 || '%' OR supplier ILIKE '%' || $1 || '%' OR payment_document ILIKE '%' || $1 || '%' OR accounting_document ILIKE '%' || $1 || '%' OR company_code ILIKE '%' || $1 || '%'
+		       OR COALESCE(raw->>'AccountingDocument', '') ILIKE '%' || $1 || '%'
+		       OR COALESCE(raw->>'DocumentReferenceID', '') ILIKE '%' || $1 || '%'
+		       OR COALESCE(raw->>'BELNR', '') ILIKE '%' || $1 || '%'
+		       OR COALESCE(raw->>'OrganizationBPName1', '') ILIKE '%' || $1 || '%'
+		       OR COALESCE(raw->>'PayeeName', '') ILIKE '%' || $1 || '%')
 		ORDER BY payment_run_date DESC NULLS LAST, payment_run_id DESC
 		LIMIT $2
-	`, search, limit)
+	`, strings.TrimSpace(search), limit)
 	if err != nil {
 		return nil, err
 	}
@@ -1052,6 +1070,7 @@ const assetAcqColumns = `
 	id, COALESCE(document_number, reference_no, ''), reference_no, company_code, master_fixed_asset, fixed_asset,
 	COALESCE(asset_description, ''), COALESCE(profit_center, ''), COALESCE(cost_center, ''),
 	TO_CHAR(document_date, 'YYYY-MM-DD'), TO_CHAR(posting_date, 'YYYY-MM-DD'), TO_CHAR(asset_value_date, 'YYYY-MM-DD'),
+	COALESCE(TO_CHAR(exchange_rate_date, 'YYYY-MM-DD'), TO_CHAR(posting_date, 'YYYY-MM-DD')),
 	amount::float8, currency, offsetting_account, COALESCE(item_text, ''), COALESCE(document_header_text, ''), status, parked_by,
 	COALESCE(approved_by, ''), approved_at, COALESCE(rejected_by, ''), COALESCE(reject_reason, ''),
 	COALESCE(sap_document_no, ''), COALESCE(error_message, ''), created_at, updated_at,
@@ -1061,7 +1080,7 @@ func scanAssetAcq(row pgx.Row) (*model.AssetAcquisition, error) {
 	var a model.AssetAcquisition
 	err := row.Scan(&a.ID, &a.DocumentNumber, &a.Reference, &a.CompanyCode, &a.MasterFixedAsset, &a.FixedAsset,
 		&a.AssetDescription, &a.ProfitCenter, &a.CostCenter,
-		&a.DocumentDate, &a.PostingDate, &a.AssetValueDate, &a.Amount, &a.Currency, &a.OffsettingAccount, &a.ItemText,
+		&a.DocumentDate, &a.PostingDate, &a.AssetValueDate, &a.ExchangeRateDate, &a.Amount, &a.Currency, &a.OffsettingAccount, &a.ItemText,
 		&a.DocumentHeaderText, &a.Status, &a.ParkedBy, &a.ApprovedBy, &a.ApprovedAt, &a.RejectedBy, &a.RejectReason, &a.SAPDocumentNo,
 		&a.ErrorMessage, &a.CreatedAt, &a.UpdatedAt, &a.PrintedAt)
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -1098,6 +1117,7 @@ func (r *PostgresRepository) EnsureAssetDocumentNumberColumn(ctx context.Context
 	for _, stmt := range []string{
 		`CREATE SEQUENCE IF NOT EXISTS asset_acq_doc_seq START WITH 1`,
 		`ALTER TABLE asset_acquisitions ADD COLUMN IF NOT EXISTS document_number VARCHAR(50)`,
+		`ALTER TABLE asset_acquisitions ADD COLUMN IF NOT EXISTS exchange_rate_date DATE`,
 		`UPDATE asset_acquisitions SET document_number = 'PA-' || TO_CHAR(COALESCE(created_at, NOW()), 'YYYYMM') || '-' || LPAD(nextval('asset_acq_doc_seq')::text, 6, '0') WHERE COALESCE(document_number, '') = ''`,
 		`CREATE UNIQUE INDEX IF NOT EXISTS uq_asset_acq_doc_number ON asset_acquisitions(document_number)`,
 	} {
@@ -1123,11 +1143,11 @@ func (r *PostgresRepository) CreateAssetAcquisition(ctx context.Context, req mod
 	}
 	row := r.Pool.QueryRow(ctx, `
 		INSERT INTO asset_acquisitions (document_number, reference_no, company_code, master_fixed_asset, fixed_asset, asset_description, profit_center, cost_center, document_date, posting_date,
-			asset_value_date, amount, currency, offsetting_account, item_text, document_header_text, status, parked_by, created_at, updated_at)
-		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,'PARKED',$17,NOW(),NOW())
+			asset_value_date, exchange_rate_date, amount, currency, offsetting_account, item_text, document_header_text, status, parked_by, created_at, updated_at)
+		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,'PARKED',$18,NOW(),NOW())
 		RETURNING `+assetAcqColumns,
 		docNo, req.Reference, req.CompanyCode, req.MasterFixedAsset, req.FixedAsset, req.AssetDescription, req.ProfitCenter, req.CostCenter,
-		req.DocumentDate, req.PostingDate, req.AssetValueDate, req.Amount, req.Currency, req.OffsettingAccount, req.ItemText, req.DocumentHeaderText, req.ParkedBy)
+		req.DocumentDate, req.PostingDate, req.AssetValueDate, req.ExchangeRateDate, req.Amount, req.Currency, req.OffsettingAccount, req.ItemText, req.DocumentHeaderText, req.ParkedBy)
 	return scanAssetAcq(row)
 }
 
@@ -1173,11 +1193,11 @@ func (r *PostgresRepository) CreateAssetAcquisitionsBatch(ctx context.Context, r
 		}
 		a, err := scanAssetAcq(tx.QueryRow(ctx, `
 			INSERT INTO asset_acquisitions (document_number, reference_no, company_code, master_fixed_asset, fixed_asset, asset_description, profit_center, cost_center, document_date, posting_date,
-				asset_value_date, amount, currency, offsetting_account, item_text, document_header_text, status, parked_by, created_at, updated_at)
-			VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,'PARKED',$17,NOW(),NOW())
+				asset_value_date, exchange_rate_date, amount, currency, offsetting_account, item_text, document_header_text, status, parked_by, created_at, updated_at)
+			VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,'PARKED',$18,NOW(),NOW())
 			RETURNING `+assetAcqColumns,
 			docNo, req.Reference, req.CompanyCode, req.MasterFixedAsset, req.FixedAsset, req.AssetDescription, req.ProfitCenter, req.CostCenter,
-			req.DocumentDate, req.PostingDate, req.AssetValueDate, req.Amount, req.Currency, req.OffsettingAccount, req.ItemText, req.DocumentHeaderText, req.ParkedBy))
+			req.DocumentDate, req.PostingDate, req.AssetValueDate, req.ExchangeRateDate, req.Amount, req.Currency, req.OffsettingAccount, req.ItemText, req.DocumentHeaderText, req.ParkedBy))
 		if err != nil {
 			return nil, err
 		}
@@ -1237,7 +1257,112 @@ func (r *PostgresRepository) seedOffsettingAccounts(ctx context.Context) error {
 	return err
 }
 
-// CreateMasterOffsettingAccount menyimpan atau memperbarui akun offsetting.
+// seedMaterialConfigSTDSERVICE memigrasikan ITEM_TYPE 'Service' -> 'STDSERVICE' sekali saja (seed_history)
+// agar environment lokal & server sinkron dengan Maximo tanpa menimpa editan manual setelah migrasi.
+func (r *PostgresRepository) seedMaterialConfigSTDSERVICE(ctx context.Context) error {
+	const seedKey = "material_config_stdservice_v1"
+	var applied bool
+	if err := r.Pool.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM seed_history WHERE seed_key = $1)`, seedKey).Scan(&applied); err == nil && applied {
+		return nil
+	}
+
+	var tableExists bool
+	if err := r.Pool.QueryRow(ctx, `SELECT to_regclass('public.material_config_mappings') IS NOT NULL`).Scan(&tableExists); err != nil || !tableExists {
+		return nil
+	}
+
+	var hasStd bool
+	if err := r.Pool.QueryRow(ctx, `
+		SELECT EXISTS(
+			SELECT 1 FROM material_config_mappings
+			WHERE config_type = 'ITEM_TYPE' AND UPPER(TRIM(maximo_value)) = 'STDSERVICE'
+		)`).Scan(&hasStd); err != nil {
+		return err
+	}
+
+	if !hasStd {
+		res, err := r.Pool.Exec(ctx, `
+			UPDATE material_config_mappings
+			SET maximo_value = 'STDSERVICE',
+			    sap_value    = CASE WHEN COALESCE(TRIM(sap_value), '') = '' THEN 'ZSVC' ELSE sap_value END,
+			    description  = 'ITEM_TYPE Mapping: STDSERVICE -> ZSVC',
+			    updated_at   = NOW()
+			WHERE config_type = 'ITEM_TYPE' AND UPPER(TRIM(maximo_value)) = 'SERVICE'
+		`)
+		if err != nil {
+			return err
+		}
+		if res.RowsAffected() == 0 {
+			if _, err := r.Pool.Exec(ctx, `
+				INSERT INTO material_config_mappings (config_type, maximo_value, sap_value, description, is_active, created_at, updated_at)
+				VALUES ('ITEM_TYPE', 'STDSERVICE', 'ZSVC', 'ITEM_TYPE Mapping: STDSERVICE -> ZSVC', TRUE, NOW(), NOW())
+				ON CONFLICT (config_type, maximo_value) DO NOTHING
+			`); err != nil {
+				return err
+			}
+		}
+	}
+
+	_, err := r.Pool.Exec(ctx, `INSERT INTO seed_history (seed_key) VALUES ($1) ON CONFLICT (seed_key) DO NOTHING`, seedKey)
+	return err
+}
+
+// seedMaterialConfigMaximoValues menyinkronkan nilai real Maximo pada ITEM_TYPE (TOOL -> ZITM)
+// dan STOCK_TYPE ('Non-stock' -> 'Non Stock' -> ZNST) satu kali (seed_history).
+func (r *PostgresRepository) seedMaterialConfigMaximoValues(ctx context.Context) error {
+	const seedKey = "material_config_maximo_values_v1"
+	var applied bool
+	if err := r.Pool.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM seed_history WHERE seed_key = $1)`, seedKey).Scan(&applied); err == nil && applied {
+		return nil
+	}
+
+	var tableExists bool
+	if err := r.Pool.QueryRow(ctx, `SELECT to_regclass('public.material_config_mappings') IS NOT NULL`).Scan(&tableExists); err != nil || !tableExists {
+		return nil
+	}
+
+	var hasNonStockSpace bool
+	if err := r.Pool.QueryRow(ctx, `
+		SELECT EXISTS(
+			SELECT 1 FROM material_config_mappings
+			WHERE config_type = 'STOCK_TYPE' AND UPPER(TRIM(maximo_value)) = 'NON STOCK'
+		)`).Scan(&hasNonStockSpace); err != nil {
+		return err
+	}
+	if !hasNonStockSpace {
+		res, err := r.Pool.Exec(ctx, `
+			UPDATE material_config_mappings
+			SET maximo_value = 'Non Stock',
+			    sap_value    = CASE WHEN COALESCE(TRIM(sap_value), '') = '' THEN 'ZNST' ELSE sap_value END,
+			    description  = 'STOCK_TYPE Mapping: Non Stock -> ZNST',
+			    updated_at   = NOW()
+			WHERE config_type = 'STOCK_TYPE' AND UPPER(TRIM(maximo_value)) = 'NON-STOCK'
+		`)
+		if err != nil {
+			return err
+		}
+		if res.RowsAffected() == 0 {
+			if _, err := r.Pool.Exec(ctx, `
+				INSERT INTO material_config_mappings (config_type, maximo_value, sap_value, description, is_active, created_at, updated_at)
+				VALUES ('STOCK_TYPE', 'Non Stock', 'ZNST', 'STOCK_TYPE Mapping: Non Stock -> ZNST', TRUE, NOW(), NOW())
+				ON CONFLICT (config_type, maximo_value) DO NOTHING
+			`); err != nil {
+				return err
+			}
+		}
+	}
+
+	if _, err := r.Pool.Exec(ctx, `
+		INSERT INTO material_config_mappings (config_type, maximo_value, sap_value, description, is_active, created_at, updated_at)
+		VALUES ('ITEM_TYPE', 'TOOL', 'ZITM', 'ITEM_TYPE Mapping: TOOL -> ZITM', TRUE, NOW(), NOW())
+		ON CONFLICT (config_type, maximo_value) DO NOTHING
+	`); err != nil {
+		return err
+	}
+
+	_, err := r.Pool.Exec(ctx, `INSERT INTO seed_history (seed_key) VALUES ($1) ON CONFLICT (seed_key) DO NOTHING`, seedKey)
+	return err
+}
 func (r *PostgresRepository) CreateMasterOffsettingAccount(ctx context.Context, acct model.MasterOffsettingAccount) error {
 	if r.Pool == nil {
 		return fmt.Errorf("postgres pool not available")

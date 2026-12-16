@@ -1228,6 +1228,7 @@ func (r *SQLServerRepository) extractReceipt(ctx context.Context, transID int64,
 		"RECEIPTREFNUM":   receiptRefNum,
 		"REF_BPIGRNUMBER": refBPIGRNNumber,
 		"SITEID":          headerSiteID,
+		"IFACETBNAME":     targetTable,
 		"LINES":           lines,
 	}
 
@@ -1478,10 +1479,10 @@ func (r *SQLServerRepository) extractItem(ctx context.Context, transID int64, ac
 		SELECT 
 			ISNULL(itemnum, ''),
 			ISNULL(itemgroupid, ''),
-			ISNULL(itemtype, 'ITEM'),
-			ISNULL(stocktype, 'STOCK'),
-			ISNULL(issueunit, 'PC'),
-			ISNULL(orderunit, 'PC'),
+			ISNULL(NULLIF(LTRIM(RTRIM(itemtype)), ''), 'ITEM'),
+			ISNULL(NULLIF(LTRIM(RTRIM(stocktype)), ''), 'STOCK'),
+			ISNULL(NULLIF(LTRIM(RTRIM(issueunit)), ''), 'PC'),
+			ISNULL(NULLIF(LTRIM(RTRIM(orderunit)), ''), 'PC'),
 			ISNULL(description, ''),
 			ISNULL(status, 'ACTIVE'),
 			ISNULL(siteid, ''),

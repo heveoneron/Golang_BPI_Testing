@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"golang-bpi-testing/internal/model"
+	"golang-bpi-testing/internal/repository"
 )
 
 func TestSyncService_TransformPO_Structure(t *testing.T) {
@@ -563,22 +564,38 @@ func TestSyncService_TransformVendor_Structure(t *testing.T) {
 	if len(sapBP.ToSupplier.ToSupplierCompany) != 1 {
 		t.Fatalf("expected 1 company in to_SupplierCompany, got %d", len(sapBP.ToSupplier.ToSupplierCompany))
 	}
-	if sapBP.ToSupplier.ToSupplierCompany[0].CompanyCode != "5110" {
-		t.Errorf("expected CompanyCode '5110', got %q", sapBP.ToSupplier.ToSupplierCompany[0].CompanyCode)
+	if sapBP.ToSupplier.ToSupplierCompany[0].CompanyCode != "1000" {
+		t.Errorf("expected CompanyCode '1000', got %q", sapBP.ToSupplier.ToSupplierCompany[0].CompanyCode)
 	}
 	if sapBP.ToSupplier.ToSupplierCompany[0].ReconciliationAccount != "211001" {
 		t.Errorf("expected ReconAccount '211001', got %q", sapBP.ToSupplier.ToSupplierCompany[0].ReconciliationAccount)
+	}
+	if sapBP.ToSupplier.ToSupplierCompany[0].PaymentTerms != "Z030" {
+		t.Errorf("expected Company PaymentTerms 'Z030', got %q", sapBP.ToSupplier.ToSupplierCompany[0].PaymentTerms)
+	}
+	expectedWHT := []string{"15", "21", "22", "23", "26", "42"}
+	wht := sapBP.ToSupplier.ToSupplierCompany[0].ToSupplierWithHoldingTax
+	if len(wht) != len(expectedWHT) {
+		t.Fatalf("expected %d withholding taxes, got %d: %+v", len(expectedWHT), len(wht), wht)
+	}
+	for i, code := range expectedWHT {
+		if wht[i].WithholdingTaxType != code || !wht[i].IsWithholdingTaxSubject {
+			t.Errorf("wht[%d] expected {WithholdingTaxType:%q, IsWithholdingTaxSubject:true}, got %+v", i, code, wht[i])
+		}
 	}
 
 	// Purchasing Org
 	if len(sapBP.ToSupplier.ToSupplierPurchasingOrg) != 1 {
 		t.Fatalf("expected 1 purchasing org, got %d", len(sapBP.ToSupplier.ToSupplierPurchasingOrg))
 	}
-	if sapBP.ToSupplier.ToSupplierPurchasingOrg[0].PurchasingOrganization != "5110" {
-		t.Errorf("expected PurchasingOrganization '5110', got %q", sapBP.ToSupplier.ToSupplierPurchasingOrg[0].PurchasingOrganization)
+	if sapBP.ToSupplier.ToSupplierPurchasingOrg[0].PurchasingOrganization != "BPI" {
+		t.Errorf("expected PurchasingOrganization 'BPI', got %q", sapBP.ToSupplier.ToSupplierPurchasingOrg[0].PurchasingOrganization)
 	}
 	if sapBP.ToSupplier.ToSupplierPurchasingOrg[0].PurchaseOrderCurrency != "USD" {
 		t.Errorf("expected PurchaseOrderCurrency 'USD', got %q", sapBP.ToSupplier.ToSupplierPurchasingOrg[0].PurchaseOrderCurrency)
+	}
+	if sapBP.ToSupplier.ToSupplierPurchasingOrg[0].PaymentTerms != "Z030" {
+		t.Errorf("expected PurchasingOrg PaymentTerms 'Z030', got %q", sapBP.ToSupplier.ToSupplierPurchasingOrg[0].PaymentTerms)
 	}
 }
 
@@ -997,6 +1014,9 @@ func TestSyncService_TransformItem(t *testing.T) {
 	if product.ProductType != "ZITM" {
 		t.Errorf("expected ProductType 'ZITM', got %q", product.ProductType)
 	}
+	if product.ProductOldID != "3000" {
+		t.Errorf("expected ProductOldID '3000', got %q", product.ProductOldID)
+	}
 	if product.ProductGroup != "STOCK" {
 		t.Errorf("expected ProductGroup 'STOCK', got %q", product.ProductGroup)
 	}
@@ -1365,5 +1385,177 @@ func TestResolveSAPPONumberFromPayload_AvoidsLongMaximoNo(t *testing.T) {
 	}
 	if got := resolveSAPPONumberFromPayload(json.RawMessage(`{}`), "4700000030-2"); got != "470030002" {
 		t.Fatalf("expected ConvertMaximoPOToSAP fallback 470030002, got %q", got)
+	}
+}
+
+func TestSyncService_TransformItem_STDSERVICEAndSafeFallback(t *testing.T) {
+	os.Setenv("SAP_PRODUCT_PLANTS", "1000,2000")
+	defer os.Unsetenv("SAP_PRODUCT_PLANTS")
+
+	svc := &SyncService{PGRepo: &repository.PostgresRepository{}}
+
+	cases := []struct {
+		name             string
+		raw              string
+		expectedType     string
+		expectedGroup    string
+		expectedValClass string
+	}{
+		{
+			name:             "STDSERVICE + Non Stock maps to ZSVC + ZNST",
+			raw:              `{"ITEMNUM":"92-00183","ITEMGROUPID":"SO-095","ITEMTYPE":"STDSERVICE","STOCKTYPE":"Non Stock","ISSUEUNIT":"LS","ORDERUNIT":"LS","DESCRIPTION":"Jasa service"}`,
+			expectedType:     "ZSVC",
+			expectedGroup:    "ZNST",
+			expectedValClass: "3000",
+		},
+		{
+			name:             "SERVICE + empty stocktype maps to ZSVC + ZSTK",
+			raw:              `{"ITEMNUM":"92-00307","ITEMGROUPID":"SO-095","ITEMTYPE":"SERVICE","STOCKTYPE":"","ISSUEUNIT":"LS","ORDERUNIT":"LS","DESCRIPTION":"Jasa service"}`,
+			expectedType:     "ZSVC",
+			expectedGroup:    "ZSTK",
+			expectedValClass: "3000",
+		},
+		{
+			name:             "TOOL + Non-stock maps to ZITM + ZNST",
+			raw:              `{"ITEMNUM":"08-00001","ITEMGROUPID":"IN-01","ITEMTYPE":"TOOL","STOCKTYPE":"Non-stock","ISSUEUNIT":"PC","ORDERUNIT":"PC","DESCRIPTION":"Wrench"}`,
+			expectedType:     "ZITM",
+			expectedGroup:    "ZNST",
+			expectedValClass: "3000",
+		},
+		{
+			name:             "Unmapped ITEMTYPE does not leak raw value into ProductType",
+			raw:              `{"ITEMNUM":"05-00005","ITEMGROUPID":"S-LAC","ITEMTYPE":"UNKNOWNTYPE","STOCKTYPE":"STOCK","ISSUEUNIT":"PC","ORDERUNIT":"PC","DESCRIPTION":"Item with unmapped group"}`,
+			expectedType:     "ZITM",
+			expectedGroup:    "STOCK",
+			expectedValClass: "3000",
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			sapBytes, err := svc.transformItem(context.Background(), json.RawMessage(tc.raw))
+			if err != nil {
+				t.Fatalf("transformItem failed: %v", err)
+			}
+			var prod model.SAPProductPayload
+			if err := json.Unmarshal(sapBytes, &prod); err != nil {
+				t.Fatalf("unmarshal failed: %v", err)
+			}
+			if prod.ProductType != tc.expectedType {
+				t.Errorf("expected ProductType %q, got %q", tc.expectedType, prod.ProductType)
+			}
+			if prod.ProductGroup != tc.expectedGroup {
+				t.Errorf("expected ProductGroup %q, got %q", tc.expectedGroup, prod.ProductGroup)
+			}
+			if len(prod.ToValuation.Results) == 0 || prod.ToValuation.Results[0].ValuationClass != tc.expectedValClass {
+				t.Errorf("expected ValuationClass %q, got %+v", tc.expectedValClass, prod.ToValuation.Results)
+			}
+		})
+	}
+}
+
+func TestSyncService_RefreshItemPayloadOnPush_HealsStaleSTDSERVICE(t *testing.T) {
+	os.Setenv("SAP_PRODUCT_PLANTS", "1000,2000")
+	defer os.Unsetenv("SAP_PRODUCT_PLANTS")
+
+	svc := &SyncService{PGRepo: &repository.PostgresRepository{}}
+
+	doc := model.Document{
+		DocType:    "ITEM",
+		DocumentNo: "ITEM-92-00183",
+		RawPayload: json.RawMessage(`{"ITEMNUM":"92-00183","ITEMGROUPID":"S-LAC","ITEMTYPE":"STDSERVICE","STOCKTYPE":"NON-STOCK","ISSUEUNIT":"LS","ORDERUNIT":"LS","DESCRIPTION":"Pest control"}`),
+		SAPPayload: json.RawMessage(`{"Product":"92-00183","ProductType":"STDSERVICE","BaseUnit":"LS","to_Valuation":{"results":[{"Product":"92-00183","ValuationArea":"1000","ValuationClass":"S-LAC"}]}}`),
+	}
+
+	refreshed, changed := svc.refreshItemPayloadOnPush(context.Background(), doc, doc.SAPPayload)
+	if !changed {
+		t.Fatalf("expected stale ProductType='STDSERVICE' to trigger payload refresh")
+	}
+	var prod model.SAPProductPayload
+	if err := json.Unmarshal(refreshed, &prod); err != nil {
+		t.Fatalf("unmarshal refreshed payload failed: %v", err)
+	}
+	if prod.ProductType != "ZSVC" {
+		t.Fatalf("expected refreshed ProductType 'ZSVC', got %q", prod.ProductType)
+	}
+	if len(prod.ToValuation.Results) == 0 || prod.ToValuation.Results[0].ValuationClass != "3000" {
+		t.Fatalf("expected refreshed ValuationClass '3000', got %+v", prod.ToValuation.Results)
+	}
+
+	// Valid manual 4-char ProductType must not be overwritten unnecessarily
+	validDoc := model.Document{
+		DocType:    "ITEM",
+		DocumentNo: "ITEM-01-00001",
+		RawPayload: json.RawMessage(`{"ITEMNUM":"01-00001","ITEMGROUPID":"IN-01","ITEMTYPE":"ITEM","STOCKTYPE":"STOCK","ISSUEUNIT":"PC","ORDERUNIT":"PC","DESCRIPTION":"Part"}`),
+		SAPPayload: json.RawMessage(`{"Product":"01-00001","ProductType":"HAWA","ProductGroup":"ZSTK","BaseUnit":"PC","to_Valuation":{"results":[{"Product":"01-00001","ValuationArea":"1000","ValuationClass":"3000"}]}}`),
+	}
+	_, changedValid := svc.refreshItemPayloadOnPush(context.Background(), validDoc, validDoc.SAPPayload)
+	if changedValid {
+		t.Fatalf("did not expect valid custom 4-char ProductType 'HAWA' to be overwritten")
+	}
+
+	// Stale ProductGroup with space ("NON STOCK") must self-heal to "ZNST"
+	nonStockDoc := model.Document{
+		DocType:    "ITEM",
+		DocumentNo: "ITEM-92-00999",
+		RawPayload: json.RawMessage(`{"ITEMNUM":"92-00999","ITEMGROUPID":"SO-095","ITEMTYPE":"TOOL","STOCKTYPE":"Non Stock","ISSUEUNIT":"PC","ORDERUNIT":"PC","DESCRIPTION":"Tool"}`),
+		SAPPayload: json.RawMessage(`{"Product":"92-00999","ProductType":"TOOL","ProductGroup":"NON STOCK","BaseUnit":"PC","to_Valuation":{"results":[{"Product":"92-00999","ValuationArea":"1000","ValuationClass":"3000"}]}}`),
+	}
+	refNonStock, changedNonStock := svc.refreshItemPayloadOnPush(context.Background(), nonStockDoc, nonStockDoc.SAPPayload)
+	if !changedNonStock {
+		t.Fatalf("expected stale ProductGroup 'NON STOCK' & ProductType 'TOOL' to refresh")
+	}
+	var prodNonStock model.SAPProductPayload
+	if err := json.Unmarshal(refNonStock, &prodNonStock); err != nil {
+		t.Fatalf("unmarshal nonStockDoc failed: %v", err)
+	}
+	if prodNonStock.ProductType != "ZITM" || prodNonStock.ProductGroup != "ZNST" {
+		t.Fatalf("expected refreshed ProductType='ZITM' & ProductGroup='ZNST', got %q & %q", prodNonStock.ProductType, prodNonStock.ProductGroup)
+	}
+}
+
+func TestSyncService_TransformPO_CorrespncInternalReference_Line1TaxCode(t *testing.T) {
+	svc := &SyncService{}
+
+	// Multi-line dengan PPN berbeda: CorrespncInternalReference harus ambil dari line item 1 saja
+	rawMulti := []byte(`{
+		"PONUM": "4500019991",
+		"VENDOR": "VND-0035",
+		"ORDERDATE": "2026-12-15",
+		"CURRENCYCODE": "IDR",
+		"LINES": [
+			{"POLINENUM": 2, "ITEMNUM": "SP002", "ORDERUNIT": "PC", "QTY": 1, "UNITCOST": 2000, "TAXCODE1": "PPN12", "BPIBUDGETCODE": "10001"},
+			{"POLINENUM": 1, "ITEMNUM": "SP001", "ORDERUNIT": "PC", "QTY": 1, "UNITCOST": 1000, "TAXCODE1": "PPN11", "BPIBUDGETCODE": "10001"}
+		]
+	}`)
+	out, err := svc.TransformPO(context.Background(), rawMulti)
+	if err != nil {
+		t.Fatalf("TransformPO failed: %v", err)
+	}
+	var po model.SAPGrowPOPayload
+	if err := json.Unmarshal(out, &po); err != nil {
+		t.Fatalf("unmarshal failed: %v", err)
+	}
+	if po.CorrespncInternalReference != "PPN11" {
+		t.Fatalf("expected CorrespncInternalReference 'PPN11' from line 1, got %q", po.CorrespncInternalReference)
+	}
+
+	// Jika line item 1 kosong, field tidak dikirim
+	rawBlank := []byte(`{
+		"PONUM": "4500019992",
+		"VENDOR": "VND-0035",
+		"ORDERDATE": "2026-12-15",
+		"CURRENCYCODE": "IDR",
+		"LINES": [
+			{"POLINENUM": 1, "ITEMNUM": "SP001", "ORDERUNIT": "PC", "QTY": 1, "UNITCOST": 1000, "TAXCODE1": "", "BPIBUDGETCODE": "10001"},
+			{"POLINENUM": 2, "ITEMNUM": "SP002", "ORDERUNIT": "PC", "QTY": 1, "UNITCOST": 2000, "TAXCODE1": "PPN11", "BPIBUDGETCODE": "10001"}
+		]
+	}`)
+	outBlank, err := svc.TransformPO(context.Background(), rawBlank)
+	if err != nil {
+		t.Fatalf("TransformPO blank failed: %v", err)
+	}
+	if strings.Contains(string(outBlank), `"CorrespncInternalReference"`) {
+		t.Fatalf("expected CorrespncInternalReference omitted when line 1 taxcode1 is empty, got %s", outBlank)
 	}
 }

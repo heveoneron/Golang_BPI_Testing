@@ -228,7 +228,7 @@ func (s *SyncService) transformByDocType(ctx context.Context, docType string, ra
 	case "AXVENDOR", "VENDOR", "COMPANIES", "BP":
 		return s.transformVendor(ctx, raw)
 	case "GRN", "AXRECEIPT", "MATRECTRANS", "RECEIPT", "AXSERVICERECEIPT", "SERVICERECEIPT":
-		return s.transformGRN(ctx, raw)
+		return s.transformGRNWithDocType(ctx, docType, raw)
 	case "ITEM", "AXITEM", "PRODUCT":
 		return s.transformItem(ctx, raw)
 	case "JOURNAL_GI", "JOURNAL_ADJ", "AXINVISSUE", "AXINVTRANS":
@@ -649,20 +649,20 @@ func (s *SyncService) transformPO(ctx context.Context, raw json.RawMessage) ([]b
 			return nil, fmt.Errorf("PO line %s: BPIBUDGETCODE / COSTCENTER is empty and PO_DEFAULT_COST_CENTER is not set", lineNumStr)
 		}
 		itemObj := model.SAPGrowPOItem{
-			PurchaseOrderItem:          lineNumStr,
-			Material:                   itemNum,
-			Plant:                      plant,
-			AccountAssignmentCategory:  acctCat,
-			PurchaseOrderItemText:      itemText,
+			PurchaseOrderItem:              lineNumStr,
+			Material:                       itemNum,
+			Plant:                          plant,
+			AccountAssignmentCategory:      acctCat,
+			PurchaseOrderItemText:          itemText,
 			PurchaseOrderQuantityUnit:      orderUnit,
 			OrderPriceUnit:                 orderUnit,
 			PurchasingInfoRecordUpdateCode: "",
 			NetPriceAmount:                 line.UnitCost,
-			DocumentCurrency:           docCurrency,
-			OrderQuantity:              line.OrderQty,
-			NetPriceQuantity:           1,
-			InvoiceIsGoodsReceiptBased: true,
-			IsCompletelyDelivered:      isPOClosedOrCancelled(maxPO.Status),
+			DocumentCurrency:               docCurrency,
+			OrderQuantity:                  line.OrderQty,
+			NetPriceQuantity:               1,
+			InvoiceIsGoodsReceiptBased:     true,
+			IsCompletelyDelivered:          isPOClosedOrCancelled(maxPO.Status),
 			PurOrdAccountAssignment: []model.SAPGrowPurOrdAccountAssignment{
 				{
 					PurchaseOrder:           sapPONum,
@@ -745,6 +745,7 @@ func (s *SyncService) transformPO(ctx context.Context, raw json.RawMessage) ([]b
 		PurchasingGroup:               s.dv(ctx, "PO_PURCHASING_GROUP"),
 		Supplier:                      strings.TrimSpace(maxPO.Vendor),
 		SupplierRespSalesPersonName:   salesPerson,
+		CorrespncInternalReference:    truncateRunes(firstPOItemTaxCode(maxPO.Lines), 12),
 		DocumentCurrency:              docCurrency,
 		DownPaymentType:               dpType,
 		DownPaymentPercentageOfTotAmt: dpPct,
@@ -778,6 +779,18 @@ func (s *SyncService) transformPO(ctx context.Context, raw json.RawMessage) ([]b
 }
 
 var reTaxRate = regexp.MustCompile(`[0-9]+(\.[0-9]+)?`)
+
+func firstPOItemTaxCode(lines []model.MaximoPOLine) string {
+	if len(lines) == 0 {
+		return ""
+	}
+	for _, l := range lines {
+		if l.POLineNum == 1 {
+			return strings.TrimSpace(l.TaxCodePPN)
+		}
+	}
+	return strings.TrimSpace(lines[0].TaxCodePPN)
+}
 
 func normalizePODateOnly(raw string) string {
 	s := strings.TrimSpace(raw)
@@ -1062,6 +1075,9 @@ func (s *SyncService) transformVendor(ctx context.Context, raw json.RawMessage) 
 	// 3. Mapping BusinessPartnerGrouping
 	bpGrouping := s.dv(ctx, "BP_DEFAULT_GROUPING")
 	bpCompany := s.dv(ctx, "BP_COMPANY_CODE")
+	if bpCompany == "" || bpCompany == "5110" {
+		bpCompany = "1000"
+	}
 	if s.PGRepo != nil {
 		if g, err := s.PGRepo.GetBPGrouping(ctx, bpiVendorGroup); err == nil && g != "" {
 			bpGrouping = g
@@ -1079,7 +1095,7 @@ func (s *SyncService) transformVendor(ctx context.Context, raw json.RawMessage) 
 		}
 	}
 
-	// 6. Currency
+	// 6. Currency, Roles, PurchasingOrg & WithholdingTax
 	docCurrency := strings.TrimSpace(currencyCode)
 	if docCurrency == "" {
 		docCurrency = s.dv(ctx, "BP_DEFAULT_CURRENCY")
@@ -1088,36 +1104,80 @@ func (s *SyncService) transformVendor(ctx context.Context, raw json.RawMessage) 
 	for _, role := range splitList(s.dv(ctx, "BP_ROLES")) {
 		roles = append(roles, model.SAPBPRole{BusinessPartnerRole: role})
 	}
+	if len(roles) == 0 {
+		roles = []model.SAPBPRole{
+			{BusinessPartnerRole: "FLVN00"},
+			{BusinessPartnerRole: "FLVN01"},
+		}
+	}
+	bpPurchasingOrg := s.dv(ctx, "BP_PURCHASING_ORG")
+	if bpPurchasingOrg == "" || bpPurchasingOrg == "5110" {
+		bpPurchasingOrg = "BPI"
+	}
+	paymentTerms := strings.TrimSpace(s.dv(ctx, "BP_PAYMENT_TERMS"))
+	if paymentTerms == "" {
+		paymentTerms = "Z030"
+	}
+	bpCategory := strings.TrimSpace(s.dv(ctx, "BP_CATEGORY"))
+	if bpCategory == "" {
+		bpCategory = "2"
+	}
+	formOfAddress := strings.TrimSpace(s.dv(ctx, "BP_FORM_OF_ADDRESS"))
+	if formOfAddress == "" {
+		formOfAddress = "0003"
+	}
+	bpCountry := strings.TrimSpace(s.dv(ctx, "BP_COUNTRY"))
+	if bpCountry == "" {
+		bpCountry = "ID"
+	}
+	bpLanguage := strings.TrimSpace(s.dv(ctx, "BP_LANGUAGE"))
+	if bpLanguage == "" {
+		bpLanguage = "EN"
+	}
+	whtTypes := splitList(s.dv(ctx, "BP_WITHHOLDING_TAX_TYPES"))
+	if len(whtTypes) == 0 {
+		whtTypes = []string{"15", "21", "22", "23", "26", "42"}
+	}
+	withholdingTaxes := make([]model.SAPSupplierWithHoldingTax, 0, len(whtTypes))
+	for _, wt := range whtTypes {
+		withholdingTaxes = append(withholdingTaxes, model.SAPSupplierWithHoldingTax{
+			WithholdingTaxType:      wt,
+			IsWithholdingTaxSubject: true,
+		})
+	}
 
 	_ = orgID // Bisa dipakai di masa depan jika ada mapping org
 
 	// 7. Bentuk payload target SAP Grow OData v2 Business Partner
 	sapBP := model.SAPGrowBPPayload{
 		BusinessPartner:          company,
-		BusinessPartnerCategory:  s.dv(ctx, "BP_CATEGORY"),
+		BusinessPartnerCategory:  bpCategory,
 		BusinessPartnerGrouping:  bpGrouping,
 		OrganizationBPName1:      name1,
 		OrganizationBPName2:      name2,
 		OrganizationBPName3:      name3,
 		OrganizationBPName4:      name4,
 		SearchTerm1:              "",
-		FormOfAddress:            s.dv(ctx, "BP_FORM_OF_ADDRESS"),
+		FormOfAddress:            formOfAddress,
 		BusinessPartnerIsBlocked: false,
 		ToBusinessPartnerRole:    roles,
 		ToBusinessPartnerAddress: []model.SAPBPAddress{
-			{Country: s.dv(ctx, "BP_COUNTRY"), Language: s.dv(ctx, "BP_LANGUAGE")},
+			{Country: bpCountry, Language: bpLanguage},
 		},
 		ToSupplier: &model.SAPBPSupplier{
 			ToSupplierCompany: []model.SAPSupplierCompany{
 				{
-					CompanyCode:           bpCompany,
-					ReconciliationAccount: reconAccount,
+					CompanyCode:              bpCompany,
+					ReconciliationAccount:    reconAccount,
+					PaymentTerms:             paymentTerms,
+					ToSupplierWithHoldingTax: withholdingTaxes,
 				},
 			},
 			ToSupplierPurchasingOrg: []model.SAPSupplierPurchasingOrg{
 				{
-					PurchasingOrganization: s.dv(ctx, "BP_PURCHASING_ORG"),
+					PurchasingOrganization: bpPurchasingOrg,
 					PurchaseOrderCurrency:  docCurrency,
+					PaymentTerms:           paymentTerms,
 				},
 			},
 		},
@@ -1209,68 +1269,100 @@ func (s *SyncService) TransformItem(ctx context.Context, raw json.RawMessage) ([
 	return s.transformItem(ctx, raw)
 }
 
-// transformItem mentransformasi data Item Maximo ke skema OData v2 A_Product Deep Insert
-func (s *SyncService) transformItem(ctx context.Context, raw json.RawMessage) ([]byte, error) {
-	var itemNum, itemGroupID, itemType, stockType, issueUnit, orderUnit, description string
+// isServiceItemType returns true for Maximo service ITEMTYPE variants (SERVICE / STDSERVICE).
+func isServiceItemType(itemType string) bool {
+	switch strings.ToUpper(strings.TrimSpace(itemType)) {
+	case "SERVICE", "STDSERVICE":
+		return true
+	default:
+		return false
+	}
+}
+
+func isNonStockType(stockType string) bool {
+	norm := strings.NewReplacer("-", "", " ", "", "_", "").Replace(strings.ToUpper(strings.TrimSpace(stockType)))
+	return norm == "NONSTOCK"
+}
+
+type parsedMaximoItem struct {
+	itemNum, itemGroupID, itemType, stockType, issueUnit, orderUnit, description string
+}
+
+func parseMaximoItemFields(raw json.RawMessage) parsedMaximoItem {
+	var res parsedMaximoItem
 
 	// 1. Coba unmarshal sebagai model.MaximoItemPayload
 	var p model.MaximoItemPayload
 	if err := json.Unmarshal(raw, &p); err == nil && p.ItemNum != "" {
-		itemNum = p.ItemNum
-		itemGroupID = p.ItemGroupID
-		itemType = p.ItemType
-		stockType = p.StockType
-		issueUnit = p.IssueUnit
-		orderUnit = p.OrderUnit
-		description = p.Description
-	} else {
-		// 2. Fallback parsing generic map
-		var m map[string]interface{}
-		if err := json.Unmarshal(raw, &m); err == nil {
-			getString := func(keys ...string) string {
-				for _, k := range keys {
-					if v, ok := m[k].(string); ok && strings.TrimSpace(v) != "" {
-						return strings.TrimSpace(v)
-					}
-				}
-				return ""
-			}
-			itemNum = getString("ITEMNUM", "itemnum", "ItemNum", "Product", "product")
-			itemGroupID = getString("ITEMGROUPID", "itemgroupid", "bpiitemgroupid", "BPIITEMGROUPID", "ProductGroup", "ItemGroupID")
-			itemType = getString("ITEMTYPE", "itemtype", "ItemType", "ProductType")
-			stockType = getString("STOCKTYPE", "stocktype", "Stocktype", "StockType")
-			issueUnit = getString("ISSUEUNIT", "issueunit", "BaseUnit", "baseunit", "IssueUnit")
-			orderUnit = getString("ORDERUNIT", "orderunit", "PurchaseOrderQuantityUnit", "OrderUnit")
-			description = getString("DESCRIPTION", "description", "Description", "ProductDescription")
+		res.itemNum = p.ItemNum
+		res.itemGroupID = p.ItemGroupID
+		res.itemType = p.ItemType
+		res.stockType = p.StockType
+		res.issueUnit = p.IssueUnit
+		res.orderUnit = p.OrderUnit
+		res.description = p.Description
+		return res
+	}
 
-			// Cek jika terbungkus di dalam array DATA (ekstraksi generic)
-			if itemNum == "" {
-				if dataArr, ok := m["DATA"].([]interface{}); ok && len(dataArr) > 0 {
-					if firstRow, ok := dataArr[0].(map[string]interface{}); ok {
-						for k, v := range firstRow {
-							valStr := fmt.Sprintf("%v", v)
-							switch strings.ToLower(k) {
-							case "itemnum", "product":
-								itemNum = valStr
-							case "itemgroupid", "bpiitemgroupid", "productgroup":
-								itemGroupID = valStr
-							case "itemtype", "producttype":
-								itemType = valStr
-							case "stocktype":
-								stockType = valStr
-							case "issueunit", "baseunit":
-								issueUnit = valStr
-							case "orderunit", "purchaseorderquantityunit":
-								orderUnit = valStr
-							case "description", "productdescription":
-								description = valStr
-							}
+	// 2. Fallback parsing generic map
+	var m map[string]interface{}
+	if err := json.Unmarshal(raw, &m); err == nil {
+		getString := func(keys ...string) string {
+			for _, k := range keys {
+				if v, ok := m[k].(string); ok && strings.TrimSpace(v) != "" {
+					return strings.TrimSpace(v)
+				}
+			}
+			return ""
+		}
+		res.itemNum = getString("ITEMNUM", "itemnum", "ItemNum", "Product", "product")
+		res.itemGroupID = getString("ITEMGROUPID", "itemgroupid", "bpiitemgroupid", "BPIITEMGROUPID", "ProductGroup", "ItemGroupID")
+		res.itemType = getString("ITEMTYPE", "itemtype", "ItemType", "ProductType")
+		res.stockType = getString("STOCKTYPE", "stocktype", "Stocktype", "StockType")
+		res.issueUnit = getString("ISSUEUNIT", "issueunit", "BaseUnit", "baseunit", "IssueUnit")
+		res.orderUnit = getString("ORDERUNIT", "orderunit", "PurchaseOrderQuantityUnit", "OrderUnit")
+		res.description = getString("DESCRIPTION", "description", "Description", "ProductDescription")
+
+		// Cek jika terbungkus di dalam array DATA (ekstraksi generic)
+		if res.itemNum == "" {
+			if dataArr, ok := m["DATA"].([]interface{}); ok && len(dataArr) > 0 {
+				if firstRow, ok := dataArr[0].(map[string]interface{}); ok {
+					for k, v := range firstRow {
+						valStr := fmt.Sprintf("%v", v)
+						switch strings.ToLower(k) {
+						case "itemnum", "product":
+							res.itemNum = valStr
+						case "itemgroupid", "bpiitemgroupid", "productgroup":
+							res.itemGroupID = valStr
+						case "itemtype", "producttype":
+							res.itemType = valStr
+						case "stocktype":
+							res.stockType = valStr
+						case "issueunit", "baseunit":
+							res.issueUnit = valStr
+						case "orderunit", "purchaseorderquantityunit":
+							res.orderUnit = valStr
+						case "description", "productdescription":
+							res.description = valStr
 						}
 					}
 				}
 			}
 		}
 	}
+	return res
+}
+
+// transformItem mentransformasi data Item Maximo ke skema OData v2 A_Product Deep Insert
+func (s *SyncService) transformItem(ctx context.Context, raw json.RawMessage) ([]byte, error) {
+	fields := parseMaximoItemFields(raw)
+	itemNum := fields.itemNum
+	itemGroupID := fields.itemGroupID
+	itemType := fields.itemType
+	stockType := fields.stockType
+	issueUnit := fields.issueUnit
+	orderUnit := fields.orderUnit
+	description := fields.description
 
 	itemNum = strings.ToUpper(strings.TrimSpace(itemNum))
 	itemNum = strings.ReplaceAll(itemNum, "&", "N")
@@ -1285,26 +1377,35 @@ func (s *SyncService) transformItem(ctx context.Context, raw json.RawMessage) ([
 	if s.PGRepo != nil && itemType != "" {
 		if pt, err := s.PGRepo.GetMaterialConfigSAPValue(ctx, "ITEM_TYPE", itemType); err == nil && pt != "" {
 			productType = pt
-		} else if strings.EqualFold(itemType, "SERVICE") {
+		} else if isServiceItemType(itemType) {
 			productType = serviceType
-		} else if strings.EqualFold(itemType, "ROH") {
+		} else if strings.EqualFold(strings.TrimSpace(itemType), "ROH") {
 			productType = "ROH"
 		}
-	} else if strings.EqualFold(itemType, "SERVICE") {
+	} else if isServiceItemType(itemType) {
 		productType = serviceType
 	}
 
 	// 3. Mapping ProductGroup (Kini dari Maximo StockType -> SAP ProductGroup / Material Group)
-	// Default: PRODUCT_DEFAULT_GROUP atau fallback ke nilai stockType
+	// Default: PRODUCT_DEFAULT_GROUP (ZSTK) atau fallback ke nilai stockType
 	productGroup := s.dv(ctx, "PRODUCT_DEFAULT_GROUP")
+	fallbackStockGroup := func(rawStock string) string {
+		if isNonStockType(rawStock) {
+			return "ZNST"
+		}
+		if strings.EqualFold(strings.TrimSpace(rawStock), "SERVICE") {
+			return serviceType
+		}
+		return strings.ToUpper(strings.TrimSpace(rawStock))
+	}
 	if s.PGRepo != nil && stockType != "" {
 		if pg, err := s.PGRepo.GetMaterialConfigSAPValue(ctx, "STOCK_TYPE", stockType); err == nil && pg != "" {
 			productGroup = pg
 		} else {
-			productGroup = strings.ToUpper(strings.TrimSpace(stockType))
+			productGroup = fallbackStockGroup(stockType)
 		}
 	} else if stockType != "" {
-		productGroup = strings.ToUpper(strings.TrimSpace(stockType))
+		productGroup = fallbackStockGroup(stockType)
 	}
 
 	// 4. Mapping BaseUnit & PurchaseOrderQuantityUnit via uom_mappings
@@ -1401,6 +1502,7 @@ func (s *SyncService) transformItem(ctx context.Context, raw json.RawMessage) ([
 		ProductType:               productType,
 		CrossPlantStatus:          "",
 		CrossPlantStatusValidity:  nil,
+		ProductOldID:              valuationClass,
 		IsMarkedForDeletion:       false,
 		PurchaseOrderQuantityUnit: poUnitHeader,
 		ProductGroup:              productGroup,
@@ -1427,6 +1529,59 @@ func (s *SyncService) transformItem(ctx context.Context, raw json.RawMessage) ([
 }
 
 // isSAPMatDoc: nomor Material Document SAP = 10 digit angka. Nomor palsu (SAP-<code>-...) tidak lolos.
+// refreshItemPayloadOnPush re-runs transformItem when an existing ITEM SAP payload contains an invalid
+// or unmapped raw Maximo value (for example ProductType='STDSERVICE' or unmapped ValuationClass),
+// so retries after updating Material Config immediately send the valid SAP payload.
+func (s *SyncService) refreshItemPayloadOnPush(ctx context.Context, doc model.Document, current json.RawMessage) (json.RawMessage, bool) {
+	if s == nil || len(doc.RawPayload) == 0 {
+		return current, false
+	}
+	rebuiltBytes, err := s.transformItem(ctx, doc.RawPayload)
+	if err != nil {
+		return current, false
+	}
+	var rebuilt model.SAPProductPayload
+	if err := json.Unmarshal(rebuiltBytes, &rebuilt); err != nil {
+		return current, false
+	}
+	var cur model.SAPProductPayload
+	if len(current) == 0 || json.Unmarshal(current, &cur) != nil {
+		return json.RawMessage(rebuiltBytes), true
+	}
+
+	rawFields := parseMaximoItemFields(doc.RawPayload)
+	curPT := strings.TrimSpace(cur.ProductType)
+	needsRefresh := curPT == "" || len(curPT) > 4 ||
+		(rawFields.itemType != "" && strings.EqualFold(curPT, strings.TrimSpace(rawFields.itemType)) && !strings.EqualFold(curPT, rebuilt.ProductType))
+
+	curPG := strings.TrimSpace(cur.ProductGroup)
+	if !needsRefresh && curPG != "" && (strings.Contains(curPG, " ") ||
+		(rawFields.stockType != "" && strings.EqualFold(curPG, strings.TrimSpace(rawFields.stockType)) && !strings.EqualFold(curPG, rebuilt.ProductGroup))) {
+		needsRefresh = true
+	}
+
+	if !needsRefresh {
+		rebuiltVC := ""
+		if len(rebuilt.ToValuation.Results) > 0 {
+			rebuiltVC = strings.TrimSpace(rebuilt.ToValuation.Results[0].ValuationClass)
+		}
+		for _, v := range cur.ToValuation.Results {
+			vc := strings.TrimSpace(v.ValuationClass)
+			if vc == "" || len(vc) > 4 || strings.Contains(vc, "-") ||
+				(rawFields.itemGroupID != "" && strings.EqualFold(vc, strings.TrimSpace(rawFields.itemGroupID)) && !strings.EqualFold(vc, rebuiltVC)) {
+				needsRefresh = true
+				break
+			}
+		}
+	}
+
+	if !needsRefresh {
+		return current, false
+	}
+	log.Printf("[INFO] Refreshing stale ITEM SAP payload for %s (%s): ProductType %q -> %q", doc.DocumentNo, doc.DocType, cur.ProductType, rebuilt.ProductType)
+	return json.RawMessage(rebuiltBytes), true
+}
+
 func isSAPMatDoc(s string) bool {
 	s = strings.TrimSpace(s)
 	if len(s) != 10 {
@@ -1563,20 +1718,32 @@ func (s *SyncService) resolveGRNReferenceMatDoc(ctx context.Context, maxReceipt 
 	return "", ""
 }
 
-// parseMaximoReceiptHeader meng-unmarshal payload GRN dan menjaga fallback key lowercase (mis. receiptrefnum).
+// parseMaximoReceiptHeader meng-unmarshal payload GRN dan menjaga fallback key lowercase (mis. receiptrefnum, ifacetbname).
 func parseMaximoReceiptHeader(raw json.RawMessage) (model.MaximoReceiptHeader, error) {
 	var maxReceipt model.MaximoReceiptHeader
 	if err := json.Unmarshal(raw, &maxReceipt); err != nil {
 		return maxReceipt, err
 	}
-	if strings.TrimSpace(maxReceipt.ReceiptRefNum) == "" {
+	if strings.TrimSpace(maxReceipt.ReceiptRefNum) == "" || strings.TrimSpace(maxReceipt.IfaceTbName) == "" || strings.TrimSpace(maxReceipt.SourceTable) == "" {
 		var rawMap map[string]interface{}
 		if json.Unmarshal(raw, &rawMap) == nil {
 			for k, v := range rawMap {
-				if strings.EqualFold(strings.TrimSpace(k), "receiptrefnum") {
-					if sv, ok := v.(string); ok {
+				sv, ok := v.(string)
+				if !ok {
+					continue
+				}
+				switch strings.ToLower(strings.TrimSpace(k)) {
+				case "receiptrefnum":
+					if strings.TrimSpace(maxReceipt.ReceiptRefNum) == "" {
 						maxReceipt.ReceiptRefNum = strings.TrimSpace(sv)
-						break
+					}
+				case "ifacetbname":
+					if strings.TrimSpace(maxReceipt.IfaceTbName) == "" {
+						maxReceipt.IfaceTbName = strings.TrimSpace(sv)
+					}
+				case "source_table":
+					if strings.TrimSpace(maxReceipt.SourceTable) == "" {
+						maxReceipt.SourceTable = strings.TrimSpace(sv)
 					}
 				}
 			}
@@ -1585,8 +1752,23 @@ func parseMaximoReceiptHeader(raw json.RawMessage) (model.MaximoReceiptHeader, e
 	return maxReceipt, nil
 }
 
+// isServiceReceiptSource bernilai true hanya untuk dokumen yang berasal dari AXServiceReceipt (bukan AXReceipt).
+func isServiceReceiptSource(docType string, hdr model.MaximoReceiptHeader) bool {
+	for _, candidate := range []string{docType, hdr.IfaceTbName, hdr.SourceTable} {
+		switch strings.ToUpper(strings.TrimSpace(candidate)) {
+		case "AXSERVICERECEIPT", "SERVICERECEIPT":
+			return true
+		}
+	}
+	return false
+}
+
 // Transformasi khusus Penerimaan Barang Maximo (RECEIPT / RETURN / VOIDRECEIPT / CANCEL GR) -> SAP Grow OData Material Document
 func (s *SyncService) transformGRN(ctx context.Context, raw json.RawMessage) ([]byte, error) {
+	return s.transformGRNWithDocType(ctx, "", raw)
+}
+
+func (s *SyncService) transformGRNWithDocType(ctx context.Context, docType string, raw json.RawMessage) ([]byte, error) {
 	maxReceipt, err := parseMaximoReceiptHeader(raw)
 	if err != nil {
 		return nil, fmt.Errorf("invalid json maximo receipt: %w", err)
@@ -1615,8 +1797,8 @@ func (s *SyncService) transformGRN(ctx context.Context, raw json.RawMessage) ([]
 	}
 
 	headerSiteID := strings.TrimSpace(maxReceipt.SiteID)
-	// DocumentDate = ActualDate, PostingDate = TransDate (dengan aturan Close Period).
-	docDateStr, postingDateStr := s.grnDates(ctx, maxReceipt.ActualDate, maxReceipt.TransDate)
+	// DocumentDate = ActualDate, PostingDate = TransDate; aturan Close Period hanya diterapkan untuk AXServiceReceipt (bukan AXReceipt).
+	docDateStr, postingDateStr := s.grnDatesWithClosePeriod(ctx, isServiceReceiptSource(docType, maxReceipt), maxReceipt.ActualDate, maxReceipt.TransDate)
 	grnPlant, grnPlantMap := s.dv(ctx, "GRN_DEFAULT_PLANT"), s.dv(ctx, "GRN_PLANT_MAP")
 	grnMoveCode, grnPrintVer := s.dv(ctx, "GRN_GOODS_MOVEMENT_CODE"), s.dv(ctx, "GRN_PRINT_VERSION")
 
@@ -2046,6 +2228,16 @@ func (s *SyncService) PushDocumentsToSAPFiltered(ctx context.Context, onlyTypes,
 					patchEP.CSRFPath = epToSend.EndpointPath
 				}
 				epToSend = &patchEP
+			}
+		}
+
+		if strings.EqualFold(targetService, "PRODUCT") || strings.EqualFold(doc.DocType, "ITEM") || strings.EqualFold(doc.DocType, "PRODUCT") {
+			if refreshed, changed := s.refreshItemPayloadOnPush(ctx, doc, payloadToSend); changed {
+				payloadToSend = refreshed
+				doc.SAPPayload = refreshed
+				if s.PGRepo != nil && doc.ID != uuid.Nil {
+					_ = s.PGRepo.UpdateDocumentSAPPayload(ctx, doc.ID, payloadToSend)
+				}
 			}
 		}
 

@@ -1,25 +1,29 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Material &amp; Item Config Master - Middleware Panel</title>
-    
+
     <link href="/static/css/fonts.css" rel="stylesheet">
     <link href="/static/css/bootstrap.min.css" rel="stylesheet">
     <link href="/static/css/bootstrap-icons.css" rel="stylesheet">
-    <link href="/static/css/sidebar.css?v=8" rel="stylesheet">    
+    <link href="/static/css/sidebar.css?v=8" rel="stylesheet">
     <link href="/static/css/app.css?v=6" rel="stylesheet">
     <link href="/static/css/pages/material_mapping.css?v=3" rel="stylesheet">
 </head>
+
 <body class="d-flex">
 
     <!-- Toast Notifications -->
     <div class="toast-container position-fixed top-0 end-0 p-4 z-toast">
-        <div id="liveToast" class="toast align-items-center text-white border-0 shadow-lg" role="alert" aria-live="assertive" aria-atomic="true">
+        <div id="liveToast" class="toast align-items-center text-white border-0 shadow-lg" role="alert"
+            aria-live="assertive" aria-atomic="true">
             <div class="d-flex">
                 <div class="toast-body d-flex align-items-center gap-2" id="toastMessage"></div>
-                <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast" aria-label="Close"></button>
+                <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast"
+                    aria-label="Close"></button>
             </div>
         </div>
     </div>
@@ -32,10 +36,13 @@
         <div class="top-nav">
             <div class="top-nav-title">
                 <h3><i class="bi bi-box-seam text-primary"></i> Material &amp; Item Config Master</h3>
-                <div class="text-muted small">Maps item group (ITEMGROUPID &rarr; ValuationClass), item type (ITEMTYPE &rarr; ProductType) and stock type (StockType &rarr; ProductGroup) from Maximo to SAP S/4HANA Grow</div>
+                <div class="text-muted small">Maps item group (ITEMGROUPID &rarr; ValuationClass), item type (ITEMTYPE
+                    &rarr; ProductType) and stock type (StockType &rarr; ProductGroup) from Maximo to SAP S/4HANA Grow
+                </div>
             </div>
             <div class="d-flex gap-2">
-                <button type="button" class="btn btn-primary fw-bold d-flex align-items-center gap-2 shadow-sm" onclick="openAddModal()">
+                <button type="button" class="btn btn-primary fw-bold d-flex align-items-center gap-2 shadow-sm"
+                    onclick="openAddModal()">
                     <i class="bi bi-plus-circle"></i> Add mapping
                 </button>
             </div>
@@ -47,7 +54,8 @@
                 <div class="stat-card">
                     <div class="text-muted small fw-bold">Total mappings</div>
                     <div class="stat-val text-dark">{{ .Total }}</div>
-                    <div class="text-muted small mt-1"><i class="bi bi-check-circle-fill text-success me-1"></i>{{ .ActiveCount }} active</div>
+                    <div class="text-muted small mt-1"><i class="bi bi-check-circle-fill text-success me-1"></i>{{
+                        .ActiveCount }} active</div>
                 </div>
             </div>
             <div class="col-md-3">
@@ -61,14 +69,15 @@
                 <div class="stat-card">
                     <div class="text-muted small fw-bold">Item Types (ITEMTYPE)</div>
                     <div class="stat-val text-info">{{ .ItemTypeCount }}</div>
-                    <div class="text-muted small mt-1">Item &rarr; ZITM, Service &rarr; ZSVC</div>
+                    <div class="text-muted small mt-1">Item / TOOL &rarr; ZITM, STDSERVICE &rarr; ZSVC</div>
                 </div>
             </div>
             <div class="col-md-3">
                 <div class="stat-card">
                     <div class="text-muted small fw-bold">Stock Types (StockType)</div>
                     <div class="stat-val text-success">{{ .StockTypeCount }}</div>
-                    <div class="text-muted small mt-1">Stock &rarr; ZSTK, Non-stock &rarr; ZNST, Service &rarr; ZSVC</div>
+                    <div class="text-muted small mt-1">Stock &rarr; ZSTK, Non Stock &rarr; ZNST, Service &rarr; ZSVC
+                    </div>
                 </div>
             </div>
         </div>
@@ -79,18 +88,24 @@
             <div class="border-bottom px-4 pt-2 bg-white">
                 <ul class="nav nav-tabs border-bottom-0" id="materialTabs" role="tablist">
                     <li class="nav-item" role="presentation">
-                        <button class="nav-link active" id="tab-item-group-btn" data-bs-toggle="tab" data-bs-target="#tab-item-group" type="button" role="tab">
-                            <i class="bi bi-diagram-2 me-1"></i> Item Group (ITEMGROUPID &rarr; ValuationClass) <span class="badge bg-primary-subtle text-primary ms-1">{{ .ItemGroupCount }}</span>
+                        <button class="nav-link active" id="tab-item-group-btn" data-bs-toggle="tab"
+                            data-bs-target="#tab-item-group" type="button" role="tab">
+                            <i class="bi bi-diagram-2 me-1"></i> Item Group (ITEMGROUPID &rarr; ValuationClass) <span
+                                class="badge bg-primary-subtle text-primary ms-1">{{ .ItemGroupCount }}</span>
                         </button>
                     </li>
                     <li class="nav-item" role="presentation">
-                        <button class="nav-link" id="tab-item-type-btn" data-bs-toggle="tab" data-bs-target="#tab-item-type" type="button" role="tab">
-                            <i class="bi bi-tags me-1"></i> Item Type (ITEMTYPE &rarr; ProductType) <span class="badge bg-info-subtle text-info ms-1">{{ .ItemTypeCount }}</span>
+                        <button class="nav-link" id="tab-item-type-btn" data-bs-toggle="tab"
+                            data-bs-target="#tab-item-type" type="button" role="tab">
+                            <i class="bi bi-tags me-1"></i> Item Type (ITEMTYPE &rarr; ProductType) <span
+                                class="badge bg-info-subtle text-info ms-1">{{ .ItemTypeCount }}</span>
                         </button>
                     </li>
                     <li class="nav-item" role="presentation">
-                        <button class="nav-link" id="tab-stock-type-btn" data-bs-toggle="tab" data-bs-target="#tab-stock-type" type="button" role="tab">
-                            <i class="bi bi-layers me-1"></i> Stock Type (StockType &rarr; ProductGroup) <span class="badge bg-success-subtle text-success ms-1">{{ .StockTypeCount }}</span>
+                        <button class="nav-link" id="tab-stock-type-btn" data-bs-toggle="tab"
+                            data-bs-target="#tab-stock-type" type="button" role="tab">
+                            <i class="bi bi-layers me-1"></i> Stock Type (StockType &rarr; ProductGroup) <span
+                                class="badge bg-success-subtle text-success ms-1">{{ .StockTypeCount }}</span>
                         </button>
                     </li>
                 </ul>
@@ -101,10 +116,13 @@
                 <div class="tab-pane fade show active p-4" id="tab-item-group" role="tabpanel">
                     <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
                         <div class="input-group maxw-320">
-                            <span class="input-group-text bg-white border-end-0"><i class="bi bi-search text-muted"></i></span>
-                            <input type="text" id="searchItemGroup" class="form-control border-start-0 ps-0" placeholder="Search item group">
+                            <span class="input-group-text bg-white border-end-0"><i
+                                    class="bi bi-search text-muted"></i></span>
+                            <input type="text" id="searchItemGroup" class="form-control border-start-0 ps-0"
+                                placeholder="Search item group">
                         </div>
-                        <div class="text-muted small">Maps Maximo material groups to SAP valuation classes (e.g. IN-01 &rarr; 3000)</div>
+                        <div class="text-muted small">Maps Maximo material groups to SAP valuation classes (e.g. IN-01
+                            &rarr; 3000)</div>
                     </div>
                     <div class="table-responsive">
                         <table class="table table-custom mb-0" id="tableItemGroup">
@@ -126,23 +144,34 @@
                                 {{ range .ItemGroupList }}
                                 <tr>
                                     <td class="text-muted">{{ .ID }}</td>
-                                    <td><span class="maximo-code-badge"><i class="bi bi-database me-1"></i>{{ .MaximoValue }}</span></td>
-                                    <td><span class="sap-code-badge"><i class="bi bi-cloud-check me-1"></i>{{ .SAPValue }}</span></td>
-                                    <td><span class="badge bg-light text-dark border font-monospace">{{ if .InventoryPostingGL }}{{ .InventoryPostingGL }}{{ else }}-{{ end }}</span></td>
-                                    <td><span class="badge bg-light text-dark border font-monospace">{{ if .GoodsIssueGL }}{{ .GoodsIssueGL }}{{ else }}-{{ end }}</span></td>
-                                    <td><span class="badge bg-light text-dark border font-monospace">{{ if .StockAdjGL }}{{ .StockAdjGL }}{{ else }}-{{ end }}</span></td>
-                                    <td><span class="badge bg-light text-dark border font-monospace">{{ if .CostCenter }}{{ .CostCenter }}{{ else }}-{{ end }}</span></td>
-                                    <td class="text-muted">{{ if .Description }}{{ .Description }}{{ else }}-{{ end }}</td>
+                                    <td><span class="maximo-code-badge"><i class="bi bi-database me-1"></i>{{
+                                            .MaximoValue }}</span></td>
+                                    <td><span class="sap-code-badge"><i class="bi bi-cloud-check me-1"></i>{{ .SAPValue
+                                            }}</span></td>
+                                    <td><span class="badge bg-light text-dark border font-monospace">{{ if
+                                            .InventoryPostingGL }}{{ .InventoryPostingGL }}{{ else }}-{{ end }}</span>
+                                    </td>
+                                    <td><span class="badge bg-light text-dark border font-monospace">{{ if .GoodsIssueGL
+                                            }}{{ .GoodsIssueGL }}{{ else }}-{{ end }}</span></td>
+                                    <td><span class="badge bg-light text-dark border font-monospace">{{ if .StockAdjGL
+                                            }}{{ .StockAdjGL }}{{ else }}-{{ end }}</span></td>
+                                    <td><span class="badge bg-light text-dark border font-monospace">{{ if .CostCenter
+                                            }}{{ .CostCenter }}{{ else }}-{{ end }}</span></td>
+                                    <td class="text-muted">{{ if .Description }}{{ .Description }}{{ else }}-{{ end }}
+                                    </td>
                                     <td class="text-center">
                                         <div class="form-check form-switch d-inline-block">
-                                            <input class="form-check-input cursor-pointer" type="checkbox" role="switch" {{ if .IsActive }}checked{{ end }} onchange="toggleActive({{ .ID }})">
+                                            <input class="form-check-input cursor-pointer" type="checkbox" role="switch"
+                                                {{ if .IsActive }}checked{{ end }} onchange="toggleActive({{ .ID }})">
                                         </div>
                                     </td>
                                     <td class="text-end">
-                                        <button class="btn btn-sm btn-outline-secondary py-1 px-2" onclick="openEditModal({{ .ID }}, '{{ .ConfigType }}', '{{ .MaximoValue }}', '{{ .SAPValue }}', '{{ .Description }}', {{ .IsActive }}, '{{ .InventoryPostingGL }}', '{{ .GoodsIssueGL }}', '{{ .StockAdjGL }}', '{{ .CostCenter }}')">
+                                        <button class="btn btn-sm btn-outline-secondary py-1 px-2"
+                                            onclick="openEditModal({{ .ID }}, '{{ .ConfigType }}', '{{ .MaximoValue }}', '{{ .SAPValue }}', '{{ .Description }}', {{ .IsActive }}, '{{ .InventoryPostingGL }}', '{{ .GoodsIssueGL }}', '{{ .StockAdjGL }}', '{{ .CostCenter }}')">
                                             <i class="bi bi-pencil"></i>
                                         </button>
-                                        <button class="btn btn-sm btn-outline-danger py-1 px-2 ms-1" onclick="deleteMapping({{ .ID }}, '{{ .MaximoValue }}')">
+                                        <button class="btn btn-sm btn-outline-danger py-1 px-2 ms-1"
+                                            onclick="deleteMapping({{ .ID }}, '{{ .MaximoValue }}')">
                                             <i class="bi bi-trash"></i>
                                         </button>
                                     </td>
@@ -167,10 +196,15 @@
                 <div class="tab-pane fade p-4" id="tab-item-type" role="tabpanel">
                     <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
                         <div class="input-group maxw-320">
-                            <span class="input-group-text bg-white border-end-0"><i class="bi bi-search text-muted"></i></span>
-                            <input type="text" id="searchItemType" class="form-control border-start-0 ps-0" placeholder="Search item type">
+                            <span class="input-group-text bg-white border-end-0"><i
+                                    class="bi bi-search text-muted"></i></span>
+                            <input type="text" id="searchItemType" class="form-control border-start-0 ps-0"
+                                placeholder="Search item type">
                         </div>
-                        <div class="text-muted small">Document / item type mapping: <strong>Item</strong> &rarr; <code>ZITM</code>, <strong>Service</strong> &rarr; <code>ZSVC</code></div>
+                        <div class="text-muted small">Document / item type mapping: <strong>Item</strong> /
+                            <strong>TOOL</strong> &rarr; <code>ZITM</code>, <strong>STDSERVICE</strong> &rarr;
+                            <code>ZSVC</code>
+                        </div>
                     </div>
                     <div class="table-responsive">
                         <table class="table table-custom mb-0" id="tableItemType">
@@ -188,19 +222,25 @@
                                 {{ range .ItemTypeList }}
                                 <tr>
                                     <td class="text-muted">{{ .ID }}</td>
-                                    <td><span class="maximo-code-badge"><i class="bi bi-tag me-1"></i>{{ .MaximoValue }}</span></td>
-                                    <td><span class="sap-code-badge"><i class="bi bi-cloud-check me-1"></i>{{ .SAPValue }}</span></td>
-                                    <td class="text-muted">{{ if .Description }}{{ .Description }}{{ else }}-{{ end }}</td>
+                                    <td><span class="maximo-code-badge"><i class="bi bi-tag me-1"></i>{{ .MaximoValue
+                                            }}</span></td>
+                                    <td><span class="sap-code-badge"><i class="bi bi-cloud-check me-1"></i>{{ .SAPValue
+                                            }}</span></td>
+                                    <td class="text-muted">{{ if .Description }}{{ .Description }}{{ else }}-{{ end }}
+                                    </td>
                                     <td class="text-center">
                                         <div class="form-check form-switch d-inline-block">
-                                            <input class="form-check-input cursor-pointer" type="checkbox" role="switch" {{ if .IsActive }}checked{{ end }} onchange="toggleActive({{ .ID }})">
+                                            <input class="form-check-input cursor-pointer" type="checkbox" role="switch"
+                                                {{ if .IsActive }}checked{{ end }} onchange="toggleActive({{ .ID }})">
                                         </div>
                                     </td>
                                     <td class="text-end">
-                                        <button class="btn btn-sm btn-outline-secondary py-1 px-2" onclick="openEditModal({{ .ID }}, '{{ .ConfigType }}', '{{ .MaximoValue }}', '{{ .SAPValue }}', '{{ .Description }}', {{ .IsActive }})">
+                                        <button class="btn btn-sm btn-outline-secondary py-1 px-2"
+                                            onclick="openEditModal({{ .ID }}, '{{ .ConfigType }}', '{{ .MaximoValue }}', '{{ .SAPValue }}', '{{ .Description }}', {{ .IsActive }})">
                                             <i class="bi bi-pencil"></i>
                                         </button>
-                                        <button class="btn btn-sm btn-outline-danger py-1 px-2 ms-1" onclick="deleteMapping({{ .ID }}, '{{ .MaximoValue }}')">
+                                        <button class="btn btn-sm btn-outline-danger py-1 px-2 ms-1"
+                                            onclick="deleteMapping({{ .ID }}, '{{ .MaximoValue }}')">
                                             <i class="bi bi-trash"></i>
                                         </button>
                                     </td>
@@ -225,10 +265,15 @@
                 <div class="tab-pane fade p-4" id="tab-stock-type" role="tabpanel">
                     <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
                         <div class="input-group maxw-320">
-                            <span class="input-group-text bg-white border-end-0"><i class="bi bi-search text-muted"></i></span>
-                            <input type="text" id="searchStockType" class="form-control border-start-0 ps-0" placeholder="Search stock type">
+                            <span class="input-group-text bg-white border-end-0"><i
+                                    class="bi bi-search text-muted"></i></span>
+                            <input type="text" id="searchStockType" class="form-control border-start-0 ps-0"
+                                placeholder="Search stock type">
                         </div>
-                        <div class="text-muted small">Stock type mapping: <strong>Stock</strong> &rarr; <code>ZSTK</code>, <strong>Non-stock</strong> &rarr; <code>ZNST</code>, <strong>Service</strong> &rarr; <code>ZSVC</code></div>
+                        <div class="text-muted small">Stock type mapping: <strong>Stock</strong> &rarr;
+                            <code>ZSTK</code>, <strong>Non Stock</strong> &rarr; <code>ZNST</code>,
+                            <strong>Service</strong> &rarr; <code>ZSVC</code>
+                        </div>
                     </div>
                     <div class="table-responsive">
                         <table class="table table-custom mb-0" id="tableStockType">
@@ -246,19 +291,25 @@
                                 {{ range .StockTypeList }}
                                 <tr>
                                     <td class="text-muted">{{ .ID }}</td>
-                                    <td><span class="maximo-code-badge"><i class="bi bi-layers me-1"></i>{{ .MaximoValue }}</span></td>
-                                    <td><span class="sap-code-badge"><i class="bi bi-cloud-check me-1"></i>{{ .SAPValue }}</span></td>
-                                    <td class="text-muted">{{ if .Description }}{{ .Description }}{{ else }}-{{ end }}</td>
+                                    <td><span class="maximo-code-badge"><i class="bi bi-layers me-1"></i>{{ .MaximoValue
+                                            }}</span></td>
+                                    <td><span class="sap-code-badge"><i class="bi bi-cloud-check me-1"></i>{{ .SAPValue
+                                            }}</span></td>
+                                    <td class="text-muted">{{ if .Description }}{{ .Description }}{{ else }}-{{ end }}
+                                    </td>
                                     <td class="text-center">
                                         <div class="form-check form-switch d-inline-block">
-                                            <input class="form-check-input cursor-pointer" type="checkbox" role="switch" {{ if .IsActive }}checked{{ end }} onchange="toggleActive({{ .ID }})">
+                                            <input class="form-check-input cursor-pointer" type="checkbox" role="switch"
+                                                {{ if .IsActive }}checked{{ end }} onchange="toggleActive({{ .ID }})">
                                         </div>
                                     </td>
                                     <td class="text-end">
-                                        <button class="btn btn-sm btn-outline-secondary py-1 px-2" onclick="openEditModal({{ .ID }}, '{{ .ConfigType }}', '{{ .MaximoValue }}', '{{ .SAPValue }}', '{{ .Description }}', {{ .IsActive }})">
+                                        <button class="btn btn-sm btn-outline-secondary py-1 px-2"
+                                            onclick="openEditModal({{ .ID }}, '{{ .ConfigType }}', '{{ .MaximoValue }}', '{{ .SAPValue }}', '{{ .Description }}', {{ .IsActive }})">
                                             <i class="bi bi-pencil"></i>
                                         </button>
-                                        <button class="btn btn-sm btn-outline-danger py-1 px-2 ms-1" onclick="deleteMapping({{ .ID }}, '{{ .MaximoValue }}')">
+                                        <button class="btn btn-sm btn-outline-danger py-1 px-2 ms-1"
+                                            onclick="deleteMapping({{ .ID }}, '{{ .MaximoValue }}')">
                                             <i class="bi bi-trash"></i>
                                         </button>
                                     </td>
@@ -287,7 +338,8 @@
         <div class="modal-dialog modal-dialog-centered">
             <div class="modal-content border-0 shadow-lg rounded-4">
                 <div class="modal-header border-bottom px-4 py-3">
-                    <h5 class="modal-title fw-bold" id="modalTitle"><i class="bi bi-plus-circle text-primary me-2"></i>Add material mapping</h5>
+                    <h5 class="modal-title fw-bold" id="modalTitle"><i
+                            class="bi bi-plus-circle text-primary me-2"></i>Add material mapping</h5>
                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                 </div>
                 <div class="modal-body px-4 py-3">
@@ -303,31 +355,41 @@
                         </div>
                         <div class="mb-3">
                             <label class="form-label fw-bold small text-muted">Maximo value</label>
-                            <input type="text" id="maximoValue" class="form-control" placeholder="e.g. IN-01, Item, Stock" required>
+                            <input type="text" id="maximoValue" class="form-control"
+                                placeholder="e.g. IN-01, Item, Stock" required>
                         </div>
                         <div class="mb-3">
                             <label class="form-label fw-bold small text-muted">SAP Grow value</label>
-                            <input type="text" id="sapValue" class="form-control" placeholder="e.g. 3000, S001, ZITM, ZSTK" required oninput="checkValuationPreset()">
+                            <input type="text" id="sapValue" class="form-control"
+                                placeholder="e.g. 3000, S001, ZITM, ZSTK" required oninput="checkValuationPreset()">
                         </div>
                         <div id="itemGroupExtraFields">
-                            <div class="p-3 mb-3 rounded-2" style="background-color: #F8FAFC; border: 1px dashed #CBD5E1;">
-                                <div class="fw-bold small text-primary mb-2"><i class="bi bi-diagram-3 me-1"></i>Valuation class configuration (DJ-MM-ENH-ZME003)</div>
+                            <div class="p-3 mb-3 rounded-2"
+                                style="background-color: #F8FAFC; border: 1px dashed #CBD5E1;">
+                                <div class="fw-bold small text-primary mb-2"><i
+                                        class="bi bi-diagram-3 me-1"></i>Valuation class configuration
+                                    (DJ-MM-ENH-ZME003)</div>
                                 <div class="row g-2">
                                     <div class="col-md-6 mb-2">
-                                        <label class="form-label small text-muted fw-bold mb-1">Inventory Posting (GL)</label>
-                                        <input type="text" id="inventoryPostingGL" class="form-control form-control-sm" placeholder="e.g. 114001">
+                                        <label class="form-label small text-muted fw-bold mb-1">Inventory Posting
+                                            (GL)</label>
+                                        <input type="text" id="inventoryPostingGL" class="form-control form-control-sm"
+                                            placeholder="e.g. 114001">
                                     </div>
                                     <div class="col-md-6 mb-2">
                                         <label class="form-label small text-muted fw-bold mb-1">Goods Issue (GL)</label>
-                                        <input type="text" id="goodsIssueGL" class="form-control form-control-sm" placeholder="e.g. 512033">
+                                        <input type="text" id="goodsIssueGL" class="form-control form-control-sm"
+                                            placeholder="e.g. 512033">
                                     </div>
                                     <div class="col-md-6">
                                         <label class="form-label small text-muted fw-bold mb-1">Stock Adj (GL)</label>
-                                        <input type="text" id="stockAdjGL" class="form-control form-control-sm" placeholder="e.g. 512033">
+                                        <input type="text" id="stockAdjGL" class="form-control form-control-sm"
+                                            placeholder="e.g. 512033">
                                     </div>
                                     <div class="col-md-6">
                                         <label class="form-label small text-muted fw-bold mb-1">Cost Center</label>
-                                        <input type="text" id="costCenter" class="form-control form-control-sm" placeholder="e.g. 71098">
+                                        <input type="text" id="costCenter" class="form-control form-control-sm"
+                                            placeholder="e.g. 71098">
                                     </div>
                                 </div>
                             </div>
@@ -377,11 +439,12 @@
             if (dataRows.length === 0) return null;
 
             let currentPage = 1;
-            let searchQuery = '';
+            const searchInput = searchInputId ? document.getElementById(searchInputId) : null;
+            let searchQuery = searchInput ? searchInput.value.toLowerCase().trim() : '';
 
             function getFilteredRows() {
                 if (!searchQuery) return dataRows;
-                return dataRows.filter(row => row.innerText.toLowerCase().includes(searchQuery));
+                return dataRows.filter(row => (row.textContent || row.innerText || '').toLowerCase().includes(searchQuery));
             }
 
             function render() {
@@ -467,15 +530,12 @@
                 navEl.appendChild(nextLi);
             }
 
-            if (searchInputId) {
-                const searchInput = document.getElementById(searchInputId);
-                if (searchInput) {
-                    searchInput.addEventListener('input', function(e) {
-                        searchQuery = e.target.value.toLowerCase().trim();
-                        currentPage = 1;
-                        render();
-                    });
-                }
+            if (searchInput) {
+                searchInput.addEventListener('input', function (e) {
+                    searchQuery = e.target.value.toLowerCase().trim();
+                    currentPage = 1;
+                    render();
+                });
             }
 
             render();
@@ -486,7 +546,7 @@
         }
 
         let paginators = {};
-        document.addEventListener('DOMContentLoaded', function() {
+        document.addEventListener('DOMContentLoaded', function () {
             paginators.itemGroup = initClientPagination('tableItemGroup', 'searchItemGroup', 'paginationItemGroup', 'infoItemGroup', 20);
             paginators.itemType = initClientPagination('tableItemType', 'searchItemType', 'paginationItemType', 'infoItemType', 20);
             paginators.stockType = initClientPagination('tableStockType', 'searchStockType', 'paginationStockType', 'infoStockType', 20);
@@ -593,54 +653,54 @@
                     is_active: isActive
                 })
             })
-            .then(res => res.json())
-            .then(data => {
-                if (data.status === 'success') {
-                    showToast('Mapping saved', true);
-                    setTimeout(() => location.reload(), 800);
-                } else {
-                    showToast(data.message || 'Could not save', false);
-                }
-            })
-            .catch(err => {
-                showToast('Network error', false);
-            });
+                .then(res => res.json())
+                .then(data => {
+                    if (data.status === 'success') {
+                        showToast('Mapping saved', true);
+                        setTimeout(() => location.reload(), 800);
+                    } else {
+                        showToast(data.message || 'Could not save', false);
+                    }
+                })
+                .catch(err => {
+                    showToast('Network error', false);
+                });
         }
 
         function toggleActive(id) {
             fetch('/api/material-mapping/toggle/' + id, { method: 'POST' })
-            .then(res => res.json())
-            .then(data => {
-                if (data.status === 'success') {
-                    showToast('Status changed', true);
-                } else {
-                    showToast(data.message || 'Could not change status', false);
+                .then(res => res.json())
+                .then(data => {
+                    if (data.status === 'success') {
+                        showToast('Status changed', true);
+                    } else {
+                        showToast(data.message || 'Could not change status', false);
+                        setTimeout(() => location.reload(), 1000);
+                    }
+                })
+                .catch(() => {
+                    showToast('Network error', false);
                     setTimeout(() => location.reload(), 1000);
-                }
-            })
-            .catch(() => {
-                showToast('Network error', false);
-                setTimeout(() => location.reload(), 1000);
-            });
+                });
         }
 
         function deleteMapping(id, name) {
             if (!confirm(`Delete mapping '${name}'?`)) return;
             fetch('/api/material-mapping/' + id, { method: 'DELETE' })
-            .then(res => res.json())
-            .then(data => {
-                if (data.status === 'success') {
-                    showToast('Mapping deleted', true);
-                    setTimeout(() => location.reload(), 800);
-                } else {
-                    showToast(data.message || 'Could not delete', false);
-                }
-            })
-            .catch(() => {
-                showToast('Network error', false);
-            });
+                .then(res => res.json())
+                .then(data => {
+                    if (data.status === 'success') {
+                        showToast('Mapping deleted', true);
+                        setTimeout(() => location.reload(), 800);
+                    } else {
+                        showToast(data.message || 'Could not delete', false);
+                    }
+                })
+                .catch(() => {
+                    showToast('Network error', false);
+                });
         }
     </script>
 </body>
-</html>
 
+</html>

@@ -279,26 +279,21 @@
         }
 
         function filterTable() {
-            const input = document.getElementById('searchInput').value.toUpperCase();
+            const input = document.getElementById('searchInput').value.trim().toUpperCase();
             const table = document.getElementById('mappingTable');
             const tr = table.getElementsByTagName('tr');
 
             for (let i = 1; i < tr.length; i++) {
-                const tdGroup = tr[i].getElementsByTagName('td')[1];
-                const tdBP = tr[i].getElementsByTagName('td')[2];
-                const tdDesc = tr[i].getElementsByTagName('td')[3];
-                if (tdGroup || tdBP) {
-                    const txtGroup = tdGroup ? (tdGroup.textContent || tdGroup.innerText) : '';
-                    const txtBP = tdBP ? (tdBP.textContent || tdBP.innerText) : '';
-                    const txtDesc = tdDesc ? (tdDesc.textContent || tdDesc.innerText) : '';
-                    if (txtGroup.toUpperCase().indexOf(input) > -1 || txtBP.toUpperCase().indexOf(input) > -1 || txtDesc.toUpperCase().indexOf(input) > -1) {
-                        tr[i].style.display = '';
-                    } else {
-                        tr[i].style.display = 'none';
-                    }
+                const cells = tr[i].getElementsByTagName('td');
+                if (!cells.length || tr[i].querySelector('td[colspan]')) continue;
+                let rowText = '';
+                for (let c = 1; c < cells.length - 1; c++) {
+                    rowText += ' ' + (cells[c].textContent || cells[c].innerText || '');
                 }
+                tr[i].style.display = (!input || rowText.toUpperCase().indexOf(input) > -1) ? '' : 'none';
             }
         }
+        document.getElementById('searchInput')?.addEventListener('input', filterTable);
     </script>
 </body>
 </html>

@@ -168,32 +168,42 @@ func TestIntegration_DefaultValuesFromPanel(t *testing.T) {
 	}
 }
 
-// PRD Fitur 2: GRN memakai PostingDate tanggal 1 bulan terbuka berikutnya bila bulan actualdate ditutup.
+// PRD Fitur 2: Close Period Service hanya berlaku untuk AXServiceReceipt (bukan AXReceipt):
+// PostingDate bergeser ke tanggal 1 bulan terbuka berikutnya bila bulan transdate/actualdate ditutup.
 func TestIntegration_ClosePeriodGRNPostingDate(t *testing.T) {
 	ctx, repo, _, sync := setupIntegration(t)
 	if err := repo.SetClosePeriods(ctx, []repository.ClosePeriod{{Year: 2026, Month: 4, IsClosed: true}, {Year: 2026, Month: 5, IsClosed: true}}); err != nil {
 		t.Fatal(err)
 	}
-	raw := []byte(`{"BPIGRNUMBER":"GR-CP-1","ISSUETYPE":"RECEIPT","ACTUALDATE":"2026-04-20","PONUM":"4500000001","LINES":[{"ITEMNUM":"SP001","QTY":1,"POLINENUM":1}]}`)
+	rawSvc := []byte(`{"BPIGRNUMBER":"GR-CP-1","IFACETBNAME":"axservicereceipt","ISSUETYPE":"RECEIPT","ACTUALDATE":"2026-04-20","PONUM":"4500000001","LINES":[{"ITEMNUM":"SP001","QTY":1,"POLINENUM":1}]}`)
 	docDate, postingDate := sync.grnDates(ctx, "2026-04-20")
 	if docDate != "/Date(1776643200000)/" || postingDate != "/Date(1780272000000)/" { // 2026-04-20, 2026-06-01
 		t.Fatalf("dates: %s %s", docDate, postingDate)
 	}
-	out, err := sync.PreviewTransform(ctx, "GRN", raw)
+	out, err := sync.PreviewTransform(ctx, "GRN", rawSvc)
 	if err != nil || !strings.Contains(string(out), `"PostingDate":"/Date(1780272000000)/"`) {
-		t.Fatalf("GRN payload must use 1 Juni: %s %v", out, err)
+		t.Fatalf("AXServiceReceipt payload must use 1 Juni: %s %v", out, err)
 	}
 	if _, p := sync.grnDates(ctx, "2026-06-15"); p != "/Date(1781481600000)/" {
 		t.Fatalf("open month must keep actualdate: %s", p)
 	}
-	// DocumentDate dari ActualDate, PostingDate dari TransDate (aturan Close Period diterapkan ke TransDate).
-	rawDiff := []byte(`{"BPIGRNUMBER":"GR-CP-2","ISSUETYPE":"RECEIPT","ACTUALDATE":"2026-06-10","TRANSDATE":"2026-04-20 10:15:00","PONUM":"4500000001","LINES":[{"ITEMNUM":"SP001","QTY":1,"POLINENUM":1}]}`)
+	// DocumentDate dari ActualDate, PostingDate dari TransDate (aturan Close Period diterapkan ke TransDate pada AXServiceReceipt).
+	rawDiff := []byte(`{"BPIGRNUMBER":"GR-CP-2","IFACETBNAME":"axservicereceipt","ISSUETYPE":"RECEIPT","ACTUALDATE":"2026-06-10","TRANSDATE":"2026-04-20 10:15:00","PONUM":"4500000001","LINES":[{"ITEMNUM":"SP001","QTY":1,"POLINENUM":1}]}`)
 	outDiff, err := sync.PreviewTransform(ctx, "GRN", rawDiff)
 	if err != nil {
-		t.Fatalf("GRN PreviewTransform err: %v", err)
+		t.Fatalf("AXServiceReceipt PreviewTransform err: %v", err)
 	}
 	if !strings.Contains(string(outDiff), `"DocumentDate":"/Date(1781049600000)/"`) || !strings.Contains(string(outDiff), `"PostingDate":"/Date(1780272000000)/"`) {
-		t.Fatalf("GRN must use ActualDate for DocumentDate (2026-06-10) and TransDate+ClosePeriod for PostingDate (2026-06-01): %s", outDiff)
+		t.Fatalf("AXServiceReceipt must use ActualDate for DocumentDate (2026-06-10) and TransDate+ClosePeriod for PostingDate (2026-06-01): %s", outDiff)
+	}
+	// AXReceipt TIDAK terpengaruh Close Period: PostingDate tetap memakai TransDate apa adanya (2026-04-20).
+	rawAXReceipt := []byte(`{"BPIGRNUMBER":"GR-CP-3","IFACETBNAME":"axreceipt","ISSUETYPE":"RECEIPT","ACTUALDATE":"2026-06-10","TRANSDATE":"2026-04-20 10:15:00","PONUM":"4500000001","LINES":[{"ITEMNUM":"SP001","QTY":1,"POLINENUM":1}]}`)
+	outAXReceipt, err := sync.PreviewTransform(ctx, "GRN", rawAXReceipt)
+	if err != nil {
+		t.Fatalf("AXReceipt PreviewTransform err: %v", err)
+	}
+	if !strings.Contains(string(outAXReceipt), `"PostingDate":"/Date(1776643200000)/"`) {
+		t.Fatalf("AXReceipt must NOT apply Close Period (expected TransDate 2026-04-20 /Date(1776643200000)/): %s", outAXReceipt)
 	}
 }
 

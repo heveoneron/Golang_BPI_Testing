@@ -35,13 +35,13 @@
             
             <div class="login-header">
                 <h2 class="login-title">Middleware Panel</h2>
-                <p class="login-subtitle">Sign in with your admin credentials</p>
+                <p class="login-subtitle">Sign in with your LDAP or panel credentials</p>
             </div>
 
             <form id="loginForm" action="/login" method="POST">
                 <div class="input-wrapper">
                     <i class="bi bi-person input-icon"></i>
-                    <input type="text" name="username" placeholder="Username" required autocomplete="username">
+                    <input type="text" name="username" placeholder="Email or Username" required autocomplete="username">
                 </div>
 
                 <div class="input-wrapper">
@@ -117,8 +117,8 @@
                 if (data.status === 'success') {
                     showToast(data.message, "success");
                     
-                    localStorage.setItem('user_role', data.role || 'admin');
-                    localStorage.setItem('allowed_menus', data.allowed_menus || '*');
+                    localStorage.setItem('user_role', data.role || 'guest');
+                    localStorage.setItem('allowed_menus', data.allowed_menus || 'dashboard');
 
                     btn.innerHTML = '<i class="bi bi-check-circle-fill me-2"></i> Success';
                     btn.classList.replace('btn-primary', 'btn-success');

@@ -253,7 +253,9 @@
             loadList();
         }));
         let searchTimer;
-        document.getElementById('searchBox').addEventListener('input', () => { clearTimeout(searchTimer); searchTimer = setTimeout(loadList, 350); });
+        const searchBoxEl = document.getElementById('searchBox');
+        searchBoxEl.addEventListener('input', () => { clearTimeout(searchTimer); searchTimer = setTimeout(loadList, 350); });
+        searchBoxEl.addEventListener('search', () => { clearTimeout(searchTimer); loadList(); });
 
         async function upload(e) {
             e.preventDefault();
@@ -397,7 +399,9 @@
             loadDPList();
         }));
         let dpSearchTimer;
-        document.getElementById('dpSearchBox').addEventListener('input', () => { clearTimeout(dpSearchTimer); dpSearchTimer = setTimeout(loadDPList, 350); });
+        const dpSearchBoxEl = document.getElementById('dpSearchBox');
+        dpSearchBoxEl.addEventListener('input', () => { clearTimeout(dpSearchTimer); dpSearchTimer = setTimeout(loadDPList, 350); });
+        dpSearchBoxEl.addEventListener('search', () => { clearTimeout(dpSearchTimer); loadDPList(); });
 
         async function uploadDP(e) {
             e.preventDefault();

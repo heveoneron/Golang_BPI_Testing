@@ -1165,7 +1165,15 @@ func ValidateAssetAcquisition(req *model.AssetAcquisitionRequest) error {
 	if req.AssetValueDate == "" {
 		req.AssetValueDate = req.PostingDate
 	}
-	for name, v := range map[string]string{"document_date": req.DocumentDate, "posting_date": req.PostingDate, "asset_value_date": req.AssetValueDate} {
+	if req.ExchangeRateDate == "" {
+		req.ExchangeRateDate = req.PostingDate
+	}
+	for name, v := range map[string]string{
+		"document_date":      req.DocumentDate,
+		"posting_date":       req.PostingDate,
+		"asset_value_date":   req.AssetValueDate,
+		"exchange_rate_date": req.ExchangeRateDate,
+	} {
 		if !validDate(v) {
 			errs = append(errs, name+" must be YYYY-MM-DD")
 		}
@@ -1201,6 +1209,7 @@ func BuildAssetAcquisitionPayload(a model.AssetAcquisition) model.SAPAssetAcquis
 		DocumentDate:                 a.DocumentDate,
 		PostingDate:                  a.PostingDate,
 		AssetValueDate:               a.AssetValueDate,
+		ExchangeRateDate:             firstNonEmpty(a.ExchangeRateDate, a.PostingDate),
 		DebitCreditCode:              "S",
 		FixedAssetYearOfAcqnCode:     "2",
 		DocumentReferenceID:          "",
@@ -1348,11 +1357,11 @@ func (f *FinanceService) EditAssetAcquisition(ctx context.Context, id uuid.UUID,
 			if _, err := tx.Exec(ctx, `
 				UPDATE asset_acquisitions SET reference_no = $2, company_code = $3, master_fixed_asset = $4, fixed_asset = $5,
 					asset_description = $6, profit_center = $7, cost_center = $8, document_date = $9,
-					posting_date = $10, asset_value_date = $11, amount = $12, currency = $13, offsetting_account = $14, item_text = $15, document_header_text = $16,
-					status = 'PARKED', parked_by = $17, error_message = NULL, rejected_by = NULL, reject_reason = NULL, updated_at = NOW()
+					posting_date = $10, asset_value_date = $11, exchange_rate_date = $12, amount = $13, currency = $14, offsetting_account = $15, item_text = $16, document_header_text = $17,
+					status = 'PARKED', parked_by = $18, error_message = NULL, rejected_by = NULL, reject_reason = NULL, updated_at = NOW()
 				WHERE id = $1`, a.ID, req.Reference, req.CompanyCode, req.MasterFixedAsset, req.FixedAsset,
 				req.AssetDescription, req.ProfitCenter, req.CostCenter, req.DocumentDate, req.PostingDate,
-				req.AssetValueDate, req.Amount, req.Currency, req.OffsettingAccount, req.ItemText, req.DocumentHeaderText, by); err != nil {
+				req.AssetValueDate, req.ExchangeRateDate, req.Amount, req.Currency, req.OffsettingAccount, req.ItemText, req.DocumentHeaderText, by); err != nil {
 				return err
 			}
 			_, err := tx.Exec(ctx, `DELETE FROM asset_acquisition_prints WHERE acquisition_id = $1`, a.ID)
@@ -1374,7 +1383,7 @@ func (f *FinanceService) ExportAssetAcquisitionsExcel(ctx context.Context) ([]by
 		"Document Number", "Reference", "Header Text", "Company Code",
 		"Master Fixed Asset", "Sub Number", "Asset Description", "Profit Center", "Cost Center",
 		"Document Date", "Posting Date",
-		"Asset Value Date", "Currency", "Amount", "Offsetting Account",
+		"Asset Value Date", "Exchange Rate Date", "Currency", "Amount", "Offsetting Account",
 		"Item Text", "Status", "SAP Document No", "Parked By", "Approved By",
 		"Error / Reject Reason", "Created At",
 	}
@@ -1388,7 +1397,7 @@ func (f *FinanceService) ExportAssetAcquisitionsExcel(ctx context.Context) ([]by
 			a.DocumentNumber, a.Reference, a.DocumentHeaderText, a.CompanyCode,
 			a.MasterFixedAsset, a.FixedAsset, a.AssetDescription, a.ProfitCenter, a.CostCenter,
 			a.DocumentDate, a.PostingDate,
-			a.AssetValueDate, a.Currency, a.Amount, a.OffsettingAccount,
+			a.AssetValueDate, a.ExchangeRateDate, a.Currency, a.Amount, a.OffsettingAccount,
 			a.ItemText, a.Status, a.SAPDocumentNo, a.ParkedBy, a.ApprovedBy,
 			reason, a.CreatedAt.Format("2006-01-02 15:04:05"),
 		})

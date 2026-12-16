@@ -37,6 +37,12 @@ func (r *dashboardRepo) GetAllRootDocuments(search, status, docType, startDate, 
 	var docs []models.Document
 	var totalAll int64
 
+	search = strings.TrimSpace(search)
+	status = strings.TrimSpace(status)
+	docType = strings.TrimSpace(docType)
+	startDate = strings.TrimSpace(startDate)
+	endDate = strings.TrimSpace(endDate)
+
 	buildFilteredQuery := func() *gorm.DB {
 		q := r.db.Model(&models.Document{})
 
@@ -54,7 +60,7 @@ func (r *dashboardRepo) GetAllRootDocuments(search, status, docType, startDate, 
 
 		if search != "" {
 			searchParam := "%" + search + "%"
-			q = q.Where("(document_no ILIKE ? OR group_id ILIKE ?)", searchParam, searchParam)
+			q = q.Where("(document_no ILIKE ? OR group_id ILIKE ? OR COALESCE(sap_document_no, '') ILIKE ?)", searchParam, searchParam, searchParam)
 		}
 
 		if status != "" {
@@ -62,11 +68,11 @@ func (r *dashboardRepo) GetAllRootDocuments(search, status, docType, startDate, 
 			case "error":
 				q = q.Where("status IN ?", []string{"error_data", "error_conn", "blocked"})
 			case "error_conn":
-				q = q.Where("status IN ? AND (error_message ILIKE ? OR error_message ILIKE ? OR error_message ILIKE ? OR error_message ILIKE ?)",
-					[]string{"error_data", "error_conn", "error"}, "%timeout%", "%conn_error%", "%connection%", "%deadline exceeded%")
+				q = q.Where("(status = 'error_conn' OR (status IN ? AND (error_message ILIKE ? OR error_message ILIKE ? OR error_message ILIKE ? OR error_message ILIKE ?)))",
+					[]string{"error_data", "error"}, "%timeout%", "%conn_error%", "%connection%", "%deadline exceeded%")
 			case "error_data":
-				q = q.Where("status IN ? AND NOT (error_message ILIKE ? OR error_message ILIKE ? OR error_message ILIKE ? OR error_message ILIKE ?)",
-					[]string{"error_data", "error_conn", "error", "blocked"}, "%timeout%", "%conn_error%", "%connection%", "%deadline exceeded%")
+				q = q.Where("(status IN ? AND NOT (error_message ILIKE ? OR error_message ILIKE ? OR error_message ILIKE ? OR error_message ILIKE ?))",
+					[]string{"error_data", "error", "blocked"}, "%timeout%", "%conn_error%", "%connection%", "%deadline exceeded%")
 			case "sent":
 				q = q.Where("status IN ?", []string{"sent", "processing", "in_progress"})
 			case "pending":
@@ -76,7 +82,7 @@ func (r *dashboardRepo) GetAllRootDocuments(search, status, docType, startDate, 
 			}
 		}
 		if docType != "" {
-			q = q.Where("doc_type = ?", docType)
+			q = q.Where("UPPER(doc_type) = UPPER(?)", docType)
 		}
 		return q
 	}

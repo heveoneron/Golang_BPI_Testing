@@ -196,6 +196,7 @@ type SAPGrowPOPayload struct {
 	Supplier                      string          `json:"Supplier"`
 	SupplierRespSalesPersonName   string          `json:"SupplierRespSalesPersonName,omitempty"`
 	CorrespncExternalReference    string          `json:"CorrespncExternalReference,omitempty"`
+	CorrespncInternalReference    string          `json:"CorrespncInternalReference,omitempty"`
 	DocumentCurrency              string          `json:"DocumentCurrency"`
 	Language                      string          `json:"Language,omitempty"`
 	PaymentTerms                  string          `json:"PaymentTerms,omitempty"`
@@ -302,13 +303,21 @@ type SAPBPSupplier struct {
 }
 
 type SAPSupplierCompany struct {
-	CompanyCode           string `json:"CompanyCode"`
-	ReconciliationAccount string `json:"ReconciliationAccount"`
+	CompanyCode              string                      `json:"CompanyCode"`
+	ReconciliationAccount    string                      `json:"ReconciliationAccount"`
+	PaymentTerms             string                      `json:"PaymentTerms"`
+	ToSupplierWithHoldingTax []SAPSupplierWithHoldingTax `json:"to_SupplierWithHoldingTax,omitempty"`
+}
+
+type SAPSupplierWithHoldingTax struct {
+	WithholdingTaxType      string `json:"WithholdingTaxType"`
+	IsWithholdingTaxSubject bool   `json:"IsWithholdingTaxSubject"`
 }
 
 type SAPSupplierPurchasingOrg struct {
 	PurchasingOrganization string `json:"PurchasingOrganization"`
 	PurchaseOrderCurrency  string `json:"PurchaseOrderCurrency"`
+	PaymentTerms           string `json:"PaymentTerms"`
 }
 
 // MaximoReceiptHeader merepresentasikan header penerimaan barang (GRN / Return / Void) dari Maximo
@@ -325,6 +334,8 @@ type MaximoReceiptHeader struct {
 	ReceiptRefNum   string              `json:"RECEIPTREFNUM,omitempty"`
 	RefBPIGRNNumber string              `json:"REF_BPIGRNUMBER,omitempty"`
 	SiteID          string              `json:"SITEID,omitempty"`
+	IfaceTbName     string              `json:"IFACETBNAME,omitempty"`
+	SourceTable     string              `json:"SOURCE_TABLE,omitempty"`
 	Lines           []MaximoReceiptLine `json:"LINES"`
 }
 
@@ -503,6 +514,7 @@ type SAPProductPayload struct {
 	ProductType               string                       `json:"ProductType"`
 	CrossPlantStatus          string                       `json:"CrossPlantStatus"`
 	CrossPlantStatusValidity  *string                      `json:"CrossPlantStatusValidityDate"`
+	ProductOldID              string                       `json:"ProductOldID"`
 	IsMarkedForDeletion       bool                         `json:"IsMarkedForDeletion"`
 	PurchaseOrderQuantityUnit string                       `json:"PurchaseOrderQuantityUnit"`
 	ProductGroup              string                       `json:"ProductGroup"`

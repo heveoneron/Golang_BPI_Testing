@@ -29,7 +29,7 @@
         <div class="top-nav">
             <div class="top-nav-title">
                 <h3><i class="bi bi-calendar2-x text-primary"></i> Close Period</h3>
-                <span class="text-muted t-base">Monthly close for goods receipt posting dates (GRN POST / PATCH from AXreceipt / Maximo)</span>
+                <span class="text-muted t-base">Monthly close for service receipt posting dates (AXServiceReceipt only, excludes AXReceipt)</span>
             </div>
             <div class="d-flex gap-2 align-items-center">
                 <label for="yearSelect" class="text-muted small fw-bold">Year</label>
@@ -49,7 +49,7 @@
         <div class="alert alert-info border-0 shadow-sm d-flex align-items-start gap-3 py-2 px-3 mb-4 rounded-3 t-base">
             <i class="bi bi-info-circle-fill fs-5 text-primary"></i>
             <div>
-                <b>Closed</b> month: a GRN whose <code>actualdate</code> falls in it is posted on <b>the 1st of the next open month</b> (later closed months are skipped, into the next year if needed). <b>Open</b> month: PostingDate = <code>actualdate</code>. Applies to GRNs transformed after saving. <span id="closedSummary">{{ .ClosedCount }}</span> of 12 months in {{ .Year }} are closed.
+                <b>Closed</b> month: a Service Receipt (<code>AXServiceReceipt</code>) whose <code>transdate</code> falls in it is posted on <b>the 1st of the next open month</b> (later closed months are skipped, into the next year if needed). Does not apply to <code>AXReceipt</code>. <b>Open</b> month: PostingDate = <code>transdate</code>. Applies to service receipts transformed after saving. <span id="closedSummary">{{ .ClosedCount }}</span> of 12 months in {{ .Year }} are closed.
             </div>
         </div>
 

@@ -815,7 +815,7 @@ func TestValidateAssetAcquisition(t *testing.T) {
 	if err := ValidateAssetAcquisition(&req); err != nil {
 		t.Fatal(err)
 	}
-	if req.FixedAsset != "0" || req.CompanyCode != "1000" || req.AssetValueDate != "2026-11-05" || req.Currency != "IDR" {
+	if req.FixedAsset != "0" || req.CompanyCode != "1000" || req.AssetValueDate != "2026-11-05" || req.ExchangeRateDate != "2026-11-05" || req.Currency != "IDR" {
 		t.Errorf("defaults not applied: %+v", req)
 	}
 	bad := model.AssetAcquisitionRequest{Reference: "AQ-2", DocumentDate: "x"}
@@ -836,12 +836,13 @@ func TestBuildAssetAcquisitionPayload(t *testing.T) {
 		DocumentDate:       "2026-11-05",
 		PostingDate:        "2026-11-05",
 		AssetValueDate:     "2026-11-01",
+		ExchangeRateDate:   "2026-11-25",
 		Amount:             1234.567,
 		Currency:           "IDR",
 		OffsettingAccount:  "121112",
 		ItemText:           "Biaya pengadaan pompa",
 	})
-	if p.AcqnAmtInTransactionCurrency != 1234.57 || p.AssignmentReference != "AQ-2026-000000001" || p.AssetValueDate != "2026-11-01" {
+	if p.AcqnAmtInTransactionCurrency != 1234.57 || p.AssignmentReference != "AQ-2026-000000001" || p.AssetValueDate != "2026-11-01" || p.ExchangeRateDate != "2026-11-25" {
 		t.Errorf("unexpected payload %+v", p)
 	}
 	if p.BusinessTransactionType != "RA10" || p.DebitCreditCode != "S" || p.AccountingDocumentType != "AA" || p.ReferenceDocumentItem != "1" {

@@ -94,6 +94,7 @@ CREATE TABLE IF NOT EXISTS asset_acquisitions (
     document_date DATE NOT NULL,
     posting_date DATE NOT NULL,
     asset_value_date DATE NOT NULL,
+    exchange_rate_date DATE,
     amount NUMERIC(18, 2) NOT NULL,
     currency VARCHAR(5) NOT NULL,
     offsetting_account VARCHAR(20) NOT NULL,
@@ -400,3 +401,4 @@ UPDATE asset_acquisitions
 SET document_number = 'PA-' || TO_CHAR(COALESCE(created_at, NOW()), 'YYYYMM') || '-' || LPAD(nextval('asset_acq_doc_seq')::text, 6, '0')
 WHERE COALESCE(document_number, '') = '';
 CREATE UNIQUE INDEX IF NOT EXISTS uq_asset_acq_doc_number ON asset_acquisitions(document_number);
+ALTER TABLE asset_acquisitions ADD COLUMN IF NOT EXISTS exchange_rate_date DATE;

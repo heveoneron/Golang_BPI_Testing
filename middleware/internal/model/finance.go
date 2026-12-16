@@ -585,6 +585,7 @@ type AssetAcquisitionRequest struct {
 	DocumentDate       string  `json:"document_date" example:"2026-11-05"`
 	PostingDate        string  `json:"posting_date" example:"2026-11-05"`
 	AssetValueDate     string  `json:"asset_value_date" example:"2026-11-05"`
+	ExchangeRateDate   string  `json:"exchange_rate_date" example:"2026-11-25"`
 	Amount             float64 `json:"amount" example:"250000000"`
 	Currency           string  `json:"currency" example:"IDR"`
 	OffsettingAccount  string  `json:"offsetting_account" example:"121112"`
@@ -606,6 +607,7 @@ type AssetAcquisition struct {
 	DocumentDate       string     `json:"document_date"`
 	PostingDate        string     `json:"posting_date"`
 	AssetValueDate     string     `json:"asset_value_date"`
+	ExchangeRateDate   string     `json:"exchange_rate_date"`
 	Amount             float64    `json:"amount"`
 	Currency           string     `json:"currency"`
 	OffsettingAccount  string     `json:"offsetting_account"`
@@ -634,6 +636,7 @@ type SAPAssetAcquisitionPayload struct {
 	DocumentDate                 string              `json:"DocumentDate"`
 	PostingDate                  string              `json:"PostingDate"`
 	AssetValueDate               string              `json:"AssetValueDate"`
+	ExchangeRateDate             string              `json:"ExchangeRateDate"`
 	DebitCreditCode              string              `json:"DebitCreditCode"`
 	FixedAssetYearOfAcqnCode     string              `json:"FixedAssetYearOfAcqnCode"`
 	DocumentReferenceID          string              `json:"DocumentReferenceID"`

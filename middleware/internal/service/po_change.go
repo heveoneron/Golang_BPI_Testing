@@ -395,6 +395,9 @@ func (s *SyncService) executeChangePOHeader(ep *model.SAPEndpoint, baseURL, root
 	headerMap := map[string]interface{}{
 		"DocumentCurrency": poPayload.DocumentCurrency,
 	}
+	if strings.TrimSpace(poPayload.CorrespncInternalReference) != "" {
+		headerMap["CorrespncInternalReference"] = strings.TrimSpace(poPayload.CorrespncInternalReference)
+	}
 	if poPayload.DownPaymentPercentageOfTotAmt != nil && *poPayload.DownPaymentPercentageOfTotAmt > 0 {
 		headerMap["DownPaymentType"] = "V"
 		headerMap["DownPaymentPercentageOfTotAmt"] = math.Round(*poPayload.DownPaymentPercentageOfTotAmt*100) / 100

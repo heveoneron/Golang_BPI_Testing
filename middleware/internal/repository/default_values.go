@@ -43,8 +43,10 @@ var DefaultValueSpecs = []DefaultValueSpec{
 	{Key: "PO_LANGUAGE", Value: "EN", Category: "PO", Description: "Bahasa teks catatan item"},
 	{Key: "PO_ACTUAL_DATE_SAP_FIELD", Value: "CorrespncExternalReference", Category: "PO", Description: "Nama field JSON SAP untuk Actual Date PO dari upload PO Outstanding (default CorrespncExternalReference)"},
 	// Business Partner (API_BUSINESS_PARTNER)
-	{Key: "BP_COMPANY_CODE", Value: "5110", Category: "BP", Description: "CompanyCode supplier & lookup recon account"},
-	{Key: "BP_PURCHASING_ORG", Value: "5110", Category: "BP", Description: "PurchasingOrganization supplier"},
+	{Key: "BP_COMPANY_CODE", Value: "1000", Category: "BP", Description: "CompanyCode supplier & lookup recon account"},
+	{Key: "BP_PURCHASING_ORG", Value: "BPI", Category: "BP", Description: "PurchasingOrganization supplier"},
+	{Key: "BP_PAYMENT_TERMS", Value: "Z030", Category: "BP", Description: "PaymentTerms pada to_SupplierCompany & to_SupplierPurchasingOrg"},
+	{Key: "BP_WITHHOLDING_TAX_TYPES", Value: "15,21,22,23,26,42", Category: "BP", Description: "WithholdingTaxType pada to_SupplierWithHoldingTax (dipisah koma)"},
 	{Key: "BP_DEFAULT_GROUPING", Value: "Z001", Category: "BP", Description: "BusinessPartnerGrouping bila vendor group tidak ada di mapping"},
 	{Key: "BP_DEFAULT_RECON_ACCOUNT", Value: "211001", Category: "BP", Description: "ReconciliationAccount bila vendor group tidak ada di mapping"},
 	{Key: "BP_CATEGORY", Value: "2", Category: "BP", Description: "BusinessPartnerCategory (2 = organisasi)"},
@@ -55,7 +57,7 @@ var DefaultValueSpecs = []DefaultValueSpec{
 	{Key: "BP_DEFAULT_CURRENCY", Value: "IDR", Category: "BP", Description: "PurchaseOrderCurrency bila CURRENCYCODE kosong"},
 	// Product (API_PRODUCT_SRV)
 	{Key: "PRODUCT_DEFAULT_TYPE", Value: "ZITM", Category: "PRODUCT", Description: "ProductType bila ITEMTYPE tidak ada di Material Config"},
-	{Key: "PRODUCT_SERVICE_TYPE", Value: "ZSVC", Category: "PRODUCT", Description: "ProductType untuk ITEMTYPE=SERVICE"},
+	{Key: "PRODUCT_SERVICE_TYPE", Value: "ZSVC", Category: "PRODUCT", Description: "ProductType untuk ITEMTYPE=STDSERVICE/SERVICE"},
 	{Key: "PRODUCT_DEFAULT_GROUP", Value: "ZSTK", Category: "PRODUCT", Description: "ProductGroup bila STOCKTYPE kosong"},
 	{Key: "PRODUCT_DEFAULT_BASE_UNIT", Value: "PC", Category: "PRODUCT", Description: "BaseUnit bila ISSUEUNIT kosong"},
 	{Key: "PRODUCT_DEFAULT_VALUATION_CLASS", Value: "3000", Category: "PRODUCT", Description: "ValuationClass bila ITEMGROUPID tidak ada di Material Config"},
@@ -88,7 +90,6 @@ var DefaultValueSpecs = []DefaultValueSpec{
 	{Key: "FIN_BTMU_CLEARING_CODE", Value: "3", Category: "BANK_MUFG", Description: "Kolom 16 (kliring)", SeedEnv: "FIN_BTMU_CLEARING_CODE"},
 	{Key: "FIN_BTMU_INSTRUCTION", Value: "RRCR0142+", Category: "BANK_MUFG", Description: "Kolom 17 (kode instruksi)", SeedEnv: "FIN_BTMU_INSTRUCTION"},
 	{Key: "FIN_BTMU_CHARGE_BEARER", Value: "OUR", Category: "BANK_MUFG", Description: "Kolom 18 (charge bearer)", SeedEnv: "FIN_BTMU_CHARGE_BEARER"},
-	{Key: "FIN_BTMU_V2_ACCOUNT", Value: "51005110000015546", Category: "BANK_MUFG", Description: "Nomor rekening debit BPI pada format BTMU_V2 (kolom 1 + currency)"},
 	{Key: "FIN_BTMU_V2_NAME_MAX_LEN", Value: "15", Category: "BANK_MUFG", Description: "Panjang maksimum nama vendor di kolom 3 BTMU_V2"},
 	{Key: "FIN_BTMU_V2_BANK_NAME_MAX_LEN", Value: "30", Category: "BANK_MUFG", Description: "Panjang maksimum nama bank vendor di kolom 11 BTMU_V2"},
 	{Key: "FIN_BTMU_V2_CLEARING_CODE", Value: "03", Category: "BANK_MUFG", Description: "Kolom 16 clearing code 2 digit BTMU_V2"},
@@ -186,6 +187,24 @@ func (r *PostgresRepository) EnsureDefaultValues(ctx context.Context) error {
 		}
 		if s.Key == "PO_ACTUAL_DATE_SAP_FIELD" {
 			_, _ = r.Pool.Exec(ctx, `UPDATE sap_default_values SET value = $1, default_value = $1 WHERE key = 'PO_ACTUAL_DATE_SAP_FIELD' AND value = ''`, s.Value)
+		}
+		if s.Key == "BP_COMPANY_CODE" {
+			_, _ = r.Pool.Exec(ctx, `UPDATE sap_default_values SET value = $1, default_value = $1 WHERE key = 'BP_COMPANY_CODE' AND (value = '5110' OR value = '' OR default_value = '5110')`, s.Value)
+		}
+		if s.Key == "BP_PURCHASING_ORG" {
+			_, _ = r.Pool.Exec(ctx, `UPDATE sap_default_values SET value = $1, default_value = $1 WHERE key = 'BP_PURCHASING_ORG' AND (value = '5110' OR value = '' OR default_value = '5110')`, s.Value)
+		}
+		if s.Key == "FIN_BTMU_BRANCH" {
+			_, _ = r.Pool.Exec(ctx, `UPDATE sap_default_values SET value = $1, default_value = $1 WHERE key = 'FIN_BTMU_BRANCH' AND (value = '5100' OR value = '' OR default_value = '5100')`, s.Value)
+		}
+		if s.Key == "FIN_BTMU_ACCOUNT" {
+			_, _ = r.Pool.Exec(ctx, `UPDATE sap_default_values SET value = $1, default_value = $1 WHERE key = 'FIN_BTMU_ACCOUNT' AND (value = '5110000015546' OR value = '' OR default_value = '5110000015546')`, s.Value)
+		}
+		if s.Key == "FIN_BTMU_ACCOUNT_TYPE" {
+			_, _ = r.Pool.Exec(ctx, `UPDATE sap_default_values SET value = $1, default_value = $1 WHERE key = 'FIN_BTMU_ACCOUNT_TYPE' AND value = ''`, s.Value)
+		}
+		if s.Key == "FIN_BTMU_TRANSFER_TYPE" {
+			_, _ = r.Pool.Exec(ctx, `UPDATE sap_default_values SET value = $1, default_value = $1 WHERE key = 'FIN_BTMU_TRANSFER_TYPE' AND value <> 'Domestic'`, s.Value)
 		}
 	}
 	r.InvalidateDefaultValues()

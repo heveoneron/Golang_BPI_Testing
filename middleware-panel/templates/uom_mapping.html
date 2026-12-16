@@ -229,11 +229,12 @@
             if (dataRows.length === 0) return null;
 
             let currentPage = 1;
-            let searchQuery = '';
+            const searchInput = searchInputId ? document.getElementById(searchInputId) : null;
+            let searchQuery = searchInput ? searchInput.value.toLowerCase().trim() : '';
 
             function getFilteredRows() {
                 if (!searchQuery) return dataRows;
-                return dataRows.filter(row => row.innerText.toLowerCase().includes(searchQuery));
+                return dataRows.filter(row => (row.textContent || row.innerText || '').toLowerCase().includes(searchQuery));
             }
 
             function render() {
@@ -312,15 +313,12 @@
                 navEl.appendChild(nextLi);
             }
 
-            if (searchInputId) {
-                const searchInput = document.getElementById(searchInputId);
-                if (searchInput) {
-                    searchInput.addEventListener('input', function(e) {
-                        searchQuery = e.target.value.toLowerCase().trim();
-                        currentPage = 1;
-                        render();
-                    });
-                }
+            if (searchInput) {
+                searchInput.addEventListener('input', function(e) {
+                    searchQuery = e.target.value.toLowerCase().trim();
+                    currentPage = 1;
+                    render();
+                });
             }
 
             render();

@@ -84,7 +84,7 @@
                     <input type="text" id="searchVendor" class="form-control border-start-0 ps-0" placeholder="Search vendor code, email, bank, account no. or holder">
                 </div>
                 <div class="d-flex gap-2 align-items-center">
-                    <select id="filterCIP" class="form-select form-select-sm wpx-140" onchange="applyFilters()">
+                    <select id="filterCIP" class="form-select form-select-sm wpx-140" onchange="currentPage = 1; applyFilters();">
                         <option value="">All CIP</option>
                         <option value="CIP">CIP</option>
                         <option value="NON_CIP">Non CIP</option>
@@ -373,7 +373,7 @@
 
             let matched = [];
             rows.forEach(row => {
-                const text = row.innerText.toLowerCase();
+                const text = (row.textContent || row.innerText || '').toLowerCase();
                 const cip = row.getAttribute('data-cip') || '';
                 const matchQuery = !query || text.includes(query);
                 const matchCIP = !cipFilter || cip === cipFilter;

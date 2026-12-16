@@ -2256,3 +2256,147 @@
 2026/12/12 20:43:13.009854 [SCHEDULER] Modul PAYMENT_PULL (AUTO): 3 record(s) saved (22 fetched, 1 page(s))
 2026/12/12 20:43:13.826720 [SCHEDULER] Modul ASSET_PULL (AUTO): 9 record(s) saved (9 fetched, 1 page(s))
 2026/12/12 20:43:15.064978 [SCHEDULER] Modul GL_PULL (AUTO): 22 record(s) saved (22 fetched, 1 page(s))
+2026/12/13 22:16:53.606333 ⚡ STARTING BPI MAXIMO TO SAP GROW MIDDLEWARE ENGINE ⚡
+2026/12/13 22:16:54.028847 [INFO] Terhubung ke SQL Server Maximo (Ping OK).
+2026/12/13 22:16:55.036451 [WORKER] Scheduler per modul aktif (14 modul, cek tiap 1 menit, real time via notifikasi antrean). Atur mode di Panel > Scheduler.
+2026/12/13 22:16:55.036957 [WARN] ENGINE_API_KEY kosong: API Engine TANPA autentikasi. Isi ENGINE_API_KEY di luar lingkungan lokal.
+[GIN-debug] POST   /api/v1/finance/inventory/sync --> golang-bpi-testing/internal/controller.(*FinanceController).SyncInventoryJournals-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/scheduler/modules --> golang-bpi-testing/internal/controller.(*FinanceController).ListModuleSchedules-fm (5 handlers)
+[GIN-debug] PUT    /api/v1/finance/scheduler/modules/:code --> golang-bpi-testing/internal/controller.(*FinanceController).UpdateModuleSchedule-fm (5 handlers)
+[GIN-debug] POST   /api/v1/finance/scheduler/modules/:code/run --> golang-bpi-testing/internal/controller.(*FinanceController).RunModuleNow-fm (5 handlers)
+[GIN-debug] POST   /api/v1/finance/maximo/export --> golang-bpi-testing/internal/controller.(*FinanceController).ExportToMaximo-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/maximo/exports --> golang-bpi-testing/internal/controller.(*FinanceController).ListMaximoExports-fm (5 handlers)
+2026/12/13 22:42:55.152746 ⚡ STARTING BPI MAXIMO TO SAP GROW MIDDLEWARE ENGINE ⚡
+2026/12/13 22:42:55.331806 [INFO] Terhubung ke SQL Server Maximo (Ping OK).
+2026/12/13 22:42:56.217561 [WORKER] Scheduler per modul aktif (14 modul, cek tiap 1 menit, real time via notifikasi antrean). Atur mode di Panel > Scheduler.
+2026/12/13 22:42:56.218064 [WARN] ENGINE_API_KEY kosong: API Engine TANPA autentikasi. Isi ENGINE_API_KEY di luar lingkungan lokal.
+[GIN-debug] POST   /api/v1/finance/inventory/sync --> golang-bpi-testing/internal/controller.(*FinanceController).SyncInventoryJournals-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/scheduler/modules --> golang-bpi-testing/internal/controller.(*FinanceController).ListModuleSchedules-fm (5 handlers)
+[GIN-debug] PUT    /api/v1/finance/scheduler/modules/:code --> golang-bpi-testing/internal/controller.(*FinanceController).UpdateModuleSchedule-fm (5 handlers)
+[GIN-debug] POST   /api/v1/finance/scheduler/modules/:code/run --> golang-bpi-testing/internal/controller.(*FinanceController).RunModuleNow-fm (5 handlers)
+[GIN-debug] POST   /api/v1/finance/maximo/export --> golang-bpi-testing/internal/controller.(*FinanceController).ExportToMaximo-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/maximo/exports --> golang-bpi-testing/internal/controller.(*FinanceController).ListMaximoExports-fm (5 handlers)
+2026/12/14 11:39:06.866953 ⚡ STARTING BPI MAXIMO TO SAP GROW MIDDLEWARE ENGINE ⚡
+2026/12/14 11:39:06.945400 [INFO] Terhubung ke SQL Server Maximo (Ping OK).
+2026/12/14 11:39:07.746825 [WORKER] Scheduler per modul aktif (14 modul, cek tiap 1 menit, real time via notifikasi antrean). Atur mode di Panel > Scheduler.
+2026/12/14 11:39:07.746825 [WARN] ENGINE_API_KEY kosong: API Engine TANPA autentikasi. Isi ENGINE_API_KEY di luar lingkungan lokal.
+[GIN-debug] POST   /api/v1/finance/inventory/sync --> golang-bpi-testing/internal/controller.(*FinanceController).SyncInventoryJournals-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/scheduler/modules --> golang-bpi-testing/internal/controller.(*FinanceController).ListModuleSchedules-fm (5 handlers)
+[GIN-debug] PUT    /api/v1/finance/scheduler/modules/:code --> golang-bpi-testing/internal/controller.(*FinanceController).UpdateModuleSchedule-fm (5 handlers)
+[GIN-debug] POST   /api/v1/finance/scheduler/modules/:code/run --> golang-bpi-testing/internal/controller.(*FinanceController).RunModuleNow-fm (5 handlers)
+[GIN-debug] POST   /api/v1/finance/maximo/export --> golang-bpi-testing/internal/controller.(*FinanceController).ExportToMaximo-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/maximo/exports --> golang-bpi-testing/internal/controller.(*FinanceController).ListMaximoExports-fm (5 handlers)
+2026/12/14 13:23:50.331085 [SCHEDULER] Modul ASSET_PULL (AUTO): 9 record(s) saved (9 fetched, 1 page(s))
+2026/12/14 13:23:50.772914 [SCHEDULER] Modul GL_PULL (AUTO): 7 record(s) saved (7 fetched, 1 page(s))
+2026/12/14 13:23:50.784625 [SCHEDULER] Modul PAYMENT_PULL (AUTO): 3 record(s) saved (22 fetched, 1 page(s))
+2026/12/14 13:47:15.799486 ⚡ STARTING BPI MAXIMO TO SAP GROW MIDDLEWARE ENGINE ⚡
+2026/12/14 13:47:15.913111 [INFO] Terhubung ke SQL Server Maximo (Ping OK).
+2026/12/14 13:47:17.048461 [WORKER] Scheduler per modul aktif (14 modul, cek tiap 1 menit, real time via notifikasi antrean). Atur mode di Panel > Scheduler.
+2026/12/14 13:47:17.048991 [WARN] ENGINE_API_KEY kosong: API Engine TANPA autentikasi. Isi ENGINE_API_KEY di luar lingkungan lokal.
+[GIN-debug] POST   /api/v1/finance/inventory/sync --> golang-bpi-testing/internal/controller.(*FinanceController).SyncInventoryJournals-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/scheduler/modules --> golang-bpi-testing/internal/controller.(*FinanceController).ListModuleSchedules-fm (5 handlers)
+[GIN-debug] PUT    /api/v1/finance/scheduler/modules/:code --> golang-bpi-testing/internal/controller.(*FinanceController).UpdateModuleSchedule-fm (5 handlers)
+[GIN-debug] POST   /api/v1/finance/scheduler/modules/:code/run --> golang-bpi-testing/internal/controller.(*FinanceController).RunModuleNow-fm (5 handlers)
+[GIN-debug] POST   /api/v1/finance/maximo/export --> golang-bpi-testing/internal/controller.(*FinanceController).ExportToMaximo-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/maximo/exports --> golang-bpi-testing/internal/controller.(*FinanceController).ListMaximoExports-fm (5 handlers)
+2026/12/14 14:47:17.668864 [SCHEDULER] Modul ASSET_PULL (AUTO): 9 record(s) saved (9 fetched, 1 page(s))
+2026/12/14 14:47:17.762561 [SCHEDULER] Modul GL_PULL (AUTO): 14 record(s) saved (14 fetched, 1 page(s))
+2026/12/14 14:47:18.071386 [SCHEDULER] Modul PAYMENT_PULL (AUTO): 8 record(s) saved (27 fetched, 1 page(s))
+[GIN] 2026/12/14 - 15:02:53 | 200 |     46.4308ms |             ::1 | GET      "/api/v1/po-outstanding?status=FAILED&q="
+2026/12/14 15:47:17.466531 [SCHEDULER] Modul PAYMENT_PULL (AUTO): 3 record(s) saved (32 fetched, 1 page(s))
+2026/12/14 15:47:17.517230 [SCHEDULER] Modul ASSET_PULL (AUTO): 9 record(s) saved (9 fetched, 1 page(s))
+2026/12/14 15:47:17.946768 [SCHEDULER] Modul GL_PULL (AUTO): 14 record(s) saved (14 fetched, 1 page(s))
+2026/12/14 16:47:17.789182 [SCHEDULER] Modul PAYMENT_PULL (AUTO): 3 record(s) saved (32 fetched, 1 page(s))
+2026/12/14 16:47:17.870412 [SCHEDULER] Modul ASSET_PULL (AUTO): 9 record(s) saved (9 fetched, 1 page(s))
+2026/12/14 16:47:17.968558 [SCHEDULER] Modul GL_PULL (AUTO): 23 record(s) saved (23 fetched, 1 page(s))
+2026/12/15 09:34:57.831880 ⚡ STARTING BPI MAXIMO TO SAP GROW MIDDLEWARE ENGINE ⚡
+2026/12/15 09:34:57.861342 [WARN] Menunggu PostgreSQL Staging Engine (1/15): failed to connect to `user=postgres database=bpi_middleware_db`:
+	[::1]:5432 (localhost): dial error: dial tcp [::1]:5432: connectex: No connection could be made because the target machine actively refused it.
+	127.0.0.1:5432 (localhost): dial error: dial tcp 127.0.0.1:5432: connectex: No connection could be made because the target machine actively refused it.
+2026/12/15 09:34:59.867112 [WARN] Menunggu PostgreSQL Staging Engine (2/15): failed to connect to `user=postgres database=bpi_middleware_db`:
+	[::1]:5432 (localhost): dial error: dial tcp [::1]:5432: connectex: No connection could be made because the target machine actively refused it.
+	127.0.0.1:5432 (localhost): dial error: dial tcp 127.0.0.1:5432: connectex: No connection could be made because the target machine actively refused it.
+2026/12/15 09:35:01.871520 [WARN] Menunggu PostgreSQL Staging Engine (3/15): failed to connect to `user=postgres database=bpi_middleware_db`:
+	[::1]:5432 (localhost): dial error: dial tcp [::1]:5432: connectex: No connection could be made because the target machine actively refused it.
+	127.0.0.1:5432 (localhost): dial error: dial tcp 127.0.0.1:5432: connectex: No connection could be made because the target machine actively refused it.
+2026/12/15 09:35:03.884120 [WARN] Menunggu PostgreSQL Staging Engine (4/15): failed to connect to `user=postgres database=bpi_middleware_db`:
+	[::1]:5432 (localhost): dial error: dial tcp [::1]:5432: connectex: No connection could be made because the target machine actively refused it.
+	127.0.0.1:5432 (localhost): dial error: dial tcp 127.0.0.1:5432: connectex: No connection could be made because the target machine actively refused it.
+2026/12/15 09:35:05.887748 [WARN] Menunggu PostgreSQL Staging Engine (5/15): failed to connect to `user=postgres database=bpi_middleware_db`:
+	[::1]:5432 (localhost): dial error: dial tcp [::1]:5432: connectex: No connection could be made because the target machine actively refused it.
+	127.0.0.1:5432 (localhost): dial error: dial tcp 127.0.0.1:5432: connectex: No connection could be made because the target machine actively refused it.
+2026/12/15 09:35:07.923533 [WARN] Menunggu PostgreSQL Staging Engine (6/15): failed to connect to `user=postgres database=bpi_middleware_db`:
+	[::1]:5432 (localhost): dial error: dial tcp [::1]:5432: connectex: No connection could be made because the target machine actively refused it.
+	127.0.0.1:5432 (localhost): dial error: dial tcp 127.0.0.1:5432: connectex: No connection could be made because the target machine actively refused it.
+2026/12/15 09:35:09.937436 [WARN] Menunggu PostgreSQL Staging Engine (7/15): failed to connect to `user=postgres database=bpi_middleware_db`:
+	[::1]:5432 (localhost): dial error: dial tcp [::1]:5432: connectex: No connection could be made because the target machine actively refused it.
+	127.0.0.1:5432 (localhost): dial error: dial tcp 127.0.0.1:5432: connectex: No connection could be made because the target machine actively refused it.
+2026/12/15 09:35:11.941812 [WARN] Menunggu PostgreSQL Staging Engine (8/15): failed to connect to `user=postgres database=bpi_middleware_db`:
+	[::1]:5432 (localhost): dial error: dial tcp [::1]:5432: connectex: No connection could be made because the target machine actively refused it.
+	127.0.0.1:5432 (localhost): dial error: dial tcp 127.0.0.1:5432: connectex: No connection could be made because the target machine actively refused it.
+2026/12/15 09:35:13.947683 [WARN] Menunggu PostgreSQL Staging Engine (9/15): failed to connect to `user=postgres database=bpi_middleware_db`:
+	[::1]:5432 (localhost): dial error: dial tcp [::1]:5432: connectex: No connection could be made because the target machine actively refused it.
+	127.0.0.1:5432 (localhost): dial error: dial tcp 127.0.0.1:5432: connectex: No connection could be made because the target machine actively refused it.
+2026/12/15 09:35:16.140666 [WARN] Menunggu PostgreSQL Staging Engine (10/15): failed to connect to `user=postgres database=bpi_middleware_db`:
+	[::1]:5432 (localhost): dial error: dial tcp [::1]:5432: connectex: No connection could be made because the target machine actively refused it.
+	127.0.0.1:5432 (localhost): dial error: dial tcp 127.0.0.1:5432: connectex: No connection could be made because the target machine actively refused it.
+2026/12/15 09:35:18.181344 [WARN] Menunggu PostgreSQL Staging Engine (11/15): failed to connect to `user=postgres database=bpi_middleware_db`:
+	[::1]:5432 (localhost): dial error: dial tcp [::1]:5432: connectex: No connection could be made because the target machine actively refused it.
+	127.0.0.1:5432 (localhost): dial error: dial tcp 127.0.0.1:5432: connectex: No connection could be made because the target machine actively refused it.
+2026/12/15 09:35:20.192005 [WARN] Menunggu PostgreSQL Staging Engine (12/15): failed to connect to `user=postgres database=bpi_middleware_db`:
+	[::1]:5432 (localhost): dial error: dial tcp [::1]:5432: connectex: No connection could be made because the target machine actively refused it.
+	127.0.0.1:5432 (localhost): dial error: dial tcp 127.0.0.1:5432: connectex: No connection could be made because the target machine actively refused it.
+2026/12/15 09:35:22.215935 [WARN] Menunggu PostgreSQL Staging Engine (13/15): failed to connect to `user=postgres database=bpi_middleware_db`:
+	[::1]:5432 (localhost): dial error: dial tcp [::1]:5432: connectex: No connection could be made because the target machine actively refused it.
+	127.0.0.1:5432 (localhost): dial error: dial tcp 127.0.0.1:5432: connectex: No connection could be made because the target machine actively refused it.
+2026/12/15 09:35:24.225544 [WARN] Menunggu PostgreSQL Staging Engine (14/15): failed to connect to `user=postgres database=bpi_middleware_db`:
+	[::1]:5432 (localhost): dial error: dial tcp [::1]:5432: connectex: No connection could be made because the target machine actively refused it.
+	127.0.0.1:5432 (localhost): dial error: dial tcp 127.0.0.1:5432: connectex: No connection could be made because the target machine actively refused it.
+2026/12/15 09:35:26.237761 [WARN] Menunggu PostgreSQL Staging Engine (15/15): failed to connect to `user=postgres database=bpi_middleware_db`:
+	[::1]:5432 (localhost): dial error: dial tcp [::1]:5432: connectex: No connection could be made because the target machine actively refused it.
+	127.0.0.1:5432 (localhost): dial error: dial tcp 127.0.0.1:5432: connectex: No connection could be made because the target machine actively refused it.
+2026/12/15 09:35:28.238438 [ERROR] PostgreSQL tidak dapat dihubungi setelah 15 percobaan: failed to connect to `user=postgres database=bpi_middleware_db`:
+	[::1]:5432 (localhost): dial error: dial tcp [::1]:5432: connectex: No connection could be made because the target machine actively refused it.
+	127.0.0.1:5432 (localhost): dial error: dial tcp 127.0.0.1:5432: connectex: No connection could be made because the target machine actively refused it.. Engine berjalan tanpa database (API mengembalikan 503).
+2026/12/15 09:35:28.770056 [INFO] Terhubung ke SQL Server Maximo (Ping OK).
+2026/12/15 09:35:28.779550 [WORKER] Scheduler per modul aktif (14 modul, cek tiap 1 menit, real time via notifikasi antrean). Atur mode di Panel > Scheduler.
+2026/12/15 09:35:28.781765 [WARN] ENGINE_API_KEY kosong: API Engine TANPA autentikasi. Isi ENGINE_API_KEY di luar lingkungan lokal.
+[GIN-debug] POST   /api/v1/finance/inventory/sync --> golang-bpi-testing/internal/controller.(*FinanceController).SyncInventoryJournals-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/scheduler/modules --> golang-bpi-testing/internal/controller.(*FinanceController).ListModuleSchedules-fm (5 handlers)
+[GIN-debug] PUT    /api/v1/finance/scheduler/modules/:code --> golang-bpi-testing/internal/controller.(*FinanceController).UpdateModuleSchedule-fm (5 handlers)
+[GIN-debug] POST   /api/v1/finance/scheduler/modules/:code/run --> golang-bpi-testing/internal/controller.(*FinanceController).RunModuleNow-fm (5 handlers)
+[GIN-debug] POST   /api/v1/finance/maximo/export --> golang-bpi-testing/internal/controller.(*FinanceController).ExportToMaximo-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/maximo/exports --> golang-bpi-testing/internal/controller.(*FinanceController).ListMaximoExports-fm (5 handlers)
+2026/12/15 16:11:14.819352 ⚡ STARTING BPI MAXIMO TO SAP GROW MIDDLEWARE ENGINE ⚡
+2026/12/15 16:11:14.941256 [INFO] Terhubung ke SQL Server Maximo (Ping OK).
+2026/12/15 16:11:15.364696 [WORKER] Scheduler per modul aktif (14 modul, cek tiap 1 menit, real time via notifikasi antrean). Atur mode di Panel > Scheduler.
+2026/12/15 16:11:15.365723 [WARN] ENGINE_API_KEY kosong: API Engine TANPA autentikasi. Isi ENGINE_API_KEY di luar lingkungan lokal.
+[GIN-debug] POST   /api/v1/finance/inventory/sync --> golang-bpi-testing/internal/controller.(*FinanceController).SyncInventoryJournals-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/scheduler/modules --> golang-bpi-testing/internal/controller.(*FinanceController).ListModuleSchedules-fm (5 handlers)
+[GIN-debug] PUT    /api/v1/finance/scheduler/modules/:code --> golang-bpi-testing/internal/controller.(*FinanceController).UpdateModuleSchedule-fm (5 handlers)
+[GIN-debug] POST   /api/v1/finance/scheduler/modules/:code/run --> golang-bpi-testing/internal/controller.(*FinanceController).RunModuleNow-fm (5 handlers)
+[GIN-debug] POST   /api/v1/finance/maximo/export --> golang-bpi-testing/internal/controller.(*FinanceController).ExportToMaximo-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/maximo/exports --> golang-bpi-testing/internal/controller.(*FinanceController).ListMaximoExports-fm (5 handlers)
+2026/12/16 05:57:45.024215 [SCHEDULER] Modul PAYMENT_PULL (AUTO): 3 record(s) saved (32 fetched, 1 page(s))
+2026/12/16 05:57:45.671897 [SCHEDULER] Modul ASSET_PULL (AUTO): 22 record(s) saved (22 fetched, 1 page(s))
+2026/12/16 05:57:45.982514 [SCHEDULER] Modul GL_PULL (AUTO): 99 record(s) saved (99 fetched, 1 page(s))
+2026/12/16 09:02:55.119189 ⚡ STARTING BPI MAXIMO TO SAP GROW MIDDLEWARE ENGINE ⚡
+2026/12/16 09:02:55.232906 [INFO] Terhubung ke SQL Server Maximo (Ping OK).
+2026/12/16 09:02:55.836596 [WORKER] Scheduler per modul aktif (14 modul, cek tiap 1 menit, real time via notifikasi antrean). Atur mode di Panel > Scheduler.
+2026/12/16 09:02:55.837257 [WARN] ENGINE_API_KEY kosong: API Engine TANPA autentikasi. Isi ENGINE_API_KEY di luar lingkungan lokal.
+[GIN-debug] POST   /api/v1/finance/inventory/sync --> golang-bpi-testing/internal/controller.(*FinanceController).SyncInventoryJournals-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/scheduler/modules --> golang-bpi-testing/internal/controller.(*FinanceController).ListModuleSchedules-fm (5 handlers)
+[GIN-debug] PUT    /api/v1/finance/scheduler/modules/:code --> golang-bpi-testing/internal/controller.(*FinanceController).UpdateModuleSchedule-fm (5 handlers)
+[GIN-debug] POST   /api/v1/finance/scheduler/modules/:code/run --> golang-bpi-testing/internal/controller.(*FinanceController).RunModuleNow-fm (5 handlers)
+[GIN-debug] POST   /api/v1/finance/maximo/export --> golang-bpi-testing/internal/controller.(*FinanceController).ExportToMaximo-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/maximo/exports --> golang-bpi-testing/internal/controller.(*FinanceController).ListMaximoExports-fm (5 handlers)
+2026/12/16 09:06:12.863407 ⚡ STARTING BPI MAXIMO TO SAP GROW MIDDLEWARE ENGINE ⚡
+2026/12/16 09:06:13.025609 [INFO] Terhubung ke SQL Server Maximo (Ping OK).
+2026/12/16 09:06:13.538303 [WORKER] Scheduler per modul aktif (14 modul, cek tiap 1 menit, real time via notifikasi antrean). Atur mode di Panel > Scheduler.
+2026/12/16 09:06:13.538815 [WARN] ENGINE_API_KEY kosong: API Engine TANPA autentikasi. Isi ENGINE_API_KEY di luar lingkungan lokal.
+[GIN-debug] POST   /api/v1/finance/inventory/sync --> golang-bpi-testing/internal/controller.(*FinanceController).SyncInventoryJournals-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/scheduler/modules --> golang-bpi-testing/internal/controller.(*FinanceController).ListModuleSchedules-fm (5 handlers)
+[GIN-debug] PUT    /api/v1/finance/scheduler/modules/:code --> golang-bpi-testing/internal/controller.(*FinanceController).UpdateModuleSchedule-fm (5 handlers)
+[GIN-debug] POST   /api/v1/finance/scheduler/modules/:code/run --> golang-bpi-testing/internal/controller.(*FinanceController).RunModuleNow-fm (5 handlers)
+[GIN-debug] POST   /api/v1/finance/maximo/export --> golang-bpi-testing/internal/controller.(*FinanceController).ExportToMaximo-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/maximo/exports --> golang-bpi-testing/internal/controller.(*FinanceController).ListMaximoExports-fm (5 handlers)

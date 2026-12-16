@@ -3,7 +3,34 @@ package service
 import (
 	"testing"
 	"time"
+
+	"golang-bpi-testing/internal/model"
 )
+
+func TestIsServiceReceiptSource(t *testing.T) {
+	cases := []struct {
+		name    string
+		docType string
+		hdr     model.MaximoReceiptHeader
+		want    bool
+	}{
+		{"AXServiceReceipt DocType", "AXSERVICERECEIPT", model.MaximoReceiptHeader{}, true},
+		{"ServiceReceipt DocType", "SERVICERECEIPT", model.MaximoReceiptHeader{}, true},
+		{"GRN from axservicereceipt", "GRN", model.MaximoReceiptHeader{IfaceTbName: "axservicereceipt"}, true},
+		{"GRN from SOURCE_TABLE axservicereceipt", "GRN", model.MaximoReceiptHeader{SourceTable: "AXSERVICERECEIPT"}, true},
+		{"AXReceipt DocType", "AXRECEIPT", model.MaximoReceiptHeader{}, false},
+		{"GRN from axreceipt", "GRN", model.MaximoReceiptHeader{IfaceTbName: "axreceipt"}, false},
+		{"GRN from MATRECTRANS", "GRN", model.MaximoReceiptHeader{IfaceTbName: "MATRECTRANS"}, false},
+		{"Plain GRN without table marker", "GRN", model.MaximoReceiptHeader{}, false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := isServiceReceiptSource(tc.docType, tc.hdr); got != tc.want {
+				t.Fatalf("isServiceReceiptSource(%q, %+v) = %v, want %v", tc.docType, tc.hdr, got, tc.want)
+			}
+		})
+	}
+}
 
 func TestResolvePostingDate_ClosePeriod(t *testing.T) {
 	closed := map[[2]int]bool{{2026, 4}: true, {2026, 5}: true, {2026, 12}: true}

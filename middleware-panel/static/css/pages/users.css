@@ -3,3 +3,4 @@
 .role-admin { background-color: #EFF6FF; color: #1D4ED8; border: 1px solid #BFDBFE; font-weight: 700; font-size: 11.5px; padding: 4px 10px; border-radius: 6px; }
 .role-operator { background-color: #FAF5FF; color: #7E22CE; border: 1px solid #E9D5FF; font-weight: 700; font-size: 11.5px; padding: 4px 10px; border-radius: 6px; }
 .role-auditor { background-color: #F0FDFA; color: #0F766E; border: 1px solid #99F6E4; font-weight: 700; font-size: 11.5px; padding: 4px 10px; border-radius: 6px; }
+.role-guest { background-color: #FFFBEB; color: #B45309; border: 1px solid #FDE68A; font-weight: 700; font-size: 11.5px; padding: 4px 10px; border-radius: 6px; }

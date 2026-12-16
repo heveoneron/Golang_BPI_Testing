@@ -1,2 +1,3 @@
 [GIN-debug] [ERROR] listen tcp :8091: bind: An attempt was made to access a socket in a way forbidden by its access permissions.
 [GIN-debug] [ERROR] listen tcp :8091: bind: An attempt was made to access a socket in a way forbidden by its access permissions.
+[GIN-debug] [ERROR] listen tcp :8091: bind: Only one usage of each socket address (protocol/network address/port) is normally permitted.

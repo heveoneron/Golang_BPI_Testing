@@ -52,15 +52,33 @@ func (l VendorBankLookup) get(supplier string) model.EmployeeVendorMapping {
 
 // VendorBankLookupFromList membuat lookup dari daftar Vendor Master aktif.
 func VendorBankLookupFromList(items []model.EmployeeVendorMapping) VendorBankLookup {
-	m := make(map[string]model.EmployeeVendorMapping, len(items))
+	m := make(map[string]model.EmployeeVendorMapping, len(items)*2)
 	for _, v := range items {
-		if v.IsActive {
-			m[strings.ToUpper(strings.TrimSpace(v.VendorCode))] = v
+		if !v.IsActive {
+			continue
+		}
+		key := strings.ToUpper(strings.TrimSpace(v.VendorCode))
+		if key == "" {
+			continue
+		}
+		m[key] = v
+		if trimmed := strings.TrimLeft(key, "0"); trimmed != "" && trimmed != key {
+			if _, exists := m[trimmed]; !exists {
+				m[trimmed] = v
+			}
 		}
 	}
 	return func(supplier string) (model.EmployeeVendorMapping, bool) {
-		v, ok := m[strings.ToUpper(supplier)]
-		return v, ok
+		key := strings.ToUpper(strings.TrimSpace(supplier))
+		if v, ok := m[key]; ok {
+			return v, true
+		}
+		if trimmed := strings.TrimLeft(key, "0"); trimmed != "" {
+			if v, ok := m[trimmed]; ok {
+				return v, true
+			}
+		}
+		return model.EmployeeVendorMapping{}, false
 	}
 }
 
@@ -114,6 +132,36 @@ type btmuRowCommon struct {
 	email         string
 }
 
+func resolveVendorBankName(v model.EmployeeVendorMapping, vendorAccount string) string {
+	cleanAcct := strings.NewReplacer("-", "", " ", "").Replace(strings.TrimSpace(vendorAccount))
+	if len(v.BankAccounts) > 0 {
+		if cleanAcct != "" {
+			for _, b := range v.BankAccounts {
+				bAcct := strings.NewReplacer("-", "", " ", "").Replace(strings.TrimSpace(b.BankAccount))
+				if bAcct != "" && strings.EqualFold(bAcct, cleanAcct) {
+					if name := firstNonEmpty(b.BankName, b.BankAccountHolderName, b.BankNumber); name != "" {
+						return name
+					}
+				}
+			}
+		}
+		var def *model.VendorBankAccount
+		for i := range v.BankAccounts {
+			if v.BankAccounts[i].IsDefault {
+				def = &v.BankAccounts[i]
+				break
+			}
+		}
+		if def == nil {
+			def = &v.BankAccounts[0]
+		}
+		if name := firstNonEmpty(def.BankName, def.BankAccountHolderName, def.BankNumber); name != "" {
+			return name
+		}
+	}
+	return firstNonEmpty(v.BankKey, v.AccountHolder)
+}
+
 func resolveBTMURowCommon(p model.PaymentProposal, idx int, valueDate time.Time, vendors VendorBankLookup) (btmuRowCommon, string) {
 	cur := strings.ToUpper(firstNonEmpty(p.Currency, "IDR"))
 	if cur != "IDR" && cur != "USD" {
@@ -121,17 +169,8 @@ func resolveBTMURowCommon(p model.PaymentProposal, idx int, valueDate time.Time,
 	}
 	v := vendors.get(p.Supplier)
 	name := firstNonEmpty(paymentField(p, "PAYEE_NAME"), paymentField(p, "SHORT_NAME"), p.Supplier)
-	bankName := firstNonEmpty(v.AccountHolder, paymentField(p, "BANK_NAME"), paymentField(p, "PAYEE_BANK_KEY"))
-
-	transfer := defaultValue("FIN_BTMU_TRANSFER_TYPE")
-	vendorBank := strings.ToUpper(firstNonEmpty(bankName, paymentField(p, "BANK"), paymentField(p, "SWIFT_CODE")))
-	if strings.Contains(vendorBank, "MUFG") || strings.Contains(vendorBank, "BTMU") || strings.Contains(vendorBank, "BOTK") {
-		transfer = "Book Transfer"
-	} else if cur == "USD" {
-		transfer = "Foreign Remittance"
-	} else if transfer == "" {
-		transfer = "Domestic"
-	}
+	vendorAccount := firstNonEmpty(paymentField(p, "ACCOUNT"), v.BankAccount)
+	bankName := firstNonEmpty(resolveVendorBankName(v, vendorAccount), paymentField(p, "BANK_NAME"), paymentField(p, "PAYEE_BANK_KEY"))
 
 	city := paymentField(p, "CITY")
 	if city == "" {
@@ -143,10 +182,10 @@ func resolveBTMURowCommon(p model.PaymentProposal, idx int, valueDate time.Time,
 		currency:      cur,
 		valueDateStr:  bankValueDate(p, valueDate).Format("060102"),
 		vendorName:    vendorName,
-		transferType:  transfer,
+		transferType:  "Domestic",
 		amount:        bankAmount(p.Amount),
 		bankName:      strings.TrimSpace(bankName),
-		vendorAccount: firstNonEmpty(paymentField(p, "ACCOUNT"), v.BankAccount),
+		vendorAccount: vendorAccount,
 		beneficiary:   strings.Trim(vendorName+"/"+city, "/"),
 		clearing:      firstNonEmpty(defaultValue("FIN_BTMU_CLEARING_CODE"), "3"),
 		instruction:   firstNonEmpty(defaultValue("FIN_BTMU_INSTRUCTION"), "RRCR0142+"),
@@ -166,6 +205,20 @@ func padClearingCode2(s string) string {
 	return s
 }
 
+func btmuDebitAccount(p model.PaymentProposal, currency string) string {
+	branch := strings.TrimSpace(defaultValue("FIN_BTMU_BRANCH"))
+	if branch == "" || branch == "5100" {
+		branch = "3665"
+	}
+	if currency == "USD" && branch == "3665" {
+		branch = "3655"
+	}
+	houseAcct := strings.NewReplacer("-", "", " ", "").Replace(paymentField(p, "HOUSE_ACCOUNT"))
+	account := firstNonEmpty(houseAcct, defaultValue("FIN_BTMU_ACCOUNT"), "5100015546")
+	accountType := firstNonEmpty(defaultValue("FIN_BTMU_ACCOUNT_TYPE"), "CUA")
+	return branch + currency + accountType + account
+}
+
 // BuildBTMUFile menghasilkan file MUFG/BTMU sesuai file "BPI - Mapping file bank MUFG.csv":
 // Pemisah titik koma ";" tanpa leading semicolon dan tanpa tanda kutip:
 //   3665IDRCUA5100015546;261001;PT. CAHAYA DEWA;Domestic;IDR;40090980.00;;;;;PT. BANK CENTRAL ASIA, TBK.;;2886866868;PT. CAHAYA DEWATA NUSANTARA/JAKARTA;;3;RRCR0142+;OUR
@@ -175,9 +228,6 @@ func BuildBTMUFile(items []model.PaymentProposal, valueDate time.Time, vendors V
 		sep = ";"
 	}
 	nameMax, _ := strconv.Atoi(defaultValue("FIN_BTMU_NAME_MAX_LEN")) // 0/kosong = tanpa batas
-	branchDefault := defaultValue("FIN_BTMU_BRANCH")
-	account := firstNonEmpty(defaultValue("FIN_BTMU_ACCOUNT"), "5100015546")
-	accountType := firstNonEmpty(defaultValue("FIN_BTMU_ACCOUNT_TYPE"), "CUA")
 
 	var msgs []string
 	var b strings.Builder
@@ -187,14 +237,6 @@ func BuildBTMUFile(items []model.PaymentProposal, valueDate time.Time, vendors V
 			msgs = append(msgs, errMsg)
 			continue
 		}
-		branch := branchDefault
-		if branch == "" {
-			if row.currency == "USD" {
-				branch = "3655"
-			} else {
-				branch = "3665"
-			}
-		}
 
 		vendorName := row.vendorName
 		if nameMax > 0 {
@@ -202,7 +244,7 @@ func BuildBTMUFile(items []model.PaymentProposal, valueDate time.Time, vendors V
 		}
 
 		cols := []string{
-			branch + row.currency + accountType + account,
+			btmuDebitAccount(p, row.currency),
 			row.valueDateStr,
 			vendorName,
 			row.transferType,
@@ -227,10 +269,9 @@ func BuildBTMUFile(items []model.PaymentProposal, valueDate time.Time, vendors V
 	return []byte(b.String()), nil
 }
 
-// BuildBTMUV2File menghasilkan file text MUFG/BTMU V2 (31 kolom dikutip ganda dan dipisah koma)
-// sesuai contoh AX-BTMU-Generate_Text_File-17_12_2026 (2).txt.
+// BuildBTMUV2File menghasilkan file text MUFG/BTMU V2 (30 kolom dikutip ganda dan dipisah koma)
+// sesuai contoh AX-BTMU-Generate_Text_File-1_12_2026 (A).txt (dan kolom 29 untuk email bila ada).
 func BuildBTMUV2File(items []model.PaymentProposal, valueDate time.Time, vendors VendorBankLookup) ([]byte, error) {
-	account := firstNonEmpty(defaultValue("FIN_BTMU_V2_ACCOUNT"), "51005110000015546")
 	nameMax := intDefault("FIN_BTMU_V2_NAME_MAX_LEN", 15)
 	bankNameMax := intDefault("FIN_BTMU_V2_BANK_NAME_MAX_LEN", 30)
 	clearingOverride := defaultValue("FIN_BTMU_V2_CLEARING_CODE")
@@ -245,7 +286,7 @@ func BuildBTMUV2File(items []model.PaymentProposal, valueDate time.Time, vendors
 		}
 
 		cols := []string{
-			account + row.currency,
+			btmuDebitAccount(p, row.currency),
 			row.valueDateStr,
 			truncate(row.vendorName, nameMax),
 			row.transferType,
@@ -260,7 +301,7 @@ func BuildBTMUV2File(items []model.PaymentProposal, valueDate time.Time, vendors
 			padClearingCode2(firstNonEmpty(clearingOverride, row.clearing)),
 			row.instruction,
 			row.chargeBearer,
-			"", "", "", "", "", "", "", "", "", "", "",
+			"", "", "", "", "", "", "", "", "", "",
 			row.email,
 			"",
 		}

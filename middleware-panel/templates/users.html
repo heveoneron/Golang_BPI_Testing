@@ -117,6 +117,9 @@
                                     <div>
                                         <div class="fw-bold text-dark t-base">
                                             {{ .Username }}
+                                            {{ if eq .AuthSource "ldap" }}
+                                            <span class="badge bg-info bg-opacity-10 text-info border border-info-subtle small ms-1" style="font-size: 10px;">LDAP</span>
+                                            {{ end }}
                                             {{ if eq .Username $.Username }}
                                             <span class="badge bg-primary bg-opacity-10 text-primary small ms-1" style="font-size: 10px;">You</span>
                                             {{ end }}
@@ -135,6 +138,8 @@
                                 <span class="role-operator"><i class="bi bi-gear-fill me-1"></i> Operator</span>
                                 {{ else if eq .Role "auditor" }}
                                 <span class="role-auditor"><i class="bi bi-eye-fill me-1"></i> Auditor</span>
+                                {{ else if eq .Role "guest" }}
+                                <span class="role-guest"><i class="bi bi-person-badge me-1"></i> Guest</span>
                                 {{ else }}
                                 <span class="badge bg-secondary"><i class="bi bi-person-fill me-1"></i> Custom</span>
                                 {{ end }}
@@ -229,6 +234,7 @@
                                     <option value="operator" selected>Operator (operations)</option>
                                     <option value="admin">Administrator (full)</option>
                                     <option value="auditor">Auditor (read only)</option>
+                                    <option value="guest">Guest (dashboard only)</option>
                                     <option value="custom">Custom (choose menus)</option>
                                 </select>
                             </div>
@@ -244,6 +250,7 @@
                                     <button type="button" class="btn btn-outline-primary btn-xs py-0 px-2 t-xs" onclick="applyMenuPreset('new', 'admin')">All</button>
                                     <button type="button" class="btn btn-outline-secondary btn-xs py-0 px-2 t-xs" onclick="applyMenuPreset('new', 'operator')">Operator</button>
                                     <button type="button" class="btn btn-outline-info btn-xs py-0 px-2 t-xs" onclick="applyMenuPreset('new', 'auditor')">Auditor</button>
+                                    <button type="button" class="btn btn-outline-warning btn-xs py-0 px-2 t-xs" onclick="applyMenuPreset('new', 'guest')">Guest</button>
                                     <button type="button" class="btn btn-outline-danger btn-xs py-0 px-2 t-xs" onclick="applyMenuPreset('new', 'none')">Reset</button>
                                 </div>
                             </div>
@@ -390,6 +397,7 @@
                                     <option value="operator">Operator (operations)</option>
                                     <option value="admin">Administrator (full)</option>
                                     <option value="auditor">Auditor (read only)</option>
+                                    <option value="guest">Guest (dashboard only)</option>
                                     <option value="custom">Custom (choose menus)</option>
                                 </select>
                             </div>
@@ -405,6 +413,7 @@
                                     <button type="button" class="btn btn-outline-primary btn-xs py-0 px-2 t-xs" onclick="applyMenuPreset('edit', 'admin')">All</button>
                                     <button type="button" class="btn btn-outline-secondary btn-xs py-0 px-2 t-xs" onclick="applyMenuPreset('edit', 'operator')">Operator</button>
                                     <button type="button" class="btn btn-outline-info btn-xs py-0 px-2 t-xs" onclick="applyMenuPreset('edit', 'auditor')">Auditor</button>
+                                    <button type="button" class="btn btn-outline-warning btn-xs py-0 px-2 t-xs" onclick="applyMenuPreset('edit', 'guest')">Guest</button>
                                     <button type="button" class="btn btn-outline-danger btn-xs py-0 px-2 t-xs" onclick="applyMenuPreset('edit', 'none')">Reset</button>
                                 </div>
                             </div>
@@ -547,6 +556,12 @@
                     cb.checked = auditorMenus.includes(cb.value);
                 });
                 document.getElementById(`${prefix}Role`).value = 'auditor';
+            } else if (preset === 'guest') {
+                const guestMenus = ['dashboard'];
+                cbs.forEach(cb => {
+                    cb.checked = guestMenus.includes(cb.value);
+                });
+                document.getElementById(`${prefix}Role`).value = 'guest';
             } else if (preset === 'none') {
                 cbs.forEach(cb => cb.checked = false);
                 document.getElementById(`${prefix}Role`).value = 'custom';
@@ -561,6 +576,8 @@
                 applyMenuPreset(prefix, 'operator');
             } else if (role === 'auditor') {
                 applyMenuPreset(prefix, 'auditor');
+            } else if (role === 'guest') {
+                applyMenuPreset(prefix, 'guest');
             }
         }
 
@@ -573,6 +590,8 @@
                 roleSelect.value = 'operator';
             } else if (selected === 'dashboard,exchange_rates,uom_mapping') {
                 roleSelect.value = 'auditor';
+            } else if (selected === 'dashboard') {
+                roleSelect.value = 'guest';
             } else {
                 roleSelect.value = 'custom';
             }
@@ -620,7 +639,7 @@
             document.getElementById('editRole').value = role || 'operator';
             document.getElementById('editPassword').value = '';
             document.getElementById('editIsActive').checked = (isActive === true || isActive === 'true');
-            setSelectedMenus('edit', allowedMenus || (role === 'admin' ? '*' : 'dashboard,exchange_rates,uom_mapping'));
+            setSelectedMenus('edit', allowedMenus || (role === 'admin' ? '*' : (role === 'guest' ? 'dashboard' : 'dashboard,exchange_rates,uom_mapping')));
             document.getElementById('editUserTitle').innerHTML = `<i class="bi bi-pencil-square me-2 text-primary"></i>Edit user: ${username}`;
             const modal = new bootstrap.Modal(document.getElementById('editUserModal'));
             modal.show();

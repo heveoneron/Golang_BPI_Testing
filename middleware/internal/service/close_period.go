@@ -48,6 +48,12 @@ func odataV2Date(t time.Time) string {
 // Bila transdate kosong/tidak valid, PostingDate jatuh ke actualdate. Bila actualdate kosong, DocumentDate jatuh ke transdate/hari ini.
 // Bila tabel close_periods tidak bisa dibaca, PostingDate tetap memakai tanggal sumber apa adanya.
 func (s *SyncService) grnDates(ctx context.Context, actualDate string, transDates ...string) (string, string) {
+	return s.grnDatesWithClosePeriod(ctx, true, actualDate, transDates...)
+}
+
+// grnDatesWithClosePeriod menghitung DocumentDate dan PostingDate GRN.
+// Aturan Close Period hanya diterapkan bila applyClosePeriod bernilai true (khusus AXServiceReceipt).
+func (s *SyncService) grnDatesWithClosePeriod(ctx context.Context, applyClosePeriod bool, actualDate string, transDates ...string) (string, string) {
 	transDate := ""
 	if len(transDates) > 0 {
 		transDate = transDates[0]
@@ -59,6 +65,9 @@ func (s *SyncService) grnDates(ctx context.Context, actualDate string, transDate
 	postBase := docTime
 	if strings.TrimSpace(transDate) != "" {
 		postBase = parseActualDate(transDate)
+	}
+	if !applyClosePeriod {
+		return odataV2Date(docTime), odataV2Date(postBase)
 	}
 	var closed map[[2]int]bool
 	if s.PGRepo != nil && s.PGRepo.Pool != nil {

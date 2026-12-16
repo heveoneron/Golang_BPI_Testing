@@ -49,8 +49,8 @@ func (r *exchangeRateRepo) GetLogsPaged(f ExchangeRateFilter) ([]models.Exchange
 	var args []interface{}
 	if s := strings.TrimSpace(f.Search); s != "" {
 		like := "%" + s + "%"
-		where = append(where, "(l.currency_code ILIKE ? OR l.currency_name ILIKE ? OR h.kmk_number ILIKE ? OR h.receipt_no ILIKE ?)")
-		args = append(args, like, like, like, like)
+		where = append(where, "(l.currency_code ILIKE ? OR l.currency_name ILIKE ? OR h.kmk_number ILIKE ? OR h.receipt_no ILIKE ? OR COALESCE(l.document_no, '') ILIKE ? OR COALESCE(l.error_message, '') ILIKE ?)")
+		args = append(args, like, like, like, like, like, like)
 	}
 	if k := strings.TrimSpace(f.KMK); k != "" {
 		where = append(where, "h.kmk_number = ?")
@@ -99,8 +99,8 @@ func (r *exchangeRateRepo) GetTransactionsPaged(f ExchangeRateFilter) ([]models.
 	var args []interface{}
 	if s := strings.TrimSpace(f.Search); s != "" {
 		like := "%" + s + "%"
-		where = append(where, "(t.currency_code ILIKE ? OR t.kmk_number ILIKE ? OR h.receipt_no ILIKE ? OR t.sap_document_no ILIKE ?)")
-		args = append(args, like, like, like, like)
+		where = append(where, "(t.currency_code ILIKE ? OR t.kmk_number ILIKE ? OR h.receipt_no ILIKE ? OR t.sap_document_no ILIKE ? OR COALESCE(t.document_no, '') ILIKE ?)")
+		args = append(args, like, like, like, like, like)
 	}
 	if k := strings.TrimSpace(f.KMK); k != "" {
 		where = append(where, "t.kmk_number = ?")

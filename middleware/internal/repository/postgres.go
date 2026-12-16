@@ -921,9 +921,10 @@ func (r *PostgresRepository) GetSAPUOM(ctx context.Context, maximoUOM string) (s
 }
 
 // 11b. Material Config Mapping Operations (Item Group, Item Type, Stock Type)
+// Returns empty string when no active mapping exists so callers can apply their own safe defaults.
 func (r *PostgresRepository) GetMaterialConfigSAPValue(ctx context.Context, configType, maximoValue string) (string, error) {
 	if r == nil || r.Pool == nil || strings.TrimSpace(maximoValue) == "" {
-		return maximoValue, nil
+		return "", nil
 	}
 
 	var sapVal string
@@ -932,10 +933,20 @@ func (r *PostgresRepository) GetMaterialConfigSAPValue(ctx context.Context, conf
 		WHERE config_type = $1 AND UPPER(TRIM(maximo_value)) = UPPER(TRIM($2)) AND is_active = true
 		LIMIT 1
 	`, configType, maximoValue).Scan(&sapVal)
-	if err != nil {
-		return maximoValue, nil // Fallback to original Maximo value if no mapping found
+	if err != nil && strings.EqualFold(strings.TrimSpace(configType), "STOCK_TYPE") {
+		// Maximo dapat mengirim "Non Stock" maupun "Non-stock"; cocokkan dengan mengabaikan spasi & strip.
+		err = r.Pool.QueryRow(ctx, `
+			SELECT sap_value FROM material_config_mappings
+			WHERE config_type = $1
+			  AND REPLACE(REPLACE(UPPER(TRIM(maximo_value)), '-', ''), ' ', '') = REPLACE(REPLACE(UPPER(TRIM($2)), '-', ''), ' ', '')
+			  AND is_active = true
+			LIMIT 1
+		`, configType, maximoValue).Scan(&sapVal)
 	}
-	return sapVal, nil
+	if err != nil {
+		return "", err
+	}
+	return strings.TrimSpace(sapVal), nil
 }
 
 // 12. BP Group Mapping Operations
@@ -1040,6 +1051,3 @@ func (r *PostgresRepository) GetVendorReconMapping(ctx context.Context, vendorGr
 	recon, _ := r.GetReconAccount(ctx, vendorGroup, companyCode)
 	return bpGroup, recon, nil
 }
-
-
-

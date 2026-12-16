@@ -21,6 +21,7 @@ func init() {
 }
 
 func setupAuthRouter() *gin.Engine {
+	_ = os.Setenv("LDAP_ENABLED", "false")
 	_ = os.Setenv("LOGIN_API_URL", "")
 	_ = os.Setenv("PANEL_ADMIN_USER", "admin")
 	_ = os.Setenv("PANEL_ADMIN_PASS", "admin")

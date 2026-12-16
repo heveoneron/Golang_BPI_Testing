@@ -173,16 +173,17 @@
         }
 
         function applyFilter() {
-            const q = document.getElementById('searchDV').value.toLowerCase();
+            const q = document.getElementById('searchDV').value.toLowerCase().trim();
             const cat = document.getElementById('filterCategory').value;
             document.querySelectorAll('#tableDV tbody tr[data-key]').forEach(tr => {
-                const text = tr.innerText.toLowerCase() + ' ' + tr.querySelector('.value-input').value.toLowerCase();
+                const text = (tr.textContent || tr.innerText || '').toLowerCase() + ' ' + tr.querySelector('.value-input').value.toLowerCase();
                 const show = (!cat || tr.dataset.category === cat) && (!q || text.includes(q));
                 tr.style.display = show ? '' : 'none';
             });
         }
         document.getElementById('searchDV').addEventListener('input', applyFilter);
         document.getElementById('filterCategory').addEventListener('change', applyFilter);
+        applyFilter();
     </script>
 </body>
 </html>

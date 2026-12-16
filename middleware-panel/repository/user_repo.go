@@ -15,6 +15,7 @@ type UserRepository interface {
 	GetAll() ([]models.User, error)
 	GetByID(id uint) (*models.User, error)
 	GetByUsername(username string) (*models.User, error)
+	GetByUsernameOrEmail(identifiers ...string) (*models.User, error)
 	Create(u *models.User) error
 	Update(u *models.User, updatePassword bool) error
 	ToggleActive(id uint) error
@@ -50,11 +51,36 @@ func (r *userRepo) GetByUsername(username string) (*models.User, error) {
 	return &user, err
 }
 
+func (r *userRepo) GetByUsernameOrEmail(identifiers ...string) (*models.User, error) {
+	var cleaned []string
+	seen := make(map[string]struct{})
+	for _, id := range identifiers {
+		v := strings.ToLower(strings.TrimSpace(id))
+		if v == "" {
+			continue
+		}
+		if _, ok := seen[v]; !ok {
+			seen[v] = struct{}{}
+			cleaned = append(cleaned, v)
+		}
+	}
+	if len(cleaned) == 0 {
+		return nil, gorm.ErrRecordNotFound
+	}
+	var user models.User
+	err := r.db.Where("LOWER(username) IN ? OR LOWER(email) IN ?", cleaned, cleaned).First(&user).Error
+	return &user, err
+}
+
 func (r *userRepo) Create(u *models.User) error {
 	u.Username = strings.TrimSpace(u.Username)
 	var existing models.User
 	if err := r.db.Where("LOWER(username) = LOWER(?)", u.Username).First(&existing).Error; err == nil {
 		return errors.New("Username sudah digunakan")
+	}
+
+	if u.AuthSource == "" {
+		u.AuthSource = "local"
 	}
 
 	if u.AllowedMenus == "" {
@@ -65,6 +91,8 @@ func (r *userRepo) Create(u *models.User) error {
 			u.AllowedMenus = "dashboard,swagger,exchange_rates,uom_mapping,scheduler"
 		case "auditor":
 			u.AllowedMenus = "dashboard,exchange_rates,uom_mapping"
+		case "guest":
+			u.AllowedMenus = "dashboard"
 		default:
 			u.AllowedMenus = "dashboard"
 		}
@@ -89,6 +117,9 @@ func (r *userRepo) Update(u *models.User, updatePassword bool) error {
 		"allowed_menus": u.AllowedMenus,
 		"is_active":     u.IsActive,
 		"updated_at":    time.Now(),
+	}
+	if u.AuthSource != "" {
+		updates["auth_source"] = u.AuthSource
 	}
 
 	if updatePassword && u.Password != "" {
@@ -121,7 +152,7 @@ func (r *userRepo) UpdateLastLogin(id uint) error {
 }
 
 func (r *userRepo) VerifyPassword(user *models.User, password string) bool {
-	if user == nil || user.Password == "" {
+	if user == nil || user.Password == "" || strings.EqualFold(user.AuthSource, "ldap") {
 		return false
 	}
 
