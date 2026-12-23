@@ -303,15 +303,9 @@ type SAPBPSupplier struct {
 }
 
 type SAPSupplierCompany struct {
-	CompanyCode              string                      `json:"CompanyCode"`
-	ReconciliationAccount    string                      `json:"ReconciliationAccount"`
-	PaymentTerms             string                      `json:"PaymentTerms"`
-	ToSupplierWithHoldingTax []SAPSupplierWithHoldingTax `json:"to_SupplierWithHoldingTax,omitempty"`
-}
-
-type SAPSupplierWithHoldingTax struct {
-	WithholdingTaxType      string `json:"WithholdingTaxType"`
-	IsWithholdingTaxSubject bool   `json:"IsWithholdingTaxSubject"`
+	CompanyCode           string `json:"CompanyCode"`
+	ReconciliationAccount string `json:"ReconciliationAccount"`
+	PaymentTerms          string `json:"PaymentTerms"`
 }
 
 type SAPSupplierPurchasingOrg struct {

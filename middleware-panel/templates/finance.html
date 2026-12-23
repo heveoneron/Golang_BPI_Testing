@@ -150,12 +150,12 @@
                             <span class="fb-sep" aria-hidden="true"></span>
                             <button type="button" class="btn btn-outline-primary btn-sm" data-sync="payment"><i
                                     class="bi bi-cloud-download"></i> Pull from SAP</button>
-                            <button type="button" class="btn btn-success btn-sm" id="btnFileBTMU"
-                                onclick="finBankFile('BTMU')"><i class="bi bi-filetype-csv"></i> BTMU file <span
-                                    id="countSelectedBTMU" class="btn-count">0</span></button>
-                            <button type="button" class="btn btn-outline-success btn-sm" id="btnFileBTMUV2"
-                                onclick="finBankFile('BTMU_V2')"><i class="bi bi-filetype-txt"></i> BTMU_V2 <span
-                                    id="countSelectedBTMUV2" class="btn-count">0</span></button>
+                            <button type="button" class="btn btn-success btn-sm" id="btnFileMUFG"
+                                onclick="finBankFile('MUFG')"><i class="bi bi-filetype-csv"></i> MUFG file <span
+                                    id="countSelectedMUFG" class="btn-count">0</span></button>
+                            <button type="button" class="btn btn-outline-success btn-sm" id="btnFileMUFGV2"
+                                onclick="finBankFile('MUFG_V2')"><i class="bi bi-filetype-txt"></i> MUFG_V2 <span
+                                    id="countSelectedMUFGV2" class="btn-count">0</span></button>
                             <button type="button" class="btn btn-primary btn-sm" id="btnFileBRI"
                                 onclick="finBankFile('BRI')"><i class="bi bi-filetype-csv"></i> BRI file <span
                                     id="countSelectedBRI" class="btn-count">0</span></button>
@@ -1245,13 +1245,13 @@
             function updateSelectedPayCount() {
                 const checked = document.querySelectorAll('.pay-check:checked');
                 const cnt = checked.length;
-                const bBTMU = document.getElementById('countSelectedBTMU');
-                const bBTMUV2 = document.getElementById('countSelectedBTMUV2');
+                const bMUFG = document.getElementById('countSelectedMUFG');
+                const bMUFGV2 = document.getElementById('countSelectedMUFGV2');
                 const bBRI = document.getElementById('countSelectedBRI');
                 const bPrint = document.getElementById('countSelectedPrint');
                 const note = document.getElementById('paymentSelectionNote');
-                if (bBTMU) bBTMU.textContent = cnt;
-                if (bBTMUV2) bBTMUV2.textContent = cnt;
+                if (bMUFG) bMUFG.textContent = cnt;
+                if (bMUFGV2) bMUFGV2.textContent = cnt;
                 if (bBRI) bBRI.textContent = cnt;
                 if (bPrint) bPrint.textContent = cnt;
                 if (note) {
@@ -1304,8 +1304,8 @@
                         ['Amount', r => `<span class="fw-bold font-monospace">${num(r.amount)}</span> <span class="small text-muted">${esc(r.currency || 'IDR')}</span>`],
                         ['Bank file', r => {
                             let badges = '';
-                            if (r.is_generated_btmu) badges += '<span class="badge bg-success me-1 shadow-sm" title="BTMU generated: ' + esc(dt(r.generated_btmu_at)) + '"><i class="bi bi-check2"></i> BTMU</span>';
-                            if (r.is_generated_btmu_v2) badges += '<span class="badge bg-info text-dark me-1 shadow-sm" title="BTMUV2 generated: ' + esc(dt(r.generated_btmu_v2_at)) + '"><i class="bi bi-check2"></i> BTMUV2</span>';
+                            if (r.is_generated_btmu) badges += '<span class="badge bg-success me-1 shadow-sm" title="MUFG generated: ' + esc(dt(r.generated_btmu_at)) + '"><i class="bi bi-check2"></i> MUFG</span>';
+                            if (r.is_generated_btmu_v2) badges += '<span class="badge bg-info text-dark me-1 shadow-sm" title="MUFG_V2 generated: ' + esc(dt(r.generated_btmu_v2_at)) + '"><i class="bi bi-check2"></i> MUFG_V2</span>';
                             if (r.is_generated_bri) badges += '<span class="badge bg-primary me-1 shadow-sm" title="BRI generated: ' + esc(dt(r.generated_bri_at)) + '"><i class="bi bi-check2"></i> BRI</span>';
                             if (!badges) badges = '<span class="badge bg-light text-muted border">Not yet</span>';
                             return badges;
@@ -1350,7 +1350,7 @@
                     }
                     const cd = res.headers.get('Content-Disposition') || '';
                     const m = cd.match(/filename="([^"]+)"/);
-                    const defExt = bank === 'BTMU_V2' ? '.txt' : '.csv';
+                    const defExt = (bank === 'MUFG_V2' || bank === 'BTMU_V2') ? '.txt' : '.csv';
                     const filename = m ? m[1] : (bank + '-Generate_Text_File-' + new Date().toISOString().slice(0, 10) + defExt);
 
                     const blob = await res.blob();

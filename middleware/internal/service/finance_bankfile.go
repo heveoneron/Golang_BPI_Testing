@@ -117,7 +117,7 @@ func intDefault(key string, def int) int {
 	return def
 }
 
-type btmuRowCommon struct {
+type mufgRowCommon struct {
 	currency      string
 	valueDateStr  string
 	vendorName    string
@@ -132,19 +132,51 @@ type btmuRowCommon struct {
 	email         string
 }
 
-func resolveVendorBankName(v model.EmployeeVendorMapping, vendorAccount string) string {
-	cleanAcct := strings.NewReplacer("-", "", " ", "").Replace(strings.TrimSpace(vendorAccount))
-	if len(v.BankAccounts) > 0 {
-		if cleanAcct != "" {
-			for _, b := range v.BankAccounts {
-				bAcct := strings.NewReplacer("-", "", " ", "").Replace(strings.TrimSpace(b.BankAccount))
-				if bAcct != "" && strings.EqualFold(bAcct, cleanAcct) {
-					if name := firstNonEmpty(b.BankName, b.BankAccountHolderName, b.BankNumber); name != "" {
-						return name
-					}
-				}
+func cleanAccountNo(s string) string {
+	return strings.NewReplacer("-", "", " ", "").Replace(strings.TrimSpace(s))
+}
+
+func normalizeVendorControlKey(raw string) string {
+	c := strings.TrimSpace(raw)
+	if c == "" || c == "-" || strings.EqualFold(c, "null") || strings.EqualFold(c, "<nil>") {
+		return ""
+	}
+	return c
+}
+
+func resolveVendorBankAccountRow(v model.EmployeeVendorMapping, vendorAccount string) (model.VendorBankAccount, bool) {
+	if len(v.BankAccounts) == 0 {
+		return model.VendorBankAccount{}, false
+	}
+	cleanAcct := cleanAccountNo(vendorAccount)
+	if cleanAcct != "" {
+		for _, b := range v.BankAccounts {
+			if bAcct := cleanAccountNo(b.BankAccount); bAcct != "" && strings.EqualFold(bAcct, cleanAcct) {
+				return b, true
 			}
 		}
+		return model.VendorBankAccount{}, false
+	}
+	for i := range v.BankAccounts {
+		if v.BankAccounts[i].IsDefault {
+			return v.BankAccounts[i], true
+		}
+	}
+	return v.BankAccounts[0], true
+}
+
+func resolveVendorBankName(v model.EmployeeVendorMapping, vendorAccount string) string {
+	bankLabel := func(b model.VendorBankAccount) string {
+		// Kolom "Account Holder" di table vendor (vendor_bank_accounts.bank_account_holder_name /
+		// employee_vendor_mappings.account_holder) dipakai sebagai nama bank tujuan di file MUFG.
+		return firstNonEmpty(b.BankAccountHolderName, v.AccountHolder, b.BankName, b.BankNumber)
+	}
+	if b, ok := resolveVendorBankAccountRow(v, vendorAccount); ok {
+		if name := bankLabel(b); name != "" {
+			return name
+		}
+	} else if len(v.BankAccounts) > 0 {
+		// Jika nomor rekening belum cocok persis, tetap fallback ke akun default/pertama untuk nama bank.
 		var def *model.VendorBankAccount
 		for i := range v.BankAccounts {
 			if v.BankAccounts[i].IsDefault {
@@ -155,22 +187,42 @@ func resolveVendorBankName(v model.EmployeeVendorMapping, vendorAccount string) 
 		if def == nil {
 			def = &v.BankAccounts[0]
 		}
-		if name := firstNonEmpty(def.BankName, def.BankAccountHolderName, def.BankNumber); name != "" {
+		if name := bankLabel(*def); name != "" {
 			return name
 		}
 	}
-	return firstNonEmpty(v.BankKey, v.AccountHolder)
+	return firstNonEmpty(v.AccountHolder, v.BankKey)
 }
 
-func resolveBTMURowCommon(p model.PaymentProposal, idx int, valueDate time.Time, vendors VendorBankLookup) (btmuRowCommon, string) {
+func resolveMUFGVendorAccount(v model.EmployeeVendorMapping, vendorAccount string) string {
+	acct := strings.TrimSpace(vendorAccount)
+	if acct == "" {
+		if b, ok := resolveVendorBankAccountRow(v, ""); ok {
+			acct = strings.TrimSpace(b.BankAccount)
+		}
+	}
+	if acct == "" {
+		return ""
+	}
+	// Khusus file MUFG (v1 & V2): gabungkan PayeeBankAccount + BankControlKey jika control key terisi.
+	if b, ok := resolveVendorBankAccountRow(v, acct); ok {
+		if controlKey := normalizeVendorControlKey(b.BankControlKey); controlKey != "" {
+			return acct + controlKey
+		}
+	}
+	return acct
+}
+
+func resolveMUFGRowCommon(p model.PaymentProposal, idx int, valueDate time.Time, vendors VendorBankLookup) (mufgRowCommon, string) {
 	cur := strings.ToUpper(firstNonEmpty(p.Currency, "IDR"))
 	if cur != "IDR" && cur != "USD" {
-		return btmuRowCommon{}, fmt.Sprintf("row %d: MUFG does not support currency %s", idx+1, cur)
+		return mufgRowCommon{}, fmt.Sprintf("row %d: MUFG does not support currency %s", idx+1, cur)
 	}
 	v := vendors.get(p.Supplier)
 	name := firstNonEmpty(paymentField(p, "PAYEE_NAME"), paymentField(p, "SHORT_NAME"), p.Supplier)
-	vendorAccount := firstNonEmpty(paymentField(p, "ACCOUNT"), v.BankAccount)
-	bankName := firstNonEmpty(resolveVendorBankName(v, vendorAccount), paymentField(p, "BANK_NAME"), paymentField(p, "PAYEE_BANK_KEY"))
+	rawVendorAccount := firstNonEmpty(paymentField(p, "ACCOUNT"), v.BankAccount)
+	vendorAccount := resolveMUFGVendorAccount(v, rawVendorAccount)
+	bankName := firstNonEmpty(resolveVendorBankName(v, rawVendorAccount), paymentField(p, "BANK_NAME"), paymentField(p, "PAYEE_BANK_KEY"))
 
 	city := paymentField(p, "CITY")
 	if city == "" {
@@ -178,7 +230,7 @@ func resolveBTMURowCommon(p model.PaymentProposal, idx int, valueDate time.Time,
 	}
 	vendorName := strings.TrimSpace(name)
 
-	return btmuRowCommon{
+	return mufgRowCommon{
 		currency:      cur,
 		valueDateStr:  bankValueDate(p, valueDate).Format("060102"),
 		vendorName:    vendorName,
@@ -205,7 +257,7 @@ func padClearingCode2(s string) string {
 	return s
 }
 
-func btmuDebitAccount(p model.PaymentProposal, currency string) string {
+func mufgDebitAccount(p model.PaymentProposal, currency string) string {
 	branch := strings.TrimSpace(defaultValue("FIN_BTMU_BRANCH"))
 	if branch == "" || branch == "5100" {
 		branch = "3665"
@@ -219,10 +271,10 @@ func btmuDebitAccount(p model.PaymentProposal, currency string) string {
 	return branch + currency + accountType + account
 }
 
-// BuildBTMUFile menghasilkan file MUFG/BTMU sesuai file "BPI - Mapping file bank MUFG.csv":
+// BuildMUFGFile menghasilkan file MUFG sesuai file "BPI - Mapping file bank MUFG.csv":
 // Pemisah titik koma ";" tanpa leading semicolon dan tanpa tanda kutip:
 //   3665IDRCUA5100015546;261001;PT. CAHAYA DEWA;Domestic;IDR;40090980.00;;;;;PT. BANK CENTRAL ASIA, TBK.;;2886866868;PT. CAHAYA DEWATA NUSANTARA/JAKARTA;;3;RRCR0142+;OUR
-func BuildBTMUFile(items []model.PaymentProposal, valueDate time.Time, vendors VendorBankLookup) ([]byte, error) {
+func BuildMUFGFile(items []model.PaymentProposal, valueDate time.Time, vendors VendorBankLookup) ([]byte, error) {
 	sep := defaultValue("FIN_BTMU_SEPARATOR")
 	if sep == "" {
 		sep = ";"
@@ -232,7 +284,7 @@ func BuildBTMUFile(items []model.PaymentProposal, valueDate time.Time, vendors V
 	var msgs []string
 	var b strings.Builder
 	for i, p := range items {
-		row, errMsg := resolveBTMURowCommon(p, i, valueDate, vendors)
+		row, errMsg := resolveMUFGRowCommon(p, i, valueDate, vendors)
 		if errMsg != "" {
 			msgs = append(msgs, errMsg)
 			continue
@@ -244,7 +296,7 @@ func BuildBTMUFile(items []model.PaymentProposal, valueDate time.Time, vendors V
 		}
 
 		cols := []string{
-			btmuDebitAccount(p, row.currency),
+			mufgDebitAccount(p, row.currency),
 			row.valueDateStr,
 			vendorName,
 			row.transferType,
@@ -269,9 +321,9 @@ func BuildBTMUFile(items []model.PaymentProposal, valueDate time.Time, vendors V
 	return []byte(b.String()), nil
 }
 
-// BuildBTMUV2File menghasilkan file text MUFG/BTMU V2 (30 kolom dikutip ganda dan dipisah koma)
-// sesuai contoh AX-BTMU-Generate_Text_File-1_12_2026 (A).txt (dan kolom 29 untuk email bila ada).
-func BuildBTMUV2File(items []model.PaymentProposal, valueDate time.Time, vendors VendorBankLookup) ([]byte, error) {
+// BuildMUFGV2File menghasilkan file text MUFG_V2 (30 kolom dikutip ganda dan dipisah koma)
+// sesuai contoh AX-MUFG-Generate_Text_File (dan kolom 29 untuk email bila ada).
+func BuildMUFGV2File(items []model.PaymentProposal, valueDate time.Time, vendors VendorBankLookup) ([]byte, error) {
 	nameMax := intDefault("FIN_BTMU_V2_NAME_MAX_LEN", 15)
 	bankNameMax := intDefault("FIN_BTMU_V2_BANK_NAME_MAX_LEN", 30)
 	clearingOverride := defaultValue("FIN_BTMU_V2_CLEARING_CODE")
@@ -279,14 +331,14 @@ func BuildBTMUV2File(items []model.PaymentProposal, valueDate time.Time, vendors
 	var msgs []string
 	var b strings.Builder
 	for i, p := range items {
-		row, errMsg := resolveBTMURowCommon(p, i, valueDate, vendors)
+		row, errMsg := resolveMUFGRowCommon(p, i, valueDate, vendors)
 		if errMsg != "" {
 			msgs = append(msgs, errMsg)
 			continue
 		}
 
 		cols := []string{
-			btmuDebitAccount(p, row.currency),
+			mufgDebitAccount(p, row.currency),
 			row.valueDateStr,
 			truncate(row.vendorName, nameMax),
 			row.transferType,

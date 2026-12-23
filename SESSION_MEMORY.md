@@ -925,6 +925,26 @@ Dokumen ini adalah ringkasan status, arsitektur, progres implementasi terakhir, 
   - `middleware-panel/.env`: mengubah `LDAP_ALLOW_LOCAL_LOGIN=true`.
   - Verifikasi: `cd middleware-panel; go test -mod=vendor -count=1 -v ./...` dan `go build -mod=vendor -o NUL .` lulus 100%.
 
+56. **RICEF 5 MUFG/BTMU v1 (`.csv`) & v2 (`.txt`) Bank Name Prioritas Account Holder (16 Des 2026)**:
+  - `middleware/internal/service/finance_bankfile.go` (`resolveVendorBankName`):
+    - Memperbaiki urutan prioritas kolom 11 (nama bank) agar mengambil kolom **Account Holder** dari tabel vendor lebih dulu (`vendor_bank_accounts.bank_account_holder_name` -> `employee_vendor_mappings.account_holder`), baru fallback ke `bank_name` / `bank_number` / `bank_key`. Sebelumnya `b.BankName` (mis. `PT. BANK MANDIRI (PERSERO) TBK`) lebih dulu diprioritaskan daripada `b.BankAccountHolderName` (`PT. BANK MANDIRI`).
+  - `middleware/internal/service/finance_ricef_md_test.go` (`TestBuildBTMU_UsesHouseAccountDomesticAndGolangBankTable`): memperbarui test skenario `VND-0004"` (`PT. BANK MANDIRI`) untuk memverifikasi output `BuildBTMUFile` (`.csv`) dan `BuildBTMUV2File` (`.txt`).
+  - Verifikasi: `cd middleware; go test -count=1 -skip "TestInspectDoc" ./internal/service ./internal/repository ./internal/controller ./internal/routes` dan `go build -o NUL ./...` lulus 100% (`exit code 0`).
+
+57. **Vendor SAP Payload Update: `PaymentTerms` ke `Z021` & Hapus WHT (22 Des 2026)**:
+  - `middleware/internal/model/model.go`: menghapus field `ToSupplierWithHoldingTax` dari `SAPSupplierCompany` serta struct `SAPSupplierWithHoldingTax`.
+  - `middleware/internal/repository/default_values.go`: mengubah seed `BP_PAYMENT_TERMS` dari `Z030` ke `Z021` (termasuk auto-migrasi nilai legacy `Z030` di `sap_default_values`), serta menghapus seed `BP_WITHHOLDING_TAX_TYPES` (dan membersihkannya dari `sap_default_values`).
+  - `middleware/internal/service/sync_service.go`: memperbarui `transformVendor` (`resolveVendorPaymentTerms` default `Z021` termasuk memetakan `Z030` ke `Z021`, dan tanpa `to_SupplierWithHoldingTax`), serta menambahkan `refreshVendorPayloadOnPush` untuk membersihkan payload vendor `PENDING`/`FAILED` lama saat push/retry ke SAP.
+  - `middleware/internal/service/sync_service_test.go`: memperbarui `TestSyncService_TransformVendor_Structure` dan menambahkan `TestSyncService_RefreshVendorPayloadOnPush`.
+  - Verifikasi: `cd middleware; go test -count=1 -skip "TestInspectDoc" ./internal/service ./internal/repository ./internal/controller ./internal/routes` dan `go build -o NUL ./...` lulus 100% (`exit code 0`).
+
+58. **RICEF 5 UI/Naming `BTMU` -> `MUFG` & `MUFG_V2`, serta `PayeeBankAccount + BankControlKey` (22 Des 2026)**:
+  - `middleware-panel/templates/finance.html`: mengubah tombol (`MUFG file`, `MUFG_V2`), badge kolom Bank file (`MUFG`, `MUFG_V2`), dan logika JS ekstensi `.csv`/`.txt` di `finBankFile` sambil tetap membaca flag DB kompatibel `is_generated_btmu*`.
+  - `middleware/internal/controller/finance_controller.go` & `middleware/internal/repository/finance_repo.go`: mengubah canonical bank menjadi `MUFG` dan `MUFG_V2` (tetap menerima alias `BTMU`, `BTMU_V2`, `BTMUV2`), sehingga file download bernama `MUFG-Generate_Text_File-...csv` dan `MUFG_V2-Generate_Text_File-...txt`.
+  - `middleware/internal/service/finance_bankfile.go` & `middleware/internal/repository/default_values.go`: rename `BuildBTMUFile`/`BuildBTMUV2File` -> `BuildMUFGFile`/`BuildMUFGV2File` dan helper terkait, update deskripsi `MUFG_V2` (key `FIN_BTMU_*` & kolom DB tetap dipertahankan), serta menambahkan penggabungan `PayeeBankAccount + BankControlKey` dari `vendor_bank_accounts` khusus file MUFG (kolom 13, mis. `9000013181210` + `22` = `900001318121022`; tetap `9000013181210` bila control key kosong/`-`/`null`; BRI tidak diubah).
+  - `middleware/internal/service/finance_ricef_md_test.go`: memperbarui test `MUFG`/`MUFG_V2` dan menambah skenario `BankControlKey` terisi (`22`) maupun `null`.
+  - Verifikasi: `cd middleware; go test -count=1 -skip "TestInspectDoc" ./internal/service ./internal/repository ./internal/controller ./internal/routes`, `go build -o NUL ./...`, serta `cd middleware-panel; go test -mod=vendor -count=1 ./...`, `go build -mod=vendor -o NUL .` lulus 100% (`exit code 0`).
+
 ---
 
 ## 5. Rencana & Task Selanjutnya

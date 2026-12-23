@@ -13,7 +13,7 @@ import (
 )
 
 // Baris contoh dari "BPI - Mapping file bank MUFG.csv".
-func TestBuildBTMUFile_MatchesSample(t *testing.T) {
+func TestBuildMUFGFile_MatchesSample(t *testing.T) {
 	raw, _ := json.Marshal(map[string]any{
 		"OrganizationBPName1": "PT. CAHAYA DEWATA NUSANTARA", "PayeeCityName": "JAKARTA",
 		"PayeeBankAccount": "2886866868", "BankAccount": "510-0015546",
@@ -21,18 +21,18 @@ func TestBuildBTMUFile_MatchesSample(t *testing.T) {
 	vendors := VendorBankLookupFromList([]model.EmployeeVendorMapping{
 		{VendorCode: "261001", AccountHolder: "PT. BANK CENTRAL ASIA, TBK.", IsActive: true},
 	})
-	data, err := BuildBTMUFile([]model.PaymentProposal{{Supplier: "261001", Amount: 40090980, Currency: "IDR", Raw: raw}},
+	data, err := BuildMUFGFile([]model.PaymentProposal{{Supplier: "261001", Amount: 40090980, Currency: "IDR", Raw: raw}},
 		time.Date(2026, 10, 1, 0, 0, 0, 0, time.UTC), vendors)
 	if err != nil {
 		t.Fatal(err)
 	}
 	want := "3665IDRCUA5100015546;261001;PT. CAHAYA DEWATA NUSANTARA;Domestic;IDR;40090980.00;;;;;PT. BANK CENTRAL ASIA, TBK.;;2886866868;PT. CAHAYA DEWATA NUSANTARA/JAKARTA;;3;RRCR0142+;OUR\r\n"
 	if string(data) != want {
-		t.Fatalf("BTMU mismatch\n got: %s\nwant: %s", data, want)
+		t.Fatalf("MUFG mismatch\n got: %s\nwant: %s", data, want)
 	}
 }
 
-func TestBuildBTMUV2File_MatchesSample(t *testing.T) {
+func TestBuildMUFGV2File_MatchesSample(t *testing.T) {
 	raw1, _ := json.Marshal(map[string]any{
 		"OrganizationBPName1": "PT. SAMUDRA KARYA MUSTIKA",
 		"PayeeCityName":       "JAKARTA",
@@ -56,7 +56,7 @@ func TestBuildBTMUV2File_MatchesSample(t *testing.T) {
 			IsActive:      true,
 		},
 	})
-	data, err := BuildBTMUV2File([]model.PaymentProposal{
+	data, err := BuildMUFGV2File([]model.PaymentProposal{
 		{Supplier: "V100", Amount: 123170000, Currency: "IDR", Raw: raw1},
 		{Supplier: "V101", Amount: 9793946.25, Currency: "IDR", Raw: raw2},
 	}, time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC), vendors)
@@ -66,15 +66,15 @@ func TestBuildBTMUV2File_MatchesSample(t *testing.T) {
 	want := "\"3665IDRCUA5100015546\",\"261201\",\"PT. SAMUDRA KAR\",\"Domestic\",\"IDR\",\"123170000.00\",\"\",\"\",\"\",\"\",\"PT.BRI (PERSERO) TBK.\",\"\",\"024501003307308\",\"PT. SAMUDRA KARYA MUSTIKA/JAKARTA\",\"\",\"03\",\"RRCR0142+\",\"OUR\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\"\r\n" +
 		"\"3665IDRCUA5100015546\",\"261201\",\"SYSDATA SOLUSI \",\"Domestic\",\"IDR\",\"9793946.25\",\"\",\"\",\"\",\"\",\"PT. BANK CENTRAL ASIA, TBK.\",\"\",\"8831980583\",\"SYSDATA SOLUSI DIGITAL, PT/JAKARTA\",\"\",\"03\",\"RRCR0142+\",\"OUR\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"finance@sysdata.co.id\",\"\"\r\n"
 	if string(data) != want {
-		t.Fatalf("BTMU_V2 mismatch\n got: %s\nwant: %s", data, want)
+		t.Fatalf("MUFG_V2 mismatch\n got: %s\nwant: %s", data, want)
 	}
 	lines := strings.Split(strings.TrimSuffix(string(data), "\r\n"), "\r\n")
 	if cols := strings.Split(lines[0], ","); len(cols) != 30 {
-		t.Fatalf("BTMU_V2 harus 30 kolom, dapat %d", len(cols))
+		t.Fatalf("MUFG_V2 harus 30 kolom, dapat %d", len(cols))
 	}
 }
 
-func TestBuildBTMU_UsesHouseAccountDomesticAndGolangBankTable(t *testing.T) {
+func TestBuildMUFG_UsesHouseAccountDomesticAndGolangBankTable(t *testing.T) {
 	raw, _ := json.Marshal(map[string]any{
 		"OrganizationBPName1": "Achmad Totok Suryanto",
 		"PayeeCityName":       "JAKARTA",
@@ -84,39 +84,64 @@ func TestBuildBTMU_UsesHouseAccountDomesticAndGolangBankTable(t *testing.T) {
 	})
 	vendors := VendorBankLookupFromList([]model.EmployeeVendorMapping{
 		{
-			VendorCode:    "VND-0009",
-			AccountHolder: "Achmad Totok Suryanto",
+			VendorCode:    "VND-0004\"",
+			AccountHolder: "PT. BANK MANDIRI",
 			IsActive:      true,
 			BankAccounts: []model.VendorBankAccount{
 				{
-					VendorCode:            "VND-0009",
+					VendorCode:            "VND-0004\"",
 					BankAccount:           "9000013181210",
-					BankName:              "PT. BANK MANDIRI (PERSERO) TBK.",
-					BankAccountHolderName: "Achmad Totok Suryanto",
+					BankName:              "PT. BANK MANDIRI (PERSERO) TBK",
+					BankControlKey:        "22",
+					BankAccountHolderName: "PT. BANK MANDIRI",
+					BankAccountName:       "Achmad Totok Suryanto",
+					IsDefault:             true,
+				},
+			},
+		},
+		{
+			VendorCode:    "VND-NULL-CTRL",
+			AccountHolder: "PT. BANK MANDIRI",
+			IsActive:      true,
+			BankAccounts: []model.VendorBankAccount{
+				{
+					VendorCode:            "VND-NULL-CTRL",
+					BankAccount:           "9000013181210",
+					BankControlKey:        "null",
+					BankAccountHolderName: "PT. BANK MANDIRI",
 					IsDefault:             true,
 				},
 			},
 		},
 	})
 	date := time.Date(2026, 12, 14, 0, 0, 0, 0, time.UTC)
-	prop := []model.PaymentProposal{{Supplier: "VND-0009", Amount: 147165000, Currency: "IDR", Raw: raw}}
+	prop := []model.PaymentProposal{{Supplier: "VND-0004\"", Amount: 147165000, Currency: "IDR", Raw: raw}}
 
-	v1, err := BuildBTMUFile(prop, date, vendors)
+	v1, err := BuildMUFGFile(prop, date, vendors)
 	if err != nil {
 		t.Fatal(err)
 	}
-	wantV1 := "3665IDRCUA5100015546;261214;Achmad Totok Suryanto;Domestic;IDR;147165000.00;;;;;PT. BANK MANDIRI (PERSERO) TBK.;;9000013181210;Achmad Totok Suryanto/JAKARTA;;3;RRCR0142+;OUR\r\n"
+	wantV1 := "3665IDRCUA5100015546;261214;Achmad Totok Suryanto;Domestic;IDR;147165000.00;;;;;PT. BANK MANDIRI;;900001318121022;Achmad Totok Suryanto/JAKARTA;;3;RRCR0142+;OUR\r\n"
 	if string(v1) != wantV1 {
-		t.Fatalf("BTMU v1 mismatch\n got: %s\nwant: %s", v1, wantV1)
+		t.Fatalf("MUFG v1 mismatch\n got: %s\nwant: %s", v1, wantV1)
 	}
 
-	v2, err := BuildBTMUV2File(prop, date, vendors)
+	v2, err := BuildMUFGV2File(prop, date, vendors)
 	if err != nil {
 		t.Fatal(err)
 	}
-	wantV2 := "\"3665IDRCUA5100015546\",\"261214\",\"Achmad Totok Su\",\"Domestic\",\"IDR\",\"147165000.00\",\"\",\"\",\"\",\"\",\"PT. BANK MANDIRI (PERSERO) TBK\",\"\",\"9000013181210\",\"Achmad Totok Suryanto/JAKARTA\",\"\",\"03\",\"RRCR0142+\",\"OUR\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\"\r\n"
+	wantV2 := "\"3665IDRCUA5100015546\",\"261214\",\"Achmad Totok Su\",\"Domestic\",\"IDR\",\"147165000.00\",\"\",\"\",\"\",\"\",\"PT. BANK MANDIRI\",\"\",\"900001318121022\",\"Achmad Totok Suryanto/JAKARTA\",\"\",\"03\",\"RRCR0142+\",\"OUR\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\"\r\n"
 	if string(v2) != wantV2 {
-		t.Fatalf("BTMU v2 mismatch\n got: %s\nwant: %s", v2, wantV2)
+		t.Fatalf("MUFG v2 mismatch\n got: %s\nwant: %s", v2, wantV2)
+	}
+
+	// Control key kosong/null tidak ikut digabung.
+	vNull, err := BuildMUFGFile([]model.PaymentProposal{{Supplier: "VND-NULL-CTRL", Amount: 147165000, Currency: "IDR", Raw: raw}}, date, vendors)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(vNull), ";9000013181210;") {
+		t.Fatalf("expected plain bank account when control key is null, got: %s", vNull)
 	}
 }
 
@@ -167,7 +192,7 @@ func TestBankFile_RequiresDebitAccount(t *testing.T) {
 	if _, err := BuildBRIFile([]model.PaymentProposal{{Amount: 1}}, time.Time{}, nil); err == nil {
 		t.Fatal("BRI harus error bila rekening BPI kosong")
 	}
-	if _, err := BuildBTMUFile([]model.PaymentProposal{{Amount: 1, Currency: "SGD"}}, time.Time{}, nil); err == nil {
+	if _, err := BuildMUFGFile([]model.PaymentProposal{{Amount: 1, Currency: "SGD"}}, time.Time{}, nil); err == nil {
 		t.Fatal("MUFG harus menolak mata uang non-domestik")
 	}
 }

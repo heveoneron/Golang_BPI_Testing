@@ -2400,3 +2400,39 @@
 [GIN-debug] POST   /api/v1/finance/scheduler/modules/:code/run --> golang-bpi-testing/internal/controller.(*FinanceController).RunModuleNow-fm (5 handlers)
 [GIN-debug] POST   /api/v1/finance/maximo/export --> golang-bpi-testing/internal/controller.(*FinanceController).ExportToMaximo-fm (5 handlers)
 [GIN-debug] GET    /api/v1/finance/maximo/exports --> golang-bpi-testing/internal/controller.(*FinanceController).ListMaximoExports-fm (5 handlers)
+2026/12/18 10:11:43.516167 ⚡ STARTING BPI MAXIMO TO SAP GROW MIDDLEWARE ENGINE ⚡
+2026/12/18 10:11:58.579452 [ERROR] SQL Server Maximo belum dapat dihubungi saat startup (unable to open tcp connection with host '192.168.214.89:1433': dial tcp 192.168.214.89:1433: i/o timeout). Pull Worker tetap jalan & akan retry otomatis tiap siklus.
+2026/12/18 10:11:59.599138 [WORKER] Scheduler per modul aktif (14 modul, cek tiap 1 menit, real time via notifikasi antrean). Atur mode di Panel > Scheduler.
+2026/12/18 10:11:59.600281 [WARN] ENGINE_API_KEY kosong: API Engine TANPA autentikasi. Isi ENGINE_API_KEY di luar lingkungan lokal.
+[GIN-debug] POST   /api/v1/finance/inventory/sync --> golang-bpi-testing/internal/controller.(*FinanceController).SyncInventoryJournals-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/scheduler/modules --> golang-bpi-testing/internal/controller.(*FinanceController).ListModuleSchedules-fm (5 handlers)
+[GIN-debug] PUT    /api/v1/finance/scheduler/modules/:code --> golang-bpi-testing/internal/controller.(*FinanceController).UpdateModuleSchedule-fm (5 handlers)
+[GIN-debug] POST   /api/v1/finance/scheduler/modules/:code/run --> golang-bpi-testing/internal/controller.(*FinanceController).RunModuleNow-fm (5 handlers)
+[GIN-debug] POST   /api/v1/finance/maximo/export --> golang-bpi-testing/internal/controller.(*FinanceController).ExportToMaximo-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/maximo/exports --> golang-bpi-testing/internal/controller.(*FinanceController).ListMaximoExports-fm (5 handlers)
+2026/12/21 11:12:24.554596 [SCHEDULER] Modul PAYMENT_PULL (AUTO): 3 record(s) saved (32 fetched, 1 page(s))
+2026/12/21 11:12:25.068792 [SCHEDULER] Modul GL_PULL (AUTO): 88 record(s) saved (88 fetched, 1 page(s))
+2026/12/21 11:12:25.438386 [SCHEDULER] Modul ASSET_PULL (AUTO): 23 record(s) saved (23 fetched, 1 page(s))
+2026/12/21 12:12:59.989391 [SCHEDULER] Modul PAYMENT_PULL (AUTO): 3 record(s) saved (32 fetched, 1 page(s))
+2026/12/21 12:13:00.099946 [SCHEDULER] Modul ASSET_PULL (AUTO): 23 record(s) saved (23 fetched, 1 page(s))
+2026/12/21 13:12:59.956285 [SCHEDULER] Modul PAYMENT_PULL (AUTO): 3 record(s) saved (32 fetched, 1 page(s))
+2026/12/21 13:13:00.059551 [SCHEDULER] Modul ASSET_PULL (AUTO): 23 record(s) saved (23 fetched, 1 page(s))
+2026/12/21 14:12:59.947269 [SCHEDULER] Modul PAYMENT_PULL (AUTO): 3 record(s) saved (32 fetched, 1 page(s))
+2026/12/21 14:13:00.056694 [SCHEDULER] Modul ASSET_PULL (AUTO): 23 record(s) saved (23 fetched, 1 page(s))
+2026/12/21 15:12:59.969566 [SCHEDULER] Modul PAYMENT_PULL (AUTO): 3 record(s) saved (32 fetched, 1 page(s))
+2026/12/21 15:13:00.072140 [SCHEDULER] Modul ASSET_PULL (AUTO): 23 record(s) saved (23 fetched, 1 page(s))
+2026/12/21 16:12:59.948989 [SCHEDULER] Modul PAYMENT_PULL (AUTO): 3 record(s) saved (32 fetched, 1 page(s))
+2026/12/21 16:13:00.033647 [SCHEDULER] Modul ASSET_PULL (AUTO): 23 record(s) saved (23 fetched, 1 page(s))
+2026/12/22 09:07:41.004529 [SCHEDULER] Modul PAYMENT_PULL (AUTO) gagal: network error GET PAYMENT_PROPOSAL: Get "https://my446666-api.s4hana.cloud.sap/sap/opu/odata/sap/YY1_PAYMENTPROPOSAL_CDS/YY1_PaymentProposal?$top=500&$skip=0": context deadline exceeded (Client.Timeout exceeded while awaiting headers)
+2026/12/22 09:07:42.259431 [SCHEDULER] Modul GL_PULL (AUTO) gagal: network error GET GL_ACCOUNT_LINE_ITEMS: Get "https://my446666-api.s4hana.cloud.sap/sap/opu/odata/sap/API_GLACCOUNTLINEITEM/GLAccountLineItem?$top=500&$skip=0&$filter=CompanyCode%20eq%20%271000%27%20and%20Ledger%20eq%20%270L%27%20and%20PostingDate%20ge%20datetime%272026-12-20T00%3A00%3A00%27%20and%20PostingDate%20le%20datetime%272026-12-22T23%3A59%3A59%27%20and%20%28AccountingDocumentType%20eq%20%27KR%27%20or%20AccountingDocumentType%20eq%20%27RE%27%20or%20AccountingDocumentType%20eq%20%27SA%27%29": context deadline exceeded (Client.Timeout exceeded while awaiting headers)
+2026/12/22 09:07:46.098529 [SCHEDULER] Modul ASSET_PULL (AUTO) gagal: network error GET FIXED_ASSET: Get "https://my446666-api.s4hana.cloud.sap/sap/opu/odata4/sap/api_fixedasset/srvd_a2x/sap/fixedasset/0001/FixedAsset?$top=500&$skip=0&$filter=CompanyCode%20eq%20%271000%27": dial tcp: lookup my446666-api.s4hana.cloud.sap: no such host
+2026/12/22 10:30:59.510846 ⚡ STARTING BPI MAXIMO TO SAP GROW MIDDLEWARE ENGINE ⚡
+2026/12/22 10:30:59.638622 [INFO] Terhubung ke SQL Server Maximo (Ping OK).
+2026/12/22 10:31:00.149326 [WORKER] Scheduler per modul aktif (14 modul, cek tiap 1 menit, real time via notifikasi antrean). Atur mode di Panel > Scheduler.
+2026/12/22 10:31:00.149326 [WARN] ENGINE_API_KEY kosong: API Engine TANPA autentikasi. Isi ENGINE_API_KEY di luar lingkungan lokal.
+[GIN-debug] POST   /api/v1/finance/inventory/sync --> golang-bpi-testing/internal/controller.(*FinanceController).SyncInventoryJournals-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/scheduler/modules --> golang-bpi-testing/internal/controller.(*FinanceController).ListModuleSchedules-fm (5 handlers)
+[GIN-debug] PUT    /api/v1/finance/scheduler/modules/:code --> golang-bpi-testing/internal/controller.(*FinanceController).UpdateModuleSchedule-fm (5 handlers)
+[GIN-debug] POST   /api/v1/finance/scheduler/modules/:code/run --> golang-bpi-testing/internal/controller.(*FinanceController).RunModuleNow-fm (5 handlers)
+[GIN-debug] POST   /api/v1/finance/maximo/export --> golang-bpi-testing/internal/controller.(*FinanceController).ExportToMaximo-fm (5 handlers)
+[GIN-debug] GET    /api/v1/finance/maximo/exports --> golang-bpi-testing/internal/controller.(*FinanceController).ListMaximoExports-fm (5 handlers)

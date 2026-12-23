@@ -633,10 +633,10 @@ func (c *FinanceController) SetSAPEnvironment(ctx *gin.Context) {
 }
 
 // DownloadBankFile godoc
-// @Summary      [RICEF 5] Generate file pembayaran bank (BTMU 30 kolom / BRI CMS 16 kolom)
+// @Summary      [RICEF 5] Generate file pembayaran bank (MUFG / MUFG_V2 / BRI)
 // @Tags         Finance - SAP Pull
 // @Produce      text/csv
-// @Param        bank        query  string  true   "BTMU atau BRI"
+// @Param        bank        query  string  true   "MUFG, MUFG_V2, atau BRI"
 // @Param        run_id      query  string  false  "Filter Payment Run ID"
 // @Param        q           query  string  false  "Cari payment run / supplier / dokumen"
 // @Param        value_date  query  string  false  "Tanggal efektif YYYY-MM-DD (default: tanggal payment run)"
@@ -710,17 +710,18 @@ func (c *FinanceController) DownloadBankFile(ctx *gin.Context) {
 	ext := "csv"
 	contentType := "text/csv; charset=utf-8"
 	switch bank {
-	case "BTMU", "MUFG":
-		data, err = service.BuildBTMUFile(items, valueDate, vendors)
-	case "BTMU_V2", "BTMUV2":
-		bank = "BTMU_V2"
+	case "MUFG", "BTMU":
+		bank = "MUFG"
+		data, err = service.BuildMUFGFile(items, valueDate, vendors)
+	case "MUFG_V2", "MUFGV2", "BTMU_V2", "BTMUV2":
+		bank = "MUFG_V2"
 		ext = "txt"
 		contentType = "text/plain; charset=utf-8"
-		data, err = service.BuildBTMUV2File(items, valueDate, vendors)
+		data, err = service.BuildMUFGV2File(items, valueDate, vendors)
 	case "BRI":
 		data, err = service.BuildBRIFile(items, valueDate, vendors)
 	default:
-		ctx.JSON(http.StatusUnprocessableEntity, gin.H{"status": "error", "message": "bank must be BTMU, BTMU_V2, or BRI"})
+		ctx.JSON(http.StatusUnprocessableEntity, gin.H{"status": "error", "message": "bank must be MUFG, MUFG_V2, or BRI"})
 		return
 	}
 	if err != nil {

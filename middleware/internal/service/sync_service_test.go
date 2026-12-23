@@ -570,18 +570,11 @@ func TestSyncService_TransformVendor_Structure(t *testing.T) {
 	if sapBP.ToSupplier.ToSupplierCompany[0].ReconciliationAccount != "211001" {
 		t.Errorf("expected ReconAccount '211001', got %q", sapBP.ToSupplier.ToSupplierCompany[0].ReconciliationAccount)
 	}
-	if sapBP.ToSupplier.ToSupplierCompany[0].PaymentTerms != "Z030" {
-		t.Errorf("expected Company PaymentTerms 'Z030', got %q", sapBP.ToSupplier.ToSupplierCompany[0].PaymentTerms)
+	if sapBP.ToSupplier.ToSupplierCompany[0].PaymentTerms != "Z021" {
+		t.Errorf("expected Company PaymentTerms 'Z021', got %q", sapBP.ToSupplier.ToSupplierCompany[0].PaymentTerms)
 	}
-	expectedWHT := []string{"15", "21", "22", "23", "26", "42"}
-	wht := sapBP.ToSupplier.ToSupplierCompany[0].ToSupplierWithHoldingTax
-	if len(wht) != len(expectedWHT) {
-		t.Fatalf("expected %d withholding taxes, got %d: %+v", len(expectedWHT), len(wht), wht)
-	}
-	for i, code := range expectedWHT {
-		if wht[i].WithholdingTaxType != code || !wht[i].IsWithholdingTaxSubject {
-			t.Errorf("wht[%d] expected {WithholdingTaxType:%q, IsWithholdingTaxSubject:true}, got %+v", i, code, wht[i])
-		}
+	if strings.Contains(string(sapPayloadBytes), "to_SupplierWithHoldingTax") {
+		t.Errorf("expected to_SupplierWithHoldingTax to be removed from vendor payload, got %s", sapPayloadBytes)
 	}
 
 	// Purchasing Org
@@ -594,8 +587,31 @@ func TestSyncService_TransformVendor_Structure(t *testing.T) {
 	if sapBP.ToSupplier.ToSupplierPurchasingOrg[0].PurchaseOrderCurrency != "USD" {
 		t.Errorf("expected PurchaseOrderCurrency 'USD', got %q", sapBP.ToSupplier.ToSupplierPurchasingOrg[0].PurchaseOrderCurrency)
 	}
-	if sapBP.ToSupplier.ToSupplierPurchasingOrg[0].PaymentTerms != "Z030" {
-		t.Errorf("expected PurchasingOrg PaymentTerms 'Z030', got %q", sapBP.ToSupplier.ToSupplierPurchasingOrg[0].PaymentTerms)
+	if sapBP.ToSupplier.ToSupplierPurchasingOrg[0].PaymentTerms != "Z021" {
+		t.Errorf("expected PurchasingOrg PaymentTerms 'Z021', got %q", sapBP.ToSupplier.ToSupplierPurchasingOrg[0].PaymentTerms)
+	}
+}
+
+func TestSyncService_RefreshVendorPayloadOnPush(t *testing.T) {
+	svc := &SyncService{}
+	stale := json.RawMessage(`{"BusinessPartner":"VND-0035","to_Supplier":{"to_SupplierCompany":[{"CompanyCode":"1000","ReconciliationAccount":"21100000","PaymentTerms":"Z030","to_SupplierWithHoldingTax":[{"WithholdingTaxType":"15","IsWithholdingTaxSubject":true}]}],"to_SupplierPurchasingOrg":[{"PurchasingOrganization":"BPI","PurchaseOrderCurrency":"USD","PaymentTerms":"Z030"}]}}`)
+
+	refreshed, changed := svc.refreshVendorPayloadOnPush(context.Background(), stale)
+	if !changed {
+		t.Fatal("expected stale vendor payload to be refreshed")
+	}
+	if strings.Contains(string(refreshed), "to_SupplierWithHoldingTax") {
+		t.Fatalf("expected to_SupplierWithHoldingTax to be stripped, got %s", refreshed)
+	}
+	var bp model.SAPGrowBPPayload
+	if err := json.Unmarshal(refreshed, &bp); err != nil {
+		t.Fatal(err)
+	}
+	if bp.ToSupplier.ToSupplierCompany[0].PaymentTerms != "Z021" {
+		t.Errorf("expected Company PaymentTerms 'Z021', got %q", bp.ToSupplier.ToSupplierCompany[0].PaymentTerms)
+	}
+	if bp.ToSupplier.ToSupplierPurchasingOrg[0].PaymentTerms != "Z021" {
+		t.Errorf("expected PurchasingOrg PaymentTerms 'Z021', got %q", bp.ToSupplier.ToSupplierPurchasingOrg[0].PaymentTerms)
 	}
 }
 

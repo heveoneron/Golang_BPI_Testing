@@ -1095,7 +1095,7 @@ func (s *SyncService) transformVendor(ctx context.Context, raw json.RawMessage) 
 		}
 	}
 
-	// 6. Currency, Roles, PurchasingOrg & WithholdingTax
+	// 6. Currency, Roles & PurchasingOrg
 	docCurrency := strings.TrimSpace(currencyCode)
 	if docCurrency == "" {
 		docCurrency = s.dv(ctx, "BP_DEFAULT_CURRENCY")
@@ -1114,10 +1114,7 @@ func (s *SyncService) transformVendor(ctx context.Context, raw json.RawMessage) 
 	if bpPurchasingOrg == "" || bpPurchasingOrg == "5110" {
 		bpPurchasingOrg = "BPI"
 	}
-	paymentTerms := strings.TrimSpace(s.dv(ctx, "BP_PAYMENT_TERMS"))
-	if paymentTerms == "" {
-		paymentTerms = "Z030"
-	}
+	paymentTerms := s.resolveVendorPaymentTerms(ctx)
 	bpCategory := strings.TrimSpace(s.dv(ctx, "BP_CATEGORY"))
 	if bpCategory == "" {
 		bpCategory = "2"
@@ -1133,17 +1130,6 @@ func (s *SyncService) transformVendor(ctx context.Context, raw json.RawMessage) 
 	bpLanguage := strings.TrimSpace(s.dv(ctx, "BP_LANGUAGE"))
 	if bpLanguage == "" {
 		bpLanguage = "EN"
-	}
-	whtTypes := splitList(s.dv(ctx, "BP_WITHHOLDING_TAX_TYPES"))
-	if len(whtTypes) == 0 {
-		whtTypes = []string{"15", "21", "22", "23", "26", "42"}
-	}
-	withholdingTaxes := make([]model.SAPSupplierWithHoldingTax, 0, len(whtTypes))
-	for _, wt := range whtTypes {
-		withholdingTaxes = append(withholdingTaxes, model.SAPSupplierWithHoldingTax{
-			WithholdingTaxType:      wt,
-			IsWithholdingTaxSubject: true,
-		})
 	}
 
 	_ = orgID // Bisa dipakai di masa depan jika ada mapping org
@@ -1167,10 +1153,9 @@ func (s *SyncService) transformVendor(ctx context.Context, raw json.RawMessage) 
 		ToSupplier: &model.SAPBPSupplier{
 			ToSupplierCompany: []model.SAPSupplierCompany{
 				{
-					CompanyCode:              bpCompany,
-					ReconciliationAccount:    reconAccount,
-					PaymentTerms:             paymentTerms,
-					ToSupplierWithHoldingTax: withholdingTaxes,
+					CompanyCode:           bpCompany,
+					ReconciliationAccount: reconAccount,
+					PaymentTerms:          paymentTerms,
 				},
 			},
 			ToSupplierPurchasingOrg: []model.SAPSupplierPurchasingOrg{
@@ -1184,6 +1169,14 @@ func (s *SyncService) transformVendor(ctx context.Context, raw json.RawMessage) 
 	}
 
 	return json.Marshal(sapBP)
+}
+
+func (s *SyncService) resolveVendorPaymentTerms(ctx context.Context) string {
+	paymentTerms := strings.TrimSpace(s.dv(ctx, "BP_PAYMENT_TERMS"))
+	if paymentTerms == "" || strings.EqualFold(paymentTerms, "Z030") {
+		return "Z021"
+	}
+	return paymentTerms
 }
 
 // splitBPName memecah nama vendor menjadi 4 slot (max 40 karakter per slot) berbasis kata (word-wrap)
@@ -1526,6 +1519,53 @@ func (s *SyncService) transformItem(ctx context.Context, raw json.RawMessage) ([
 	}
 
 	return json.Marshal(sapProduct)
+}
+
+func isVendorDocType(s string) bool {
+	switch strings.ToUpper(strings.TrimSpace(s)) {
+	case "AXVENDOR", "VENDOR", "COMPANIES", "BP", "BUSINESS_PARTNER":
+		return true
+	default:
+		return false
+	}
+}
+
+// refreshVendorPayloadOnPush cleans legacy to_SupplierWithHoldingTax and Z030 PaymentTerms
+// from pending/failed Business Partner payloads so retries immediately send the updated SAP payload.
+func (s *SyncService) refreshVendorPayloadOnPush(ctx context.Context, current json.RawMessage) (json.RawMessage, bool) {
+	if len(current) == 0 {
+		return current, false
+	}
+	var cur model.SAPGrowBPPayload
+	if json.Unmarshal(current, &cur) != nil {
+		return current, false
+	}
+	changed := strings.Contains(string(current), `"to_SupplierWithHoldingTax"`)
+	paymentTerms := s.resolveVendorPaymentTerms(ctx)
+	if cur.ToSupplier != nil {
+		for i := range cur.ToSupplier.ToSupplierCompany {
+			pt := strings.TrimSpace(cur.ToSupplier.ToSupplierCompany[i].PaymentTerms)
+			if pt == "" || strings.EqualFold(pt, "Z030") {
+				cur.ToSupplier.ToSupplierCompany[i].PaymentTerms = paymentTerms
+				changed = true
+			}
+		}
+		for i := range cur.ToSupplier.ToSupplierPurchasingOrg {
+			pt := strings.TrimSpace(cur.ToSupplier.ToSupplierPurchasingOrg[i].PaymentTerms)
+			if pt == "" || strings.EqualFold(pt, "Z030") {
+				cur.ToSupplier.ToSupplierPurchasingOrg[i].PaymentTerms = paymentTerms
+				changed = true
+			}
+		}
+	}
+	if !changed {
+		return current, false
+	}
+	updated, err := json.Marshal(cur)
+	if err != nil {
+		return current, false
+	}
+	return json.RawMessage(updated), true
 }
 
 // isSAPMatDoc: nomor Material Document SAP = 10 digit angka. Nomor palsu (SAP-<code>-...) tidak lolos.
@@ -2233,6 +2273,14 @@ func (s *SyncService) PushDocumentsToSAPFiltered(ctx context.Context, onlyTypes,
 
 		if strings.EqualFold(targetService, "PRODUCT") || strings.EqualFold(doc.DocType, "ITEM") || strings.EqualFold(doc.DocType, "PRODUCT") {
 			if refreshed, changed := s.refreshItemPayloadOnPush(ctx, doc, payloadToSend); changed {
+				payloadToSend = refreshed
+				doc.SAPPayload = refreshed
+				if s.PGRepo != nil && doc.ID != uuid.Nil {
+					_ = s.PGRepo.UpdateDocumentSAPPayload(ctx, doc.ID, payloadToSend)
+				}
+			}
+		} else if isVendorDocType(targetService) || isVendorDocType(doc.DocType) {
+			if refreshed, changed := s.refreshVendorPayloadOnPush(ctx, payloadToSend); changed {
 				payloadToSend = refreshed
 				doc.SAPPayload = refreshed
 				if s.PGRepo != nil && doc.ID != uuid.Nil {

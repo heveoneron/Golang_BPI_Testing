@@ -941,9 +941,9 @@ func (r *PostgresRepository) MarkPaymentProposalsGenerated(ctx context.Context, 
 	}
 	bank = strings.ToUpper(strings.TrimSpace(bank))
 	var query string
-	if bank == "BTMU" || bank == "MUFG" {
+	if bank == "MUFG" || bank == "BTMU" {
 		query = `UPDATE sap_payment_proposals SET is_generated_btmu = TRUE, generated_btmu_at = NOW() WHERE record_key = ANY($1)`
-	} else if bank == "BTMU_V2" || bank == "BTMUV2" {
+	} else if bank == "MUFG_V2" || bank == "MUFGV2" || bank == "BTMU_V2" || bank == "BTMUV2" {
 		query = `UPDATE sap_payment_proposals SET is_generated_btmu_v2 = TRUE, generated_btmu_v2_at = NOW() WHERE record_key = ANY($1)`
 	} else if bank == "BRI" {
 		query = `UPDATE sap_payment_proposals SET is_generated_bri = TRUE, generated_bri_at = NOW() WHERE record_key = ANY($1)`
