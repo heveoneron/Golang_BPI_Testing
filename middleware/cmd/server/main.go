@@ -3,8 +3,10 @@ package main
 import (
 	"context"
 	"database/sql"
+	"fmt"
 	"log"
 	"net/http"
+	"net/url"
 	"os"
 	"os/signal"
 	"strings"
@@ -32,8 +34,81 @@ import (
 // @host            
 // @BasePath        /api/v1
 // @schemes         http https
-func main() {
+// @securityDefinitions.apikey ApiKeyAuth
+// @in              header
+// @name            X-API-Key
+// @description     Masukkan nilai ENGINE_API_KEY dari .env (wajib saat APP_ENV=live)
+// @Security        ApiKeyAuth
+func normalizeAppEnv(raw string) string {
+	switch strings.ToLower(strings.TrimSpace(raw)) {
+	case "live", "production":
+		return "live"
+	default:
+		return "dev"
+	}
+}
+
+func loadEnvFiles() string {
+	appEnv := normalizeAppEnv(os.Getenv("APP_ENV"))
+	envFile := ".env." + appEnv
+	if _, err := os.Stat(envFile); err == nil {
+		_ = godotenv.Load(envFile)
+	}
 	_ = godotenv.Load()
+	return normalizeAppEnv(os.Getenv("APP_ENV"))
+}
+
+func extractPGDatabase(dsn string) string {
+	if cfg, err := pgxpool.ParseConfig(dsn); err == nil && cfg != nil && cfg.ConnConfig != nil && cfg.ConnConfig.Database != "" {
+		return cfg.ConnConfig.Database
+	}
+	if u, err := url.Parse(dsn); err == nil {
+		if db := strings.Trim(u.Path, "/"); db != "" {
+			return db
+		}
+	}
+	return ""
+}
+
+func isDevDatabaseDSN(dsn string) bool {
+	if strings.EqualFold(strings.TrimSpace(extractPGDatabase(dsn)), "bpi_middleware_db") {
+		return true
+	}
+	lower := strings.ToLower(dsn)
+	if idx := strings.Index(lower, "/bpi_middleware_db"); idx != -1 {
+		rest := lower[idx+len("/bpi_middleware_db"):]
+		if rest == "" || rest[0] == '?' || rest[0] == '/' || rest[0] == ' ' {
+			return true
+		}
+	}
+	return false
+}
+
+func validateLiveEnv(getenv func(string) string) error {
+	var errs []string
+
+	sapBaseURL := strings.TrimSpace(getenv("SAP_BASE_URL"))
+	if sapBaseURL == "" || strings.EqualFold(sapBaseURL, "MOCK") {
+		errs = append(errs, "SAP_BASE_URL must be configured and not MOCK when APP_ENV=live")
+	}
+	if strings.TrimSpace(getenv("SQL_CONN_STRING")) == "" {
+		errs = append(errs, "SQL_CONN_STRING must be non-empty when APP_ENV=live")
+	}
+	pgConnString := strings.TrimSpace(getenv("PG_CONN_STRING"))
+	if pgConnString == "" {
+		errs = append(errs, "PG_CONN_STRING must be non-empty when APP_ENV=live")
+	} else if isDevDatabaseDSN(pgConnString) {
+		errs = append(errs, "PG_CONN_STRING must not target Dev database bpi_middleware_db when APP_ENV=live")
+	}
+
+	if len(errs) > 0 {
+		return fmt.Errorf("live environment startup blocked: %s", strings.Join(errs, "; "))
+	}
+	return nil
+}
+
+func main() {
+	appEnv := loadEnvFiles()
 
 	if err := logger.Init(""); err != nil {
 		log.Printf("[WARN] Gagal inisialisasi file log (%v); output hanya ke console.", err)
@@ -45,8 +120,15 @@ func main() {
 
 	log.Println("=====================================================")
 	log.Println("⚡ STARTING BPI MAXIMO TO SAP GROW MIDDLEWARE ENGINE ⚡")
+	log.Printf("[INFO] Active environment (APP_ENV): %s", appEnv)
 	log.Printf("[INFO] Direktori file log aktif: %s", logger.Dir())
 	log.Println("=====================================================")
+
+	if appEnv == "live" {
+		if err := validateLiveEnv(os.Getenv); err != nil {
+			log.Fatalf("[FATAL] %v", err)
+		}
+	}
 
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()

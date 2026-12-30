@@ -129,6 +129,12 @@ func (r *PostgresRepository) MigrateFinance(ctx context.Context) error {
 	if err := r.seedMaterialConfigMaximoValues(ctx); err != nil {
 		return fmt.Errorf("seed material config Maximo values: %w", err)
 	}
+	if err := r.seedUOMMappingsMasterV2(ctx); err != nil {
+		return fmt.Errorf("seed uom mappings master v2: %w", err)
+	}
+	if err := r.seedMaterialConfigValuationClassNew(ctx); err != nil {
+		return fmt.Errorf("seed material config valuation class new: %w", err)
+	}
 	if err := r.EnsureDefaultValues(ctx); err != nil {
 		return fmt.Errorf("seed default values: %w", err)
 	}
@@ -216,6 +222,18 @@ func (r *PostgresRepository) SetSAPBaseURL(ctx context.Context, baseURL string, 
 		WHERE base_url <> $1 AND ($2 OR UPPER(base_url) <> 'MOCK')`, baseURL, includeMock)
 	if err != nil {
 		return 0, err
+	}
+	syncConfig := tag.RowsAffected() > 0 || includeMock
+	if !syncConfig {
+		var hasNonMock bool
+		if err := r.Pool.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM sap_endpoints WHERE UPPER(base_url) <> 'MOCK')`).Scan(&hasNonMock); err == nil && hasNonMock {
+			syncConfig = true
+		}
+	}
+	if syncConfig {
+		if err := r.SetConfigValue(ctx, "sap_base_url", baseURL); err != nil {
+			return tag.RowsAffected(), err
+		}
 	}
 	return tag.RowsAffected(), nil
 }
@@ -1357,6 +1375,139 @@ func (r *PostgresRepository) seedMaterialConfigMaximoValues(ctx context.Context)
 		VALUES ('ITEM_TYPE', 'TOOL', 'ZITM', 'ITEM_TYPE Mapping: TOOL -> ZITM', TRUE, NOW(), NOW())
 		ON CONFLICT (config_type, maximo_value) DO NOTHING
 	`); err != nil {
+		return err
+	}
+
+	_, err := r.Pool.Exec(ctx, `INSERT INTO seed_history (seed_key) VALUES ($1) ON CONFLICT (seed_key) DO NOTHING`, seedKey)
+	return err
+}
+
+// defaultUOMMappingsV2 berisi seluruh 43 mapping UOM dari sheet "UoM" (termasuk 8 tambahan baru).
+var defaultUOMMappingsV2 = []struct {
+	maximo, sap, desc string
+}{
+	{"BAG", "BAG", "UOM Mapping BAG -> BAG"},
+	{"BOT", "BOT", "UOM Mapping BOT -> BOT"},
+	{"BOX", "BOX", "UOM Mapping BOX -> BOX"},
+	{"CAN", "CAN", "UOM Mapping CAN -> CAN"},
+	{"CYL", "CYL", "UOM Mapping CYL -> CYL"},
+	{"DR", "DR", "UOM Mapping DR -> DR"},
+	{"EA", "EA", "UOM Mapping EA -> EA"},
+	{"LOT", "LOT", "UOM Mapping LOT -> LOT"},
+	{"PAC", "PAC", "UOM Mapping PAC -> PAC"},
+	{"PCS", "PC", "UOM Mapping PCS -> PC"},
+	{"PC", "PC", "UOM Mapping PC -> PC"},
+	{"PL", "PL", "UOM Mapping PL -> PL"},
+	{"PR", "PR", "UOM Mapping PR -> PR"},
+	{"ROL", "ROL", "UOM Mapping ROL -> ROL"},
+	{"SET", "SET", "UOM Mapping SET -> SET"},
+	{"SHT", "SHT", "UOM Mapping SHT -> SHT"},
+	{"TIN", "TIN", "UOM Mapping TIN -> TIN"},
+	{"TUB", "TUB", "UOM Mapping TUB -> TUB"},
+	{"UNIT", "UNT", "UOM Mapping UNIT -> UNT"},
+	{"CM", "CM", "UOM Mapping CM -> CM"},
+	{"L", "L", "UOM Mapping L -> L"},
+	{"LT", "L", "UOM Mapping LT -> L"},
+	{"LG", "LG", "UOM Mapping LG -> LG"},
+	{"M", "M", "UOM Mapping M -> M"},
+	{"M2", "M2", "UOM Mapping M2 -> M2"},
+	{"M3", "M3", "UOM Mapping M3 -> M3"},
+	{"KG", "KG", "UOM Mapping KG -> KG"},
+	{"TON", "TON", "UOM Mapping TON -> TON"},
+	{"GAL", "GAL", "UOM Mapping GAL -> GAL"},
+	{"Sack", "SAK", "UOM Mapping Sack -> SAK"},
+	{"Pail", "PL", "UOM Mapping Pail -> PL"},
+	{"Ls", "LS", "UOM Mapping Ls -> LS"},
+	{"Liter", "L", "UOM Mapping Liter -> L"},
+	{"LIC", "LIC", "UOM Mapping LIC -> LIC"},
+	{"Pack", "PAC", "UOM Mapping Pack -> PAC"},
+	{"MONTH", "MON", "UOM Mapping MONTH -> MON"},
+	{"VISIT", "VST", "UOM Mapping VISIT -> VST"},
+	{"PRS", "PRS", "UOM Mapping PRS -> PRS"},
+	{"DAY", "DAY", "UOM Mapping DAY -> DAY"},
+	{"SAM", "SAM", "UOM Mapping SAM -> SAM"},
+	{"TIM", "TIM", "UOM Mapping TIM -> TIM"},
+	{"BAR", "BAR", "UOM Mapping BAR -> BAR"},
+	{"HOURS", "HR", "UOM Mapping HOURS -> HR"},
+}
+
+// seedUOMMappingsMasterV2 menambahkan UOM master dari sheet UoM ke uom_mappings sekali saja (seed_history)
+// tanpa menimpa edit manual atau row yang sudah ada.
+func (r *PostgresRepository) seedUOMMappingsMasterV2(ctx context.Context) error {
+	const seedKey = "uom_mappings_bpi_v2"
+	var applied bool
+	if err := r.Pool.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM seed_history WHERE seed_key = $1)`, seedKey).Scan(&applied); err == nil && applied {
+		return nil
+	}
+	var tableExists bool
+	if err := r.Pool.QueryRow(ctx, `SELECT to_regclass('public.uom_mappings') IS NOT NULL`).Scan(&tableExists); err != nil || !tableExists {
+		return nil
+	}
+	batch := &pgx.Batch{}
+	for _, u := range defaultUOMMappingsV2 {
+		batch.Queue(`
+			INSERT INTO uom_mappings (maximo_uom, sap_uom, description, is_active, created_at, updated_at)
+			SELECT $1::varchar, $2::varchar, $3::varchar, TRUE, NOW(), NOW()
+			WHERE NOT EXISTS (
+				SELECT 1 FROM uom_mappings WHERE UPPER(TRIM(maximo_uom)) = UPPER(TRIM($1))
+			)
+			ON CONFLICT (maximo_uom) DO NOTHING
+		`, u.maximo, u.sap, u.desc)
+	}
+	if _, err := execBatch(ctx, r, batch, len(defaultUOMMappingsV2)); err != nil {
+		return err
+	}
+	_, err := r.Pool.Exec(ctx, `INSERT INTO seed_history (seed_key) VALUES ($1) ON CONFLICT (seed_key) DO NOTHING`, seedKey)
+	return err
+}
+
+// defaultMaterialConfigValuationClassNew berisi item group non-merah tambahan dari sheet "Valuation Class NEW"
+// beserta perbaikan IN-01 -> N001.
+var defaultMaterialConfigValuationClassNew = []struct {
+	maximo, sap, invGL, desc string
+}{
+	{"FA-001", "A001", "121110", "ITEM_GROUP Mapping: FA-001 -> A001 (Fixed Asset temporary)"},
+	{"IN-01", "N001", "", "ITEM_GROUP Mapping: IN-01 -> N001 (Maint Spare Part NS)"},
+	{"IN-02", "N002", "", "ITEM_GROUP Mapping: IN-02 -> N002 (Maint Lubricant NS)"},
+	{"IN-13", "N013", "", "ITEM_GROUP Mapping: IN-13 -> N013 (Operation Tool Equip)"},
+	{"PP-01", "P-01", "", "ITEM_GROUP Mapping: PP-01 -> P-01 (License Renewal/Subscription)"},
+	{"PP-02", "P-02", "116002", "ITEM_GROUP Mapping: PP-02 -> P-02 (Prepaid Rent)"},
+}
+
+// seedMaterialConfigValuationClassNew menambahkan Valuation Class non-merah yang belum ada dari sheet
+// "Valuation Class NEW" (FA-001, IN-02, IN-13, PP-01, PP-02) dan memperbaiki IN-01 ('3000' -> 'N001').
+func (r *PostgresRepository) seedMaterialConfigValuationClassNew(ctx context.Context) error {
+	const seedKey = "material_config_valclass_new_v1"
+	var applied bool
+	if err := r.Pool.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM seed_history WHERE seed_key = $1)`, seedKey).Scan(&applied); err == nil && applied {
+		return nil
+	}
+	var tableExists bool
+	if err := r.Pool.QueryRow(ctx, `SELECT to_regclass('public.material_config_mappings') IS NOT NULL`).Scan(&tableExists); err != nil || !tableExists {
+		return nil
+	}
+
+	if _, err := r.Pool.Exec(ctx, `
+		UPDATE material_config_mappings
+		SET sap_value   = 'N001',
+		    description = 'ITEM_GROUP Mapping: IN-01 -> N001',
+		    updated_at  = NOW()
+		WHERE config_type = 'ITEM_GROUP'
+		  AND UPPER(TRIM(maximo_value)) = 'IN-01'
+		  AND TRIM(sap_value) = '3000'
+	`); err != nil {
+		return err
+	}
+
+	batch := &pgx.Batch{}
+	for _, it := range defaultMaterialConfigValuationClassNew {
+		batch.Queue(`
+			INSERT INTO material_config_mappings (config_type, maximo_value, sap_value, inventory_posting_gl, description, is_active, created_at, updated_at)
+			VALUES ('ITEM_GROUP', $1, $2, NULLIF($3, ''), $4, TRUE, NOW(), NOW())
+			ON CONFLICT (config_type, maximo_value) DO NOTHING
+		`, it.maximo, it.sap, it.invGL, it.desc)
+	}
+	if _, err := execBatch(ctx, r, batch, len(defaultMaterialConfigValuationClassNew)); err != nil {
 		return err
 	}
 

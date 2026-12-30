@@ -277,6 +277,7 @@ func TestNormalizeSAPBaseURL(t *testing.T) {
 	ok := map[string]string{
 		"https://my446174-api.s4hana.cloud.sap/": "https://my446174-api.s4hana.cloud.sap",
 		"HTTPS://MY445160-API.S4HANA.CLOUD.SAP":  "https://my445160-api.s4hana.cloud.sap",
+		"https://my448516-api.s4hana.cloud.sap":  "https://my448516-api.s4hana.cloud.sap",
 		"mock":                                   "MOCK",
 	}
 	for in, want := range ok {
@@ -289,6 +290,32 @@ func TestNormalizeSAPBaseURL(t *testing.T) {
 			t.Errorf("%s must be rejected", bad)
 		}
 	}
+}
+
+func TestNormalizeSAPBaseURL_WildcardAndEnvHost(t *testing.T) {
+	t.Run("SAP_BASE_URL host auto-allowed", func(t *testing.T) {
+		t.Setenv("FIN_SAP_ALLOWED_HOSTS", "my445160-api.s4hana.cloud.sap")
+		t.Setenv("SAP_BASE_URL", "https://my888888-api.s4hana.cloud.sap/")
+		got, err := NormalizeSAPBaseURL("https://my888888-api.s4hana.cloud.sap")
+		if err != nil || got != "https://my888888-api.s4hana.cloud.sap" {
+			t.Fatalf("expected SAP_BASE_URL host to be allowed, got %q err=%v", got, err)
+		}
+		if _, err := NormalizeSAPBaseURL("https://other.example.com"); err == nil {
+			t.Fatal("host outside allowlist and SAP_BASE_URL must still be rejected")
+		}
+	})
+
+	t.Run("wildcard allows any https host", func(t *testing.T) {
+		t.Setenv("FIN_SAP_ALLOWED_HOSTS", "*")
+		t.Setenv("SAP_BASE_URL", "MOCK")
+		got, err := NormalizeSAPBaseURL("https://custom-sap.example.co.id/")
+		if err != nil || got != "https://custom-sap.example.co.id" {
+			t.Fatalf("expected wildcard to allow valid https host, got %q err=%v", got, err)
+		}
+		if _, err := NormalizeSAPBaseURL("http://custom-sap.example.co.id"); err == nil {
+			t.Fatal("http must still be rejected even with wildcard")
+		}
+	})
 }
 
 func TestDetermineJournalEntry_NoFakeAmountOrCompany(t *testing.T) {

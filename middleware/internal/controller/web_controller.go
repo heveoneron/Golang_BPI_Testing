@@ -766,12 +766,17 @@ func (c *WebController) TestSAPEndpoint(ctx *gin.Context) {
 		return
 	}
 
+	effectiveUser := strings.TrimSpace(ep.Username)
+	if effectiveUser == "" {
+		effectiveUser = strings.TrimSpace(c.SyncSvc.SAPClient.Username)
+	}
+
 	csrfToken, latency, connErr := c.SyncSvc.SAPClient.TestConnection(ep)
 	status := "SUCCESS"
 	respMsg := fmt.Sprintf("Handshake Berhasil! CSRF Token didapatkan (Latency: %dms)", latency)
 	if connErr != nil {
 		status = "FAILED"
-		respMsg = fmt.Sprintf("Handshake failed: %v (latency: %dms)", connErr, latency)
+		respMsg = fmt.Sprintf("Handshake failed (target: %s, user: %s): %v (latency: %dms)", ep.BaseURL, effectiveUser, connErr, latency)
 	}
 
 	_ = c.PGRepo.UpdateSAPEndpointStatus(ctx.Request.Context(), ep.ServiceCode, status, respMsg)
@@ -781,7 +786,8 @@ func (c *WebController) TestSAPEndpoint(ctx *gin.Context) {
 			"status":       "error",
 			"service_code": ep.ServiceCode,
 			"scenario_id":  ep.ScenarioID,
-			"username":     ep.Username,
+			"base_url":     ep.BaseURL,
+			"username":     effectiveUser,
 			"latency_ms":   latency,
 			"message":      respMsg,
 		})
@@ -792,7 +798,8 @@ func (c *WebController) TestSAPEndpoint(ctx *gin.Context) {
 		"status":       "success",
 		"service_code": ep.ServiceCode,
 		"scenario_id":  ep.ScenarioID,
-		"username":     ep.Username,
+		"base_url":     ep.BaseURL,
+		"username":     effectiveUser,
 		"csrf_token":   csrfToken,
 		"latency_ms":   latency,
 		"message":      respMsg,

@@ -1,0 +1,211 @@
+# ==============================================================================
+# BPI MIDDLEWARE & WEB PANEL - STANDALONE LIVE PRODUCTION DOCKER COMPOSE
+# ==============================================================================
+# Isolated Live stack:
+#   1. bpi-postgres-live         (PostgreSQL 16 -> bpi_middleware_live)
+#   2. bpi-middleware-live       (Golang Engine API & Workers)
+#   3. bpi-middleware-panel-live (Golang Web Panel UI & RBAC)
+#
+# Quick start:
+#   1. Run ./scripts/sync-from-dev.ps1 (or .sh) to populate ./app/
+#   2. Copy .env.example -> .env and fill in real Live credentials
+#   3. docker compose up -d --build
+# ==============================================================================
+
+services:
+  # ----------------------------------------------------------------------------
+  # 1. DATABASE ENGINE: PostgreSQL 16 (Live Isolated Instance)
+  # ----------------------------------------------------------------------------
+  postgres:
+    image: postgres:16-alpine
+    container_name: bpi-postgres-live
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-CHANGE_ME_LIVE_PG_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB:-bpi_middleware_live}
+      TZ: ${TZ:-Asia/Jakarta}
+    ports:
+      - "${POSTGRES_PORT:-5433}:5432"
+    volumes:
+      - bpi_postgres_live_data:/var/lib/postgresql/data
+      - ./initdb/01_schema.sql:/docker-entrypoint-initdb.d/01_schema.sql:ro
+      - ./initdb/02_finance.sql:/docker-entrypoint-initdb.d/02_finance.sql:ro
+      - ./initdb/03_master_seed.sql:/docker-entrypoint-initdb.d/03_master_seed.sql:ro
+      - ./backups:/backups
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres} -d ${POSTGRES_DB:-bpi_middleware_live}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+    networks:
+      - bpi_live_network
+
+  # ----------------------------------------------------------------------------
+  # 2. CORE BACKEND ENGINE: Golang Middleware (API & Workers)
+  # ----------------------------------------------------------------------------
+  middleware:
+    build:
+      context: ./app/middleware
+      dockerfile: Dockerfile
+    container_name: bpi-middleware-live
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      APP_ENV: ${APP_ENV:-live}
+      APP_PORT: ${MIDDLEWARE_PORT:-8086}
+      PG_CONN_STRING: postgres://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-CHANGE_ME_LIVE_PG_PASSWORD}@postgres:5432/${POSTGRES_DB:-bpi_middleware_live}?sslmode=disable
+      SQL_CONN_STRING: ${SQL_CONN_STRING:-}
+
+      # Engine API Security & CORS
+      ENGINE_API_KEY: ${ENGINE_API_KEY:-}
+      ENGINE_CORS_ORIGINS: ${ENGINE_CORS_ORIGINS:-}
+
+      # SAP S/4HANA Cloud Production Credentials & Allowlist
+      SAP_BASE_URL: ${SAP_BASE_URL:-}
+      SAP_USER: ${SAP_USER:-}
+      SAP_PASS: ${SAP_PASS:-}
+      SAP_DNS_SERVERS: ${SAP_DNS_SERVERS:-8.8.8.8:53,1.1.1.1:53}
+      FIN_SAP_ALLOWED_HOSTS: ${FIN_SAP_ALLOWED_HOSTS:-}
+
+      # Safe Go-Live Cutover Defaults (MANUAL mode until verified)
+      SCHEDULER_DEFAULT_MODE: ${SCHEDULER_DEFAULT_MODE:-MANUAL}
+      AUTO_PULL_ENABLED: ${AUTO_PULL_ENABLED:-false}
+      PULL_INTERVAL_MINUTES: ${PULL_INTERVAL_MINUTES:-3}
+      PULL_BATCH_LIMIT: ${PULL_BATCH_LIMIT:-5}
+      PULL_ONLY_TABLES: ${PULL_ONLY_TABLES:-}
+      PULL_IGNORE_TABLES: ${PULL_IGNORE_TABLES:-}
+      PULL_MIN_DATE: ${PULL_MIN_DATE:-}
+      SAP_PRODUCT_PLANTS: ${SAP_PRODUCT_PLANTS:-1000,2000}
+
+      # Finance Integration (RICEF 1-9)
+      FIN_COMPANY_CODE: ${FIN_COMPANY_CODE:-1000}
+      FIN_PULL_ENABLED: ${FIN_PULL_ENABLED:-false}
+      FIN_PULL_INTERVAL_MINUTES: ${FIN_PULL_INTERVAL_MINUTES:-60}
+      FIN_JE_DOC_TYPES: ${FIN_JE_DOC_TYPES:-SA}
+      FIN_INVOICE_DOC_TYPES: ${FIN_INVOICE_DOC_TYPES:-RE,KR}
+      FIN_JE_CREATED_BY_USER: ${FIN_JE_CREATED_BY_USER:-}
+      FIN_LOGICAL_SYSTEM: ${FIN_LOGICAL_SYSTEM:-}
+      FIN_INV_PULL_ENABLED: ${FIN_INV_PULL_ENABLED:-false}
+      FIN_INV_PULL_INTERVAL_MINUTES: ${FIN_INV_PULL_INTERVAL_MINUTES:-15}
+      FIN_INV_LOOKBACK_DAYS: ${FIN_INV_LOOKBACK_DAYS:-7}
+      FIN_GI_ISSUETYPES: ${FIN_GI_ISSUETYPES:-ISSUE,RETURN}
+      FIN_ADJ_TRANSTYPES: ${FIN_ADJ_TRANSTYPES:-AVGCSTADJ,RECBALADJ}
+      FIN_GI_VALUATION_CLASSES: ${FIN_GI_VALUATION_CLASSES:-S001,S002,S003,S004,S005,S006,S007,S008,S009,S010,S011}
+      FIN_GI_CURRENCY: ${FIN_GI_CURRENCY:-USD}
+      FIN_PRODUCT_ENDPOINT_CODE: ${FIN_PRODUCT_ENDPOINT_CODE:-PRODUCT}
+      FIN_EXRATE_AUTO_PUSH: ${FIN_EXRATE_AUTO_PUSH:-true}
+      FIN_EXRATE_TYPE: ${FIN_EXRATE_TYPE:-M}
+      FIN_EXRATE_TARGET_CURRENCY: ${FIN_EXRATE_TARGET_CURRENCY:-IDR}
+      FIN_INVOICE_DEFAULT_TAX_CODE: ${FIN_INVOICE_DEFAULT_TAX_CODE:-V0}
+      FIN_INVOICE_PAYMENT_TERMS: ${FIN_INVOICE_PAYMENT_TERMS:-NT15}
+      FIN_INVOICE_STATUS: ${FIN_INVOICE_STATUS:-A}
+      FIN_TALENTA_INVOICING_PARTY: ${FIN_TALENTA_INVOICING_PARTY:-}
+      FIN_MAXIMO_EXPORT_ENABLED: ${FIN_MAXIMO_EXPORT_ENABLED:-false}
+      FIN_MAXIMO_GLOBAL_CURRENCY: ${FIN_MAXIMO_GLOBAL_CURRENCY:-USD}
+      FIN_MAXIMO_SITEID: ${FIN_MAXIMO_SITEID:-BTNG}
+      FIN_MAXIMO_LINETYPE: ${FIN_MAXIMO_LINETYPE:-SERVICE}
+      FIN_MAXIMO_INVOICE_IFACE: ${FIN_MAXIMO_INVOICE_IFACE:-MXINVOICE}
+      FIN_MAXIMO_EXTSYSNAME: ${FIN_MAXIMO_EXTSYSNAME:-SAP_GROW}
+      PO_OUTSTANDING_ENDPOINT_CODE: ${PO_OUTSTANDING_ENDPOINT_CODE:-PO}
+
+      LOG_DIR: /app/logs
+      TZ: ${TZ:-Asia/Jakarta}
+    ports:
+      - "${MIDDLEWARE_PORT:-8086}:${MIDDLEWARE_PORT:-8086}"
+    volumes:
+      - ./logs/middleware:/app/logs
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:${MIDDLEWARE_PORT:-8086}/api/v1/health >/dev/null || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 15s
+    networks:
+      - bpi_live_network
+
+  # ----------------------------------------------------------------------------
+  # 3. WEB MANAGEMENT PANEL: Golang Web Panel (UI & RBAC)
+  # ----------------------------------------------------------------------------
+  middleware-panel:
+    build:
+      context: ./app/middleware-panel
+      dockerfile: Dockerfile
+    container_name: bpi-middleware-panel-live
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      middleware:
+        condition: service_started
+    environment:
+      APP_ENV: ${APP_ENV:-live}
+      APP_PORT: ${PANEL_PORT:-8092}
+      SESSION_SECRET: ${SESSION_SECRET:-}
+
+      # Initial Panel Admin (Seeded only when users table is empty)
+      PANEL_ADMIN_USER: ${PANEL_ADMIN_USER:-admin}
+      PANEL_ADMIN_PASS: ${PANEL_ADMIN_PASS:-}
+
+      # PostgreSQL Connection
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_USER: ${POSTGRES_USER:-postgres}
+      DB_PASSWORD: ${POSTGRES_PASSWORD:-CHANGE_ME_LIVE_PG_PASSWORD}
+      DB_NAME: ${POSTGRES_DB:-bpi_middleware_live}
+
+      # Middleware Engine Internal DNS & Auth
+      MIDDLEWARE_PORT: ${MIDDLEWARE_PORT:-8086}
+      MIDDLEWARE_API_URL: http://middleware:${MIDDLEWARE_PORT:-8086}/api/v1
+      API_URL: http://middleware:${MIDDLEWARE_PORT:-8086}/api/v1
+      BACKUP_API_URL: http://middleware:${MIDDLEWARE_PORT:-8086}/api/backup
+      ENGINE_API_KEY: ${ENGINE_API_KEY:-}
+      SAP_BASE_URL: ${SAP_BASE_URL:-}
+
+      AUTO_PULL_ENABLED: ${AUTO_PULL_ENABLED:-false}
+
+      # LDAP / Active Directory Authentication
+      LDAP_ENABLED: ${LDAP_ENABLED:-false}
+      LDAP_HOST: ${LDAP_HOST:-}
+      LDAP_PORT: ${LDAP_PORT:-389}
+      LDAP_USE_SSL: ${LDAP_USE_SSL:-false}
+      LDAP_USE_TLS: ${LDAP_USE_TLS:-false}
+      LDAP_TIMEOUT: ${LDAP_TIMEOUT:-5}
+      LDAP_BIND_DN: ${LDAP_BIND_DN:-}
+      LDAP_BIND_PASSWORD: ${LDAP_BIND_PASSWORD:-}
+      LDAP_BASE_DN: ${LDAP_BASE_DN:-OU=PTBPI,DC=ptbpi,DC=co,DC=id}
+      LDAP_ACCOUNT_SUFFIX: ${LDAP_ACCOUNT_SUFFIX:-ptbpi.co.id}
+      LDAP_DIRECT_BIND: ${LDAP_DIRECT_BIND:-true}
+      LDAP_ACCOUNT_ATTRIBUTE: ${LDAP_ACCOUNT_ATTRIBUTE:-sAMAccountName}
+      LDAP_UPN_ATTRIBUTE: ${LDAP_UPN_ATTRIBUTE:-userPrincipalName}
+      LDAP_EMAIL_ATTRIBUTE: ${LDAP_EMAIL_ATTRIBUTE:-mail}
+      LDAP_NAME_ATTRIBUTE: ${LDAP_NAME_ATTRIBUTE:-displayName}
+      LDAP_DEFAULT_ROLE: ${LDAP_DEFAULT_ROLE:-guest}
+      LDAP_ADMIN_ACCOUNTS: ${LDAP_ADMIN_ACCOUNTS:-}
+      LDAP_ALLOW_LOCAL_LOGIN: ${LDAP_ALLOW_LOCAL_LOGIN:-true}
+
+      LOG_DIR: /app/logs
+      TZ: ${TZ:-Asia/Jakarta}
+    ports:
+      - "${PANEL_PORT:-8092}:${PANEL_PORT:-8092}"
+    volumes:
+      - ./logs/panel:/app/logs
+    networks:
+      - bpi_live_network
+
+# ------------------------------------------------------------------------------
+# ISOLATED LIVE VOLUMES & NETWORK
+# ------------------------------------------------------------------------------
+volumes:
+  bpi_postgres_live_data:
+    name: bpi_postgres_live_data
+
+networks:
+  bpi_live_network:
+    name: bpi_live_network
+    driver: bridge

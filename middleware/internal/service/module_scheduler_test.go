@@ -158,3 +158,25 @@ func TestModuleSchedulerNotifyDownstreamOrder(t *testing.T) {
 		t.Fatalf("GRN selesai harus kick PUSH_JOURNAL, got %d", got)
 	}
 }
+
+func TestModuleDefs_SchedulerDefaultModeManual(t *testing.T) {
+	t.Setenv("SCHEDULER_DEFAULT_MODE", "manual")
+	t.Setenv("AUTO_PULL_ENABLED", "true")
+	t.Setenv("FIN_PULL_ENABLED", "true")
+	for _, d := range ModuleDefs() {
+		if d.DefaultMode != ModeManual {
+			t.Fatalf("expected module %s DefaultMode=MANUAL when SCHEDULER_DEFAULT_MODE=manual, got %q", d.Code, d.DefaultMode)
+		}
+	}
+
+	t.Setenv("SCHEDULER_DEFAULT_MODE", "AUTO")
+	var foundAuto bool
+	for _, d := range ModuleDefs() {
+		if d.Code == "PUSH_PO" && d.DefaultMode == ModeAuto {
+			foundAuto = true
+		}
+	}
+	if !foundAuto {
+		t.Fatal("expected PUSH_PO DefaultMode=AUTO when SCHEDULER_DEFAULT_MODE=AUTO")
+	}
+}

@@ -78,6 +78,10 @@ func modeOf(auto bool) string {
 	return ModeManual
 }
 
+func schedulerDefaultManual() bool {
+	return strings.EqualFold(strings.TrimSpace(os.Getenv("SCHEDULER_DEFAULT_MODE")), ModeManual)
+}
+
 // ModuleDefs mengembalikan daftar modul (urutan tampilan). Nilai default diambil dari env lama.
 func ModuleDefs() []ModuleDef {
 	finPull := modeOf(envBool("FIN_PULL_ENABLED", true))
@@ -135,8 +139,12 @@ func ModuleDefs() []ModuleDef {
 	}
 	// Real time: semua modul kirim (dipicu notifikasi antrean dokumen) dan ambil data Maximo (dibaca ±10 detik).
 	// Tarik dari SAP & kirim ke Maximo tidak didukung karena sumbernya tidak memberi tahu bila ada data baru.
+	forceManual := schedulerDefaultManual()
 	for i := range defs {
 		defs[i].Realtime = defs[i].Group == "push" || defs[i].Group == "source"
+		if forceManual {
+			defs[i].DefaultMode = ModeManual
+		}
 	}
 	return defs
 }
@@ -187,7 +195,9 @@ func (s *ModuleScheduler) Migrate(ctx context.Context) error {
 		if d.Code == "MAXIMO_PULL" && s.Repo != nil {
 			// Nilai awal dari pengaturan lama "Auto Get Data from Maximo" (switch Panel + AUTO_PULL_ENABLED .env).
 			active, limit := s.Repo.IsAutoPullActive(ctx)
-			m.Mode = modeOf(active)
+			if !schedulerDefaultManual() {
+				m.Mode = modeOf(active)
+			}
 			if strings.TrimSpace(os.Getenv("PULL_BATCH_LIMIT")) == "" && limit > 0 {
 				m.BatchLimit = limit
 			}

@@ -93,6 +93,10 @@ func TestRouter_SwaggerDocJSON(t *testing.T) {
 	if !ok || info["title"] == nil {
 		t.Errorf("expected valid info.title in swagger doc, got %v", doc["info"])
 	}
+	secDefs, ok := doc["securityDefinitions"].(map[string]interface{})
+	if !ok || secDefs["ApiKeyAuth"] == nil {
+		t.Errorf("expected ApiKeyAuth in securityDefinitions, got %v", doc["securityDefinitions"])
+	}
 }
 
 func TestRouter_HealthCheck(t *testing.T) {

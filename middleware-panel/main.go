@@ -43,10 +43,14 @@ func initPanelLogging() func() {
 }
 
 func main() {
-    // 1. Inisialisasi Database
+    // 1. Inisialisasi Database (memuat .env.<APP_ENV> / .env dan menegakkan fail-fast Live guards)
     config.ConnectDatabase()
     cleanupLogs := initPanelLogging()
     defer cleanupLogs()
+    if err := config.ValidateLiveConfig(); err != nil {
+        log.Fatalf("[FATAL] %v", err)
+    }
+    log.Printf("[ENV] Middleware Panel aktif pada APP_ENV=%s DB_NAME=%s", config.GetAppEnv(), config.GetDBName())
     // Header X-API-Key ke Engine bila ENGINE_API_KEY diisi (.env dimuat oleh ConnectDatabase).
     config.InstallEngineAuth()
 

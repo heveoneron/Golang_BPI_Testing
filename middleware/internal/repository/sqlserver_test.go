@@ -252,4 +252,14 @@ func TestParsePullMinDateAndQueueDateFilter(t *testing.T) {
 	if len(args) != 3 || args[2] != minDate {
 		t.Fatalf("expected minDate at @p3, got %+v", args)
 	}
+
+	qManual, argsManual := buildMxoutQueueQueryFull(50, 0, 0, []int64{1148119}, []string{"AXITEM"}, nil, minDate, map[string]mxoutDateTableSpec{
+		"AXITEM": {tableSQL: "dbo.axitem", dateExpr: "d.statusdate"},
+	})
+	if strings.Contains(qManual, "d.statusdate >=") {
+		t.Fatalf("expected manual transid filter to bypass PULL_MIN_DATE, got query: %s", qManual)
+	}
+	if !strings.Contains(qManual, "transid IN (@p1)") || len(argsManual) != 2 {
+		t.Fatalf("expected transid filter without minDate arg, got query=%s args=%+v", qManual, argsManual)
+	}
 }

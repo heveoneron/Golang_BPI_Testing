@@ -36,6 +36,13 @@
             <div class="login-header">
                 <h2 class="login-title">Middleware Panel</h2>
                 <p class="login-subtitle">Sign in with your LDAP or panel credentials</p>
+                <div class="mt-2">
+                    {{ if eq .AppEnv "live" }}
+                    <span class="badge bg-danger-subtle text-danger border border-danger-subtle px-2 py-1">LIVE PRODUCTION &middot; {{ .ActiveDBName }}</span>
+                    {{ else }}
+                    <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle px-2 py-1">DEV / UAT &middot; {{ if .ActiveDBName }}{{ .ActiveDBName }}{{ else }}bpi_middleware_db{{ end }}</span>
+                    {{ end }}
+                </div>
             </div>
 
             <form id="loginForm" action="/login" method="POST">

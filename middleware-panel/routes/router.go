@@ -1,19 +1,107 @@
 package routes
 
 import (
+	"html/template"
+	"log"
+	"middleware-panel/config"
 	"middleware-panel/controllers"
 	"middleware-panel/repository"
 	"middleware-panel/services"
-	"html/template"
 	"net/http"
+	"net/url"
 	"os"
 	"strings"
 
 	"github.com/gin-contrib/sessions"
 	"github.com/gin-contrib/sessions/cookie"
 	"github.com/gin-gonic/gin"
+	"github.com/gin-gonic/gin/render"
 	"gorm.io/gorm"
 )
+
+// envHTMLRender wraps Gin's HTMLRender so every rendered template automatically receives
+// AppEnv, ActiveDBName, DBName, SAPBaseURL, EnginePort, and EnginePublicURL without missing any page.
+type envHTMLRender struct {
+	base           render.HTMLRender
+	sapBaseURLFunc func() string
+}
+
+func resolveEnginePublicURL() string {
+	return strings.TrimRight(strings.TrimSpace(os.Getenv("MIDDLEWARE_PUBLIC_URL")), "/")
+}
+
+func resolveEnginePort(appEnv string) string {
+	if pub := resolveEnginePublicURL(); pub != "" {
+		if u, err := url.Parse(pub); err == nil && u.Port() != "" {
+			return u.Port()
+		}
+	}
+	if p := strings.TrimSpace(os.Getenv("MIDDLEWARE_PORT")); p != "" {
+		return p
+	}
+	for _, key := range []string{"MIDDLEWARE_API_URL", "API_URL"} {
+		if raw := strings.TrimSpace(os.Getenv(key)); raw != "" {
+			if u, err := url.Parse(raw); err == nil && u.Port() != "" {
+				return u.Port()
+			}
+		}
+	}
+	if appEnv == "live" {
+		return "8086"
+	}
+	return "8085"
+}
+
+func enrichTemplateMap(src map[string]any, appEnv, dbName, sapBase string) gin.H {
+	enriched := make(gin.H, len(src)+6)
+	for k, val := range src {
+		enriched[k] = val
+	}
+	if _, ok := enriched["AppEnv"]; !ok {
+		enriched["AppEnv"] = appEnv
+	}
+	if _, ok := enriched["ActiveDBName"]; !ok {
+		enriched["ActiveDBName"] = dbName
+	}
+	if _, ok := enriched["DBName"]; !ok {
+		enriched["DBName"] = dbName
+	}
+	if _, ok := enriched["SAPBaseURL"]; !ok {
+		if gb, hasGB := enriched["GlobalBaseURL"].(string); hasGB && strings.TrimSpace(gb) != "" {
+			enriched["SAPBaseURL"] = strings.TrimSpace(gb)
+		} else {
+			enriched["SAPBaseURL"] = sapBase
+		}
+	}
+	if _, ok := enriched["EnginePort"]; !ok {
+		enriched["EnginePort"] = resolveEnginePort(appEnv)
+	}
+	if _, ok := enriched["EnginePublicURL"]; !ok {
+		enriched["EnginePublicURL"] = resolveEnginePublicURL()
+	}
+	return enriched
+}
+
+func (e *envHTMLRender) Instance(name string, data any) render.Render {
+	sapBase := ""
+	if e.sapBaseURLFunc != nil {
+		sapBase = e.sapBaseURLFunc()
+	}
+
+	appEnv := config.GetAppEnv()
+	dbName := config.GetDBName()
+
+	switch v := data.(type) {
+	case nil:
+		data = enrichTemplateMap(nil, appEnv, dbName, sapBase)
+	case gin.H:
+		data = enrichTemplateMap(v, appEnv, dbName, sapBase)
+	case map[string]any:
+		data = enrichTemplateMap(v, appEnv, dbName, sapBase)
+	}
+
+	return e.base.Instance(name, data)
+}
 
 // requireMenuGuard returns a Gin middleware ensuring the authenticated user has access to menuKey.
 func requireMenuGuard(menuKey string) gin.HandlerFunc {
@@ -126,7 +214,10 @@ func SetupRouter(db *gorm.DB) *gin.Engine {
 	// Hasil: "mw_session_8091", "mw_session_8092", "mw_session_8093"
 	sessionName := "mw_session_" + port
 
-	sessionSecret := os.Getenv("SESSION_SECRET")
+	sessionSecret := strings.TrimSpace(os.Getenv("SESSION_SECRET"))
+	if config.GetAppEnv() == "live" && config.IsInsecureSessionSecret(sessionSecret) {
+		log.Fatalf("[FATAL] live safety guard: SESSION_SECRET must not be empty or an insecure example default in live mode")
+	}
 	if sessionSecret == "" {
 		sessionSecret = "kunci_rahasia_admin"
 	}
@@ -141,6 +232,19 @@ func SetupRouter(db *gorm.DB) *gin.Engine {
 	})
 	r.Static("/static", "./static")
 	r.LoadHTMLGlob("templates/*")
+	sapEndpointRepo := repository.NewSAPEndpointRepository(db)
+	sapEndpointService := services.NewSAPEndpointService(sapEndpointRepo)
+	r.HTMLRender = &envHTMLRender{
+		base: r.HTMLRender,
+		sapBaseURLFunc: func() string {
+			if db != nil {
+				if base, err := sapEndpointService.GetGlobalBaseURL(); err == nil && strings.TrimSpace(base) != "" {
+					return strings.TrimSpace(base)
+				}
+			}
+			return config.GetSAPBaseURL()
+		},
+	}
 	r.GET("/", func(c *gin.Context) { c.Redirect(302, "/login") })
 
 	// 0. User Access Domain
@@ -154,8 +258,6 @@ func SetupRouter(db *gorm.DB) *gin.Engine {
 	authController := controllers.NewAuthController(authService)
 
 	// 7. SAP Integration Endpoints & Sandbox Domain
-	sapEndpointRepo := repository.NewSAPEndpointRepository(db)
-	sapEndpointService := services.NewSAPEndpointService(sapEndpointRepo)
 	sapEndpointController := controllers.NewSAPEndpointController(sapEndpointService)
 
 	// 2. Dashboard & Sync Domain

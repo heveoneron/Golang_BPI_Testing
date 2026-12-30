@@ -291,7 +291,9 @@ func buildMxoutQueueQueryFull(batchSize int, lastPriority int, lastTransID int64
 	conds, args, paramIdx = appendInt64InClause(conds, args, paramIdx, "transid", cleanTransIDs)
 	conds, args, paramIdx = appendInClause(conds, args, paramIdx, only, false)
 	conds, args, paramIdx = appendInClause(conds, args, paramIdx, ignored, true)
-	conds, args, _ = appendMxoutMinDateClause(conds, args, paramIdx, minDate, dateSpecs)
+	if len(cleanTransIDs) == 0 {
+		conds, args, _ = appendMxoutMinDateClause(conds, args, paramIdx, minDate, dateSpecs)
+	}
 
 	query := fmt.Sprintf(`
 		SELECT TOP (%d) transid, ISNULL(ifacename, ''), ISNULL(ifacetbname, ''), ISNULL([action], '')
@@ -338,8 +340,11 @@ func (r *SQLServerRepository) ExtractDataWithTransIDs(ctx context.Context, limit
 
 	minDate, hasMinDate := ParsePullMinDate()
 	var dateSpecs map[string]mxoutDateTableSpec
-	if hasMinDate {
+	// When specific transIDs are requested manually, bypass PULL_MIN_DATE so older backlog rows still pull.
+	if hasMinDate && len(cleanTransIDs) == 0 {
 		dateSpecs = r.detectMxoutDateSpecs(ctx)
+	} else if len(cleanTransIDs) > 0 {
+		minDate = time.Time{}
 	}
 
 	var records []ExtractedRecord

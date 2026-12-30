@@ -104,7 +104,7 @@
                     <div class="col-md-7">
                         <div class="d-flex align-items-center gap-2 p-2 rounded-2 bg-light border">
                             <span class="badge bg-success fw-bold px-2 py-1 t-xs">POST</span>
-                            <code class="text-primary fw-bold t-base" id="exchangeRateApiUrl">http://localhost:8085/api/v1/exchange-rate</code>
+                            <code class="text-primary fw-bold t-base" id="exchangeRateApiUrl" data-engine-port="{{ .EnginePort }}" data-engine-url="{{ .EnginePublicURL }}">{{ if .EnginePublicURL }}{{ .EnginePublicURL }}{{ else }}http://localhost:{{ .EnginePort }}{{ end }}/api/v1/exchange-rate</code>
                             <button class="btn btn-link btn-sm text-secondary p-0 ms-auto" onclick="copyApiUrl()" title="Copy URL"><i class="bi bi-files"></i></button>
                         </div>
                         <div class="d-flex flex-wrap gap-3 mt-2 text-muted t-sm">
@@ -118,7 +118,11 @@
                             <button class="btn btn-sm btn-outline-secondary" onclick="toggleApiDetails()">
                                 <i class="bi bi-code-slash me-1"></i> <span id="toggleApiText">Show sample payload &amp; cURL</span>
                             </button>
-                            <a href="http://localhost:8085/swagger/index.html#/Exchange%20Rate/post_exchange_rate" onclick="this.href='http://'+window.location.hostname+':8085/swagger/index.html#/Exchange%20Rate/post_exchange_rate'" target="_blank" class="btn btn-sm btn-outline-info">
+                            <a href="{{ if .EnginePublicURL }}{{ .EnginePublicURL }}{{ else }}http://localhost:{{ .EnginePort }}{{ end }}/swagger/index.html#/Exchange%20Rate/post_exchange_rate"
+                               data-engine-port="{{ .EnginePort }}"
+                               data-engine-url="{{ .EnginePublicURL }}"
+                               onclick="this.href=(this.dataset.engineUrl||(window.location.protocol+'//'+window.location.hostname+':'+(this.dataset.enginePort||'8085')))+'/swagger/index.html#/Exchange%20Rate/post_exchange_rate'"
+                               target="_blank" class="btn btn-sm btn-outline-info">
                                 <i class="bi bi-box-arrow-up-right me-1"></i> Swagger Docs
                             </a>
                         </div>
@@ -168,7 +172,7 @@
                                 <span class="fw-bold small text-secondary"><i class="bi bi-terminal me-1"></i>Sample cURL:</span>
                                 <button class="btn btn-link btn-sm p-0 text-decoration-none small text-primary fw-bold" onclick="copyCurlCommand()"><i class="bi bi-clipboard me-1"></i>Copy cURL</button>
                             </div>
-                            <pre class="m-0 p-2 rounded-2" style="background-color: #0F172A; color: #A7F3D0; font-size: 11.5px; max-height: 220px; overflow-y: auto;" id="sampleCurlBlock">curl -X POST http://localhost:8085/api/v1/exchange-rate \
+                            <pre class="m-0 p-2 rounded-2" style="background-color: #0F172A; color: #A7F3D0; font-size: 11.5px; max-height: 220px; overflow-y: auto;" id="sampleCurlBlock">curl -X POST {{ if .EnginePublicURL }}{{ .EnginePublicURL }}{{ else }}http://localhost:{{ .EnginePort }}{{ end }}/api/v1/exchange-rate \
   -H "Content-Type: application/json" \
   -d '{
     "event": "kurs.updated",

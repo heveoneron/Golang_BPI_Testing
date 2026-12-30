@@ -48,7 +48,7 @@ func SetupRouter(ctrl *controller.WebController) *gin.Engine {
 	})
 
 	// Swagger UI handler
-	r.GET("/swagger/*any", ginSwagger.WrapHandler(swaggerFiles.Handler))
+	r.GET("/swagger/*any", ginSwagger.WrapHandler(swaggerFiles.Handler, ginSwagger.PersistAuthorization(true)))
 
 	api := r.Group("/api/v1")
 	{

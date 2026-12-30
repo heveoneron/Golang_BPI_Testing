@@ -160,6 +160,19 @@ func TestAuthRepo_LocalAdminFallback(t *testing.T) {
 	if err == nil {
 		t.Fatal("expected error for wrong username, got nil")
 	}
+
+	// Case 4: Backdoor "admin"/"admin123" ditolak bila PANEL_ADMIN_PASS diisi password khusus
+	t.Setenv("PANEL_ADMIN_USER", "liveadmin")
+	t.Setenv("PANEL_ADMIN_PASS", "S3cur3LiveP@ss!")
+	for _, badPass := range []string{"admin", "admin123"} {
+		if _, err := repo.CheckLoginViaAPI("liveadmin", badPass); err == nil {
+			t.Fatalf("expected backdoor password %q to be rejected when PANEL_ADMIN_PASS is customized", badPass)
+		}
+	}
+	customResp, err := repo.CheckLoginViaAPI("liveadmin", "S3cur3LiveP@ss!")
+	if err != nil || customResp.Username != "liveadmin" {
+		t.Fatalf("expected login with configured PANEL_ADMIN_PASS to succeed, got resp=%+v err=%v", customResp, err)
+	}
 }
 
 func TestAuthRepo_LDAP_AutoProvisionGuestAndRoleUpdate(t *testing.T) {

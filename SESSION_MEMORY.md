@@ -945,6 +945,58 @@ Dokumen ini adalah ringkasan status, arsitektur, progres implementasi terakhir, 
   - `middleware/internal/service/finance_ricef_md_test.go`: memperbarui test `MUFG`/`MUFG_V2` dan menambah skenario `BankControlKey` terisi (`22`) maupun `null`.
   - Verifikasi: `cd middleware; go test -count=1 -skip "TestInspectDoc" ./internal/service ./internal/repository ./internal/controller ./internal/routes`, `go build -o NUL ./...`, serta `cd middleware-panel; go test -mod=vendor -count=1 ./...`, `go build -mod=vendor -o NUL .` lulus 100% (`exit code 0`).
 
+59. **Live Service Folder (`live-service/`) & Dev/Live Hardening (`APP_ENV`, Guards, Clean Master Seed) (25 Des 2026)**:
+  - **`middleware/` Hardening**:
+    - `middleware/cmd/server/main.go` & `main_test.go`: menambahkan `APP_ENV` (`dev` default, `live` via `.env.<APP_ENV>` -> `.env`) dan fail-fast guard saat `APP_ENV=live` (tolak `SAP_BASE_URL` kosong/`MOCK`, `SQL_CONN_STRING` kosong, `ENGINE_API_KEY` kosong, atau `PG_CONN_STRING` mengarah ke `bpi_middleware_db`).
+    - `middleware/internal/repository/migrations/finance.sql`: menghapus sample UAT (`VND-0009`/`VND-0061` & 7 sample `sap_gl_line_items`) agar tidak otomatis masuk ke DB Live.
+    - `middleware/internal/service/module_scheduler.go` & `module_scheduler_test.go`: menambahkan `SCHEDULER_DEFAULT_MODE=MANUAL` agar initial seed di DB Live mulai dengan mode `MANUAL`.
+    - `middleware/internal/service/finance_sapenv.go`, `internal/repository/postgres.go`, `finance_repo.go`: mendukung `*` dan host dari `SAP_BASE_URL` di `FIN_SAP_ALLOWED_HOSTS` serta sinkronisasi `configs['sap_base_url']` saat update SAP environment.
+    - `middleware/.env.example`: dokumentasi `APP_ENV`, `SCHEDULER_DEFAULT_MODE`, dan `FIN_SAP_ALLOWED_HOSTS`.
+  - **`middleware-panel/` Hardening**:
+    - `middleware-panel/config/database.go`, `database_test.go`, `main.go`, `routes/router.go`, `router_test.go`: menambahkan loader `.env.<APP_ENV>` -> `.env`, fail-fast guard saat `APP_ENV=live` (`DB_NAME != bpi_middleware_db`, `ENGINE_API_KEY` & `SESSION_SECRET` wajib terisi), serta `envHTMLRender` untuk menginjeksi `AppEnv` dan `ActiveDBName` ke seluruh template.
+    - `middleware-panel/repository/auth_repo.go` & `auth_repo_test.go`: menghapus backdoor login hardcoded `"admin"`/`"admin123"`.
+    - `middleware-panel/templates/sidebar.html`, `login.html`, `static/css/ui-kit.css`, `.env.example`: menambahkan badge environment (`DEV / UAT` vs `LIVE PRODUCTION`) beserta nama DB aktif.
+  - **Standalone Live Kit (`live-service/`) & `.gitignore`**:
+    - Membuat `live-service/docker-compose.yml` (container/volume/network terisolasi, port default `5433/8086/8092`, `APP_ENV=live`, `SCHEDULER_DEFAULT_MODE=MANUAL`), `live-service/.env.example`, `live-service/README.md`.
+    - Membuat `live-service/initdb/01_schema.sql`, `02_finance.sql`, dan `03_master_seed.sql` (bersih dari transaksi UAT, dummy `employee_vendor_mappings`/`vendor_bank_accounts`/`sap_fixed_assets`, dan `op_test`; berisi rule mapping bersih dari Dev DB serta `integration_module_schedules` mode `MANUAL` dan `asset_acq_doc_seq` di `1`).
+    - Membuat `live-service/scripts/sync-from-dev.{ps1,sh}` dan `backup-live-db.{ps1,sh}`, lalu menjalankan `sync-from-dev.ps1` untuk mengisi `live-service/app/` tanpa `.env`/`.log`/`*.exe`.
+  - Verifikasi: `middleware` (`go test -count=1 -skip "TestInspectDoc" ./cmd/server ./internal/service ./internal/repository ./internal/controller ./internal/routes` & `go build ./...`), `middleware-panel` (`go test -count=1 ./...` & `go build -mod=vendor ./...`), `live-service/app/{middleware,middleware-panel}` (`go build -mod=vendor ./...`), `docker compose -f live-service/docker-compose.yml config -q`, serta dry-run SQL ke `bpi_live_dryrun` (`ON_ERROR_STOP=1`, lalu drop) semuanya lulus (`exit code 0`).
+
+60. **Update Master Data `gl_document_types` (Invoice & GJ BPI v2) (28 Des 2026)**:
+  - `middleware/internal/repository/gl_document_type_repo.go` & `gl_document_type_repo_test.go`: menambahkan `seedGLDocumentTypesBPIV2` yang digate `seed_history` (`seed_key = 'gl_document_types_bpi_v2'`) untuk mendaftarkan 14 tipe dokumen G/L (4 `invoice`: `RE`, `ZB`, `RT`, `VR`; 10 `journal`: `AC`, `SA`, `SJ`, `VC`, `RE`, `ZB`, `RT`, `VR`, `VA`, `VJ`) serta mempertahankan `KR`.
+  - `live-service/initdb/03_master_seed.sql`: memperbarui section `-- 5. gl_document_types` (15 baris termasuk `KR`) dan menambah `'gl_document_types_bpi_v2'` di `-- 11. seed_history` (6 baris), lalu sinkron ulang `live-service/app/` via `sync-from-dev.ps1`.
+  - Verifikasi: `cd middleware; go test -count=1 -skip "TestInspectDoc" ./internal/repository ./internal/service ./internal/controller`, `go build ./...`, `go build -mod=vendor ./...` di `live-service/app/middleware`, dan dry-run SQL (`01_schema.sql`, `02_finance.sql`, `03_master_seed.sql` ke `bpi_live_dryrun` lalu drop) lulus semua (`exit code 0`).
+
+61. **Seeding Master Data UOM (43 Baris) & Valuation Class Non-Merah (`Valuation Class NEW`) (28 Des 2026)**:
+  - `middleware/internal/repository/finance_repo.go` & `master_seed_test.go`:
+    - Menambahkan `seedUOMMappingsMasterV2` (`seed_key = 'uom_mappings_bpi_v2'`) berisi seluruh 43 UOM dari sheet `UoM` termasuk 8 UOM baru (`MONTH->MON`, `VISIT->VST`, `PRS->PRS`, `DAY->DAY`, `SAM->SAM`, `TIM->TIM`, `BAR->BAR`, `HOURS->HR`).
+    - Menambahkan `seedMaterialConfigValuationClassNew` (`seed_key = 'material_config_valclass_new_v1'`) untuk menambah 5 `ITEM_GROUP` non-merah dari sheet `Valuation Class NEW` (`FA-001->A001` dengan `inventory_posting_gl=121110`, `IN-02->N002`, `IN-13->N013`, `PP-01->P-01`, `PP-02->P-02` dengan `inventory_posting_gl=116002`) serta memperbaiki `IN-01` dari `3000` ke `N001`.
+  - `middleware/database/schema.sql`, `middleware/update_master_data.sql`, & `live-service/initdb/03_master_seed.sql`: menambahkan 8 UOM baru, 5 `ITEM_GROUP` baru, memperbaiki `IN-01 -> N001`, dan menambah `uom_mappings_bpi_v2` & `material_config_valclass_new_v1` ke `seed_history`, lalu sinkron ke `live-service/app/` via `sync-from-dev.ps1`.
+  - DB Dev (`localhost:5432`, `bpi_middleware_db`) sudah di-update langsung (`uom_mappings = 43`, `ITEM_GROUP = 273`, `IN-01 = N001`); DB Live (`bpi-postgres-live`, Docker Desktop saat ini `Stopped` / port `5433` otentikasi berbeda) akan otomatis ter-seed saat `middleware` Live start/restart via `MigrateFinance`, atau via `03_master_seed.sql` untuk init fresh.
+  - Verifikasi: `cd middleware; go test -count=1 -skip "TestInspectDoc" ./internal/service ./internal/repository ./internal/controller ./internal/routes` dan `go build -o NUL ./...` lulus 100% (`exit code 0`).
+62. **Bypass `PULL_MIN_DATE` Saat Filter Manual `transid` (29 Des 2026)**:
+  - `middleware/internal/repository/sqlserver.go` & `sqlserver_test.go`: Mengubah `buildMxoutQueueQueryFull` dan `ExtractDataWithTransIDs` agar saat `transIDs` diisi (filter `transid` manual dari UI Scheduler, mis. `transid = 1148119` `AXITEM` bertanggal `2022-11-02`), filter `PULL_MIN_DATE` otomatis di-bypass; pull normal tanpa filter `transid` tetap menerapkan `PULL_MIN_DATE`.
+  - Sinkron `live-service/app/` via `live-service/scripts/sync-from-dev.ps1`.
+  - Verifikasi: `go test -count=1 ./internal/repository -run "TestParsePullMinDateAndQueueDateFilter|TestBuildMxout"` (`ok 2.024s`) dan `go build -o NUL ./...` (`exit 0`).
+
+63. **Dynamic Engine Port / URL untuk Swagger OpenAPI di Panel Live & Dev (30 Des 2026)**:
+  - `middleware-panel/routes/router.go` & `router_test.go`: menambahkan `resolveEnginePort` & `resolveEnginePublicURL` di `enrichTemplateMap` untuk menginjeksi `EnginePort` (otomatis `8086` dari `MIDDLEWARE_API_URL` / `MIDDLEWARE_PORT` pada Live, `8085` pada Dev) dan `EnginePublicURL` (opsional via `MIDDLEWARE_PUBLIC_URL`) ke semua template.
+  - `middleware-panel/templates/sidebar.html`, `sap_endpoints.html`, & `exchange_rates.html`: mengganti port hardcoded `:8085` / `/swagger/index.html` dengan `{{ .EnginePort }}` / `{{ .EnginePublicURL }}` agar link Swagger OpenAPI, Swagger REST, dan endpoint Exchange Rate otomatis mengarah ke Live (`:8086`) saat berjalan di Live.
+  - `live-service/docker-compose.yml`: meneruskan `MIDDLEWARE_PORT: ${MIDDLEWARE_PORT:-8086}` ke container `middleware-panel`, lalu sinkron ulang `live-service/app/` via `sync-from-dev.ps1`.
+  - Verifikasi: `cd middleware-panel; go test -mod=vendor -count=1 ./...`, `go build -mod=vendor -o NUL .`, dan `cd live-service/app/middleware-panel; go build -mod=vendor -o NUL .` lulus 100% (`exit code 0`).
+
+64. **Dukungan Host Live SAP `my448516-api.s4hana.cloud.sap` & Kejelasan Status Password di Panel (30 Des 2026)**:
+  - `middleware/internal/service/finance_sapenv.go` & `finance_ricef_md_test.go`: menambahkan `my448516-api.s4hana.cloud.sap` ke daftar default `FIN_SAP_ALLOWED_HOSTS` beserta unit test di `TestNormalizeSAPBaseURL`.
+  - `middleware-panel/templates/sap_endpoints.html`: menambahkan tombol Quick pick `my448516 (Live Production)` serta menampilkan `(env fallback)` / `(not set - env fallback)` saat `username` atau `password` di tabel `sap_endpoints` masih kosong agar tidak menyesatkan dengan mask `••••••••`.
+  - `live-service/.env`: memperbarui `SAP_BASE_URL=https://my448516-api.s4hana.cloud.sap` dan mengaktifkan `FIN_SAP_ALLOWED_HOSTS=my448516-api.s4hana.cloud.sap,my446666-api.s4hana.cloud.sap`, lalu sinkron ke `live-service/app/` via `sync-from-dev.ps1`.
+  - Verifikasi: `go test ./internal/service -run TestNormalizeSAPBaseURL`, `go build ./cmd/server`, serta `cd middleware-panel; go test ./...` & `go build .` lulus (`exit code 0`).
+
+65. **Swagger `ApiKeyAuth` (`X-API-Key`) di Live `:8086`, Opsional `ENGINE_API_KEY` di Live, & Diagnostik Handshake SAP (30 Des 2026)**:
+  - `middleware/cmd/server/main.go`, `docs/{docs.go,swagger.json,swagger.yaml}`, `internal/routes/{router.go,router_test.go}`: menambahkan `securityDefinitions.ApiKeyAuth` (`header: X-API-Key`), global `security`, serta `ginSwagger.PersistAuthorization(true)` agar Swagger UI `:8086` punya tombol **Authorize** bila `ENGINE_API_KEY` digunakan.
+  - `middleware/cmd/server/{main.go,main_test.go}`, `middleware-panel/config/{database.go,database_test.go}`, `live-service/{.env,.env.example}`: melepas guard wajib `ENGINE_API_KEY` pada `APP_ENV=live` dan mengosongkan `ENGINE_API_KEY=` di template `.env` Live agar server private (akses via VPN) langsung sama seperti Dev tanpa `401: API key missing or invalid`.
+  - `middleware/internal/controller/web_controller.go` & `internal/client/sap_client.go`: menampilkan target `base_url` dan `effectiveUser` di pesan error/response `TestSAPEndpoint`, men-trim whitespace/CRLF pada kredensial SAP, dan mereset cookie jar `httpFor(username)` ketika handshake mengembalikan non-2xx.
+  - Sinkron ulang ke `live-service/app/` via `sync-from-dev.ps1` dan verifikasi test & build.
+
 ---
 
 ## 5. Rencana & Task Selanjutnya

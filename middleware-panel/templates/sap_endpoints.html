@@ -38,7 +38,11 @@
                 <button class="btn btn-primary btn-sm d-flex align-items-center gap-1 shadow-sm r-sm fw-semibold" onclick="openAddEndpointModal()">
                     <i class="bi bi-plus-circle"></i> Add SAP service
                 </button>
-                <a href="/swagger/index.html" target="_blank" class="btn btn-outline-secondary btn-sm r-sm">
+                <a href="{{ if .EnginePublicURL }}{{ .EnginePublicURL }}{{ else }}http://localhost:{{ .EnginePort }}{{ end }}/swagger/index.html"
+                   data-engine-port="{{ .EnginePort }}"
+                   data-engine-url="{{ .EnginePublicURL }}"
+                   onclick="this.href=(this.dataset.engineUrl||(window.location.protocol+'//'+window.location.hostname+':'+(this.dataset.enginePort||'8085')))+'/swagger/index.html'"
+                   target="_blank" class="btn btn-outline-secondary btn-sm r-sm">
                     <i class="bi bi-code-slash"></i> Swagger REST
                 </a>
             </div>
@@ -85,6 +89,9 @@
                 </div>
                 <div class="d-flex align-items-center flex-wrap gap-2 mt-3 pt-2 border-top">
                     <span class="text-muted small fw-bold"><i class="bi bi-lightning-charge me-1"></i>Quick pick:</span>
+                    <button type="button" class="btn btn-sm btn-outline-success py-0 px-2 font-monospace t-xs" onclick="setPresetBaseURL('https://my448516-api.s4hana.cloud.sap')">
+                        my448516 (Live Production)
+                    </button>
                     <button type="button" class="btn btn-sm btn-outline-primary py-0 px-2 font-monospace t-xs" onclick="setPresetBaseURL('https://my445160-api.s4hana.cloud.sap')">
                         my445160 (Tenant Utama)
                     </button>
@@ -143,10 +150,14 @@
                                 {{ end }}
                             </td>
                             <td>
-                                <div class="fw-bold">{{ .Username }}</div>
+                                <div class="fw-bold">{{ if .Username }}{{ .Username }}{{ else }}<span class="text-muted fw-normal">(env fallback)</span>{{ end }}</div>
                                 <div class="d-flex align-items-center gap-1 text-muted t-xs">
                                     <span>Pass:</span>
-                                    <span id="pwd-mask-{{ .ServiceCode }}">••••••••</span>
+                                    {{ if .Password }}
+                                        <span id="pwd-mask-{{ .ServiceCode }}">••••••••</span>
+                                    {{ else }}
+                                        <span id="pwd-mask-{{ .ServiceCode }}" class="text-warning fw-semibold">(not set - env fallback)</span>
+                                    {{ end }}
                                 </div>
                             </td>
                             <td>

@@ -50,15 +50,21 @@ func (s *SAPClient) httpFor(username string) *http.Client {
 	return c
 }
 
+func (s *SAPClient) resetHTTPFor(username string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	delete(s.clients, username)
+}
+
 // credentials memilih kredensial endpoint, atau default client bila kosong.
 func (s *SAPClient) credentials(ep *model.SAPEndpoint) (string, string) {
-	username := ep.Username
+	username := strings.TrimSpace(ep.Username)
 	if username == "" {
-		username = s.Username
+		username = strings.TrimSpace(s.Username)
 	}
-	password := ep.Password
+	password := strings.TrimRight(ep.Password, "\r\n")
 	if password == "" {
-		password = s.Password
+		password = strings.TrimRight(s.Password, "\r\n")
 	}
 	return username, password
 }
@@ -73,9 +79,9 @@ func NewSAPClient(baseURL, user, pass string) *SAPClient {
 	transport := newResilientSAPTransport()
 
 	return &SAPClient{
-		BaseURL:  baseURL,
-		Username: user,
-		Password: pass,
+		BaseURL:  strings.TrimRight(strings.TrimSpace(baseURL), "/"),
+		Username: strings.TrimSpace(user),
+		Password: strings.TrimRight(pass, "\r\n"),
 		HTTP: &http.Client{
 			Timeout:   25 * time.Second,
 			Jar:       jar,
@@ -106,13 +112,13 @@ func (s *SAPClient) TestConnection(ep *model.SAPEndpoint) (string, int64, error)
 		return "", 0, fmt.Errorf("failed create request: %w", err)
 	}
 
-	username := ep.Username
+	username := strings.TrimSpace(ep.Username)
 	if username == "" {
-		username = s.Username
+		username = strings.TrimSpace(s.Username)
 	}
-	password := ep.Password
+	password := strings.TrimRight(ep.Password, "\r\n")
 	if password == "" {
-		password = s.Password
+		password = strings.TrimRight(s.Password, "\r\n")
 	}
 
 	reqGet.SetBasicAuth(username, password)
@@ -130,6 +136,7 @@ func (s *SAPClient) TestConnection(ep *model.SAPEndpoint) (string, int64, error)
 	csrfToken := resp.Header.Get("x-csrf-token")
 
 	if resp.StatusCode != http.StatusOK && resp.StatusCode != http.StatusCreated && resp.StatusCode != http.StatusNoContent {
+		s.resetHTTPFor(username)
 		return csrfToken, latency, fmt.Errorf("HTTP %d: %s", resp.StatusCode, string(bodyBytes))
 	}
 
@@ -171,13 +178,13 @@ func (s *SAPClient) ExecuteOData(ep *model.SAPEndpoint, method string, payloadJS
 		csrfURL = ep.BaseURL + ep.CSRFPath
 	}
 
-	username := ep.Username
+	username := strings.TrimSpace(ep.Username)
 	if username == "" {
-		username = s.Username
+		username = strings.TrimSpace(s.Username)
 	}
-	password := ep.Password
+	password := strings.TrimRight(ep.Password, "\r\n")
 	if password == "" {
-		password = s.Password
+		password = strings.TrimRight(s.Password, "\r\n")
 	}
 
 	var csrfToken string
@@ -312,13 +319,13 @@ func (s *SAPClient) GetMaterialDocumentByMaximoDocNo(ep *model.SAPEndpoint, maxi
 		return "", "", fmt.Errorf("failed create lookup request: %w", err)
 	}
 
-	username := ep.Username
+	username := strings.TrimSpace(ep.Username)
 	if username == "" {
-		username = s.Username
+		username = strings.TrimSpace(s.Username)
 	}
-	password := ep.Password
+	password := strings.TrimRight(ep.Password, "\r\n")
 	if password == "" {
-		password = s.Password
+		password = strings.TrimRight(s.Password, "\r\n")
 	}
 
 	req.SetBasicAuth(username, password)
@@ -385,13 +392,13 @@ func (s *SAPClient) GetMaterialDocumentItemsByPO(ep *model.SAPEndpoint, poNum st
 		return nil, fmt.Errorf("failed create matdoc items query: %w", err)
 	}
 
-	username := ep.Username
+	username := strings.TrimSpace(ep.Username)
 	if username == "" {
-		username = s.Username
+		username = strings.TrimSpace(s.Username)
 	}
-	password := ep.Password
+	password := strings.TrimRight(ep.Password, "\r\n")
 	if password == "" {
-		password = s.Password
+		password = strings.TrimRight(s.Password, "\r\n")
 	}
 
 	req.SetBasicAuth(username, password)

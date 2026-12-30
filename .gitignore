@@ -2,3 +2,11 @@ middleware-panel.zip
 bpi_deploy_new.zip
 middleware/vendor/**/appveyor.yml
 bpi_deploy_new_old.zip
+
+# Live deployment runtime artifacts & synced app copy (populated via sync-from-dev)
+live-service/.env
+live-service/.env.*
+!live-service/.env.example
+live-service/logs/
+live-service/backups/
+live-service/app/

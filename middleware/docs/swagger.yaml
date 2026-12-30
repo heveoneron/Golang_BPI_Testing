@@ -570,4 +570,12 @@ paths:
 schemes:
 - http
 - https
+security:
+- ApiKeyAuth: []
+securityDefinitions:
+  ApiKeyAuth:
+    description: Masukkan nilai ENGINE_API_KEY dari .env (wajib saat APP_ENV=live)
+    in: header
+    name: X-API-Key
+    type: apiKey
 swagger: "2.0"

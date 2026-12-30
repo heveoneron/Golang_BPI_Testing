@@ -593,6 +593,23 @@ func (r *PostgresRepository) GetEffectiveGlobalBaseURL(ctx context.Context) stri
 	return "https://my446666-api.s4hana.cloud.sap"
 }
 
+// SetConfigValue menyimpan atau memperbarui key konfigurasi pada tabel configs bila tabel tersedia.
+func (r *PostgresRepository) SetConfigValue(ctx context.Context, key, value string) error {
+	if r == nil || r.Pool == nil {
+		return nil
+	}
+	var tableName *string
+	if err := r.Pool.QueryRow(ctx, `SELECT to_regclass('configs')::text`).Scan(&tableName); err != nil || tableName == nil {
+		return nil
+	}
+	_, err := r.Pool.Exec(ctx, `
+		INSERT INTO configs (key, value, updated_at)
+		VALUES ($1, $2, NOW())
+		ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = NOW()
+	`, key, value)
+	return err
+}
+
 func (r *PostgresRepository) GetSAPEndpoints(ctx context.Context) ([]model.SAPEndpoint, error) {
 	if r.Pool == nil {
 		return nil, nil

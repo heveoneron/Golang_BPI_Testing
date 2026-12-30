@@ -5,7 +5,7 @@
         document.body.classList.add('dark-sidebar');
     }
 </script>
-<link rel="stylesheet" href="/static/css/ui-kit.css?v=2">
+<link rel="stylesheet" href="/static/css/ui-kit.css?v=3">
 <script src="/static/js/ui-kit.js?v=7" defer></script>
 <button type="button" class="ux-menu-toggle" aria-label="Open menu"><i class="bi bi-list"></i></button>
 <div class="ux-backdrop"></div>
@@ -24,15 +24,27 @@
         </div>
     </div>
 
+    <div class="sidebar-env-banner {{ if eq .AppEnv " live" }}env-live{{ else }}env-dev{{ end }}"
+        title="Environment: {{ .AppEnv }} | DB: {{ .ActiveDBName }}{{ if .SAPBaseURL }} | SAP: {{ .SAPBaseURL }}{{ end }}">
+        <div class="env-badge-row">
+            <span class="env-dot" aria-hidden="true"></span>
+            <span class="env-label">{{ if eq .AppEnv "live" }}LIVE PRODUCTION{{ else }}DEV / UAT{{ end }}</span>
+        </div>
+        <div class="env-db-name">
+            <i class="bi bi-database-fill"></i>
+            <span>{{ if .ActiveDBName }}{{ .ActiveDBName }}{{ else }}bpi_middleware_db{{ end }}</span>
+        </div>
+    </div>
+
     <div class="sidebar-section" data-section="monitoring">Monitoring</div>
     <ul class="nav flex-column mb-1" data-section-nav="monitoring">
         <li class="nav-item" data-menu-item="dashboard">
-            <a href="/dashboard" class="nav-link {{ if eq .ActiveMenu "dashboard" }}active{{ end }}">
+            <a href="/dashboard" class="nav-link {{ if eq .ActiveMenu " dashboard" }}active{{ end }}">
                 <i class="bi bi-grid-1x2-fill"></i> Tracking Data
             </a>
         </li>
         <li class="nav-item" data-menu-item="finance">
-            <a href="/finance" class="nav-link {{ if eq .ActiveMenu "finance" }}active{{ end }}">
+            <a href="/finance" class="nav-link {{ if eq .ActiveMenu " finance" }}active{{ end }}">
                 <i class="bi bi-bank2"></i> Finance (RICEF 1-9)
             </a>
         </li>
@@ -41,41 +53,45 @@
     <div class="sidebar-section" data-section="developer">Developer Tools</div>
     <ul class="nav flex-column mb-1" data-section-nav="developer">
         <li class="nav-item" data-menu-item="swagger">
-            <a href="http://localhost:8085/swagger/index.html" onclick="this.href='http://'+window.location.hostname+':8085/swagger/index.html'" target="_blank" class="nav-link">
+            <a href="{{ if .EnginePublicURL }}{{ .EnginePublicURL }}{{ else }}http://localhost:{{ .EnginePort }}{{ end }}/swagger/index.html"
+                data-engine-port="{{ .EnginePort }}" data-engine-url="{{ .EnginePublicURL }}"
+                onclick="this.href=(this.dataset.engineUrl||(window.location.protocol+'//'+window.location.hostname+':'+(this.dataset.enginePort||'8085')))+'/swagger/index.html'"
+                target="_blank" class="nav-link">
                 <i class="bi bi-code-slash"></i> Swagger OpenAPI
             </a>
         </li>
     </ul>
-    
+
     <div class="sidebar-section" data-section="master">Master Data</div>
     <ul class="nav flex-column mb-1" data-section-nav="master">
         <li class="nav-item" data-menu-item="exchange_rates">
-            <a href="/exchange-rates" class="nav-link {{ if eq .ActiveMenu "exchange_rates" }}active{{ end }}">
+            <a href="/exchange-rates" class="nav-link {{ if eq .ActiveMenu " exchange_rates" }}active{{ end }}">
                 <i class="bi bi-currency-exchange"></i> Exchange Rate
             </a>
         </li>
         <li class="nav-item" data-menu-item="uom_mapping">
-            <a href="/uom-mapping" class="nav-link {{ if eq .ActiveMenu "uom_mapping" }}active{{ end }}">
+            <a href="/uom-mapping" class="nav-link {{ if eq .ActiveMenu " uom_mapping" }}active{{ end }}">
                 <i class="bi bi-rulers"></i> UOM Mapping
             </a>
         </li>
         <li class="nav-item" data-menu-item="recon_account_mapping">
-            <a href="/recon-account-mapping" class="nav-link {{ if eq .ActiveMenu "recon_account_mapping" }}active{{ end }}">
+            <a href="/recon-account-mapping" class="nav-link {{ if eq .ActiveMenu " recon_account_mapping" }}active{{
+                end }}">
                 <i class="bi bi-journal-bookmark-fill"></i> Recon &amp; BP Grouping
             </a>
         </li>
         <li class="nav-item" data-menu-item="material_mapping">
-            <a href="/material-mapping" class="nav-link {{ if eq .ActiveMenu "material_mapping" }}active{{ end }}">
+            <a href="/material-mapping" class="nav-link {{ if eq .ActiveMenu " material_mapping" }}active{{ end }}">
                 <i class="bi bi-box-seam"></i> Material Config
             </a>
         </li>
         <li class="nav-item" data-menu-item="vendor_master">
-            <a href="/vendor-master" class="nav-link {{ if eq .ActiveMenu "vendor_master" }}active{{ end }}">
+            <a href="/vendor-master" class="nav-link {{ if eq .ActiveMenu " vendor_master" }}active{{ end }}">
                 <i class="bi bi-person-lines-fill"></i> Vendor Master Data
             </a>
         </li>
         <li class="nav-item" data-menu-item="po_outstanding">
-            <a href="/po-outstanding" class="nav-link {{ if eq .ActiveMenu "po_outstanding" }}active{{ end }}">
+            <a href="/po-outstanding" class="nav-link {{ if eq .ActiveMenu " po_outstanding" }}active{{ end }}">
                 <i class="bi bi-archive"></i> PO Outstanding
             </a>
         </li>
@@ -83,42 +99,42 @@
     <div class="sidebar-section" data-section="config">Configuration</div>
     <ul class="nav flex-column mb-1" data-section-nav="config">
         <li class="nav-item" data-menu-item="config">
-            <a href="/config" class="nav-link {{ if eq .ActiveMenu "config" }}active{{ end }}">
+            <a href="/config" class="nav-link {{ if eq .ActiveMenu " config" }}active{{ end }}">
                 <i class="bi bi-sliders"></i> System
             </a>
         </li>
         <li class="nav-item" data-menu-item="sap_endpoints">
-            <a href="/sap-endpoints" class="nav-link {{ if eq .ActiveMenu "sap_endpoints" }}active{{ end }}">
+            <a href="/sap-endpoints" class="nav-link {{ if eq .ActiveMenu " sap_endpoints" }}active{{ end }}">
                 <i class="bi bi-cloud-arrow-up-fill"></i> SAP Integration
             </a>
         </li>
         <li class="nav-item" data-menu-item="default_values">
-            <a href="/default-values" class="nav-link {{ if eq .ActiveMenu "default_values" }}active{{ end }}">
+            <a href="/default-values" class="nav-link {{ if eq .ActiveMenu " default_values" }}active{{ end }}">
                 <i class="bi bi-ui-checks-grid"></i> Default Value
             </a>
         </li>
         <li class="nav-item" data-menu-item="close_period">
-            <a href="/close-period" class="nav-link {{ if eq .ActiveMenu "close_period" }}active{{ end }}">
+            <a href="/close-period" class="nav-link {{ if eq .ActiveMenu " close_period" }}active{{ end }}">
                 <i class="bi bi-calendar2-x"></i> Close Period
             </a>
         </li>
         <li class="nav-item" data-menu-item="table_mapping">
-            <a href="/table-api-mapping" class="nav-link {{ if eq .ActiveMenu "table_mapping" }}active{{ end }}">
+            <a href="/table-api-mapping" class="nav-link {{ if eq .ActiveMenu " table_mapping" }}active{{ end }}">
                 <i class="bi bi-diagram-3-fill"></i> Table-to-API Mapping
             </a>
         </li>
         <li class="nav-item" data-menu-item="scheduler">
-            <a href="/scheduler-config" class="nav-link {{ if eq .ActiveMenu "scheduler" }}active{{ end }}">
+            <a href="/scheduler-config" class="nav-link {{ if eq .ActiveMenu " scheduler" }}active{{ end }}">
                 <i class="bi bi-clock-history"></i> Scheduler
             </a>
         </li>
         <li class="nav-item" data-menu-item="backup">
-            <a href="/backup-config" class="nav-link {{ if eq .ActiveMenu "backup" }}active{{ end }}">
+            <a href="/backup-config" class="nav-link {{ if eq .ActiveMenu " backup" }}active{{ end }}">
                 <i class="bi bi-database-check"></i> Backup
             </a>
         </li>
         <li class="nav-item" data-menu-item="users">
-            <a href="/users" class="nav-link {{ if eq .ActiveMenu "users" }}active{{ end }}">
+            <a href="/users" class="nav-link {{ if eq .ActiveMenu " users" }}active{{ end }}">
                 <i class="bi bi-people-fill"></i> User Access
             </a>
         </li>
@@ -126,7 +142,9 @@
 
     <!-- TOMBOL TOGGLE DI FOOTER SIDEBAR -->
     <div class="sidebar-footer p-3 mt-auto d-flex justify-content-center">
-        <button type="button" id="sidebarFooterToggleBtn" class="btn theme-toggle-btn d-flex align-items-center justify-content-center shadow-sm" style="width: 36px; height: 36px; border-radius: 50%; padding: 0;" title="Toggle Sidebar Theme">
+        <button type="button" id="sidebarFooterToggleBtn"
+            class="btn theme-toggle-btn d-flex align-items-center justify-content-center shadow-sm"
+            style="width: 36px; height: 36px; border-radius: 50%; padding: 0;" title="Toggle Sidebar Theme">
             <i class="bi bi-moon-stars-fill t-md" id="sidebarToggleIcon"></i>
         </button>
     </div>
@@ -139,14 +157,14 @@
         try {
             const userRole = (localStorage.getItem('user_role') || 'admin').toLowerCase();
             const rawAllowed = localStorage.getItem('allowed_menus');
-            
+
             // Administrator atau wildcard memiliki akses ke seluruh menu
             if (userRole === 'admin' || rawAllowed === '*' || !rawAllowed) {
                 return;
             }
-            
+
             const allowed = rawAllowed.split(',').map(s => s.trim().toLowerCase());
-            
+
             // Sembunyikan item menu yang tidak diizinkan
             const items = document.querySelectorAll('[data-menu-item]');
             items.forEach(el => {
@@ -166,26 +184,26 @@
                     if (secHeader) secHeader.style.display = 'none';
                 }
             });
-        } catch(e) {
+        } catch (e) {
             console.warn('RBAC sidebar filter error:', e);
         }
     })();
 
     // 2. Handler interaksi tema & logout
-    document.addEventListener('DOMContentLoaded', function() {
+    document.addEventListener('DOMContentLoaded', function () {
         const body = document.body;
         const toggleIcon = document.getElementById('sidebarToggleIcon');
         const toggleText = document.getElementById('sidebarToggleText');
         const savedTheme = localStorage.getItem('sidebarTheme') || 'light';
-        
+
         // Hanya bertugas merender ikon dan teks, karena warna background sudah diurus script atas
         function updateUI(theme) {
             if (theme === 'dark') {
-                if(toggleIcon) toggleIcon.className = 'bi bi-sun-fill text-warning';
-                if(toggleText) toggleText.innerText = 'Light Sidebar';
+                if (toggleIcon) toggleIcon.className = 'bi bi-sun-fill text-warning';
+                if (toggleText) toggleText.innerText = 'Light Sidebar';
             } else {
-                if(toggleIcon) toggleIcon.className = 'bi bi-moon-stars-fill text-secondary';
-                if(toggleText) toggleText.innerText = 'Dark Sidebar';
+                if (toggleIcon) toggleIcon.className = 'bi bi-moon-stars-fill text-secondary';
+                if (toggleText) toggleText.innerText = 'Dark Sidebar';
             }
         }
 
@@ -195,23 +213,23 @@
         // Targetkan ID unik tombol
         const toggleBtn = document.getElementById('sidebarFooterToggleBtn');
         if (toggleBtn) {
-            toggleBtn.addEventListener('click', function() {
+            toggleBtn.addEventListener('click', function () {
                 const isDark = body.classList.contains('dark-sidebar');
                 const newTheme = isDark ? 'light' : 'dark';
-                
+
                 if (newTheme === 'dark') {
                     body.classList.add('dark-sidebar');
                 } else {
                     body.classList.remove('dark-sidebar');
                 }
-                
+
                 updateUI(newTheme);
                 localStorage.setItem('sidebarTheme', newTheme);
             });
         }
 
         // Bersihkan storage ketika logout
-        document.addEventListener('click', function(e) {
+        document.addEventListener('click', function (e) {
             const logoutLink = e.target.closest('a[href="/logout"]');
             if (logoutLink) {
                 localStorage.removeItem('user_role');

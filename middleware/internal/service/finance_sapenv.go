@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"net/url"
+	"os"
 	"sort"
 	"strings"
 
@@ -19,16 +20,25 @@ type SAPEnvironment struct {
 }
 
 func allowedSAPHosts() []string {
-	var out []string
-	for h := range envSet("FIN_SAP_ALLOWED_HOSTS", "my445160-api.s4hana.cloud.sap,my446174-api.s4hana.cloud.sap") {
-		out = append(out, strings.ToLower(h))
+	seen := map[string]struct{}{}
+	for h := range envSet("FIN_SAP_ALLOWED_HOSTS", "my445160-api.s4hana.cloud.sap,my446174-api.s4hana.cloud.sap,my448516-api.s4hana.cloud.sap") {
+		seen[strings.ToLower(h)] = struct{}{}
+	}
+	if rawSAP := strings.TrimSpace(os.Getenv("SAP_BASE_URL")); rawSAP != "" && !strings.EqualFold(rawSAP, "MOCK") {
+		if u, err := url.Parse(rawSAP); err == nil && strings.EqualFold(u.Scheme, "https") && u.Host != "" {
+			seen[strings.ToLower(u.Host)] = struct{}{}
+		}
+	}
+	out := make([]string, 0, len(seen))
+	for h := range seen {
+		out = append(out, h)
 	}
 	sort.Strings(out)
 	return out
 }
 
-// NormalizeSAPBaseURL memvalidasi base URL: "MOCK" atau https://<host di FIN_SAP_ALLOWED_HOSTS> tanpa path.
-// Daftar host dibatasi karena kredensial SAP dikirim ke base URL ini.
+// NormalizeSAPBaseURL memvalidasi base URL: "MOCK" atau https://<host di FIN_SAP_ALLOWED_HOSTS / SAP_BASE_URL> tanpa path.
+// Daftar host dibatasi karena kredensial SAP dikirim ke base URL ini; '*' di FIN_SAP_ALLOWED_HOSTS mengizinkan semua host https://.
 func NormalizeSAPBaseURL(raw string) (string, error) {
 	raw = strings.TrimSpace(raw)
 	if strings.EqualFold(raw, "MOCK") {
@@ -40,7 +50,7 @@ func NormalizeSAPBaseURL(raw string) (string, error) {
 	}
 	host := strings.ToLower(u.Host)
 	for _, h := range allowedSAPHosts() {
-		if host == h {
+		if h == "*" || host == h {
 			return "https://" + host, nil
 		}
 	}

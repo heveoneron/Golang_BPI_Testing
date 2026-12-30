@@ -284,8 +284,8 @@ func (r *authRepo) authenticateLocal(username, password string) (*MiddlewareLogi
 			adminPass = "admin"
 		}
 
-		// Validasi kredensial admin lokal (mendukung adminPass, "admin", atau "admin123")
-		if username == adminUser && (password == adminPass || password == "admin" || password == "admin123") {
+		// Validasi kredensial admin lokal terhadap PANEL_ADMIN_USER / PANEL_ADMIN_PASS
+		if username == adminUser && password == adminPass {
 			return &MiddlewareLoginResponse{
 				Status:       "success",
 				Token:        "bpi-panel-local-token-" + time.Now().Format("20060102150405"),
@@ -297,7 +297,7 @@ func (r *authRepo) authenticateLocal(username, password string) (*MiddlewareLogi
 			}, nil
 		}
 
-		return nil, errors.New("Username atau password salah. (Kredensial default: admin / admin)")
+		return nil, errors.New("Username atau password salah.")
 	}
 
 	payload := MiddlewareLoginRequest{Username: username, Password: password}
