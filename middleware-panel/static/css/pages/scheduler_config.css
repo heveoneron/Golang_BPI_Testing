@@ -59,3 +59,10 @@
 
 .input-wrap-anim { animation: fadeIn 0.3s ease-out; }
 @keyframes fadeIn { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: translateY(0); } }
+
+.sched-week-pills { display: flex; flex-wrap: wrap; gap: 4px; }
+.sched-day-btn { padding: 2px 7px; font-size: 11px; font-weight: 600; border: 1px solid #cbd5e1; border-radius: 6px; background: #fff; color: #475569; cursor: pointer; transition: all 0.15s; line-height: 1.4; }
+.sched-day-btn:hover { border-color: var(--primary); color: var(--primary); }
+.sched-day-btn.active { background: var(--primary); border-color: var(--primary); color: #fff; }
+.sched-controls.is-disabled { opacity: 0.55; pointer-events: none; }
+.minw-280 { min-width: 280px; }

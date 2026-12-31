@@ -243,16 +243,18 @@ func TestNormalizeTalenta_SameEmployeeNotSummed_And_V1Mappings(t *testing.T) {
 		t.Errorf("REIMB: expected blank AssignmentReference when Benefit Name 1 empty, got %q", drafts[0].Payload.ToSupplierInvoiceItemGLAcct[0].AssignmentReference)
 	}
 
-	// Gambar 4: Verifikasi MainAccount Mapping Rmb & BT new V1.0
+	// Verifikasi MainAccount Mapping Rmb & BT new V1.1 (sheet New GL)
 	wantV1 := map[string][2]string{
 		"Medical Claim - Outpatient|CIP":     {"515018", "10081"},
 		"Medical Claim - Outpatient|NON_CIP": {"615018", "10081"},
-		"Club Membership|CIP":                {"615019", "10131"},
+		"Club Membership|CIP":                {"515019", "10131"},
+		"Club Membership|NON_CIP":            {"615019", "10131"},
+		"Club Membership - Register|CIP":     {"515019", "10131"},
 		"Bantuan Dukacita|NON_CIP":           {"615019", "10131"},
-		"Domestic|CIP":                       {"515027", "19031"},
-		"Domestic|NON_CIP":                   {"615027", "19031"},
-		"International|CIP":                  {"515027", "19031"},
-		"International|NON_CIP":              {"615027", "19031"},
+		"Domestic|CIP":                       {"515027", "19102"},
+		"Domestic|NON_CIP":                   {"615027", "19202"},
+		"International|CIP":                  {"515027", "19102"},
+		"International|NON_CIP":              {"615027", "19202"},
 	}
 	for k, want := range wantV1 {
 		parts := strings.SplitN(k, "|", 2)

@@ -252,7 +252,14 @@ CREATE TABLE IF NOT EXISTS integration_module_schedules (
     last_duration_ms  BIGINT,
     updated_by        VARCHAR(100),
     updated_at        TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW(),
-    batch_limit       INT
+    batch_limit       INT,
+    schedule_type     VARCHAR(20) NOT NULL DEFAULT 'INTERVAL',
+    interval_value    INT NOT NULL DEFAULT 1,
+    interval_unit     VARCHAR(16) NOT NULL DEFAULT 'MINUTES',
+    run_time          VARCHAR(8) NOT NULL DEFAULT '00:00',
+    weekly_days       VARCHAR(40) NOT NULL DEFAULT '',
+    monthly_days      VARCHAR(100) NOT NULL DEFAULT '',
+    cron_expr         VARCHAR(100) NOT NULL DEFAULT ''
 );
 
 CREATE OR REPLACE FUNCTION notify_document_queued() RETURNS trigger AS $$

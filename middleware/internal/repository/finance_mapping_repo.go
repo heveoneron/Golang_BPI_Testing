@@ -12,8 +12,9 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-// DefaultReimbursementMappings berasal dari dokumen "MainAccount Mapping Rmb & BT new V1.0.xlsx"
-// (Reimbursement & Business Trip x CIP/Non CIP -> MainAccountId / GL account & BudgetCode).
+// DefaultReimbursementMappings berasal dari dokumen "MainAccount Mapping Rmb & BT new V1.1.xlsx"
+// (sheet New GL: Reimbursement & Business Trip x CIP/Non CIP -> MainAccountId / GL account & BudgetCode)
+// serta mempertahankan policy tambahan yang sudah ada sebelumnya.
 var DefaultReimbursementMappings = []model.ReimbursementGLMapping{
 	{PolicyName: "Medical Claim - Outpatient", CIPFlag: "CIP", GLAccount: "515018", BudgetCode: "10081"},
 	{PolicyName: "Medical Claim - Outpatient", CIPFlag: "NON_CIP", GLAccount: "615018", BudgetCode: "10081"},
@@ -23,9 +24,9 @@ var DefaultReimbursementMappings = []model.ReimbursementGLMapping{
 	{PolicyName: "Maternity", CIPFlag: "NON_CIP", GLAccount: "615018", BudgetCode: "10081"},
 	{PolicyName: "Glasses – Frame & Lense", CIPFlag: "CIP", GLAccount: "515018", BudgetCode: "10081"},
 	{PolicyName: "Glasses – Frame & Lense", CIPFlag: "NON_CIP", GLAccount: "615018", BudgetCode: "10081"},
-	{PolicyName: "Club Membership", CIPFlag: "CIP", GLAccount: "615019", BudgetCode: "10131"},
+	{PolicyName: "Club Membership", CIPFlag: "CIP", GLAccount: "515019", BudgetCode: "10131"},
 	{PolicyName: "Club Membership", CIPFlag: "NON_CIP", GLAccount: "615019", BudgetCode: "10131"},
-	{PolicyName: "Club Membership - Register", CIPFlag: "CIP", GLAccount: "615019", BudgetCode: "10131"},
+	{PolicyName: "Club Membership - Register", CIPFlag: "CIP", GLAccount: "515019", BudgetCode: "10131"},
 	{PolicyName: "Club Membership - Register", CIPFlag: "NON_CIP", GLAccount: "615019", BudgetCode: "10131"},
 	{PolicyName: "Glasess – Lense", CIPFlag: "CIP", GLAccount: "515018", BudgetCode: "10081"},
 	{PolicyName: "Glasess – Lense", CIPFlag: "NON_CIP", GLAccount: "615018", BudgetCode: "10081"},
@@ -33,16 +34,16 @@ var DefaultReimbursementMappings = []model.ReimbursementGLMapping{
 	{PolicyName: "Bantuan Menikah", CIPFlag: "NON_CIP", GLAccount: "615019", BudgetCode: "10131"},
 	{PolicyName: "Bantuan Dukacita", CIPFlag: "CIP", GLAccount: "615019", BudgetCode: "10131"},
 	{PolicyName: "Bantuan Dukacita", CIPFlag: "NON_CIP", GLAccount: "615019", BudgetCode: "10131"},
-	{PolicyName: "Domestic", CIPFlag: "CIP", GLAccount: "515027", BudgetCode: "19031"},
-	{PolicyName: "Domestic", CIPFlag: "NON_CIP", GLAccount: "615027", BudgetCode: "19031"},
-	{PolicyName: "International", CIPFlag: "CIP", GLAccount: "515027", BudgetCode: "19031"},
-	{PolicyName: "International", CIPFlag: "NON_CIP", GLAccount: "615027", BudgetCode: "19031"},
+	{PolicyName: "Domestic", CIPFlag: "CIP", GLAccount: "515027", BudgetCode: "19102"},
+	{PolicyName: "Domestic", CIPFlag: "NON_CIP", GLAccount: "615027", BudgetCode: "19202"},
+	{PolicyName: "International", CIPFlag: "CIP", GLAccount: "515027", BudgetCode: "19102"},
+	{PolicyName: "International", CIPFlag: "NON_CIP", GLAccount: "615027", BudgetCode: "19202"},
 }
 
-// seedReimbursementMappings mengisi / memperbarui mapping ke versi V1.0 hanya SEKALI (ditandai di seed_history),
+// seedReimbursementMappings mengisi / memperbarui mapping ke versi V1.1 hanya SEKALI (ditandai di seed_history),
 // sehingga baris yang dihapus atau diedit dari Web Panel tidak akan muncul kembali saat server di-restart.
 func (r *PostgresRepository) seedReimbursementMappings(ctx context.Context) error {
-	const seedKey = "reimbursement_gl_mappings_v1_0_new"
+	const seedKey = "reimbursement_gl_mappings_v1_1_new"
 	var applied bool
 	if err := r.Pool.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM seed_history WHERE seed_key = $1)`, seedKey).Scan(&applied); err == nil && applied {
 		return nil

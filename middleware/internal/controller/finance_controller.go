@@ -2141,8 +2141,15 @@ func (c *FinanceController) assetTransition(ctx *gin.Context, mode string) {
 // ===================== Scheduler per modul =====================
 
 type moduleScheduleRequest struct {
-	Mode            string `json:"mode" example:"AUTO"` // AUTO / MANUAL / REALTIME
-	IntervalMinutes int    `json:"interval_minutes" example:"60"`
+	Mode            string `json:"mode" example:"AUTO"`                        // AUTO / MANUAL / REALTIME
+	IntervalMinutes int    `json:"interval_minutes,omitempty" example:"60"`    // legacy interval (menit)
+	ScheduleType    string `json:"schedule_type,omitempty" example:"INTERVAL"` // INTERVAL / DAILY / WEEKLY / MONTHLY / CRON
+	IntervalValue   int    `json:"interval_value,omitempty" example:"30"`      // angka interval (dipakai saat INTERVAL)
+	IntervalUnit    string `json:"interval_unit,omitempty" example:"SECONDS"`  // SECONDS / MINUTES / HOURS / DAYS / WEEKS / MONTHS
+	RunTime         string `json:"run_time,omitempty" example:"08:00:00"`      // HH:MM atau HH:MM:SS (DAILY/WEEKLY/MONTHLY)
+	WeeklyDays      string `json:"weekly_days,omitempty" example:"1,3,5"`      // 0=Sun..6=Sat
+	MonthlyDays     string `json:"monthly_days,omitempty" example:"1,15,L"`    // 1..31 atau L
+	CronExpr        string `json:"cron_expr,omitempty" example:"*/15 * * * * *"`
 	BatchLimit      int    `json:"batch_limit,omitempty" example:"5"` // khusus modul ber-batch (mis. MAXIMO_PULL); 0 = tidak diubah
 	UpdatedBy       string `json:"updated_by" example:"admin"`
 }
@@ -2174,7 +2181,7 @@ func (c *FinanceController) ListModuleSchedules(ctx *gin.Context) {
 }
 
 // UpdateModuleSchedule godoc
-// @Summary      Ubah mode (AUTO/MANUAL) & interval satu modul integrasi
+// @Summary      Ubah mode (AUTO/MANUAL/REALTIME) & jadwal dinamis satu modul integrasi
 // @Tags         Scheduler
 // @Accept       json
 // @Produce      json
@@ -2191,7 +2198,19 @@ func (c *FinanceController) UpdateModuleSchedule(ctx *gin.Context) {
 		ctx.JSON(http.StatusBadRequest, ErrorResponse{Error: "invalid JSON body"})
 		return
 	}
-	m, err := c.Scheduler.Update(ctx.Request.Context(), ctx.Param("code"), req.Mode, req.IntervalMinutes, req.BatchLimit, req.UpdatedBy)
+	m, err := c.Scheduler.UpdateSchedule(ctx.Request.Context(), ctx.Param("code"), service.UpdateScheduleRequest{
+		Mode:            req.Mode,
+		IntervalMinutes: req.IntervalMinutes,
+		ScheduleType:    req.ScheduleType,
+		IntervalValue:   req.IntervalValue,
+		IntervalUnit:    req.IntervalUnit,
+		RunTime:         req.RunTime,
+		WeeklyDays:      req.WeeklyDays,
+		MonthlyDays:     req.MonthlyDays,
+		CronExpr:        req.CronExpr,
+		BatchLimit:      req.BatchLimit,
+		UpdatedBy:       req.UpdatedBy,
+	})
 	if err != nil {
 		respondFinanceError(ctx, err)
 		return

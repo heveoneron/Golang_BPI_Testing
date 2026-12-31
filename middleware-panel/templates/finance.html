@@ -94,7 +94,8 @@
                             <div class="section-title">G/L document types</div>
                             <div class="section-hint mb-0">SAP accounting document types used by the middleware. Only
                                 <strong>active</strong> types are pulled from SAP and sent to Maximo. Add new types
-                                here; no code change needed.</div>
+                                here; no code change needed.
+                            </div>
                         </div>
                     </div>
                     <form id="formGLDocType" class="row g-2 align-items-end mb-3">
@@ -241,7 +242,8 @@
                             <div class="section-hint mb-0">Only <strong>active</strong> currencies are queued for SAP.
                                 <strong>Scale divisor</strong> keeps large rates within SAP <code>DEC(9,5)</code> (e.g.
                                 <code>1000</code> for rates &ge; 10,000, <code>1</code> for 1:1).
-                                <strong>Quotation</strong>: <code>D</code> direct, <code>I</code> indirect.</div>
+                                <strong>Quotation</strong>: <code>D</code> direct, <code>I</code> indirect.
+                            </div>
                         </div>
                     </div>
                     <form id="formKursAllowed" class="row g-2 align-items-end mb-3">
@@ -295,7 +297,8 @@
                             Trip</strong> export, or the standard template. <strong>Only <code>.xlsx</code> is
                             accepted</strong>; re-save <code>.xls</code> or <code>.csv</code> as Excel Workbook. Each
                         row is matched by policy or trip type to a GL account and cost center, then posted to SAP as
-                        <code>A_SupplierInvoice</code>.</div>
+                        <code>A_SupplierInvoice</code>.
+                    </div>
                     <form id="formUpload" class="filter-bar mb-2">
                         <div class="fb-field fb-wide"><label class="form-label">Excel file (.xlsx)</label><input
                                 class="form-control form-control-sm" type="file" name="file"
@@ -351,7 +354,7 @@
                                     </span>
                                 </div>
                             </div>
-                            <div class="section-hint">Source: MainAccount Mapping Rmb &amp; BT V1.0. Use Edit to change
+                            <div class="section-hint">Source: MainAccount Mapping Rmb &amp; BT V1.1. Use Edit to change
                                 a row.</div>
                             <form id="formReimbMap" class="d-flex flex-wrap gap-2 mb-2">
                                 <input class="form-control form-control-sm wpx-220" name="policy_name"

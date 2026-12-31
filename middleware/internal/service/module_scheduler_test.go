@@ -5,6 +5,9 @@ import (
 	"errors"
 	"strings"
 	"testing"
+	"time"
+
+	"golang-bpi-testing/internal/repository"
 )
 
 func TestModuleDefsUniqueAndDocTypesDisjoint(t *testing.T) {
@@ -178,5 +181,134 @@ func TestModuleDefs_SchedulerDefaultModeManual(t *testing.T) {
 	}
 	if !foundAuto {
 		t.Fatal("expected PUSH_PO DefaultMode=AUTO when SCHEDULER_DEFAULT_MODE=AUTO")
+	}
+}
+
+func TestNormalizeAndValidateSchedule_DynamicModes(t *testing.T) {
+	// Interval seconds
+	secCfg, errs := NormalizeAndValidateSchedule(repository.ModuleSchedule{
+		ScheduleType: "INTERVAL", IntervalValue: 10, IntervalUnit: "SECONDS",
+	})
+	if len(errs) != 0 || secCfg.IntervalMinutes != 1 || secCfg.IntervalValue != 10 || secCfg.IntervalUnit != "SECONDS" {
+		t.Fatalf("unexpected SECONDS normalization: %+v errs=%v", secCfg, errs)
+	}
+
+	// Legacy interval_minutes fallback when ScheduleType is empty
+	legCfg, errs := NormalizeAndValidateSchedule(repository.ModuleSchedule{
+		IntervalMinutes: 15,
+	})
+	if len(errs) != 0 || legCfg.ScheduleType != "INTERVAL" || legCfg.IntervalUnit != "MINUTES" || legCfg.IntervalValue != 15 {
+		t.Fatalf("unexpected legacy normalization: %+v errs=%v", legCfg, errs)
+	}
+
+	// Daily
+	dailyCfg, errs := NormalizeAndValidateSchedule(repository.ModuleSchedule{
+		ScheduleType: "DAILY", RunTime: "8:5",
+	})
+	if len(errs) != 0 || dailyCfg.RunTime != "08:05:00" {
+		t.Fatalf("unexpected DAILY normalization: %+v errs=%v", dailyCfg, errs)
+	}
+
+	// Weekly
+	wkCfg, errs := NormalizeAndValidateSchedule(repository.ModuleSchedule{
+		ScheduleType: "WEEKLY", WeeklyDays: "fri,1,Mon,7", RunTime: "09:30:15",
+	})
+	if len(errs) != 0 || wkCfg.WeeklyDays != "0,1,5" || wkCfg.RunTime != "09:30:15" {
+		t.Fatalf("unexpected WEEKLY normalization: %+v errs=%v", wkCfg, errs)
+	}
+
+	// Monthly
+	moCfg, errs := NormalizeAndValidateSchedule(repository.ModuleSchedule{
+		ScheduleType: "MONTHLY", MonthlyDays: "15, L, 1, 15", RunTime: "23:59:00",
+	})
+	if len(errs) != 0 || moCfg.MonthlyDays != "1,15,L" {
+		t.Fatalf("unexpected MONTHLY normalization: %+v errs=%v", moCfg, errs)
+	}
+
+	// Cron 6-field (every 10 seconds)
+	cronCfg, errs := NormalizeAndValidateSchedule(repository.ModuleSchedule{
+		ScheduleType: "CRON", CronExpr: "*/10  * * * * *",
+	})
+	if len(errs) != 0 || cronCfg.CronExpr != "*/10 * * * * *" {
+		t.Fatalf("unexpected CRON normalization: %+v errs=%v", cronCfg, errs)
+	}
+
+	// Invalid cases
+	if _, e := NormalizeAndValidateSchedule(repository.ModuleSchedule{ScheduleType: "INTERVAL", IntervalValue: 0, IntervalUnit: "SECONDS"}); len(e) == 0 {
+		t.Fatal("expected error for 0 seconds")
+	}
+	if _, e := NormalizeAndValidateSchedule(repository.ModuleSchedule{ScheduleType: "WEEKLY", WeeklyDays: "", RunTime: "08:00"}); len(e) == 0 {
+		t.Fatal("expected error for empty weekly days")
+	}
+	if _, e := NormalizeAndValidateSchedule(repository.ModuleSchedule{ScheduleType: "MONTHLY", MonthlyDays: "32", RunTime: "08:00"}); len(e) == 0 {
+		t.Fatal("expected error for month day 32")
+	}
+	if _, e := NormalizeAndValidateSchedule(repository.ModuleSchedule{ScheduleType: "CRON", CronExpr: "bad cron"}); len(e) == 0 {
+		t.Fatal("expected error for invalid cron")
+	}
+}
+
+func TestComputeNextRun_DynamicModes(t *testing.T) {
+	loc := time.FixedZone("WIB", 7*3600)
+	started := time.Date(2026, 2, 10, 10, 0, 0, 0, loc)
+	lastRun := time.Date(2026, 2, 10, 10, 0, 30, 0, loc)
+
+	// 1. INTERVAL SECONDS
+	nSec := ComputeNextRun(repository.ModuleSchedule{
+		Mode: ModeAuto, ScheduleType: ScheduleTypeInterval, IntervalValue: 15, IntervalUnit: UnitSeconds, LastRunAt: &lastRun,
+	}, started, lastRun.Add(time.Second))
+	if nSec == nil || !nSec.Equal(time.Date(2026, 2, 10, 10, 0, 45, 0, loc)) {
+		t.Fatalf("INTERVAL SECONDS next run mismatch: got %v", nSec)
+	}
+
+	// 2. INTERVAL MONTHS with end-of-month clamping (31 Jan + 1 month -> 28 Feb)
+	jan31 := time.Date(2026, 1, 31, 8, 0, 0, 0, loc)
+	nMon := ComputeNextRun(repository.ModuleSchedule{
+		Mode: ModeAuto, ScheduleType: ScheduleTypeInterval, IntervalValue: 1, IntervalUnit: UnitMonths, LastRunAt: &jan31,
+	}, jan31, jan31.Add(time.Hour))
+	if nMon == nil || !nMon.Equal(time.Date(2026, 2, 28, 8, 0, 0, 0, loc)) {
+		t.Fatalf("INTERVAL MONTHS clamped next run mismatch: got %v", nMon)
+	}
+
+	// 3. DAILY (before vs after run_time)
+	baseMorning := time.Date(2026, 2, 10, 7, 59, 0, 0, loc)
+	nDaily := ComputeNextRun(repository.ModuleSchedule{
+		Mode: ModeAuto, ScheduleType: ScheduleTypeDaily, RunTime: "08:00:30",
+	}, baseMorning, baseMorning)
+	if nDaily == nil || !nDaily.Equal(time.Date(2026, 2, 10, 8, 0, 30, 0, loc)) {
+		t.Fatalf("DAILY same-day next run mismatch: got %v", nDaily)
+	}
+	baseAfter := time.Date(2026, 2, 10, 8, 0, 30, 0, loc)
+	nDailyNext := ComputeNextRun(repository.ModuleSchedule{
+		Mode: ModeAuto, ScheduleType: ScheduleTypeDaily, RunTime: "08:00:30", LastRunAt: &baseAfter,
+	}, baseMorning, baseAfter)
+	if nDailyNext == nil || !nDailyNext.Equal(time.Date(2026, 2, 11, 8, 0, 30, 0, loc)) {
+		t.Fatalf("DAILY next-day next run mismatch: got %v", nDailyNext)
+	}
+
+	// 4. WEEKLY (2026-02-10 is Tuesday; target Mon(1) & Fri(5) -> Friday 2026-02-13)
+	nWeekly := ComputeNextRun(repository.ModuleSchedule{
+		Mode: ModeAuto, ScheduleType: ScheduleTypeWeekly, WeeklyDays: "1,5", RunTime: "09:00:00",
+	}, baseMorning, baseMorning)
+	if nWeekly == nil || !nWeekly.Equal(time.Date(2026, 2, 13, 9, 0, 0, 0, loc)) {
+		t.Fatalf("WEEKLY next run mismatch: got %v", nWeekly)
+	}
+
+	// 5. MONTHLY with L (last day of Feb 2024 leap year = 29, Feb 2026 = 28)
+	leapBase := time.Date(2024, 2, 20, 10, 0, 0, 0, loc)
+	nMoLeap := ComputeNextRun(repository.ModuleSchedule{
+		Mode: ModeAuto, ScheduleType: ScheduleTypeMonthly, MonthlyDays: "L", RunTime: "18:00:00",
+	}, leapBase, leapBase)
+	if nMoLeap == nil || !nMoLeap.Equal(time.Date(2024, 2, 29, 18, 0, 0, 0, loc)) {
+		t.Fatalf("MONTHLY L leap year mismatch: got %v", nMoLeap)
+	}
+
+	// 6. CRON 6-field every 15 seconds
+	cronBase := time.Date(2026, 2, 10, 10, 0, 17, 0, loc)
+	nCron := ComputeNextRun(repository.ModuleSchedule{
+		Mode: ModeAuto, ScheduleType: ScheduleTypeCron, CronExpr: "*/15 * * * * *",
+	}, cronBase, cronBase)
+	if nCron == nil || !nCron.Equal(time.Date(2026, 2, 10, 10, 0, 30, 0, loc)) {
+		t.Fatalf("CRON 6-field next run mismatch: got %v", nCron)
 	}
 }

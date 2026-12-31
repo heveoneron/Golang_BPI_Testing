@@ -62,3 +62,44 @@ func TestDefaultMaterialConfigValuationClassNew_SeedList(t *testing.T) {
 		}
 	}
 }
+
+func TestDefaultReimbursementMappings_V1_1(t *testing.T) {
+	if len(DefaultReimbursementMappings) != 22 {
+		t.Fatalf("expected 22 reimbursement mappings, got %d", len(DefaultReimbursementMappings))
+	}
+
+	got := make(map[string][2]string, len(DefaultReimbursementMappings))
+	for _, m := range DefaultReimbursementMappings {
+		key := m.PolicyName + "|" + m.CIPFlag
+		got[key] = [2]string{m.GLAccount, m.BudgetCode}
+	}
+
+	wantV11 := map[string][2]string{
+		"Medical Claim - Outpatient|CIP":     {"515018", "10081"},
+		"Medical Claim - Outpatient|NON_CIP": {"615018", "10081"},
+		"Medical Claim - Inpatient|CIP":      {"515018", "10081"},
+		"Medical Claim - Inpatient|NON_CIP":  {"615018", "10081"},
+		"Maternity|CIP":                      {"515018", "10081"},
+		"Maternity|NON_CIP":                  {"615018", "10081"},
+		"Glasses – Frame & Lense|CIP":        {"515018", "10081"},
+		"Glasses – Frame & Lense|NON_CIP":    {"615018", "10081"},
+		"Club Membership|CIP":                {"515019", "10131"},
+		"Club Membership|NON_CIP":            {"615019", "10131"},
+		"Club Membership - Register|CIP":     {"515019", "10131"},
+		"Club Membership - Register|NON_CIP": {"615019", "10131"},
+		"Domestic|CIP":                       {"515027", "19102"},
+		"Domestic|NON_CIP":                   {"615027", "19202"},
+		"International|CIP":                  {"515027", "19102"},
+		"International|NON_CIP":              {"615027", "19202"},
+	}
+	for k, w := range wantV11 {
+		v, ok := got[k]
+		if !ok {
+			t.Errorf("missing V1.1 reimbursement mapping %s", k)
+			continue
+		}
+		if v != w {
+			t.Errorf("reimbursement mapping %s: got %v, want %v", k, v, w)
+		}
+	}
+}

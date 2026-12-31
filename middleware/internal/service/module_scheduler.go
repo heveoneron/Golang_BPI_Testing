@@ -191,7 +191,16 @@ func NewModuleScheduler(repo *repository.PostgresRepository, syncSvc *SyncServic
 func (s *ModuleScheduler) Migrate(ctx context.Context) error {
 	var defaults []repository.ModuleSchedule
 	for _, d := range s.defs {
-		m := repository.ModuleSchedule{Code: d.Code, Mode: d.DefaultMode, IntervalMinutes: d.DefaultInterval, BatchLimit: d.DefaultBatch}
+		m := repository.ModuleSchedule{
+			Code:            d.Code,
+			Mode:            d.DefaultMode,
+			IntervalMinutes: d.DefaultInterval,
+			ScheduleType:    ScheduleTypeInterval,
+			IntervalValue:   d.DefaultInterval,
+			IntervalUnit:    UnitMinutes,
+			RunTime:         "00:00:00",
+			BatchLimit:      d.DefaultBatch,
+		}
 		if d.Code == "MAXIMO_PULL" && s.Repo != nil {
 			// Nilai awal dari pengaturan lama "Auto Get Data from Maximo" (switch Panel + AUTO_PULL_ENABLED .env).
 			active, limit := s.Repo.IsAutoPullActive(ctx)
@@ -246,17 +255,9 @@ func (s *ModuleScheduler) isRunning(code string) bool {
 	return s.running[code]
 }
 
-// nextRun: AUTO = terakhir jalan (atau waktu Engine start) + interval.
+// nextRun: hitung waktu eksekusi berikutnya untuk modul mode AUTO.
 func (s *ModuleScheduler) nextRun(m repository.ModuleSchedule) *time.Time {
-	if m.Mode != ModeAuto {
-		return nil
-	}
-	base := s.started
-	if m.LastRunAt != nil && m.LastRunAt.After(base) {
-		base = *m.LastRunAt
-	}
-	t := base.Add(time.Duration(m.IntervalMinutes) * time.Minute)
-	return &t
+	return ComputeNextRun(m, s.started, time.Now())
 }
 
 // List mengembalikan status semua modul untuk Panel.
@@ -286,7 +287,15 @@ func (s *ModuleScheduler) List(ctx context.Context) ([]ModuleStatus, error) {
 	for _, d := range s.defs {
 		m, ok := settings[d.Code]
 		if !ok {
-			m = repository.ModuleSchedule{Code: d.Code, Mode: d.DefaultMode, IntervalMinutes: d.DefaultInterval}
+			m = repository.ModuleSchedule{
+				Code:            d.Code,
+				Mode:            d.DefaultMode,
+				IntervalMinutes: d.DefaultInterval,
+				ScheduleType:    ScheduleTypeInterval,
+				IntervalValue:   d.DefaultInterval,
+				IntervalUnit:    UnitMinutes,
+				RunTime:         "00:00:00",
+			}
 		}
 		st := ModuleStatus{ModuleDef: d, ModuleSchedule: m, Running: s.isRunning(d.Code), NextRunAt: s.nextRun(m)}
 		for _, t := range d.DocTypes {
@@ -305,14 +314,42 @@ func (s *ModuleScheduler) ModuleName(code string) string {
 	return code
 }
 
-// Update mengubah mode/interval (dan batas record untuk modul ber-batch; 0 = tidak diubah) satu modul.
+// UpdateScheduleRequest menampung pengaturan jadwal dinamis dari Panel / API.
+type UpdateScheduleRequest struct {
+	Mode            string
+	IntervalMinutes int
+	ScheduleType    string
+	IntervalValue   int
+	IntervalUnit    string
+	RunTime         string
+	WeeklyDays      string
+	MonthlyDays     string
+	CronExpr        string
+	BatchLimit      int
+	UpdatedBy       string
+}
+
+// Update mengubah mode/interval (dan batas record untuk modul ber-batch; 0 = tidak diubah) satu modul (kompatibel API lama).
 func (s *ModuleScheduler) Update(ctx context.Context, code, mode string, interval, batch int, by string) (repository.ModuleSchedule, error) {
+	return s.UpdateSchedule(ctx, code, UpdateScheduleRequest{
+		Mode:            mode,
+		IntervalMinutes: interval,
+		ScheduleType:    ScheduleTypeInterval,
+		IntervalValue:   interval,
+		IntervalUnit:    UnitMinutes,
+		BatchLimit:      batch,
+		UpdatedBy:       by,
+	})
+}
+
+// UpdateSchedule mengubah mode, jadwal dinamis & batas record (0 = tidak diubah) satu modul.
+func (s *ModuleScheduler) UpdateSchedule(ctx context.Context, code string, req UpdateScheduleRequest) (repository.ModuleSchedule, error) {
 	code = strings.ToUpper(strings.TrimSpace(code))
-	if _, ok := s.byCode[code]; !ok {
+	def, ok := s.byCode[code]
+	if !ok {
 		return repository.ModuleSchedule{}, repository.ErrNotFound
 	}
-	def := s.byCode[code]
-	mode = strings.ToUpper(strings.TrimSpace(mode))
+	mode := strings.ToUpper(strings.TrimSpace(req.Mode))
 	var errs []string
 	switch {
 	case mode != ModeAuto && mode != ModeManual && mode != ModeRealtime:
@@ -322,18 +359,35 @@ func (s *ModuleScheduler) Update(ctx context.Context, code, mode string, interva
 	case mode == ModeRealtime && def.Code == "MAXIMO_PULL" && !s.maximoReady():
 		errs = append(errs, "real-time mode needs the Maximo SQL Server connection (SQL_CONN_STRING), which is not available")
 	}
+	batch := req.BatchLimit
 	if !def.Batch {
 		batch = 0
 	} else if batch < 0 || batch > 1000 {
 		errs = append(errs, "records per run must be 1–1000")
 	}
-	if interval < 1 || interval > 10080 {
-		errs = append(errs, "interval must be 1–10080 minutes (max 7 days)")
-	}
+
+	norm, schedErrs := NormalizeAndValidateSchedule(repository.ModuleSchedule{
+		Code:            code,
+		Mode:            mode,
+		IntervalMinutes: req.IntervalMinutes,
+		ScheduleType:    req.ScheduleType,
+		IntervalValue:   req.IntervalValue,
+		IntervalUnit:    req.IntervalUnit,
+		RunTime:         req.RunTime,
+		WeeklyDays:      req.WeeklyDays,
+		MonthlyDays:     req.MonthlyDays,
+		CronExpr:        req.CronExpr,
+		BatchLimit:      batch,
+		UpdatedBy:       req.UpdatedBy,
+	})
+	errs = append(errs, schedErrs...)
 	if len(errs) > 0 {
 		return repository.ModuleSchedule{}, &ValidationError{Messages: errs}
 	}
-	m, err := s.Repo.UpdateModuleSchedule(ctx, code, mode, interval, batch, by)
+	if s.Repo == nil || s.Repo.Pool == nil {
+		return norm, fmt.Errorf("postgres pool not available")
+	}
+	m, err := s.Repo.UpdateModuleScheduleConfig(ctx, norm)
 	if err == nil && mode == ModeRealtime {
 		s.kick(code) // kirim antrean yang sudah ada sekarang juga
 	}
@@ -525,27 +579,32 @@ func (s *ModuleScheduler) runWithOptions(ctx context.Context, def ModuleDef, opt
 	return "", fmt.Errorf("module %s has no runner", def.Code)
 }
 
-// Start menjalankan loop scheduler (cek tiap menit) sampai ctx selesai.
-// Dokumen yang tipenya tidak dimiliki modul mana pun tetap dikirim otomatis tiap menit seperti sebelumnya.
+// Start menjalankan loop scheduler (cek tiap detik untuk mendukung interval detik/menit/jam/harian/mingguan/bulanan/cron) sampai ctx selesai.
+// Dokumen yang tipenya tidak dimiliki modul mana pun dan fallback retry mode REALTIME tetap dicek tiap menit.
 func (s *ModuleScheduler) Start(ctx context.Context, wg *sync.WaitGroup) {
 	defer wg.Done()
-	log.Printf("[WORKER] Scheduler per modul aktif (%d modul, cek tiap 1 menit, real time via notifikasi antrean). Atur mode di Panel > Scheduler.", len(s.defs))
+	log.Printf("[WORKER] Scheduler dinamis per modul aktif (%d modul, cek tiap 1 detik, real time via notifikasi antrean). Atur jadwal di Panel > Scheduler.", len(s.defs))
 	for _, d := range s.defs {
 		if ch, ok := s.kicks[d.Code]; ok {
 			go s.realtimeWorker(ctx, d, ch)
 		}
 	}
 	go s.Repo.ListenDocumentQueue(ctx, s.Notify)
-	ticker := time.NewTicker(time.Minute)
+	ticker := time.NewTicker(time.Second)
 	defer ticker.Stop()
 	poll := time.NewTicker(realtimePollEvery)
 	defer poll.Stop()
+	lastMinuteSweep := time.Now()
 	for {
 		select {
 		case <-ctx.Done():
 			return
-		case <-ticker.C:
-			s.tick(ctx)
+		case now := <-ticker.C:
+			minuteDue := now.Sub(lastMinuteSweep) >= time.Minute
+			if minuteDue {
+				lastMinuteSweep = now
+			}
+			s.tick(ctx, now, minuteDue)
 		case <-poll.C:
 			s.realtimePoll(ctx)
 		}
@@ -654,7 +713,7 @@ func (s *ModuleScheduler) realtimePoll(ctx context.Context) {
 	}
 }
 
-func (s *ModuleScheduler) tick(ctx context.Context) {
+func (s *ModuleScheduler) tick(ctx context.Context, now time.Time, minuteDue bool) {
 	if s.Repo == nil || s.Repo.Pool == nil {
 		return
 	}
@@ -663,7 +722,6 @@ func (s *ModuleScheduler) tick(ctx context.Context) {
 		log.Printf("[WARN] [SCHEDULER] Baca pengaturan modul gagal: %v", err)
 		return
 	}
-	now := time.Now()
 	for _, d := range s.defs {
 		m, ok := settings[d.Code]
 		if !ok {
@@ -672,10 +730,11 @@ func (s *ModuleScheduler) tick(ctx context.Context) {
 		quiet := false
 		switch {
 		case m.Mode == ModeAuto:
-			if next := s.nextRun(m); next == nil || now.Before(next.Add(-5*time.Second)) {
+			next := ComputeNextRun(m, s.started, now)
+			if next == nil || now.Before(*next) {
 				continue
 			}
-		case m.Mode == ModeRealtime && d.Group == "push":
+		case minuteDue && m.Mode == ModeRealtime && d.Group == "push":
 			// Cadangan tiap menit: kirim ulang yang gagal koneksi (error_conn) / skipped dan yang terlewat notifikasi.
 			quiet = true
 		default:
@@ -689,8 +748,8 @@ func (s *ModuleScheduler) tick(ctx context.Context) {
 			_, _ = s.execute(ctx, def, ModeAuto, quiet)
 		}(d, quiet)
 	}
-	// Tipe dokumen di luar modul (mis. tipe baru) tetap dikirim otomatis.
-	if s.Sync != nil && s.tryLock("_OTHER_PUSH") {
+	// Tipe dokumen di luar modul (mis. tipe baru) tetap dikirim otomatis tiap menit.
+	if minuteDue && s.Sync != nil && s.tryLock("_OTHER_PUSH") {
 		go func() {
 			defer s.unlock("_OTHER_PUSH")
 			if n := s.Sync.PushDocumentsToSAPFiltered(ctx, nil, s.pushModuleTypes()); n > 0 {

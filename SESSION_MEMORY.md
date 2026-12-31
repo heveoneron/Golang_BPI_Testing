@@ -997,6 +997,17 @@ Dokumen ini adalah ringkasan status, arsitektur, progres implementasi terakhir, 
   - `middleware/internal/controller/web_controller.go` & `internal/client/sap_client.go`: menampilkan target `base_url` dan `effectiveUser` di pesan error/response `TestSAPEndpoint`, men-trim whitespace/CRLF pada kredensial SAP, dan mereset cookie jar `httpFor(username)` ketika handshake mengembalikan non-2xx.
   - Sinkron ulang ke `live-service/app/` via `sync-from-dev.ps1` dan verifikasi test & build.
 
+66. **Update Master Data Finance Tab Reimbursement V1.1 (Dev & Live) (31 Des 2026)**:
+  - `middleware/internal/repository/finance_mapping_repo.go`: memperbarui `DefaultReimbursementMappings` mengikuti `MainAccount Mapping Rmb & BT new V1.1` (sheet `New GL`): `Club Membership` CIP (`515019`/`10131`), `Club Membership - Register` CIP (`515019`/`10131`), `Domestic` (`CIP`: `515027`/`19102`, `NON_CIP`: `615027`/`19202`), dan `International` (`CIP`: `515027`/`19102`, `NON_CIP`: `615027`/`19202`), dengan `seed_key = 'reimbursement_gl_mappings_v1_1_new'` agar otomatis ter-upsert pada startup Dev & Live saat Docker berjalan.
+  - `live-service/initdb/03_master_seed.sql`: memperbarui section `-- 4. reimbursement_gl_mappings` dan menambahkan `reimbursement_gl_mappings_v1_1_new` ke `seed_history` untuk fresh Live initdb.
+  - `middleware-panel/templates/finance.html`, `middleware/internal/service/finance_talenta_test.go`, & `middleware/internal/repository/master_seed_test.go`: memperbarui label versi UI dan test validasi V1.1.
+
+67. **Dynamic Scheduler per Modul (Detik, Menit, Jam, Harian, Mingguan, Bulanan, & Cron) (31 Des 2026)**:
+  - `middleware/internal/repository/module_schedule_repo.go` & `live-service/initdb/{02_finance.sql,03_master_seed.sql}`: menambah kolom dinamis (`schedule_type`, `interval_value`, `interval_unit`, `run_time`, `weekly_days`, `monthly_days`, `cron_expr`) ke `integration_module_schedules` dengan backfill otomatis dari `interval_minutes`.
+  - `middleware/internal/service/{schedule_calc.go,module_scheduler.go,module_scheduler_test.go}` & `internal/controller/finance_controller.go`: menambahkan validator & kalkulator `ComputeNextRun` (interval `SECONDS`/`MINUTES`/`HOURS`/`DAYS`/`WEEKS`/`MONTHS`, `DAILY`, `WEEKLY`, `MONTHLY` termasuk `L`, serta `CRON` 5-field & 6-field dengan detik), serta mengubah ticker `ModuleScheduler.Start` ke resolusi 1 detik.
+  - `middleware-panel/templates/scheduler_config.html` & `static/css/pages/scheduler_config.css`: merombak tabel Scheduler menjadi dinamis (dropdown tipe jadwal, unit waktu, weekday toggle pills, Monthly date picker modal 1–31/Last, preset cron cepat, serta tampilan jam dengan detik).
+  - Sinkron ke `live-service/app/` via `sync-from-dev.ps1` dan verifikasi unit test + vendor build (`middleware` & `middleware-panel`).
+
 ---
 
 ## 5. Rencana & Task Selanjutnya
